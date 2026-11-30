@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { MONO, PHONE_WHEEL, SANS, fitWheel, type WheelCfg, type WheelMark } from './config';
 import { createWheel, type WheelCity, type WheelEngine, type WheelFlow } from './engine';
 import { mountDotGlobes } from './dot-globes';
@@ -40,12 +40,18 @@ export function MarkFace({ mark, id }: { mark: MarkMode; id?: string }) {
 export const STATUS_LABEL: Record<WheelStatus, string> = { open: 'Open', nearing: 'Filling up', full: 'Waiting list', sold: 'Sold out', soon: 'Opens soon' };
 
 /* each state has its words and its own shape, a ring that fills up, so it does not read by colour alone. The fill is a
-   pie (a stroke as wide as the circle), so one state's shape morphs into the next (wheel.css) */
+   pie (a stroke as wide as the circle), so one state's shape morphs into the next (wheel.css). Ring and pie are drawn
+   as a mask over one ink layer: the ink is often see-through (a muted colour), and two strokes in it would darken where
+   they overlap, so a full pie read as a dark ring round a lighter middle */
 export function StatusIcon({ status }: { status: WheelStatus }) {
+  const id = 'wh-si-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
   return (
     <svg viewBox="0 0 12 12" className="wh-state-icon" data-status={status} aria-hidden="true">
-      <circle className="wh-state-ring" cx="6" cy="6" r="4.25" fill="none" stroke="currentColor" strokeWidth="1.5" pathLength="24" />
-      <circle className="wh-state-fill" cx="6" cy="6" r="2.5" fill="none" stroke="currentColor" strokeWidth="5" pathLength="100" transform="rotate(-90 6 6)" />
+      <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width="12" height="12">
+        <circle className="wh-state-ring" cx="6" cy="6" r="4.25" fill="none" stroke="#fff" strokeWidth="1.5" pathLength="24" />
+        <circle className="wh-state-fill" cx="6" cy="6" r="2.5" fill="none" stroke="#fff" strokeWidth="5" pathLength="100" transform="rotate(-90 6 6)" />
+      </mask>
+      <rect width="12" height="12" fill="currentColor" mask={`url(#${id})`} />
     </svg>
   );
 }

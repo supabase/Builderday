@@ -288,7 +288,8 @@ button.wh-cta { appearance: none; margin: 0; padding: 0; border: 0; background: 
 .wh-state-icon[data-status='soon'] .wh-state-ring { stroke-dasharray: 2 2; }
 .wh-state-fill { stroke-dasharray: 0 100; }
 .wh-state-icon[data-status='nearing'] .wh-state-fill { stroke-dasharray: 50 100; }
-.wh-state-icon:is([data-status='full'], [data-status='sold']) .wh-state-fill { stroke-dasharray: 100 100; }
+/* full: the dash closes its gap too, so the pie ends as one solid stroke with no seam at the top */
+.wh-state-icon:is([data-status='full'], [data-status='sold']) .wh-state-fill { stroke-dasharray: 100 0; }
 .wh-stub .wh-state-icon { transition: color var(--dur-slide, 220ms) var(--ease-out, ease-out); }
 .wh-stub .wh-state-icon circle { transition: stroke-dasharray var(--dur-slide, 220ms) var(--ease-out, cubic-bezier(.23, 1, .32, 1)); }
 @media (prefers-reduced-motion: reduce) { .wh-stub .wh-state-icon, .wh-stub .wh-state-icon circle { transition: none; } }

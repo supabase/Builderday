@@ -27,8 +27,9 @@ const minOf = (ms: number) => (ms - EPOCH) / 60000;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 /* ---------------- times ---------------- */
-/* a city's schedule: the live times once the host has started the clock; before that, the planned start (pushed to
-   just after now if the planned minute has passed and the room has not started, so the page still says "next") */
+/* a city's schedule: the live times once the host has started the clock; before that, the planned start (the doors,
+   Luma's start), pushed to just after now once the doors have passed and the host has not started, so the page still
+   says "next" (held: building starts when the host starts the clock, at no set minute) */
 export function schedOf(c: SnapCity, nowMin: number): Omit<CitySched, 'city'> {
   /* showAt: an answer without it keeps the event's default (show left out) */
   const hide = (start: number) => ({
@@ -38,8 +39,8 @@ export function schedOf(c: SnapCity, nowMin: number): Omit<CitySched, 'city'> {
     ...(c.judgeAt === undefined ? {} : { jud: start + (c.judgeAt ?? c.publicAt ?? 0) }),
   });
   if (c.buildStart != null) { const start = minOf(c.buildStart); return { start, buildEnd: minOf(c.buildEnd!), end: minOf(c.voteEnd!), ...hide(start) }; }
-  const start = Math.max(minOf(c.planned), Math.ceil(nowMin) + 1);
-  return { start, buildEnd: start + c.buildMin, end: start + c.buildMin + c.voteAfter, ...hide(start) };
+  const held = minOf(c.planned) <= nowMin, start = held ? Math.ceil(nowMin) + 1 : minOf(c.planned);
+  return { start, buildEnd: start + c.buildMin, end: start + c.buildMin + c.voteAfter, ...hide(start), ...(held ? { held } : {}) };
 }
 /* the day's schedule with every city's own times; cities without a snapshot keep the seeded schedule */
 export function liveSched(base: Sched, cities: SnapCity[], nowMin: number, pickAfter = 60): Sched {
@@ -107,7 +108,7 @@ export function liveState(L: LiveCity, city: CitySched['city'], nowMin: number):
   const { x, ranked, byNo } = L, N = L.snap.entries.length;
   const top: Top[] = nowMin < x.start ? [] : ranked.slice(0, EVENT.finalists).map((e, k) => ({ p: byNo.get(e.no)!.p, v: e.votes, j: e.judge, r: byNo.get(e.no)!, place: k + 1 }));
   const o: CityState = { i: city.i, id: city.id, name: city.name, city, start: x.start, buildEnd: x.buildEnd, end: x.end, entries: N, list: L.sd.list, sd: L.sd, state: 'done', top };
-  if (nowMin < x.start) { o.state = 'next'; o.wait = x.start - nowMin; }
+  if (nowMin < x.start) { o.state = 'next'; o.wait = x.start - nowMin; if (x.held) o.held = true; }
   else if (nowMin < x.buildEnd) { o.state = 'build'; o.f = (nowMin - x.start) / (x.buildEnd - x.start); o.n = N; o.left = x.buildEnd - nowMin; }
   else if (nowMin < x.end) { o.state = 'vote'; o.f = (nowMin - x.buildEnd) / (x.end - x.buildEnd); o.n = N; o.left = x.end - nowMin; }
   else { o.state = 'done'; o.n = N; }

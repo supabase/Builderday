@@ -59,7 +59,7 @@ export function HomeHero({ W, clock, first, href, segSecs, mine }: {
   const key = W.picked ? { words: 'See ' + W.final.p.name, href: unbase(projectVia(href(W.final.city.id), W.final.city.id, slugOf(W.final.p))), link: true }
     : W.allDone ? { words: 'Watch the final', href: '#final', link: false }
     : { words: fx.state === 'next' ? 'See ' + fx.name : early ? 'Watch ' + fx.name : 'Vote in ' + fx.name, href: href(fx.id), link: true };
-  const what = fx.state === 'next' ? 'opens' : fx.state === 'build' ? 'entries close' : 'votes close';
+  const what = fx.state === 'next' ? 'doors open' : fx.state === 'build' ? 'entries close' : 'votes close';
   return (
     <div className="oa-hh">
       <p className="oa-face-k">{EVENT.date} · {CITIES.length} cities, east to west</p>
@@ -80,7 +80,7 @@ export function HomeHero({ W, clock, first, href, segSecs, mine }: {
       ]} />}
       {W.picked ? null : (
         <div className="oa-hh-clock">
-          <p className="oa-hh-ck">{W.allDone ? 'The pick' : <>{fx.name} <span>{what} at {hhmm((fx.state === 'next' ? fx.start : fx.state === 'build' ? fx.buildEnd : fx.end) + fx.city.offset)} local</span></>}</p>
+          <p className="oa-hh-ck">{W.allDone ? 'The pick' : fx.state === 'next' && fx.held ? <>{fx.name} <span>building starts soon</span></> : <>{fx.name} <span>{what} at {hhmm((fx.state === 'next' ? fx.start : fx.state === 'build' ? fx.buildEnd : fx.end) + fx.city.offset)} local</span></>}</p>
           {W.allDone ? <PickClock clock={clock} first={first} at={W.S.pickAt} /> : <LiveSegment className="oa-mix-seg" clock={clock} first={first} x={fx} withSecs={segSecs} name={fx.name} />}
         </div>
       )}

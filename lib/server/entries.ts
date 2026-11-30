@@ -105,7 +105,7 @@ const closedSay = (city: string, end: string, off: number) => CHECKS.find((c) =>
 /* where the clock stands for submitting in a city, or why not */
 function clockSays(c: Row, now: number): string | null {
   if (c.submissions_paused) return 'Submissions are paused in ' + c.name + ' for a moment. Try again shortly; your work is safe in your repository.';
-  if (!c.build_start || now < new Date(c.build_start as string).getTime()) return 'Submissions open in ' + c.name + ' when building starts' + (c.build_start ? '.' : ', planned for ' + whenLocal(c.planned_start as string, c.offset_min as number) + ' local time.');
+  if (!c.build_start || now < new Date(c.build_start as string).getTime()) return 'Submissions open in ' + c.name + ' when building starts' + (c.build_start ? '.' : ': your host starts it in the room, after the doors open at ' + whenLocal(c.planned_start as string, c.offset_min as number) + ' local time.');
   if (now >= new Date(c.build_end as string).getTime()) return closedSay(c.name as string, c.build_end as string, c.offset_min as number);
   return null;
 }

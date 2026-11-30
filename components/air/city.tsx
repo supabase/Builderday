@@ -120,7 +120,7 @@ function Facing({ W, H, clock, first, wheel, pick, elsewhere, hidden, action, on
   const s = useSecond(clock, first) / 60;
   const code = CODE[W.city.id], lead = W.lead && !(hidden && W.lead.late) ? W.lead : null;
   const left = W.state === 'build' ? W.x.buildEnd - s : W.state === 'vote' ? W.x.end - s : 0;
-  const time = W.state === 'next' ? `Opens at ${hhmm(W.x.start + W.off)} local` : W.state === 'build' ? `${mmss(left)} left to build` : W.state === 'vote' ? `${mmss(left)} of votes left` : `Closed at ${hhmm(W.x.end + W.off)} local`;
+  const time = W.state === 'next' ? (W.x.held ? 'Building starts soon' : `Doors open at ${hhmm(W.x.start + W.off)} local`) : W.state === 'build' ? `${mmss(left)} left to build` : W.state === 'vote' ? `${mmss(left)} of votes left` : `Closed at ${hhmm(W.x.end + W.off)} local`;
   const mk: MarkState = markOf(W.state, W.sd.entries, hidden);
   const word = hidden ? 'Hidden' : MARK_WORD[mk];
   const cities = useMemo(() => H.cs.map((x) => ({ lat: PLACE[x.id][0], lon: PLACE[x.id][1], code: CODE[x.id] })), [H]);
@@ -163,7 +163,7 @@ function Mix({ W, H, clock, first, wheel, pick, elsewhere, hidden, action, gate 
   const cities = useMemo(() => H.cs.map((x) => ({ lat: PLACE[x.id][0], lon: PLACE[x.id][1], code: CODE[x.id] })), [H]);
   const n = W.arrived.length, name = W.city.name;
   const at = (m: number) => bothTimes(hhmm(m + W.off), name, yours ? yours(m) : null);
-  const note: ReactNode = W.state === 'next' ? <>Building and voting start at <b>{at(W.x.start)}</b>.</>
+  const note: ReactNode = W.state === 'next' ? (W.x.held ? <>Building starts soon: your host starts the {W.x.buildEnd - W.x.start}-minute clock in the room.</> : <>Doors open at <b>{at(W.x.start)}</b>. Building starts when your host starts the clock.</>)
     : gate.early ? <>Building until {hhmm(W.x.buildEnd + W.off)}. Voting opens at <b>{at(W.publicAt)}</b>, for everyone.</>
     : hidden && W.showAt != null ? <>Voting is open. The counts are hidden until <b>{at(W.showAt)}</b>.</>
     : W.state === 'build' ? <>Building and voting until <b>{at(W.x.end)}</b>.</>
@@ -336,7 +336,7 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay }: Ctx
     <section id="ranking" className="pf-part oa-part" data-part="ranking" data-pylon={pylon ? '' : undefined} aria-labelledby="ranking-h">
       <div className="oa-rank-main">
         <h2 id="ranking-h" className="pf-h">{W.state === 'done' ? 'The results' : 'The ranking'}</h2>
-        <p className="pf-lede">{W.state === 'next' ? `Entries show up here from ${hhmm(W.x.start + W.off)} local. Voting opens at ${hhmm(W.publicAt + W.off)}.` : `The top ${EVENT.finalists} by votes go to the final.${W.state === 'done' ? '' : ' Voting closes at ' + hhmm(W.x.end + W.off) + ' local.'}`}</p>
+        <p className="pf-lede">{W.state === 'next' ? 'Entries show up here once your host starts building.' : `The top ${EVENT.finalists} by votes go to the final.${W.state === 'done' ? '' : ' Voting closes at ' + hhmm(W.x.end + W.off) + ' local.'}`}</p>
         {rank}
       </div>
       {pylon}
