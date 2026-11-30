@@ -20,14 +20,17 @@ export type OurFact = WheelFact & { offset: number; opens: number; buildEnds: nu
 export type OurFacts = Pick<OurWheel, 'cities' | 'date' | 'buildMin' | 'regOpen'>;
 export type OurWheel = { cities: OurFact[]; regOpen: boolean; date: string; dateShort: string; nearest: number; buildMin: number; voteAfter: number; startHour: number; pickAt: string; how: [string, string][]; format: [string, string][] };
 
-/* live: each city's people and state from the backend (lib/server/signups.ts); without it, seeded stand-ins (the labs) */
+/* live: each city's people, state and start from the backend (lib/server/signups.ts); without it, seeded stand-ins (the
+   labs) and the starts in lib/day-data.ts. A Luma start moves the city's whole session (building, the close) with it. */
 /* onDay: on the day pages, the day's own finalists count (a city with fewer than three entries sends fewer) and the vote
    rules as they stand (the preview's words wait on the owner) */
-export function ourWheel(live?: Record<string, { people: number; status: WheelStatus; left?: number | null }> | null, onDay?: { finalists: number }): OurWheel {
+export function ourWheel(live?: Record<string, { people: number; status: WheelStatus; left?: number | null; startsAt?: number | null }> | null, onDay?: { finalists: number }): OurWheel {
   const cfg = { ...SCHED, schedule: day.schedule, startHour: day.startHour, buildMin: day.buildMin, voteAfter: day.voteAfter, pickAfter: day.pickAfter };
   const S = sched(cfg), R = mulberry32(day.seed * 977 + 11);
-  const cities: OurFact[] = S.cs.map((x, i) => {
+  const cities: OurFact[] = S.cs.map((planned, i) => {
     const c = CITIES[i], o = c.offset, [lat, lon] = PLACE[c.id];
+    const lumaAt = day.schedule === 'luma' ? live?.[c.id]?.startsAt : null, shift = lumaAt != null ? (lumaAt - EPOCH) / 60000 - planned.start : 0;
+    const x = shift ? { ...planned, start: planned.start + shift, buildEnd: planned.buildEnd + shift, end: planned.end + shift } : planned;
     /* PLACEHOLDER: seeded sign-ups against a seeded room size */
     const room = [150, 200, 250, 300][Math.floor(R() * 4)], seeded = Math.min(room, Math.round((0.55 + R() * 0.5) * room / 10) * 10);
     const real = live ? live[c.id] : undefined, people = live ? real?.people ?? 0 : seeded;

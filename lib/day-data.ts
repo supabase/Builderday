@@ -15,22 +15,23 @@ import { SAMPLE_PROJECTS, type Project } from './data';
 export type City = { i: number; id: string; name: string; offset: number; rise: number; set: number; start: number };
 
 function hm(s: string): number { const p = s.split(':'); return +p[0] * 60 + +p[1]; }
-/* id, name, December UTC offset, sunrise, sunset, the local start (the Luma event's start time) */
+/* id, name, December UTC offset, sunrise, sunset, the local start (the Luma event's start time, as read on 30 November;
+   with the backend on, the pages follow Luma's own times: lib/server/signups.ts) */
 const C: [string, string, number, string, string, string][] = [
-  ['seoul', 'Seoul', 540, '07:40', '17:15', '18:00'],
+  ['seoul', 'Seoul', 540, '07:40', '17:15', '18:30'],
   ['singapore', 'Singapore', 480, '06:59', '19:00', '18:00'],
   ['peshawar', 'Peshawar', 300, '07:00', '17:05', '11:30'],
-  ['nouakchott', 'Nouakchott', 0, '07:40', '18:45', '11:30'],
+  ['nouakchott', 'Nouakchott', 0, '07:40', '18:45', '11:00'],
   ['london', 'London', 0, '07:59', '15:51', '18:00'],
   ['rosario', 'Rosario', -180, '05:35', '20:10', '18:00'],
   ['santiago', 'Santiago', -180, '06:25', '20:55', '18:00'],
   ['manta', 'Manta', -300, '06:05', '18:20', '10:00'],
   ['new-york', 'New York City', -300, '07:09', '16:28', '18:00'],
-  ['toronto', 'Toronto', -300, '07:45', '16:42', '18:00'],
+  ['toronto', 'Toronto', -300, '07:45', '16:42', '16:00'],
   ['san-salvador', 'San Salvador', -360, '05:55', '17:25', '16:00'],
-  ['austin', 'Austin', -360, '07:20', '17:32', '18:00'],
+  ['austin', 'Austin', -360, '07:20', '17:32', '17:30'],
   ['mexico-city', 'Mexico City', -360, '07:05', '18:00', '18:00'],
-  ['san-francisco', 'San Francisco', -480, '07:14', '16:51', '18:00'],
+  ['san-francisco', 'San Francisco', -480, '07:14', '16:51', '17:30'],
 ];
 /* east to west, always (rule 1) */
 export const CITIES: City[] = C.map((r, i) => ({ i, id: r[0], name: r[1], offset: r[2], rise: hm(r[3]), set: hm(r[4]), start: hm(r[5]) }));
