@@ -289,8 +289,11 @@ button.wh-cta { appearance: none; margin: 0; padding: 0; border: 0; background: 
 .wh-state-fill { stroke-dasharray: 0 100; }
 .wh-state-icon[data-status='nearing'] .wh-state-fill { stroke-dasharray: 50 100; }
 .wh-state-icon:is([data-status='full'], [data-status='sold']) .wh-state-fill { stroke-dasharray: 100 100; }
+/* full and sold out read as one solid disc: the ring's own fill covers the seam the dash leaves where it starts and ends */
+.wh-state-ring { fill: transparent; }
+.wh-state-icon:is([data-status='full'], [data-status='sold']) .wh-state-ring { fill: currentColor; }
 .wh-stub .wh-state-icon { transition: color var(--dur-slide, 220ms) var(--ease-out, ease-out); }
-.wh-stub .wh-state-icon circle { transition: stroke-dasharray var(--dur-slide, 220ms) var(--ease-out, cubic-bezier(.23, 1, .32, 1)); }
+.wh-stub .wh-state-icon circle { transition: stroke-dasharray var(--dur-slide, 220ms) var(--ease-out, cubic-bezier(.23, 1, .32, 1)), fill var(--dur-slide, 220ms) var(--ease-out, cubic-bezier(.23, 1, .32, 1)); }
 @media (prefers-reduced-motion: reduce) { .wh-stub .wh-state-icon, .wh-stub .wh-state-icon circle { transition: none; } }
 
 /* the turn lasts until its last letter lands: --n letters, each one stagger later */
