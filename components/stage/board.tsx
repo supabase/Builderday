@@ -259,7 +259,7 @@ function Moments({ w, all, city }: { w: World; all: World; city: CityLive }) {
 /* the cities: this one first, lit; the others by what they are doing; a city that has its top 3 shows its first */
 const STATE: Record<string, string> = { build: 'Building', vote: 'Voting', done: 'Top 3 set' };
 function Cities({ w, city }: { w: World; city: CityLive }) {
-  const here = { id: city.id, code: CODE[city.id] ?? city.id.slice(0, 3).toUpperCase(), word: w.phase === 'build' ? 'Building' : w.phase === 'vote' ? 'Voting' : w.phase === 'done' ? 'Top 3 set' : 'Starts ' + placeTime(city, city.planned_start) };
+  const here = { id: city.id, code: CODE[city.id] ?? city.id.slice(0, 3).toUpperCase(), word: w.phase === 'build' ? 'Building' : w.phase === 'vote' ? 'Voting' : w.phase === 'done' ? 'Top 3 set' : 'Doors ' + placeTime(city, city.planned_start) };
   const live = w.others.filter((o) => o.state === 'build' || o.state === 'vote').length + (w.phase === 'build' || w.phase === 'vote' ? 1 : 0);
   return (
     <div className="stb-cities">

@@ -50,7 +50,7 @@ export function CoverWelcome({ s, city }: SceneProps) {
 /* Doors: the city and when it starts on the left; the door on the right; the other cities along the bottom */
 export function CoverDoors({ city, world, now, url }: SceneProps) {
   const { name } = useWall();
-  const starts = city.build_start ? 'Started at ' + placeTime(city, city.build_start) : now < city.planned_start ? 'Starts at ' + placeTime(city, city.planned_start) : 'Starts soon';
+  const starts = city.build_start ? 'Started at ' + placeTime(city, city.build_start) : now < city.planned_start ? 'Doors at ' + placeTime(city, city.planned_start) : 'Starts soon';
   return (
     <div className="stc-sc stc-doors">
       <div className="stc-doors-l">

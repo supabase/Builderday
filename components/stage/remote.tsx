@@ -59,7 +59,7 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
 
   /* the time line: before the clock, the planned start; then what is left of building or voting */
   const time = placeTime(c, now);
-  const [lw, lt] = !started(c) ? ['Starts', placeTime(c, c.planned_start)]
+  const [lw, lt] = !started(c) ? ['Doors', placeTime(c, c.planned_start)]
     : c.build_end && now < c.build_end ? ['Building ends in', mmss((c.build_end - now) / 1000)]
     : c.vote_end && now < c.vote_end ? ['Voting closes in', mmss((c.vote_end - now) / 1000)] : ['Voting has closed', ''];
   const talk = snap.row.timer.ends_at && snap.row.timer.ends_at > now ? snap.row.timer.ends_at - now : 0;

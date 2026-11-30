@@ -120,7 +120,7 @@ export function AirHome({ W, day, clock, first, bm, href, cfg, air, wheel, live,
      then the next to open, then the closed, each by start */
   const spinCities: SpinCity[] = useMemo(() => W.cs.map((x, i) => {
     const v = views[i], lead = leadOf(x), [lat, lon] = PLACE[x.id];
-    const said = x.state === 'next' ? `opens ${hhmm(x.start + x.city.offset)} local`
+    const said = x.state === 'next' ? (x.held ? 'building starts soon' : `doors ${hhmm(x.start + x.city.offset)} local`)
       : x.state === 'build' ? `${v.word.toLowerCase()} · ${mmss(leftOf(x, W.now))} left${lead ? ' · ' + lead.p.name + ' leads' : ''}`
       : x.state === 'vote' ? `last votes · ${mmss(leftOf(x, W.now))} left${lead && !v.hidden ? ' · ' + lead.p.name + ' leads' : ''}`
       : x.top.length ? `finalists in · 1st ${x.top[0].p.name}` : 'closed, no entries';
@@ -241,7 +241,7 @@ function MapKey({ line }: { line: number | null }) {
 /* one wide cell under the map: the city under the brackets */
 function NowCell({ x, v, now, action, zone }: { x: HomeCity; v: ReturnType<typeof cityView>; now: number; action: { words: string; href: string }; zone: string }) {
   const lead = leadOf(x);
-  const when = x.state === 'next' ? `Opens ${hhmm(x.start + x.city.offset)} local${zone ? ', ' + inZone(x.start, zone) + ' your time' : ''}`
+  const when = x.state === 'next' ? (x.held ? 'Building starts soon' : `Doors open ${hhmm(x.start + x.city.offset)} local${zone ? ', ' + inZone(x.start, zone) + ' your time' : ''}`)
     : x.state === 'build' ? `${mmss(leftOf(x, now))} left to build${x.publicAt != null && now < x.publicAt ? ` · voting opens at ${hhmm(x.publicAt + x.city.offset)}` : ''}` : x.state === 'vote' ? `${mmss(leftOf(x, now))} of votes left` : `Closed at ${hhmm(x.end + x.city.offset)} local`;
   return (
     <div className="oa-now" aria-live="polite" aria-atomic="true">

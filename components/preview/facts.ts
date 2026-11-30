@@ -1,7 +1,7 @@
 import day from '@/saved/day.config.json';
 import { CODE, PLACE } from '@/lib/places';
 import { RULES, SERVER } from '@/lib/hackday-server';
-import { CITIES, EPOCH, EVENT, SCHED, USUAL_START, mulberry32, sched } from '@/lib/day-data';
+import { CITIES, EPOCH, EVENT, SCHED, mulberry32, sched } from '@/lib/day-data';
 import { hhmm } from '@/lib/format';
 import { PRIZES, PRIZE_SHEET, credits, prizeLine } from '@/lib/prizes';
 import type { WheelStatus } from '@/components/wheel/click';
@@ -15,7 +15,9 @@ import type { WheelFact } from '@/components/wheel/wheel';
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export { PLACE };
 
-export type OurFact = WheelFact & { offset: number; opens: number; buildEnds: number; closes: number };
+/* opens and ends: the event's doors and end (Luma's); building has no set minute (the host starts it), so the
+   countdown counts to the doors and says On now until the end */
+export type OurFact = WheelFact & { offset: number; opens: number; ends: number };
 /* what the preview page reads of it, so the server sends no more than that to the browser */
 export type OurFacts = Pick<OurWheel, 'cities' | 'date' | 'buildMin' | 'regOpen'>;
 export type OurWheel = { cities: OurFact[]; regOpen: boolean; date: string; dateShort: string; nearest: number; buildMin: number; voteAfter: number; startHour: number; pickAt: string; how: [string, string][]; format: [string, string][] };
@@ -24,23 +26,25 @@ export type OurWheel = { cities: OurFact[]; regOpen: boolean; date: string; date
    labs) and the starts in lib/day-data.ts. A Luma start moves the city's whole session (building, the close) with it. */
 /* onDay: on the day pages, the day's own finalists count (a city with fewer than three entries sends fewer) and the vote
    rules as they stand (the preview's words wait on the owner) */
-export function ourWheel(live?: Record<string, { people: number; status: WheelStatus; left?: number | null; startsAt?: number | null }> | null, onDay?: { finalists: number }): OurWheel {
+export function ourWheel(live?: Record<string, { people: number; status: WheelStatus; left?: number | null; startsAt?: number | null; endsAt?: number | null }> | null, onDay?: { finalists: number }): OurWheel {
   const cfg = { ...SCHED, schedule: day.schedule, startHour: day.startHour, buildMin: day.buildMin, voteAfter: day.voteAfter, pickAfter: day.pickAfter };
   const S = sched(cfg), R = mulberry32(day.seed * 977 + 11);
   const cities: OurFact[] = S.cs.map((planned, i) => {
     const c = CITIES[i], o = c.offset, [lat, lon] = PLACE[c.id];
-    const lumaAt = day.schedule === 'luma' ? live?.[c.id]?.startsAt : null, shift = lumaAt != null ? (lumaAt - EPOCH) / 60000 - planned.start : 0;
-    const x = shift ? { ...planned, start: planned.start + shift, buildEnd: planned.buildEnd + shift, end: planned.end + shift } : planned;
+    /* the event's hours: Luma's when it answered, else the table's (lib/day-data.ts) */
+    const luma = day.schedule === 'luma' ? live?.[c.id] : undefined, tableEnd = planned.start + ((c.ends - c.start + 1440) % 1440);
+    const start = luma?.startsAt != null ? (luma.startsAt - EPOCH) / 60000 : planned.start;
+    const ends = luma?.startsAt != null && luma.endsAt != null ? (luma.endsAt - EPOCH) / 60000 : start + (tableEnd - planned.start);
     /* PLACEHOLDER: seeded sign-ups against a seeded room size */
     const room = [150, 200, 250, 300][Math.floor(R() * 4)], seeded = Math.min(room, Math.round((0.55 + R() * 0.5) * room / 10) * 10);
     const real = live ? live[c.id] : undefined, people = live ? real?.people ?? 0 : seeded;
     const status: WheelStatus = live ? real?.status ?? 'open' : seeded >= room ? 'full' : seeded >= room * 0.85 ? 'nearing' : 'open';
     return {
       id: c.id, name: c.name, code: CODE[c.id] ?? c.name.slice(0, 3).toUpperCase(), lat, lon, status, offset: o,
-      session: `${hhmm(x.start + o)}–${hhmm(x.end + o)} ${zoneText(o / 60)}`, count: people === 1 ? '1 person' : `${people} people`, people,
+      session: `${hhmm(start + o)}–${hhmm(ends + o)} ${zoneText(o / 60)}`, count: people === 1 ? '1 person' : `${people} people`, people,
       left: real?.left ?? undefined,
       href: `/city/${c.id}`, action: status === 'full' ? `Join the waiting list in ${c.name}` : status === 'sold' ? `${c.name} is sold out` : `Join in ${c.name}`,
-      opens: EPOCH + x.start * 60000, buildEnds: EPOCH + x.buildEnd * 60000, closes: EPOCH + x.end * 60000,
+      opens: EPOCH + start * 60000, ends: EPOCH + ends * 60000,
     };
   });
   const top = EVENT.finalists, n = cities.length, pickAt = hhmm(S.pickAt) + ' UTC', fin = onDay ? onDay.finalists : top * n;
@@ -49,13 +53,14 @@ export function ourWheel(live?: Record<string, { people: number; status: WheelSt
     cities, regOpen: cities.some((c) => c.status !== 'soon'), date: `${EVENT.day} December ${EVENT.year}`, dateShort: `${ordinal(EVENT.day)} Dec ${EVENT.year}`, nearest: 0, buildMin: cfg.buildMin, voteAfter: cfg.voteAfter, startHour: cfg.startHour, pickAt,
     /* the rail's four cells, and the sheet's format */
     format: [
-      ['Build', `${cfg.buildMin} minutes, most from ${hhmm(USUAL_START)} local`],
+      ['Build', `${cfg.buildMin} minutes, started by your host after the welcome`],
       ['Vote', `From ${EVENT.publicAt ? 'minute ' + EVENT.publicAt : 'the start'}, counts shown from minute ${EVENT.showAt ?? 0}`],
       ['City prize', `1st in each city wins ${cityPrize}`],
       ['Global final', `${PRIZE_SHEET.picker} picks 1st, 2nd and 3rd from the ${fin}`],
     ],
     how: [
       ['How do I enter?', `Register for your city on Luma and come on ${EVENT.day} December. You get ${cfg.buildMin} minutes to build something new with Supabase.`],
+      ['When does building start?', `Doors open at the time on your city’s Luma page, and the evening runs until the end time there, talks included. Your host starts the ${cfg.buildMin} minutes of building in the room, after the welcome; voting and the close follow that clock.`],
       ['How do I submit?', `In your browser on your city’s page, or from your editor with the Builder Day server. Your host checks you in at the door first: only people on the list who are checked in can submit.${SERVER.live ? '' : ' The editor server opens soon.'}`],
       ['What is checked?', RULES.join(' ')],
       ['Who can vote?', `Anyone signed in with a Supabase account. Voting is open for everyone ${EVENT.publicAt ? 'from minute ' + EVENT.publicAt : 'from the start'}. The counts stay hidden until minute ${EVENT.showAt ?? 0}, then show live until everything closes at minute ${cfg.buildMin}.`],
@@ -113,9 +118,8 @@ export function nearestCity(cities: { id?: string; offset: number; lat?: number;
 
 /* "Opens in 23 days", counted to the city's own opening */
 export function countdown(c: OurFact, now: number): string {
-  if (now >= c.closes) return 'Closed';
-  if (now >= c.buildEnds) return 'Voting now';
-  if (now >= c.opens) return 'Building now';
+  if (now >= c.ends) return 'Closed';
+  if (now >= c.opens) return 'On now';
   const min = Math.ceil((c.opens - now) / 60000);
   if (min >= 1440) { const d = Math.ceil(min / 1440); return `Opens in ${d} day${d === 1 ? '' : 's'}`; }
   if (min >= 60) return `Opens in ${Math.floor(min / 60)} h ${min % 60} min`;

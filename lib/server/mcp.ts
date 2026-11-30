@@ -106,7 +106,7 @@ async function call(who: Who, name: string, a: Record<string, unknown>, req: Req
   if (name === 'practice') return practice(who, s('repo'), site);
   if (name === 'submit' && isDay && !(await dayGate()).open) {
     const c = await cityRow(who.pass.city);
-    return text('Submitting opens on the day, in the room: building in ' + c.name + ' starts at ' + whenLocal(c.planned_start, c.offset_min) + ', local time. Until then, call practice to try the whole path; nothing is entered.', true, { early: true });
+    return text('Submitting opens on the day, in the room: doors in ' + c.name + ' open at ' + whenLocal(c.planned_start, c.offset_min) + ', local time, and building starts when your host starts the clock. Until then, call practice to try the whole path; nothing is entered.', true, { early: true });
   }
   if (name === 'submit') {
     const r = await submitEntry(who.person, { name: s('name'), pitch: s('pitch'), repo: s('repo'), demo: s('link'), video: s('video'), by: s('by') }, { via: 'editor', keepPicture: true, event: ev });
@@ -149,7 +149,7 @@ async function practice(who: Who, repo: string, site: string) {
   const open = !!c.build_start && now >= Date.parse(c.build_start) && (!c.build_end || now < Date.parse(c.build_end));
   const lines = [
     'Practice run: nothing is entered.',
-    (who.person.name ? who.person.name + ', you' : 'You') + ' are on the list for ' + c.name + '. Building starts at ' + whenLocal(c.planned_start, c.offset_min) + ', local time.',
+    (who.person.name ? who.person.name + ', you' : 'You') + ' are on the list for ' + c.name + '. Doors open at ' + whenLocal(c.planned_start, c.offset_min) + ', local time; building starts when your host starts the clock.',
     open ? 'Building is open in ' + c.name + ' now.' : c.build_end && now >= Date.parse(c.build_end) ? 'Building has ended in ' + c.name + '.' : 'Building is not open yet.',
     who.pass.checked_in_at ? 'A host has checked you in.' : 'On the day: a host checks you in at the door, then you can submit.',
   ];
