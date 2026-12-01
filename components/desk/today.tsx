@@ -5,6 +5,7 @@ import { BUILDER_DAY, hasVotes } from '@/lib/event/format';
 import { EVENT } from '@/lib/day-data';
 import { IconGo, IconOut, Status, usePress, type Ask } from './parts';
 import { at } from '@/lib/routes';
+import { waiting } from '@/lib/event/checks';
 
 export function Today({ s, c, now, act, ask, go }: { s: DeskState; c: DeskCity; now: number; act: DeskAct; ask: (a: Ask) => void; go: (tab: string) => void }) {
   const { busy, said, run } = usePress(act);
@@ -33,6 +34,10 @@ export function Today({ s, c, now, act, ask, go }: { s: DeskState; c: DeskCity; 
         <h2 className="sr-only" id="dk-today">Today in {c.name}</h2>
         <p className="dk-when"><span className="dk-clock">{clockText(now, c.offset)}</span><span className="dk-phase">{ph.word}</span></p>
         <p className="dk-p">{c.name} time. {ph.line}</p>
+        {(() => {
+          const n = s.entries.filter((e) => !e.hidden && e.check && waiting(e.check.standing)).length;
+          return n ? <p className="dk-note"><b>{n}</b> {n === 1 ? 'entry' : 'entries'} to check in the room. <button type="button" className="dk-t" onClick={() => go('entries')}>Open Entries</button></p> : null;
+        })()}
         {host ? (
           <div className="dk-next">
             {next.key === 'rank' || next.key === 'top3' ? (

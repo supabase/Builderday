@@ -1,1 +1,1 @@
-{ "framework": "nextjs" }
+{ "framework": "nextjs", "crons": [{ "path": "/builderday/api/checks", "schedule": "*/5 * * * *" }] }

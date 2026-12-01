@@ -33,7 +33,7 @@ const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const INFO = { name: SERVER.name, title: EVENT_NAME, version: '1.1.0' };
 const HOW = 'Checks this builder’s setup before the day, and submits the project in the current folder to ' + EVENT_NAME + ' on the day. Call whoami first. '
   + 'Before the day, practice runs the whole path and enters nothing. ' + HOW_TO_SUBMIT + ' If whoami says you are not checked in, ask a host at the door to check you in. '
-  + 'Then submit with the project’s name, a one-line pitch, its public GitHub repository made today, and a demo link if there is one. The rules: ' + RULES.join(' ');
+  + 'Then submit with its public GitHub repository made today and the link where it runs; the name and pitch come from that page’s title and description. The rules: ' + RULES.join(' ');
 
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
 type Out = Record<string, unknown> | null;
@@ -61,14 +61,13 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        name: { ...str, maxLength: 40, description: 'The project’s name, up to 40 characters' },
-        pitch: { ...str, maxLength: 140, description: 'One line on what it does, up to 140 characters' },
         repo: { ...str, description: 'The public GitHub repository, made today: https://github.com/owner/name' },
-        link: { ...str, description: 'Where it runs (a deployed demo), if there is one' },
-        video: { ...str, description: 'A short video of it, if there is one' },
+        link: { ...str, description: 'The preview link where it runs (the deployed app)' },
+        name: { ...str, maxLength: 40, description: 'Optional: the project’s name. Left out, it is the page’s title, so give the page a real title' },
+        pitch: { ...str, maxLength: 140, description: 'Optional: one line on what it does. Left out, it is the page’s description' },
         by: { ...str, maxLength: 60, description: 'Your name as it should show beside the project; only asked once, when the city’s list has no name for you' },
       },
-      required: ['name', 'pitch', 'repo'], additionalProperties: false,
+      required: ['repo', 'link'], additionalProperties: false,
     },
     annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: true },
   },
@@ -109,13 +108,13 @@ async function call(who: Who, name: string, a: Record<string, unknown>, req: Req
     return text('Submitting opens on the day, in the room: doors in ' + c.name + ' open at ' + whenLocal(c.planned_start, c.offset_min) + ', local time, and building starts when your host starts the clock. Until then, call practice to try the whole path; nothing is entered.', true, { early: true });
   }
   if (name === 'submit') {
-    const r = await submitEntry(who.person, { name: s('name'), pitch: s('pitch'), repo: s('repo'), demo: s('link'), video: s('video'), by: s('by') }, { via: 'editor', keepPicture: true, event: ev });
+    const r = await submitEntry(who.person, { name: s('name'), pitch: s('pitch'), repo: s('repo'), demo: s('link'), by: s('by') }, { via: 'editor', keepPicture: true, event: ev });
     if (!r.ok) return text(r.error + (r.field === 'room' ? ' Once a host has checked you in, submit again.' : ''), true, { refused: true, field: r.field || null });
     const url = site + '/city/' + r.entry.city + '/p/' + r.entry.slug;
     const notes = [r.verdict.replaces ? 'Your entry is updated.' : 'You are in.', 'Your project: ' + url];
     if (r.entry.handle && r.entry.handle !== who.person.name) notes.push('Built by ' + r.entry.handle + '.');
     if (r.keyFound) notes.push(r.keyFound);
-    if (!r.entry.picture) notes.push('Add a picture there, so it can be told apart on the ranking.');
+    notes.push('It is called ' + r.entry.name + (r.entry.pitch ? ': ' + r.entry.pitch : '') + '. Its picture and clip come from the page in a minute.');
     if (r.verdict.later.length) notes.push('GitHub did not answer, so the repository is checked again later.');
     notes.push('You can edit it until building ends; submit again to change it.');
     return text(notes.join(' '), false, { url, name: r.entry.name, replaced: r.verdict.replaces });
@@ -127,11 +126,14 @@ async function call(who: Who, name: string, a: Record<string, unknown>, req: Req
     const clock = !snap.city.buildStart ? 'Building has not started in ' + snap.city.name + '.' : build ? 'Building ends in ' + build + '.' : vote ? 'Building has ended; voting closes in ' + vote + '.' : 'Voting has closed in ' + snap.city.name + '.';
     const inRoom = who.pass.checked_in_at ? '' : ' Not checked in yet: a host checks you in at the door before you can submit.';
     if (!e) return text('No entry yet. ' + clock + inRoom, false, { checkedIn: !inRoom });
+    /* the checks, in the same words as the entry sheet */
+    if (e.check?.standing === 'removed') return text('A host removed your entry' + (e.check.removedWhy ? ': ' + e.check.removedWhy : '.') + ' If you think this is wrong, talk to the host in the room.', false, { removed: true });
+    const held = e.check?.standing === 'check' ? ' A host will come by to look at your project with you. ' + e.check.reasons.join(' ') + ' ' + e.check.ready + ' Your entry stays in the list meanwhile.' : '';
     const order = snap.entries.slice().sort(rankOrder), i = order.findIndex((x) => x.no === e.no), me = order[i];
     if (!me) return text('Your entry, ' + e.name + ', is hidden from the ranking for now: the hosts are looking at it. ' + clock, false, { place: null });
     /* while the counts are hidden the editor knows no more than the page: the entry is in, nothing about its count */
-    if (snap.hidden) return text(e.name + ' is in the list in ' + snap.city.name + '. Votes are hidden until ' + (snap.city.showAt ?? 0) + ' minutes in; then every count appears and stays live. ' + clock, false, { place: null, of: order.length, votes: null, hidden: true });
-    return text(e.name + ' is ' + ord(i + 1) + ' of ' + order.length + ' in ' + snap.city.name + ' with ' + me.votes + (me.votes === 1 ? ' vote' : ' votes') + '.' + (evRec?.f.finalOn === false ? ' ' : ' The top ' + (evRec?.f.finalists ?? 3) + ' go to the final. ') + clock,
+    if (snap.hidden) return text(held.trim() + (held ? ' ' : '') + e.name + ' is in the list in ' + snap.city.name + '. Votes are hidden until ' + (snap.city.showAt ?? 0) + ' minutes in; then every count appears and stays live. ' + clock, false, { place: null, of: order.length, votes: null, hidden: true });
+    return text(held.trim() + (held ? ' ' : '') + e.name + ' is ' + ord(i + 1) + ' of ' + order.length + ' in ' + snap.city.name + ' with ' + me.votes + (me.votes === 1 ? ' vote' : ' votes') + '.' + (evRec?.f.finalOn === false ? ' ' : ' The top ' + (evRec?.f.finalists ?? 3) + ' go to the final. ') + clock,
       false, { place: i + 1, of: order.length, votes: me.votes });
   }
   return null;

@@ -1,6 +1,7 @@
 /* desk.ts: the desk's shapes, shared by the server that fills them and the screens that draw them (and the lab's
    sample data). Pure. */
 import type { Format } from './format';
+import type { CommitMark, Push, Review, Signal, Standing } from './checks';
 
 /* a place (a city of an event). prize: its own, when it differs from the event's */
 export type DeskCity = {
@@ -19,6 +20,14 @@ export type DeskEntry = {
   scoreSum: number; scoreN: number; reached: number; city: string;
   /* the host's order inside a tie at the top, once voting has closed (1 first); null or absent: not placed */
   tie?: number | null;
+  /* what the outside world says about it (lib/server/checks.ts), and its votes without the flagged ones */
+  check?: DeskCheck | null; votesClean?: number;
+};
+/* an entry's checks, for the hosts: the score, the reasons, GitHub's pushes and the commit dates, what to do in the
+   room, the builder's word, and the host's decision */
+export type DeskCheck = {
+  score: number; standing: Standing; signals: Signal[]; notes: Signal[]; pushes: Push[]; commits: CommitMark[]; checkedAt: number | null; swept: boolean;
+  review: Review; reviewNote: string; reviewBy: string; reviewAt: number | null; builderNote: string; steps: string[];
 };
 export type DeskScene = { id: string; position: number; kind: string; title: string; data: Record<string, unknown>; notes: string; hidden: boolean; event: boolean };
 export type RoleKind = 'super' | 'admin' | 'host' | 'judge';
@@ -72,6 +81,8 @@ export type ImportPreview = { fresh: number; already: number; elsewhere: number;
 /* the flags, in words for the desk */
 export const FLAG_WORDS: Record<string, string> = {
   'one-address': 'Many new voters from one address in a minute',
+  'new-accounts': 'Votes from supabase.com accounts made that day',
+  'single-votes': 'Most voters voted for this project only',
   'throwaway': 'Votes from throwaway email domains',
   'plus-copies': 'Votes from +tag copies of one address',
   'fork': 'A fork of an older repository',

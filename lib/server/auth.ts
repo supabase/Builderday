@@ -97,5 +97,7 @@ export async function supabaseSignIn(token: string): Promise<{ ok: true; person:
   const s = await signInAs(u.user.email);
   if (!s.ok) return { ok: false, status: 502, error: s.error };
   await markDesk(s.user);
-  return { ok: true, person: await afterSignIn(u.user.email, true, u.user.name) };
+  const person = await afterSignIn(u.user.email, true, u.user.name);
+  if (u.user.createdAt && Number.isFinite(Date.parse(u.user.createdAt))) await admin().from('people').update({ account_created_at: u.user.createdAt }).eq('id', person.id);
+  return { ok: true, person };
 }

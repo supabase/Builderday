@@ -8,6 +8,8 @@ import { useMemo, useState } from 'react';
 import { FLAG_WORDS, type DeskAct, type DeskCity, type DeskEntry, type DeskState } from '@/lib/event/desk';
 import { BUILDER_DAY, maxScore, meanScore, publicVotes, rankValue, ranked, topTies, type Format } from '@/lib/event/format';
 import { ago, Sec, Status, usePress } from './parts';
+import { CheckPanel } from './check';
+import { waiting } from '@/lib/event/checks';
 import { EVENT } from '@/lib/day-data';
 import { at } from '@/lib/routes';
 const BUILDER_EVENT = EVENT.id;
@@ -91,13 +93,16 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
   const budget = j && 'budget' in j ? j : null, scores = j && 'scores' in j ? j.scores : null;
   const open = c.buildStart != null && now < (c.voteEnd ?? 0);
   const left = budget ? budget.budget - budget.used : 0;
-  const list = useMemo(() => s.entries.slice().sort((a, b) => Number(b.flags.length > 0) - Number(a.flags.length > 0) || b.created - a.created), [s.entries]);
-  const flagged = list.filter((e) => e.flags.length).length, hidden = list.filter((e) => e.hidden).length;
-  const aside = list.length + (list.length === 1 ? ' entry' : ' entries') + (flagged ? ', ' + flagged + ' flagged' : '') + (hidden ? ', ' + hidden + ' hidden' : '');
+  /* the ones a host has to check first (most likely first), then the rest, newest first */
+  const toCheck = (e: DeskEntry) => !!e.check && !e.hidden && waiting(e.check.standing);
+  const list = useMemo(() => s.entries.slice().sort((a, b) => Number(toCheck(b)) - Number(toCheck(a)) || (toCheck(a) ? b.check!.score - a.check!.score : 0) || b.created - a.created), [s.entries]);
+  const checking = list.filter(toCheck).length, hidden = list.filter((e) => e.hidden).length;
+  const aside = list.length + (list.length === 1 ? ' entry' : ' entries') + (checking ? ', ' + checking + ' to check' : '') + (hidden ? ', ' + hidden + ' hidden' : '');
   return (
     <Sec title={'Entries in ' + c.name} id="dk-ent" aside={aside}>
       <Ties s={s} c={c} f={f} now={now} act={act} />
-      {s.can.host ? null : <p className="dk-note">You can see flags here. Only a host can hide an entry.</p>}
+      {s.can.host ? null : <p className="dk-note">You can see the checks here. Only a host decides them or hides an entry.</p>}
+      {checking ? <p className="dk-judge-line"><b>{checking}</b> to check in the room. The checks found reasons to look; a host decides each one. While one is in the top 3, the stage will not call the top 3 up.</p> : null}
       {budget ? <p className={'dk-judge-line' + (left ? '' : ' is-out')}><b>{left}</b> of your {budget.budget} votes left{f.judgeWeight > 1 ? ', each worth ' + f.judgeWeight : ''}{open ? '. Put several on one project if it earns them; take them back while voting is open.' : c.buildStart == null ? '. Judging opens when building starts.' : '. Voting has closed.'}</p> : null}
       {scores ? <p className="dk-judge-line">Score every project 1 to 5 on each criterion{open ? '. Press a number again to take it back.' : c.buildStart == null ? '. Judging opens when building starts.' : '. Judging has closed.'}</p> : null}
       {list.length ? (
@@ -116,7 +121,8 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
                     <span>{e.via === 'editor' ? 'From an editor' : 'From the web'}</span>
                     {e.hidden ? <span className="dk-mark-box">Hidden</span> : null}
                   </div>
-                  {e.flags.length ? <ul className="dk-flags" aria-label="Flags">{e.flags.map((f) => <li key={f}>{FLAG_WORDS[f] || f}</li>)}</ul> : null}
+                  {e.flags.length ? <ul className="dk-flags" aria-label="Signs on the votes">{e.flags.map((f) => <li key={f}>{FLAG_WORDS[f] || f}</li>)}</ul> : null}
+                  {e.check ? <CheckPanel e={e} c={c} now={now} act={act} host={s.can.host} sup={s.can.super} open={toCheck(e)} /> : null}
                   <Status said={said} k={k} />
                 </div>
                 {(() => { const n = numbers(e, f); return <p className="dk-num" style={{ margin: 0 }}>{n.big}<small>{n.small}</small></p>; })()}
@@ -145,6 +151,7 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
                   {s.can.host ? (
                     <button type="button" className="dk-t" disabled={busy === k} aria-label={(e.hidden ? 'Show ' : 'Hide ') + e.name} onClick={() => run(k, e.hidden ? 'entry.show' : 'entry.hide', { city: c.id, no: e.no }, () => e.hidden ? 'Shown again on the city page.' : 'Hidden from the city page and the ranking.')}>{e.hidden ? 'Show' : 'Hide'}</button>
                   ) : null}
+                  {s.can.host && !e.check && c.buildStart != null ? <button type="button" className="dk-t" disabled={busy === k} onClick={() => run(k, 'entry.check', { city: c.id, no: e.no }, () => 'Checked.')}>Check</button> : null}
                   {s.can.host ? <button type="button" className="dk-t" disabled={busy === k} aria-label={'Refresh ' + e.name + '’s picture'} onClick={() => run(k, 'entry.picture', { city: c.id, no: e.no }, () => 'The picture is fetched again from the project’s page.')}>Refresh picture</button> : null}
                   {s.event === BUILDER_EVENT ? <a className="dk-t" href={at('/city/' + c.id + '/p/' + e.slug)} target="_blank" rel="noreferrer" aria-label={'Open ' + e.name + ' on the city page'}>Open</a> : null}
                   {e.url && e.url !== e.repo ? <a className="dk-t" href={e.url} target="_blank" rel="noreferrer" aria-label={e.name + '’s live link'}>Live link</a> : null}

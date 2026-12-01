@@ -1,4 +1,5 @@
-/* POST /api/entry (multipart: name, pitch, repo, demo, video, by, keep, picture): submit or edit your entry.
+/* POST /api/entry (multipart: demo, repo, name, pitch, by, keep, page; video and picture still taken): submit or edit
+   your entry. name and pitch come from the page when empty, and always with page=1 (read the page again).
    DELETE /api/entry: delete it, until building closes. The same submit as the editor's tool (lib/server/entries.ts). */
 import { no, offline, ok } from '@/lib/server/http';
 import { authUser } from '@/lib/server/supabase';
@@ -23,7 +24,7 @@ export async function POST(req: Request) {
     if (file.size > MAX_PIC) return no('That picture is over 5 MB. Choose a smaller one.', 400, { field: 'picture' });
     upload = { bytes: new Uint8Array(await file.arrayBuffer()), type: file.type };
   }
-  const r = await submitEntry(p, { name: s('name'), pitch: s('pitch'), repo: s('repo'), demo: s('demo'), video: s('video'), by: s('by') }, { via: 'web', upload, keepPicture: s('keep') === '1' });
+  const r = await submitEntry(p, { name: s('name'), pitch: s('pitch'), repo: s('repo'), demo: s('demo'), video: s('video'), by: s('by') }, { via: 'web', upload, keepPicture: s('keep') === '1', fromPage: s('page') === '1' });
   return r.ok ? ok({ entry: r.entry, flags: r.verdict.flags, later: r.verdict.later }) : no(r.error, r.status || 400, { field: r.field });
 }
 

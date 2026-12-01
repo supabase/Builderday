@@ -25,7 +25,11 @@ export type Result<T = unknown> = { ok: true; data: T } | { ok: false; error: st
 export type Entry = {
   id: string; handle: string; slug: string; name: string; pitch: string; repo: string; demo: string; video: string;
   city: string; cityName: string; deadline: string; picture: string | null; createdAt: string; updatedAt: string;
+  /* a host is checking it (the live site only) */
+  check?: EntryCheck | null;
 };
+/* the checks, as the builder reads them (lib/server/me.ts) */
+export type EntryCheck = { standing: 'check' | 'cleared' | 'removed'; reasons: string[]; ready: string; note: string; removedWhy: string };
 export type EntryFields = Pick<Entry, 'name' | 'pitch' | 'repo' | 'demo' | 'video' | 'city' | 'cityName' | 'deadline'>;
 /* editor: the person's own address for the Builder Day MCP server, once they are signed in on a live site */
 export type FormsState = Readonly<{ signedIn: boolean; handle: string | null; email: string | null; voter: boolean; entry: Entry | null; editor: string | null }>;
@@ -76,8 +80,8 @@ const standIn = {
 
   /* one entry per person, keyed by handle */
   entryFor(handle: string | null): Entry | null { if (!handle) return null; return read<Record<string, Entry>>('entries', {})[handle] || null; },
-  saveEntry(handle: string, fields: EntryFields, file: File | null, keepPicture: boolean, by?: string): Promise<Entry> {
-    void by;
+  saveEntry(handle: string, fields: EntryFields, file: File | null, keepPicture: boolean, by?: string, fromPage?: boolean): Promise<Entry> {
+    void by; void fromPage;
     return Promise.all([file ? shrinkPicture(file) : Promise.resolve(null), wait()]).then((r) => {
       const all = read<Record<string, Entry>>('entries', {}), old = all[handle], now = new Date().toISOString();
       const e: Entry = {
@@ -163,9 +167,10 @@ const live = {
 
   entryFor(handle: string | null): Entry | null { void handle; return me ? me.entry : null; },
   /* the server runs the checks; a refusal comes back as an Error with the field it is about */
-  async saveEntry(handle: string, fields: EntryFields, file: File | null, keepPicture: boolean, by?: string): Promise<Entry> {
+  async saveEntry(handle: string, fields: EntryFields, file: File | null, keepPicture: boolean, by?: string, fromPage?: boolean): Promise<Entry> {
     void handle;
     const f = new FormData();
+    if (fromPage) f.append('page', '1');
     (['name', 'pitch', 'repo', 'demo', 'video'] as const).forEach((k) => f.append(k, fields[k] || ''));
     if (by) f.append('by', by);
     if (keepPicture) f.append('keep', '1');
@@ -176,6 +181,12 @@ const live = {
     if (!r.ok || !j.entry) throw Object.assign(new Error(j.error || 'Your entry was not saved. Try again.'), { field: j.field || '' });
     if (me) { me = { ...me, entry: j.entry, name: me.name || by || null }; emit(); }
     return j.entry;
+  },
+  /* the builder's word to the host while their entry is being checked */
+  async noteEntry(note: string): Promise<Result> {
+    const r = await call('/api/entry/note', 'POST', { note });
+    if (r.ok && me?.entry?.check) { me = { ...me, entry: { ...me.entry, check: { ...me.entry.check, note: note.trim() } } }; emit(); }
+    return r;
   },
   async deleteEntry(): Promise<Result> {
     const r = await call('/api/entry', 'DELETE');
@@ -280,7 +291,7 @@ export function meNow(): Me | null { return liveOn() ? me : null; }
 /* the first /api/me has answered (always true for the stand-in) */
 export function meLoaded(): boolean { return !liveOn() || loaded; }
 /* every method goes to the driver in use */
-type Store = Driver & { deleteEntry: typeof live.deleteEntry; claim: typeof live.claim; claimVerify: typeof live.claimVerify };
+type Store = Driver & { deleteEntry: typeof live.deleteEntry; noteEntry: typeof live.noteEntry; claim: typeof live.claim; claimVerify: typeof live.claimVerify };
 export const store: Store = new Proxy({} as Store, {
   get: (_t, k: string) => { const d = driver as unknown as Record<string, unknown>; const v = d[k]; return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(d) : v; },
 });

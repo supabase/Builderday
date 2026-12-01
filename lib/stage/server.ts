@@ -18,6 +18,7 @@ import { forget } from '@/lib/server/snapshot';
 import { said } from '@/lib/server/http';
 import { eventForCity, placeEvents } from '@/lib/server/events';
 import { act } from './act';
+import { topWaiting } from '@/lib/server/desk';
 import { BD_WALL, wallEvent, type WallEvent } from './event';
 import { CITY_COLS, cityFrom, deckFrom, stageFrom, stageTo } from './rows';
 import type { CityLive, SceneRow, StageAction, StageRow } from './types';
@@ -95,6 +96,12 @@ export async function drive(id: string, a: StageAction, talkMin: number): Promis
   if (!s) return { ok: false, why: 'The stage cannot be read right now. Try again.' };
   const now = Date.now(), r = act(s.deck, s.row, s.city, a, now, who.person, talkMin);
   if (!r) return { ok: false, why: 'Nothing to do here.' };
+  /* the hold: the top 3 are not called up while one of them waits on a host's check (lib/server/checks.ts) */
+  const to = s.deck.find((x) => x.id === r.row.scene);
+  if (to?.kind === 'top3' && r.row.step > 0 && (r.row.scene !== s.row.scene || r.row.step > s.row.step)) {
+    const held = await topWaiting(id);
+    if (held.length) return { ok: false, why: 'Check ' + (held.length === 1 ? 'one entry' : held.length + ' entries') + ' in the top first, on the desk’s Entries: ' + held.map((e) => '#' + e.no + ' ' + e.name).join(', ') + '.' };
+  }
   const me = await asUser();
   let city = s.city;
   if (r.city) {

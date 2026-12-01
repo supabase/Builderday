@@ -11,7 +11,9 @@ const ctx = await browser.newContext({ viewport: { width: W, height: H }, device
 const page = await ctx.newPage();
 const t0 = Date.now(), hits = new Set();
 const seen = (raw) => { try { const u = new URL(raw); if (!/supabase\.(co|in|com)$/.test(u.hostname) && !/\/(rest|auth|realtime|storage|functions|graphql)\/v1\b/.test(u.pathname)) return; if (u.hostname.endsWith('.functions.supabase.co')) return hits.add('functions'); const m = u.pathname.match(/^\/(rest|auth|realtime|storage|functions|graphql)\/v1\b/); if (m) hits.add(m[1]); } catch {} };
-page.on('request', (r) => seen(r.url()));
+/* the project's key as the page sends it (the anon key is a JWT with the project ref and when it was issued) */
+let key = '', ref = '';
+page.on('request', (r) => { seen(r.url()); if (!key) { try { const h = new URL(r.url()).hostname; if (/\.supabase\.(co|in)$/.test(h)) { key = r.headers()['apikey'] || ''; ref = h.split('.')[0]; } } catch {} } });
 page.on('websocket', (w) => seen(w.url()));
 const resp = await page.goto(url, { waitUntil: 'load', timeout: 20000 }).catch(() => null);
 await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
@@ -59,6 +61,6 @@ for (let i = 0; i < n + HOLD * 2; i++) {
   await writeFile('out/f/' + String(i).padStart(4, '0') + '.jpg', Buffer.from(data, 'base64'));
 }
 await browser.close();
-await writeFile('out/meta.json', JSON.stringify({ ...meta, status: resp?.status() ?? 0, frames: n ? n + HOLD * 2 : 0, dist: plan.dist, supabase: [...hits], icon, ms: Date.now() - t0 }));
+await writeFile('out/meta.json', JSON.stringify({ ...meta, status: resp?.status() ?? 0, frames: n ? n + HOLD * 2 : 0, dist: plan.dist, supabase: [...hits], key, ref, icon, ms: Date.now() - t0 }));
 console.log(JSON.stringify({ frames: n ? n + HOLD * 2 : 0, ms: Date.now() - t0 }));
 `;

@@ -442,3 +442,46 @@ html:has(.dk) { scroll-padding-top: 120px; scroll-padding-bottom: 80px; }
 .dk-podium .dk-t[aria-pressed='true'] { background: var(--c-accent); color: var(--c-accent-ink); box-shadow: none; }
 .dk-podium .dk-t::before { display: none; }
 .dk-t.is-late { color: var(--c-accent); }
+
+/* An entry's checks (check.tsx): a closed line with where it stands; open, the reasons, the push timeline, the steps
+   for the room and the decision. Check and Likely stand out by weight and a rule, never by colour alone. */
+.dk-ck { margin-top: var(--s-2); box-shadow: inset 2px 0 0 var(--c-line); padding-left: var(--s-3); }
+.dk-ck.is-check, .dk-ck.is-likely { box-shadow: inset 2px 0 0 var(--c-ink); }
+.dk-ck > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-3); min-height: 44px; cursor: pointer; list-style: none; font-size: var(--t-sm); }
+.dk-ck > summary::-webkit-details-marker { display: none; }
+.dk-ck > summary::before { content: '+'; width: 1ch; color: var(--c-ink-2); }
+.dk-ck[open] > summary::before { content: '–'; }
+.dk-ck-tier { font-weight: var(--w-semibold); color: var(--c-ink); }
+.dk-ck.is-likely .dk-ck-tier { text-transform: uppercase; letter-spacing: 0.04em; }
+.dk-ck-pct { font-variant-numeric: tabular-nums; color: var(--c-ink-2); }
+.dk-ck-at { color: var(--c-ink-2); }
+.dk-ck > summary .dk-t { margin-left: auto; }
+.dk-ck-body { display: grid; gap: var(--s-3); padding: var(--s-1) 0 var(--s-3); }
+.dk-ck-body > .dk-note { margin: 0; }
+.dk-ck-why, .dk-ck-notes, .dk-ck-steps { margin: 0; padding: 0; font-size: var(--t-sm); line-height: 1.4; }
+.dk-ck-why { list-style: none; display: grid; gap: var(--s-1); }
+.dk-ck-why li { display: flex; align-items: baseline; gap: var(--s-3); color: var(--c-ink); }
+.dk-ck-why li::before { content: '!'; flex: none; width: 16px; height: 16px; display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--c-ink); font: var(--w-semibold) 11px/1 var(--font-sans); transform: translateY(2px); }
+.dk-ck-why li > span { flex: 1; text-wrap: pretty; }
+.dk-ck-why .dk-t, .dk-ck-notes .dk-t { min-height: 0; text-decoration: underline; text-underline-offset: 2px; }
+.dk-ck-notes { list-style: none; display: grid; gap: 2px; color: var(--c-ink-2); }
+.dk-ck-h { margin: 0; font-size: var(--t-sm); font-weight: var(--w-semibold); }
+.dk-ck-steps { padding-left: 1.4em; display: grid; gap: var(--s-1); color: var(--c-ink); }
+.dk-ck-said { margin: 0; padding: var(--s-2) var(--s-3); box-shadow: inset 0 0 0 1px var(--c-line); font-size: var(--t-sm); text-wrap: pretty; }
+.dk-ck-said span { display: block; margin-bottom: 2px; color: var(--c-ink-2); }
+.dk-ck-decide { display: grid; gap: var(--s-2); max-width: 36rem; }
+.dk-ck-note { height: auto; min-height: 56px; padding: var(--s-2) var(--s-3); resize: vertical; box-shadow: inset 0 0 0 1px var(--c-line); }
+.dk-t.is-danger { font-weight: var(--w-semibold); }
+/* the timeline: the ruler, pushes as bars, commit dates as dots, the bands before the start and after the close */
+.dk-tl { margin: 0; display: grid; gap: var(--s-1); max-width: 40rem; }
+.dk-tl svg { display: block; width: 100%; height: 56px; overflow: visible; }
+.dk-tl-axis { stroke: var(--c-ink-2); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.dk-tl-band { fill: var(--c-line); opacity: 0.6; }
+.dk-tl-push { fill: var(--c-ink); }
+.dk-tl-push.is-force { fill: none; stroke: var(--c-ink); stroke-width: 1; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
+.dk-tl-commit { fill: var(--c-ink); }
+.dk-tl-commit.is-other { fill: none; stroke: var(--c-ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.dk-tl figcaption { display: grid; grid-template-columns: 44px 1fr 1fr 44px; font-size: 12px; color: var(--c-ink-2); font-variant-numeric: tabular-nums; }
+.dk-tl figcaption span:nth-child(3) { text-align: right; }
+.dk-tl figcaption span:last-child { text-align: right; }
+.dk-tl-key { margin: 0; font-size: 12px; color: var(--c-ink-2); text-wrap: pretty; }

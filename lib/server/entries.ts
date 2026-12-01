@@ -24,6 +24,8 @@ import { guardKey } from './repo-key';
 import { whenLocal } from './time';
 import { after } from 'next/server';
 import { captureEntry, captureOn } from './capture';
+import { checkEntry } from './checks';
+import { pageFacts, nameAndPitch } from './page';
 
 export type SubmitInput = { name: string; pitch: string; repo: string; demo?: string; video?: string; by?: string };
 export type Upload = { bytes: Uint8Array; type: string };
@@ -114,7 +116,7 @@ function clockSays(c: Row, now: number): string | null {
 
 /* event: the event the entry is in (Builder Day unless named; the editor server names the one of the person's key).
    The event's own rules decide what is asked: a host's check-in, a repository, one made on the day, a demo link. */
-export async function submitEntry(p: Person, input: SubmitInput, o: { via: 'web' | 'editor'; upload?: Upload | null; keepPicture?: boolean; event?: string }): Promise<SubmitResult> {
+export async function submitEntry(p: Person, input: SubmitInput, o: { via: 'web' | 'editor'; upload?: Upload | null; keepPicture?: boolean; event?: string; fromPage?: boolean }): Promise<SubmitResult> {
   const db = admin(), now = Date.now(), ev = o.event || EVENT_ID;
   const rules = (await eventById(ev))?.f;
   /* the person's entry, if they have one: a second submit edits it */
@@ -137,13 +139,21 @@ export async function submitEntry(p: Person, input: SubmitInput, o: { via: 'web'
   if (!name) return { ok: false, error: 'Say your name as it should show beside your project.', field: 'by' };
 
   const d: Draft = { name: String(input.name || '').trim().slice(0, 40), pitch: String(input.pitch || '').trim().slice(0, 140), repo: withScheme(String(input.repo || '').trim()), demo: input.demo ? withScheme(String(input.demo).trim()) : '', video: input.video ? withScheme(String(input.video).trim()) : '', city: cityId, cityName: c.name, deadline: c.build_end };
-  if (!d.name) return { ok: false, error: 'Give your project a name.', field: 'name' };
   const needRepo = rules?.repoRequired !== false;
   if ((needRepo || d.repo) && !githubOK(d.repo)) return { ok: false, error: CHECKS.find((x) => x.id === 'repo')!.say!({ repo: d.repo || 'the repository' }), field: 'repo' };
   if (rules?.demoRequired && !d.demo) return { ok: false, error: 'Add the link where your project runs, so people can try it.', field: 'demo' };
   if (!d.repo && !d.demo) return { ok: false, error: 'Add a link to your demo or your repository.', field: 'demo' };
   if (d.demo && !urlOK(d.demo)) return { ok: false, error: 'Check the demo link. It needs to be a full web address.', field: 'demo' };
   if (d.video && !urlOK(d.video)) return { ok: false, error: 'Check the video link. It needs to be a full web address.', field: 'video' };
+  /* the name and pitch are the page's own: its title and description, unless the builder typed over them (and always
+     when they ask to read the page again) */
+  if (d.demo && (o.fromPage || !d.name)) {
+    const np = nameAndPitch(await pageFacts(d.demo), d.demo);
+    if (o.fromPage || !d.name) d.name = np.name;
+    if (o.fromPage || !d.pitch) d.pitch = np.pitch;
+  }
+  if (!d.name && d.repo) d.name = (/github\.com\/[\w.-]+\/([\w.-]+)/i.exec(d.repo)?.[1] || '').replace(/\.git$/, '').replace(/[-_]+/g, ' ').slice(0, 40);
+  if (!d.name) return { ok: false, error: 'Give your project a name.', field: 'name' };
 
   const [facts, answers] = await Promise.all([d.repo ? repoFacts(d.repo, c.build_start as string) : Promise.resolve({ readable: true } as RepoFacts), d.demo ? demoAnswers(d.demo) : Promise.resolve(true)]);
   const verdict = verify(d, { now: new Date(now), hasEntry: !!old, off: c.offset_min as number, repo: facts || undefined, noRepo: !d.repo });
@@ -181,10 +191,11 @@ export async function submitEntry(p: Person, input: SubmitInput, o: { via: 'web'
   else if (!o.keepPicture && old?.picture && !o.upload) await db.from('entries').update({ picture: null, picture_from: null }).eq('id', id);
 
   /* the capture: a new or changed demo link (or one never read) is read again after the answer */
-  if (captureOn() && d.demo && (!old || old.url !== d.demo || !old.capture || old.capture === 'failed')) {
-    await db.from('entries').update({ capture: 'queued' }).eq('id', id);
-    after(() => captureEntry(id));
-  } else if (!d.demo && old) await db.from('entries').update({ favicon: null, clip: null, products: [], capture: null }).eq('id', id);
+  const recap = captureOn() && !!d.demo && (o.fromPage || !old || old.url !== d.demo || !old.capture || old.capture === 'failed');
+  if (recap) await db.from('entries').update({ capture: 'queued' }).eq('id', id);
+  else if (!d.demo && old) await db.from('entries').update({ favicon: null, clip: null, products: [], capture: null }).eq('id', id);
+  /* then the checks (lib/server/checks.ts), once the capture has said whether the page calls Supabase */
+  after(async () => { if (recap) await captureEntry(id); await checkEntry(id, { force: true }); });
 
   forget(cityId);
   return { ok: true, entry: (await entryOf(p.id, ev))!, verdict, ...(leak ? { keyFound: leak.say } : {}) };

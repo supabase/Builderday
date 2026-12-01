@@ -22,6 +22,21 @@ async function put(bucket: 'pictures' | 'clips', path: string, body: Buffer, typ
   return error ? null : db.storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }
 
+/* the anon key is a JWT: its ref and iat (issued at) say which project and from when; a publishable key says neither */
+export function keyFacts(key?: string, ref?: string): { ref?: string; keyIat?: number } | null {
+  const out: { ref?: string; keyIat?: number } = {};
+  if (ref && /^[a-z0-9]{8,40}$/.test(ref)) out.ref = ref;
+  const parts = (key || '').split('.');
+  if (parts.length === 3) {
+    try {
+      const p = JSON.parse(Buffer.from(parts[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')) as { ref?: string; iat?: number };
+      if (typeof p.iat === 'number') out.keyIat = p.iat;
+      if (!out.ref && typeof p.ref === 'string') out.ref = p.ref;
+    } catch {}
+  }
+  return out.ref || out.keyIat ? out : null;
+}
+
 /* read one entry's demo page; safe to call again (a later run replaces the earlier results) */
 export async function captureEntry(entryId: string): Promise<{ ok: boolean; why?: string }> {
   const snap = process.env.CAPTURE_SNAPSHOT; if (!snap) return { ok: false, why: 'off' };
@@ -38,7 +53,7 @@ export async function captureEntry(entryId: string): Promise<{ ok: boolean; why?
     const r = await sb.runCommand({ cmd: 'node', args: ['page.mjs', demo], env: ENV });
     if (r.exitCode) throw new Error('page ' + r.exitCode + ' ' + (await r.stderr()).slice(-400));
     const metaBuf = await sb.readFileToBuffer({ path: 'out/meta.json' });
-    const meta = metaBuf ? (JSON.parse(metaBuf.toString('utf8')) as { frames?: number; supabase?: string[]; status?: number }) : {};
+    const meta = metaBuf ? (JSON.parse(metaBuf.toString('utf8')) as { frames?: number; supabase?: string[]; status?: number; key?: string; ref?: string }) : {};
     if (meta.frames) {
       const f = await sb.runCommand({ cmd: 'ffmpeg', args: ['-y', '-loglevel', 'error', '-framerate', '30', '-i', 'out/f/%04d.jpg', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '27', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', 'out/clip.mp4'] });
       if (f.exitCode) meta.frames = 0;
@@ -55,6 +70,12 @@ export async function captureEntry(entryId: string): Promise<{ ok: boolean; why?
     const row: Record<string, unknown> = { favicon: iconUrl, clip: clipUrl, products, capture: 'done', captured_at: new Date().toISOString() };
     if (shotUrl && e.picture_from !== 'upload') { row.picture = shotUrl; row.picture_from = 'shot'; }
     await db.from('entries').update(row).eq('id', e.id);
+    /* the project the page talks to, and when its key was issued (a note for the hosts) */
+    const page = keyFacts(meta.key, meta.ref);
+    if (page) {
+      const { data: ck } = await db.from('entry_checks').select('page').eq('entry', e.id).maybeSingle();
+      await db.from('entry_checks').upsert({ entry: e.id, page: { ...((ck?.page as object) || {}), ...page } }, { onConflict: 'entry' });
+    }
     forget(e.city as string);
     return { ok: true };
   } catch (err) {
