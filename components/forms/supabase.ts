@@ -4,8 +4,10 @@
    server, storage key and lock, so a token refresh here and one in a dashboard tab never collide. It only reads the
    session; signing in and out of supabase.com happens on supabase.com. Elsewhere there is no shared login, except the
    stand-in on a dev server (FAKE_SUPABASE). */
+import { useSyncExternalStore } from 'react';
 import { AuthClient, navigatorLock, type AuthChangeEvent } from '@supabase/supabase-js';
-import { FAKE_PREFIX, FAKE_SUPABASE, PLATFORM, SIGNIN_HOSTS } from '@/lib/signin';
+import { FAKE_PREFIX, FAKE_SUPABASE, PLATFORM, SIGNIN_HOSTS, SIGNIN_RETURN, returnTo } from '@/lib/signin';
+import { BASE, at, unbase } from '@/lib/routes';
 
 export type Account = { email: string; token: string };
 export type Mode = 'shared' | 'fake' | 'away';
@@ -70,6 +72,42 @@ export function watch(fn: () => void): () => void {
 
 /* supabase.com's own sign-in or sign-up, in a new tab: it cannot send people back here, so this page waits for the
    login to appear (watch) and carries on by itself */
-export function openSupabase(kind: 'in' | 'up') {
+export function openSupabase(kind: 'in' | 'up'): 'left' | 'tab' {
+  if (SIGNIN_RETURN && (mode() === 'shared' || mode() === 'fake')) {
+    /* same tab: supabase.com sends the person back to this page (lib/signin.ts, returnTo); the mark lets the page
+       sign in as soon as it loads again */
+    const rt = returnTo(BASE, unbase(location.pathname), location.search, signinTest());
+    const page = mode() === 'fake' ? at('/dev/sign-in') + '?kind=' + kind + '&' : (kind === 'up' ? PLATFORM.signUp : PLATFORM.signIn) + '?';
+    try { sessionStorage.setItem(LEFT_KEY, String(Date.now())); } catch { /* storage blocked: the page still follows the login when sign-in is on */ }
+    location.assign(page + 'returnTo=' + encodeURIComponent(rt));
+    return 'left';
+  }
   window.open(kind === 'up' ? PLATFORM.signUp : PLATFORM.signIn, '_blank', 'noopener');
+  return 'tab';
+}
+
+/* set on leaving for supabase.com's sign-in; read once when the page loads again (within ten minutes) */
+const LEFT_KEY = 'hackday:v1:left-to-sign-in';
+export function cameBack(): boolean {
+  try {
+    const v = sessionStorage.getItem(LEFT_KEY); if (!v) return false;
+    sessionStorage.removeItem(LEFT_KEY);
+    return Date.now() - Number(v) < 600000;
+  } catch { return false; }
+}
+
+/* ?signin=1: signing in on for whoever adds it, for this tab, while it is off for everyone else */
+const TEST_KEY = 'hackday:v1:signin-test';
+export function signinTest(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (new URLSearchParams(location.search).get('signin') === '1') { sessionStorage.setItem(TEST_KEY, '1'); return true; }
+    return sessionStorage.getItem(TEST_KEY) === '1';
+  } catch { return false; }
+}
+const never = () => () => {};
+/* signing in on this page: the saved switch, or the test switch (read after hydration, so the first paint is the same) */
+export function useSigninOn(saved: 'on' | 'off' | string): boolean {
+  const test = useSyncExternalStore(never, signinTest, () => false);
+  return saved === 'on' || test;
 }

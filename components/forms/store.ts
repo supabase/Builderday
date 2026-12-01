@@ -111,6 +111,7 @@ const standIn = {
 
 /* ---------------- live: the site's routes ---------------- */
 let me: Me | null = null, loaded = false, loading: Promise<void> | null = null;
+let supaRun: { email: string; p: Promise<{ ok: boolean; session?: Session; error?: string }> } | null = null;
 async function call<T>(path: string, method: string, data?: unknown): Promise<Result<T>> {
   try {
     const r = await fetch(at(path), { method, headers: data ? { 'Content-Type': 'application/json' } : undefined, body: data ? JSON.stringify(data) : undefined, credentials: 'same-origin', cache: 'no-store' });
@@ -141,11 +142,15 @@ const live = {
   },
   /* the supabase.com login this browser shares: the server checks the token and signs in its email here */
   supabaseIn(acct: supa.Account): Promise<{ ok: boolean; session?: Session; error?: string }> {
-    return call('/api/auth/supabase', 'POST', { token: acct.token }).then(async (r) => {
+    /* the sheet and the page's follow() both see a new login at once: they share one call */
+    if (supaRun && supaRun.email === acct.email) return supaRun.p;
+    const p = call('/api/auth/supabase', 'POST', { token: acct.token }).then(async (r) => {
       if (!r.ok) return { ok: false, error: r.error };
       write('via', 'supabase'); write('out-of', null); await loadMe(); const s = live.session();
       return s ? { ok: true, session: s } : { ok: false, error: 'Signed in, but the page could not read who you are. Reload the page.' };
-    });
+    }).finally(() => { if (supaRun?.p === p) supaRun = null; });
+    supaRun = { email: acct.email, p };
+    return p;
   },
   /* "Add the email you used on Luma": a code to the address on the list, then the place moves to this account */
   claim(email: string): Promise<Result<{ sent: boolean; wait: number }>> { return call('/api/auth/claim', 'POST', { email }); },
@@ -224,27 +229,38 @@ const RESEND = 30;
 type Driver = typeof standIn & Partial<Pick<typeof live, 'deleteEntry' | 'claim' | 'claimVerify'>>;
 let driver: Driver = standIn;
 /* FormsProvider sets the driver as it renders, before any child reads the store */
-export function useDriver(on: boolean) {
+export function useDriver(on: boolean, signin = false) {
   const next = on ? live as unknown as Driver : standIn;
   if (driver !== next) { driver = next; cached = null; }
+  if (typeof window !== 'undefined' && !lookedBack) { lookedBack = true; returned = supa.cameBack(); }
+  /* sign-in turned on after the first paint (?signin=1): follow the login now if /api/me has answered */
+  if (signin !== followOn) { followOn = signin; if (signin && loaded && typeof window !== 'undefined') queueMicrotask(() => { follow(); }); }
   if (on && !loaded && !loading && typeof window !== 'undefined') loading = loadMe().then(follow).finally(() => { loading = null; });
-  if (on && typeof window !== 'undefined' && !following) { following = true; supa.watch(() => { follow(); }); }
+  /* the supabase.com login is watched only where signing in from it is allowed (see follow) */
+  if (on && typeof window !== 'undefined' && (followOn || returned || read<string | null>('via', null) === 'supabase')) watchLogin();
   if (on && typeof window !== 'undefined' && !watching) { watching = true; window.addEventListener('focus', backAgain); document.addEventListener('visibilitychange', backAgain); }
 }
 /* The page follows the supabase.com login (owner, 2026-11-25: signed in there means signed in here):
    - a login there, and nobody (or someone else) signed in here: sign in as it, unless this browser signed out here on
      purpose while that same login was on (out-of), which holds until Sign in is pressed;
    - no login there, and this session came from it: sign out here too.
-   A session from the email fallback is left alone when there is no login there. */
+   A session from the email fallback is left alone when there is no login there.
+   Signing in from that login happens only where the person asked for it: the page has signing in on (followOn), they
+   just came back from supabase.com's sign-in (returned), they pressed Sign in here (pressed), or this session already
+   came from it. Elsewhere a supabase.com login is never read into a session here. */
 let following = false, followRun: Promise<void> | null = null;
+let followOn = false, returned = false, lookedBack = false, pressed = false;
 export function follow(): Promise<void> {
   if (!liveOn() || !loaded) return Promise.resolve();
   if (followRun) return followRun;
   followRun = (async () => {
+    const mayIn = followOn || returned || pressed || (!!me && read<string | null>('via', null) === 'supabase');
+    if (!mayIn) return;
     const acct = await supa.current();
     if (acct) {
       if (me && me.email === acct.email) return;
       if (read<string | null>('out-of', null) === acct.email) return;
+      returned = false;
       await live.supabaseIn(acct);
     } else if (me && read<string | null>('via', null) === 'supabase') {
       await call('/api/auth/out', 'POST'); me = null; write('via', null); emit();
@@ -253,7 +269,8 @@ export function follow(): Promise<void> {
   return followRun;
 }
 /* Sign in pressed: follow the login again */
-export function followAgain() { write('out-of', null); }
+export function followAgain() { write('out-of', null); pressed = true; if (liveOn()) watchLogin(); }
+function watchLogin() { if (following) return; following = true; supa.watch(() => { follow(); }); }
 
 /* A person with an editor line their editor has not called yet: they add it in another app and come back. Coming back
    (the window's focus, the tab shown again) reads /api/me once more, so "Not connected yet" turns to "Editor connected"

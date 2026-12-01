@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import saved from '@/saved/day-city.config.json';
+import fold from '@/saved/fold.config.json';
 import parts from '@/saved/parts.config.json';
 import { EVENT, cityById } from '@/lib/day-data';
 import { ord, pluralN as plural } from '@/lib/format';
@@ -50,7 +51,7 @@ export default async function Project({ params, searchParams }: Props) {
   if (live ? !live.city?.entries.some((e) => e.slug === s) : !projectOnDay(city, s, q, nowMs).row) notFound();
   return (
     <>
-      <FormsProvider live={on}><DayCity saved={saved as Partial<DayCityCfg>} parts={parts as Partial<PartsCfg>} q={q} page={{ nowMs, city, slug: s }} live={live} /></FormsProvider>
+      <FormsProvider live={on} signin={fold.signin === 'on'}><DayCity saved={saved as Partial<DayCityCfg>} parts={parts as Partial<PartsCfg>} q={q} page={{ nowMs, city, slug: s }} live={live} /></FormsProvider>
       <noscript><p className="m-0 p-8 text-lg text-ink-2">This page needs JavaScript to follow the clock and to vote.</p></noscript>
     </>
   );

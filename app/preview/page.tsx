@@ -44,5 +44,5 @@ function whereFrom(h: Headers, at?: string) {
 export default async function PreviewPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams, here = whereFrom(await headers(), q.at), { cities, date, buildMin, regOpen } = ourWheel(backendOn() ? await signups() : undefined), ours = { cities, date, buildMin, regOpen };
   /* the line before the first paint that marks a return in the same tab, so the first screen plays its quiet arrival */
-  return <FormsProvider live={backendOn()}><script dangerouslySetInnerHTML={{ __html: BACK_SCRIPT }} /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: LD }} /><FoldPreview saved={saved as Partial<FoldCfg>} wheel={clampWheel({ ...wheel, ...pick(q) })} ours={ours} here={here} q={q} nowMs={requestTime()} /></FormsProvider>;
+  return <FormsProvider live={backendOn()} signin={saved.signin === 'on'}><script dangerouslySetInnerHTML={{ __html: BACK_SCRIPT }} /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: LD }} /><FoldPreview saved={saved as Partial<FoldCfg>} wheel={clampWheel({ ...wheel, ...pick(q) })} ours={ours} here={here} q={q} nowMs={requestTime()} /></FormsProvider>;
 }

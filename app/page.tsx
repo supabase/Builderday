@@ -1,4 +1,5 @@
 import saved from '@/saved/day-home.config.json';
+import fold from '@/saved/fold.config.json';
 import parts from '@/saved/parts.config.json';
 import type { PartsCfg } from '@/components/board/config';
 import { DayHome, type DayHomeCfg } from '@/components/day/day-home';
@@ -30,7 +31,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Q> 
   const live = on ? { day: (await pageSnaps(null)).day } : undefined;
   return (
     <>
-      <FormsProvider live={on}><DayHome saved={saved as Partial<DayHomeCfg>} parts={parts as Partial<PartsCfg>} q={flat(q)} page={{ nowMs: requestTime() }} live={live} /></FormsProvider>
+      <FormsProvider live={on} signin={fold.signin === 'on'}><DayHome saved={saved as Partial<DayHomeCfg>} parts={parts as Partial<PartsCfg>} q={flat(q)} page={{ nowMs: requestTime() }} live={live} /></FormsProvider>
       <noscript><p className="m-0 p-8 text-lg text-ink-2">The day needs JavaScript to follow the clock. {EVENT.name} runs in {CITY_WORD} cities on Dec 10, 2026.</p></noscript>
     </>
   );

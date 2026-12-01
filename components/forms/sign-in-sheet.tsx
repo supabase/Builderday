@@ -4,14 +4,15 @@ import { RESEND_S, emailOK } from '@/lib/forms';
 import { emit, followAgain, store, type Session } from './store';
 import { FM_ACT, FM_F, FM_FORM, FM_H, FM_L, FM_NOTE, FM_P, FM_T, ErrBox, Sheet, useSheet } from './sheet';
 import * as supa from './supabase';
-import { EMAIL_FALLBACK, SIGNIN_ELSEWHERE, SIGNIN_WHY, SIGNIN_WITH } from '@/lib/signin';
+import { EMAIL_FALLBACK, SIGNIN_BACK, SIGNIN_ELSEWHERE, SIGNIN_RETURN, SIGNIN_WHY, SIGNIN_WITH } from '@/lib/signin';
 import { DAY_SHORT, EVENT } from '@/lib/day-data';
 import type { ArtSubject } from './art-config';
 
 /* Sign-in: with a supabase.com account (owner, 2026-11-25). Used on its own and as the step before a first vote or a
    submit. On supabase.com the page shares Supabase's own login (./supabase.ts): signed in there, the sheet offers
    "Continue as …" (and the page has usually signed in already, see follow() in store.ts); signed out there, it opens
-   supabase.com's sign-in or sign-up in a new tab and carries on by itself the moment the login appears.
+   supabase.com's sign-in or sign-up: in the same tab, coming back to this page (SIGNIN_RETURN, lib/signin.ts), or else
+   in a new tab, carrying on by itself the moment the login appears.
    Elsewhere: a stand-in account on a dev server, the email and six-digit code only while its emergency switch is on,
    and otherwise a line saying where signing in works. Labs and sites without a backend sign in a stand-in at once. */
 export type SignInOpts = { label?: string; title?: string; reason?: string; verb?: string; city?: string; cityName?: string };
@@ -46,7 +47,7 @@ export function SignInBody({ o, firstRef, onSignedIn }: { o: SignInOpts; firstRe
   const [m] = useState<supa.Mode | 'standin'>(() => (live ? supa.mode() : 'standin'));
   /* undefined while looking, null: nobody signed in on supabase.com */
   const [acct, setAcct] = useState<supa.Account | null | undefined>(m === 'shared' || m === 'fake' ? undefined : null);
-  const [waiting, setWaiting] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const [waiting, setWaiting] = useState(false), [leaving, setLeaving] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const [typed, setTyped] = useState(''), [typedErr, setTypedErr] = useState('');
 
   useEffect(() => {
@@ -67,10 +68,18 @@ export function SignInBody({ o, firstRef, onSignedIn }: { o: SignInOpts; firstRe
       onSignedIn(r.session); emit(); close();
     });
   };
+  /* Back from supabase.com without signing in can restore this page as it was left: the buttons work again */
+  useEffect(() => {
+    const shown = (e: PageTransitionEvent) => { if (e.persisted) setLeaving(false); };
+    window.addEventListener('pageshow', shown);
+    return () => window.removeEventListener('pageshow', shown);
+  }, []);
   /* back from supabase.com's tab: the login is there, so finish without another press */
   useEffect(() => { if (waiting && acct) finish(acct); });
 
-  const go = (kind: 'in' | 'up') => { setErr(''); supa.openSupabase(kind); setWaiting(true); };
+  /* same tab (SIGNIN_RETURN): the page leaves for supabase.com and signs in when it comes back; otherwise a new tab and
+     this sheet waits. Either way a sign-out here on purpose no longer holds (followAgain) */
+  const go = (kind: 'in' | 'up') => { setErr(''); followAgain(); if (supa.openSupabase(kind) === 'left') setLeaving(true); else setWaiting(true); };
   const stand = (e: FormEvent) => {
     e.preventDefault();
     const t = typed.trim().toLowerCase();
@@ -99,7 +108,7 @@ export function SignInBody({ o, firstRef, onSignedIn }: { o: SignInOpts; firstRe
     </>
   );
 
-  if (m === 'fake' && !acct) return (
+  if (m === 'fake' && !acct && !SIGNIN_RETURN) return (
     <>
       <h2 className={FM_H} id={id + '-h'} tabIndex={-1}>{o.title || SIGNIN_WITH}</h2>
       <p className={FM_P} id={id + '-p'}>{lede}On the dev server a stand-in plays your Supabase account: type any email.</p>
@@ -128,8 +137,9 @@ export function SignInBody({ o, firstRef, onSignedIn }: { o: SignInOpts; firstRe
           </>
         ) : (
           <>
-            <button ref={setFirst} className="fm-b g w-full" type="button" disabled={acct === undefined || busy} aria-busy={busy || undefined} onClick={() => go('in')}>{busy ? 'Signing in…' : SIGNIN_WITH}</button>
-            <div className={FM_ACT}><button className={FM_T} type="button" onClick={() => go('up')}>No account? Create one on supabase.com</button></div>
+            <button ref={setFirst} className="fm-b g w-full" type="button" disabled={acct === undefined || busy || leaving} aria-busy={busy || leaving || undefined} onClick={() => go('in')}>{busy ? 'Signing in…' : leaving ? 'Going to supabase.com…' : SIGNIN_WITH}</button>
+            <div className={FM_ACT}><button className={FM_T} type="button" disabled={leaving} onClick={() => go('up')}>No account? Create one on supabase.com</button></div>
+            {SIGNIN_RETURN ? <p className={FM_NOTE}>{SIGNIN_BACK}</p> : null}
           </>
         )}
         <ErrBox id={id + '-se'} msg={m === 'fake' ? '' : err} live />

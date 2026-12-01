@@ -5,11 +5,13 @@ import { COOKIE_PATH } from '@/lib/server/supabase';
 import { dayGate, seesEarly } from '@/lib/server/gate';
 import { CITY_IDS } from '@/lib/day-data';
 import { DEMO } from '@/lib/demo';
+import { backTo } from '@/lib/signin';
 
-/* Two jobs.
+/* Three jobs.
    1. The old city address: /city.html?city=<id>&moment=vote becomes /city/<id>?moment=vote, every other parameter
       kept. Without a city it goes to Berlin, as the old page did.
-   2. The gate. Before the day pages open, the home (/) shows the preview page under its own address (a rewrite), the
+   2. Back from supabase.com's sign-in: /?back=<city>&p=<slug> becomes that page (lib/signin.ts).
+   3. The gate. Before the day pages open, the home (/) shows the preview page under its own address (a rewrite), the
       city pages (a project's own address too) redirect to it with the wheel on that city (/?city=<i>), and the old
       /preview address redirects to /. Once they open, / is the day home, with no change of address. A signed-in host, judge
       or super admin passes; so does ?admin on a site without the backend, and on the local dev server; so does ?demo
@@ -24,6 +26,12 @@ export async function proxy(req: NextRequest) {
     url.searchParams.delete('city');
     url.pathname = '/city/' + encodeURIComponent(id);
     return NextResponse.redirect(url, 308);
+  }
+  /* back from supabase.com's sign-in: the plain values (lib/signin.ts) become the page they name */
+  if (url.pathname === '/' && url.searchParams.has('back')) {
+    const b = backTo(url.searchParams, CITY_IDS);
+    url.pathname = b.path; url.search = b.search;
+    return NextResponse.redirect(url, 307);
   }
 
   const m = GATED.exec(url.pathname), old = PREVIEW.test(url.pathname);

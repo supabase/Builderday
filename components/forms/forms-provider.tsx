@@ -3,6 +3,7 @@ import { Fragment, createContext, useCallback, useContext, useMemo, useRef, useS
 import { createPortal } from 'react-dom';
 import type { ShareProject } from '@/lib/forms';
 import { emit, store, useDriver, type Entry } from './store';
+import { useSigninOn } from './supabase';
 import { token } from './sheet';
 import { SignInSheet, type SignInOpts, type Who } from './sign-in-sheet';
 import { SubmitSheet, type SubmitOpts } from './submit-sheet';
@@ -30,9 +31,10 @@ export function useForms(): Forms | null { return useContext(FormsContext); }
 
 type Open = { key: number; el: ReactElement };
 /* live: the site has a backend and this is a real page, so the forms talk to the server (store.ts, live driver);
-   otherwise they use the stand-in in the browser, as the labs always do */
-export function FormsProvider({ children, live = false }: { children: ReactNode; live?: boolean }) {
-  useDriver(live);
+   otherwise they use the stand-in in the browser, as the labs always do. signin: signing in is on for the site
+   (saved/fold.config.json); ?signin=1 turns it on for one tab (supabase.ts, useSigninOn) */
+export function FormsProvider({ children, live = false, signin = false }: { children: ReactNode; live?: boolean; signin?: boolean }) {
+  useDriver(live, useSigninOn(signin ? 'on' : 'off'));
   const [open, setOpen] = useState<Open[]>([]);
   const seq = useRef(0), signInRun = useRef<Promise<Who | null> | null>(null), submitRun = useRef<Promise<Entry | null> | null>(null);
 

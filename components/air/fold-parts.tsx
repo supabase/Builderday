@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { FoldHow } from '@/components/preview/fold/how';
 import { FoldPrizeType } from '@/components/preview/fold/prize-type';
 import { FoldShort } from '@/components/preview/fold/short';
+import { useSigninOn } from '@/components/forms/supabase';
 import { clampFold } from '@/components/preview/fold/config';
 import { EVENT, SCHED } from '@/lib/day-data';
 import { CODE } from '@/lib/places';
@@ -27,6 +28,6 @@ export function DayPrizes({ cities }: { cities: number }) {
 }
 
 export function DayReady({ city }: { city: C }) {
-  const fold = useFold();
-  return <FoldShort city={city.name} cityId={city.id} auto={fold.arrive === 'tube'} step={fold.dryStep} more={fold.readyMore} signin={fold.signin === 'on'} />;
+  const fold = useFold(), signin = useSigninOn(fold.signin);
+  return <FoldShort city={city.name} cityId={city.id} auto={fold.arrive === 'tube'} step={fold.dryStep} more={fold.readyMore} signin={signin} />;
 }
