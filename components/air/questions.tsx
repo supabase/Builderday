@@ -11,7 +11,7 @@ import { PRIZE_SHEET, credits, prizeLine } from '@/lib/prizes';
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-export function dayQuestions(finalists: number): [string, string][] {
+function dayQuestions(finalists: number): [string, string][] {
   const end = SCHED.buildMin, show = EVENT.showAt ?? 0, judgeAt = EVENT.judgeAt ?? show, top = EVENT.finalists;
   const place = ['1st', '2nd', '3rd'];
   return [

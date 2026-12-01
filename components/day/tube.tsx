@@ -14,10 +14,6 @@ import { VW, viewH, isStack, beamFrame, renderCanvas, spanOf, stepOf, type Facts
    With the beam renderer the frame is drawn by the page's one WebGL context (beam.ts) and copied into this canvas;
    where WebGL2 is missing, the canvas renderer draws the same scene. */
 
-/* what each tube's frame costs on the main thread (an average), its beam length and its renderer, for the lab */
-export type TubeCost = { ms: number; len: number; renderer: 'beam' | 'canvas'; frames: number; scene: string };
-const costs = new Map<string, TubeCost>();
-
 /* Anything that moves by itself for over 5 seconds can be stopped (WCAG 2.2.2), with no key for it on the page:
    Screen off stills every drawing (the visitor's switch, remembered per browser), and pressing a drawing holds it where
    it is until it is pressed again (each tube on its own; a real button for keys and screen readers). */
@@ -89,15 +85,13 @@ export function Tube({ scene, cfg, f, onStep, className, label, at, clock, held:
     };
     let shown = '';
     const paint = (ph: number, from?: number, press?: Press, mo?: Partial<LineMo>) => {
-      const t0 = performance.now(); let len = 0; shown = ph + ':' + from;
+      shown = ph + ':' + from;
       if (cf.renderer === 'beam' && beamReady()) {
-        const fr = beamFrame(sc, ph, cf, ff, boost, from, small, press, mo); len = line ? fr.time : fr.len;
+        const fr = beamFrame(sc, ph, cf, ff, boost, from, small, press, mo);
         if (!drawBeam(c, fr.segs, fr.tris, { sigma: cf.bw, halo: cf.halo, haloW: cf.haloW, expo: cf.expo, hot: cf.hot }, VW, viewH(cf, small))) renderCanvas(c, sc, ph, cf, ff, fo, cv.width / VW, boost, from, small, press, mo);
         else if (fr.words.length) (line ? paintWordsCached : paintWords)(c, fr.words, cv.width / VW, fo.mono, cf.glow);
       } else renderCanvas(c, sc, ph, cf, ff, fo, cv.width / VW, boost, from, small, press, mo);
       cur = ph;
-      const ms = performance.now() - t0, was = costs.get(id);
-      costs.set(id, { ms: was ? was.ms * 0.9 + ms * 0.1 : ms, len, renderer: cf.renderer === 'beam' && beamReady() ? 'beam' : 'canvas', frames: (was?.frames ?? 0) + 1, scene: sc === 'day' ? 'day:' + cf.dir : sc });
       const s = stepOf(sc, ph, cf, ff, mo); if (s >= 0 && s !== step) { step = s; stepRef.current?.(s); }
     };
     const now0 = () => { const s = ctl!.read(performance.now()); return s; };
@@ -145,7 +139,6 @@ export function Tube({ scene, cfg, f, onStep, className, label, at, clock, held:
     document.fonts?.ready.then(() => { fo = families(); last = -1; if (ctl || reduce.matches || held || frozen >= 0 || !vis) still(); });
     return () => {
       unlisten();
-      costs.delete(id);
       stop(); io.disconnect(); ro.disconnect(); document.removeEventListener('visibilitychange', onVis); reduce.removeEventListener('change', onMotion);
       cv.removeEventListener('pointerenter', on); cv.removeEventListener('pointerleave', off);
     };

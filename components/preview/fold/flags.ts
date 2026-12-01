@@ -7,7 +7,7 @@ export const FLAG_W = 15, FLAG_H = 10;
 type Fn = (x: number, y: number) => string;
 
 /* the inks, a little under full strength so a flag sits in the page's black */
-export const FLAG_INK: Record<string, string> = {
+const FLAG_INK: Record<string, string> = {
   R: '#d8505d', W: '#ecebe4', B: '#4a6bb5', L: '#7fb2e0', G: '#2f9f69', Y: '#e5c050', K: '#1c1d1d', N: '#a8845a', _: 'transparent',
 };
 

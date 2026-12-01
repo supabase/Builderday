@@ -20,7 +20,7 @@ const and = (xs: ReactNode[]): ReactNode[] => xs.flatMap((x, i) => (i === 0 ? [x
 const ink = (xs: HomeCity[]) => and(xs.map((x) => <b key={x.id}>{x.name}</b>));
 
 /* the news, one or two sentences true now, cities in ink and the rest dimmed */
-export function homeNews(W: HomeWorld): ReactNode {
+function homeNews(W: HomeWorld): ReactNode {
   const next = W.cs.filter((x) => x.state === 'next').sort((a, b) => a.start - b.start)[0];
   const at = (x: HomeCity) => hhmm(x.start + x.city.offset);
   if (W.picked) return <><b>{W.final.p.name}</b> wins {EVENT.short}.</>;

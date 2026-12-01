@@ -4,7 +4,7 @@
 
 export type Decide = 'votes' | 'judges' | 'both' | 'apart';
 export type Judging = 'budget' | 'scores';
-export type Criterion = { id: string; name: string };
+type Criterion = { id: string; name: string };
 
 export type Format = {
   decide: Decide; judging: Judging; judgeBudget: number; criteria: Criterion[];
@@ -23,7 +23,7 @@ export type Format = {
   prize: string; placePrize: string;
 };
 
-export const CRITERIA: Criterion[] = [{ id: 'idea', name: 'Idea' }, { id: 'build', name: 'Execution' }, { id: 'supabase', name: 'Use of Supabase' }];
+const CRITERIA: Criterion[] = [{ id: 'idea', name: 'Idea' }, { id: 'build', name: 'Execution' }, { id: 'supabase', name: 'Use of Supabase' }];
 
 /* Builder Day's format (2026-11-25): one 90-minute block, voting from the start (changed 2026-11-26), counts shown and judges in at 60,
    everything closed at 90; the top 3 of each place go to the global final */

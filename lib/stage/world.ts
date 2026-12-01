@@ -20,7 +20,7 @@ export type Content = 'seeded' | 'none' | 'many' | 'long' | 'tie';
 
 export type Phase = 'before' | 'build' | 'vote' | 'done';
 export type Ranked = { p: Project; v: number; j: number; place: number; was: number | null; tie: boolean; r: Entry };
-export type Arrival = { p: Project; at: number };
+type Arrival = { p: Project; at: number };
 export type Other = { id: string; code: string; name: string; word: string; state: 'next' | 'build' | 'vote' | 'done'; top: { p: Project; v: number }[] };
 export type Series = { p: Project; place: number; pts: [number, number][] };
 export type World = {
@@ -47,7 +47,7 @@ export type World = {
 };
 
 const CACHE = new Map<string, SeedCity>();
-export function seedCity(seed: number, id: string, content: Content): SeedCity {
+function seedCity(seed: number, id: string, content: Content): SeedCity {
   const key = seed + ':' + id + ':' + content, hit = CACHE.get(key); if (hit) return hit;
   const base = seedData(seed).cities[Math.max(0, CITY_IDS.indexOf(id))];
   const c: SeedCity = { ...base, list: base.list.map((r) => ({ ...r, p: { ...r.p } })), _all: null };
@@ -61,7 +61,7 @@ export function seedCity(seed: number, id: string, content: Content): SeedCity {
 
 const toMin = (ms: number) => (ms - EPOCH) / 60000;
 /* the city's schedule on its live times (or its planned ones, before the clock starts) */
-export function liveSched(c: CityLive): CitySched {
+function liveSched(c: CityLive): CitySched {
   const city = CITIES[Math.max(0, CITY_IDS.indexOf(c.id))];
   const start = toMin(c.build_start ?? c.planned_start), buildEnd = c.build_end ? toMin(c.build_end) : start + c.build_min, end = c.vote_end ? toMin(c.vote_end) : buildEnd + c.vote_after;
   return { city, start, buildEnd, end };

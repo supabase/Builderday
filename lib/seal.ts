@@ -16,31 +16,31 @@
    opts: { size (px, default 600), detail (0..1, default from size), stroke (px, overrides cfg.weight), cfg (partial
    overrides), draw (adds pathLength and --k for the stroke-dashoffset replay), plot (export: paths only, black, mm) } */
 
-export type SealMode = 'rosette' | 'band' | 'medallion';
-export const MODES: SealMode[] = ['rosette', 'band', 'medallion'];
-export const KNOBS = ['lobes', 'rings', 'amp', 'inner', 'drift', 'density', 'interlace', 'harmonic', 'loop', 'gap', 'rails'] as const;
-export type Knob = typeof KNOBS[number];
-export type ModeKnobs = Record<Knob, number>;
+type SealMode = 'rosette' | 'band' | 'medallion';
+const MODES: SealMode[] = ['rosette', 'band', 'medallion'];
+const KNOBS = ['lobes', 'rings', 'amp', 'inner', 'drift', 'density', 'interlace', 'harmonic', 'loop', 'gap', 'rails'] as const;
+type Knob = typeof KNOBS[number];
+type ModeKnobs = Record<Knob, number>;
 export type SealCfg = { seed: number; mode: SealMode; weight: number; startMark: boolean; continuous: boolean } & Record<SealMode, ModeKnobs>;
 /* a saved or partial config, as read from JSON */
 export type SealCfgInput = Partial<Omit<SealCfg, SealMode>> & Partial<Record<SealMode, Partial<ModeKnobs>>> & Record<string, unknown>;
 
-export const DEF: SealCfg = {
+const DEF: SealCfg = {
   seed: 1207, mode: 'rosette', weight: 1, startMark: true, continuous: false,
   rosette: { lobes: 13, rings: 2, amp: 45, inner: 30, drift: 55, density: 16, interlace: 2, harmonic: 20, loop: 40, gap: 14, rails: 2 },
   band: { lobes: 17, rings: 2, amp: 55, inner: 46, drift: 8, density: 8, interlace: 2, harmonic: 0, loop: 62, gap: 18, rails: 2 },
   medallion: { lobes: 11, rings: 2, amp: 50, inner: 44, drift: 45, density: 12, interlace: 2, harmonic: 15, loop: 40, gap: 14, rails: 2 },
 };
 /* [min, max, step]. Each bound was rendered alone and all-min / all-max together at 200 and 440px in all three modes. */
-export const BOUNDS: Record<'seed' | 'weight' | Knob, [number, number, number]> = {
+const BOUNDS: Record<'seed' | 'weight' | Knob, [number, number, number]> = {
   seed: [1, 99999, 1], weight: [0.5, 1.5, 0.25],
   lobes: [8, 28, 1], rings: [1, 4, 1], amp: [15, 85, 1], inner: [16, 60, 1], drift: [0, 100, 1], density: [6, 28, 1],
   interlace: [1, 4, 1], harmonic: [0, 60, 1], loop: [0, 100, 1], gap: [0, 30, 1], rails: [0, 3, 1],
 };
-export const SEAL_CITIES = ['seoul', 'singapore', 'peshawar', 'nouakchott', 'london', 'rosario', 'santiago', 'manta', 'new-york', 'toronto', 'san-salvador', 'austin', 'mexico-city', 'san-francisco'];
+const SEAL_CITIES = ['seoul', 'singapore', 'peshawar', 'nouakchott', 'london', 'rosario', 'santiago', 'manta', 'new-york', 'toronto', 'san-salvador', 'austin', 'mexico-city', 'san-francisco'];
 const TAU = Math.PI * 2;
 
-export function mulberry32(a: number): () => number { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function mulberry32(a: number): () => number { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function fnv(s: string): number { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 function gcd(a: number, b: number): number { while (b) { const t = b; b = a % b; a = t; } return a; }
 function clamp(v: number, lo: number, hi: number): number { return Math.min(hi, Math.max(lo, v)); }
@@ -165,7 +165,7 @@ function draw(pen: Pen, cfg: SealCfg, city: string | null, L: Levels) {
   }
 }
 
-export type SealPath = { d: string; k?: string; start?: boolean };
+type SealPath = { d: string; k?: string; start?: boolean };
 export type SealSvg = {
   size: number; plot: boolean; strokeWidth: string; nonScaling: boolean; pathLength: boolean; paths: SealPath[];
   className: string; city?: string; label: string; accent?: boolean;
@@ -189,7 +189,7 @@ function out(pen: Pen, cfg: SealCfg, L: Levels, o: SealOpts, meta: { className: 
 }
 
 function baseCfg(saved: SealCfg | null, o?: SealOpts): SealCfg { return mergeCfg(saved || DEF, o && o.cfg); }
-export function render(cfg: SealCfg | SealCfgInput, o: SealOpts = {}): SealSvg {
+function render(cfg: SealCfg | SealCfgInput, o: SealOpts = {}): SealSvg {
   const c = clampCfg(cfg as SealCfgInput), L = levels(o), pen = new Pen(L.dec); draw(pen, c, o.city == null ? null : o.city, L);
   return out(pen, c, L, o, o.city ? { className: 'seal', city: o.city, label: 'Seal of ' + o.city } : { className: 'seal', label: 'Seal' });
 }

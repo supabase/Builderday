@@ -42,9 +42,9 @@ export type DeskEvent = {
   mine: string;
 };
 /* one place on the event's overview; entries, votes and leader come only with the standings (null and undefined until then) */
-export type DeskPlace = { id: string; listed: number; inRoom: number; entries: number | null; votes: number | null; leader?: string | null; editors: number };
+type DeskPlace = { id: string; listed: number; inRoom: number; entries: number | null; votes: number | null; leader?: string | null; editors: number };
 /* a finalist: the top N of a place, by the event's format */
-export type DeskFinalist = { no: number; name: string; city: string; by: string; value: number; place: number; picture: string | null; url: string };
+type DeskFinalist = { no: number; name: string; city: string; by: string; value: number; place: number; picture: string | null; url: string };
 export type DeskOutbox = { id: string; to: string; template: string; city: string | null; status: string; error: string; at: number; link: string; code: string };
 export type DeskLog = { id: number; what: string; city: string | null; target: string; at: number; who: string };
 export type DeskState = {
@@ -74,7 +74,7 @@ export type DeskState = {
   /* the heavy parts this read carries (lib/server/desk.ts slicesFor); the screen keeps the last of the others */
   has: ('votes' | 'log' | 'standings')[];
 };
-export type DeskPick = { place: number; no: number; name: string; city: string; at: number };
+type DeskPick = { place: number; no: number; name: string; city: string; at: number };
 
 export type ImportPreview = { fresh: number; already: number; elsewhere: number; bad: number; badList: string[]; skipped: number; repeats: number };
 

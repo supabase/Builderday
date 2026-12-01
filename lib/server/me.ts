@@ -13,7 +13,7 @@ export type MyEntry = {
   /* a host is checking it (or has): only once the checks put it on the hosts' list, never the score */
   check: EntryCheck | null;
 };
-export type EntryCheck = { standing: 'check' | 'cleared' | 'removed'; reasons: string[]; ready: string; note: string; removedWhy: string };
+type EntryCheck = { standing: 'check' | 'cleared' | 'removed'; reasons: string[]; ready: string; note: string; removedWhy: string };
 export type Me = {
   signedIn: true; email: string; name: string | null;
   /* checkedIn: a host checked them in at the door (rule 7c); editorSeen: the last call from their editor ("editor connected");

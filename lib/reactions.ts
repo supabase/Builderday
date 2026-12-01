@@ -11,13 +11,11 @@ export const REACTS = [
 ] as const;
 export type ReactKind = (typeof REACTS)[number][0];
 export type ReactCounts = Partial<Record<ReactKind, number>>;
-export const REACT_KINDS = REACTS.map((r) => r[0]) as ReactKind[];
+const REACT_KINDS = REACTS.map((r) => r[0]) as ReactKind[];
 export const isReact = (k: unknown): k is ReactKind => typeof k === 'string' && (REACT_KINDS as string[]).includes(k);
-export const glyphOf = (k: ReactKind) => REACTS.find((r) => r[0] === k)![1];
-export const wordOf = (k: ReactKind) => REACTS.find((r) => r[0] === k)![2];
 
 /* the Supabase products a project's page called, by key, in this order, with the names people know */
-export const PRODUCT_NAMES: Record<string, string> = { database: 'Database', auth: 'Auth', realtime: 'Realtime', storage: 'Storage', functions: 'Edge Functions' };
+const PRODUCT_NAMES: Record<string, string> = { database: 'Database', auth: 'Auth', realtime: 'Realtime', storage: 'Storage', functions: 'Edge Functions' };
 export const productNames = (keys: readonly string[] | undefined) => (keys ?? []).filter((k) => PRODUCT_NAMES[k]).map((k) => PRODUCT_NAMES[k]);
 
 /* the sample day: counts that grow with an entry's votes, seeded by its id, so every visit shows the same */

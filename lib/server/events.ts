@@ -10,7 +10,7 @@ export type EventRec = { id: string; name: string; short: string; day: string; a
   picksShown: number | null };
 type Row = Record<string, unknown>;
 
-export const eventOf = (r: Row): EventRec => ({
+const eventOf = (r: Row): EventRec => ({
   id: r.id as string, name: r.name as string, short: r.short as string, day: String(r.day), archived: !!r.archived_at,
   created: r.created_at ? new Date(r.created_at as string).getTime() : 0, f: formatOf(r),
   picksShown: r.picks_shown_at ? new Date(r.picks_shown_at as string).getTime() : null,

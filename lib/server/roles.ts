@@ -40,8 +40,8 @@ export async function deskUser(): Promise<Desk | { error: string; status: number
   return deskOf(p, roles, places);
 }
 
-/* the same rules, from the roles and the map of places to events (pure, so a test can build one) */
-export function deskOf(p: Person, roles: Role[], places: Map<string, string>): Desk {
+/* the same rules, from the roles and the map of places to events (pure) */
+function deskOf(p: Person, roles: Role[], places: Map<string, string>): Desk {
   const sup = roles.some((r) => r.role === 'super');
   const eventOf = (c: string) => places.get(c) || null;
   const admins = (ev: string) => sup || roles.some((r) => r.role === 'admin' && r.event === ev);

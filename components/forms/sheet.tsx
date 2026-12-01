@@ -14,7 +14,7 @@ import { SheetArt, useArtLook } from './sheet-art';
 
 /* timers cannot read CSS variables: a duration is read from its token when it is needed */
 export function token(name: string): number { const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); const n = parseFloat(v) || 0; return /ms$/.test(v) ? n : n * 1000; }
-export function isTouch(): boolean { return window.matchMedia('(pointer: coarse)').matches; }
+function isTouch(): boolean { return window.matchMedia('(pointer: coarse)').matches; }
 
 type SheetValue = { id: string; close: () => void; busy: RefObject<boolean>; focus: (el?: HTMLElement | null) => void; open: RefObject<boolean> };
 const SheetContext = createContext<SheetValue | null>(null);
@@ -36,8 +36,8 @@ export const FM_NOTE = 'text-sm text-ink-2 text-pretty';
 export const FM_T = 'inline-flex min-h-11 cursor-pointer touch-manipulation items-center font-sans text-sm/[1.2] font-regular text-ink underline-link disabled:cursor-default disabled:text-ink-3 disabled:no-underline';
 const SVG_LINE = 'fill-none stroke-current stroke-(length:--line-thick)';
 
-export const IconX = ({ className }: { className?: string }) => <svg className={className} viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg>;
-export const IconErr = () => <svg className={clsx('mt-0.5 size-3.5 flex-none', SVG_LINE)} viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" /><path d="M7 3.8v3.8M7 9.9v.2" /></svg>;
+const IconX = ({ className }: { className?: string }) => <svg className={className} viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg>;
+const IconErr = () => <svg className={clsx('mt-0.5 size-3.5 flex-none', SVG_LINE)} viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" /><path d="M7 3.8v3.8M7 9.9v.2" /></svg>;
 export const IconOut = () => <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5 3h6v6M11 3 3 11" /></svg>;
 /* a field's error line: hidden while there is nothing to say */
 export function ErrBox({ id, msg, live }: { id: string; msg: string; live?: boolean }) {

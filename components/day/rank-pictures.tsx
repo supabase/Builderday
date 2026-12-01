@@ -53,7 +53,7 @@ function pump() {
 const bucket = (cssW: number) => { const px = cssW * Math.min(2, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1); return px <= 160 ? 160 : px <= 320 ? 320 : 640; };
 const keyOf = (p: Project, w: number) => p.id + ':' + w;
 
-export function useThumb(p: Project, cssW: number): string {
+function useThumb(p: Project, cssW: number): string {
   const w = bucket(cssW), k = keyOf(p, w);
   useEffect(() => {
     if (p.image || cache.has(k)) return;

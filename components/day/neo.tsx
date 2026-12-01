@@ -17,7 +17,7 @@ import { useReduced, useTubesStill } from './tube';
    - row: ten small open laptops, five by two, each screen lit with its city's code */
 
 import { type NeoLook } from './neo-config';
-export { NEO_BOUNDS, NEO_DEF, NEO_MODES, clampNeo, neoMoves, type NeoLook, type NeoMode } from './neo-config';
+export { clampNeo, type NeoLook } from './neo-config';
 import { neoMoves } from './neo-config';
 
 const GREEN = '#3ecf8e', GREY = '#8a8b8a', INK = '#e8e8e6';
@@ -27,7 +27,7 @@ const light = (k: number, a: number) => `rgba(${Math.round(80 + 175 * k)}, ${Mat
 export type NeoDraw = { cities: string[]; won?: string[]; mono: string; sans: string };
 
 /* one picture: ctx is set to CSS pixels (w by h) by the caller */
-export function renderNeo(p: CanvasRenderingContext2D, w: number, h: number, c: NeoLook, t: number, d: NeoDraw) {
+function renderNeo(p: CanvasRenderingContext2D, w: number, h: number, c: NeoLook, t: number, d: NeoDraw) {
   p.clearRect(0, 0, w, h);
   /* a canvas not laid out yet (a closed sheet, a hidden tab) has no room to draw in */
   if (w < 120 || h < 60) return;

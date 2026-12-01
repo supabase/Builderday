@@ -2,7 +2,7 @@
 
    The key is the pass id and a signature over it, its purpose and the pass's key_version, with HACKDAY_KEY_SECRET.
    Nothing secret is stored, so the desk can copy a person's link again at any time; bumping key_version ends every
-   key that pass had. Keys open their city until the day after it closes (see stillValid in passes.ts).
+   key that pass had. Keys open their city until the day after it closes (see stillValid in people.ts).
 
    Two purposes, so a link pasted into an editor cannot sign a browser in, and an install line cannot open the desk:
    'in' for the link, 'mcp' for the editor. */

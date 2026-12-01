@@ -15,7 +15,6 @@ import { WHEEL_DEF } from '@/components/wheel/config';
 import { at } from '@/lib/routes';
 
 export type BeamLook = { sigma: number; halo: number; haloW: number; expo: number; hot: number };
-export type BeamStats = { contexts: number; format: string; lost: number };
 
 const VS_LINE = `#version 300 es
 precision highp float;
@@ -93,7 +92,6 @@ let S: State | null | undefined;
 /* after a lost context, wait before trying again, so a GPU that is still down is not asked every frame */
 let retryAt = 0;
 function state(): State | null { if (S === undefined || (S === null && retryAt && performance.now() > retryAt)) { S = init(); retryAt = S ? 0 : performance.now() + 2000; } return S ?? null; }
-const stats: BeamStats = { contexts: 0, format: 'none', lost: 0 };
 
 function prog(gl: GL, vs: string, fs: string): WebGLProgram {
   const mk = (t: number, src: string) => { const s = gl.createShader(t)!; gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader'); return s; };
@@ -134,8 +132,7 @@ function init(): State | null {
       st.internal = gl.RGBA8; st.type = gl.UNSIGNED_BYTE; st.format = 'RGBA8 (float buffer incomplete: light clips)'; st.tw = 0;
       if (!sizeTo(st, 64, 36)) return null;
     }
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); S = null; G = undefined; retryAt = performance.now() + 2000; stats.contexts = 0; stats.lost++; });
-    stats.contexts = 1; stats.format = st.format;
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); S = null; G = undefined; retryAt = performance.now() + 2000; });
     return st;
   } catch { return null; }
 }

@@ -26,8 +26,9 @@ export default async function Page({ params }: P) {
   const name = CITY_IDS.includes(city) ? CITIES.find((x) => x.id === city)!.name : await placeName(city);
   if (!name) notFound();
   const who = await stageRights(city);
-  const stage = who.drive ? await loadStage(city, { hidden: true }) : null;
-  if (!who.drive || !stage) {
+  /* a host's stage and event are read together; wallEventFor always gives an event, so event is there whenever stage is */
+  const [stage, event] = who.drive ? await Promise.all([loadStage(city, { hidden: true }), wallEventFor(city)]) : [null, null];
+  if (!who.drive || !stage || !event) {
     const why = !who.drive ? who.why : 'The stage cannot be read right now. Reload in a moment.';
     return (
       <main className="sp-rm sp-msg">
@@ -38,6 +39,5 @@ export default async function Page({ params }: P) {
     );
   }
   const cfg = clampStage(saved as Partial<StageCfg>);
-  const event = await wallEventFor(city);
   return <RemoteLive city={city} name={name} first={serverNow()} event={event} live={{ stage, can: { drive: true, super: who.super }, url: process.env.NEXT_PUBLIC_SUPABASE_URL!, anon: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, talkMin: cfg.talkMin }} />;
 }

@@ -2,16 +2,16 @@
    set the city's clock, the new city times. Both drivers call it, so a press means the same thing on the lab's local
    driver and on the Realtime one. Times are ms. Pure. */
 
-import { nextWords, stepsOf, visible } from './deck';
+import { stepsOf, visible } from './deck';
 import type { CityLive, SceneRow, StageAction, StageRow } from './types';
 
 export type ActOut = { row: StageRow; city?: Partial<CityLive>; ask?: string } | null;
 
 /* the deadline the wall says when it flips: now plus the building time, up to the next five minutes */
-export function deadlineAt(now: number, buildMin: number): number { const five = 5 * 60000; return Math.ceil((now + buildMin * 60000) / five) * five; }
+function deadlineAt(now: number, buildMin: number): number { const five = 5 * 60000; return Math.ceil((now + buildMin * 60000) / five) * five; }
 /* where building ends when the host starts the clock: the deadline the wall said, if there is still at least half
    the building time to it; otherwise the full building time from now */
-export function buildEndFor(row: StageRow, city: CityLive, now: number): number {
+function buildEndFor(row: StageRow, city: CityLive, now: number): number {
   const d = row.timer.deadline, min = city.build_min * 60000;
   return d && d - now >= min / 2 ? d : now + min;
 }
@@ -81,4 +81,3 @@ export function act(deck: SceneRow[], row: StageRow, city: CityLive, a: StageAct
     case 'spin': return s?.kind === 'tombola' ? out({ step: 1, timer: { ...row.timer, spin: { at: now, seed: Math.floor((now * 7.31) % 1e9) } } }) : null;
   }
 }
-export { nextWords };

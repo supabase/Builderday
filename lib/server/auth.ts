@@ -23,7 +23,7 @@ const refused = (email: string) => !!RUN && !isStaff(email);
 
 /* make (if new) the Auth user for this email and put its session in the cookies. Auth keeps one token per user, so
    two sign-ins for one email in the same instant (one person, two devices) can spend each other's token: try twice. */
-export async function signInAs(email: string): Promise<{ ok: true; user: string } | { ok: false; error: string }> {
+async function signInAs(email: string): Promise<{ ok: true; user: string } | { ok: false; error: string }> {
   let last = '';
   for (let k = 0; k < 2; k++) {
     if (k) await new Promise((r) => setTimeout(r, 250 + Math.random() * 500));   // spread out when Auth is busy
@@ -49,9 +49,9 @@ async function clearDesk() { (await cookies()).delete({ name: DESK_COOKIE, path:
 /* after any sign-in: the person row is linked to the Auth user by the database trigger; give SUPER_ADMINS their role */
 async function afterSignIn(email: string, lookUp = false, name?: string | null): Promise<Person> {
   const p = await ensurePerson(email, name);
-  await bootstrapSuper(p);
+  const [, pass] = await Promise.all([bootstrapSuper(p), lookUp ? passOf(p.id) : null]);
   /* no place yet: the webhook may not have arrived for someone who registered minutes ago, so ask Luma once */
-  if (lookUp && !(await passOf(p.id))) { try { await lookUpOnLuma(p.email); } catch (e) { console.error('Luma look-up failed:', e instanceof Error ? e.message : e); } }
+  if (lookUp && !pass) { try { await lookUpOnLuma(p.email); } catch (e) { console.error('Luma look-up failed:', e instanceof Error ? e.message : e); } }
   return p;
 }
 

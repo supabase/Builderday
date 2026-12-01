@@ -20,7 +20,7 @@ const H = ({ level, id, children }: { level: 2 | 3; id: string; children: string
 
 /* a copy key: the line goes to the clipboard and the key says so for a moment. Where the clipboard is blocked the
    line is selected instead and the key says which keys copy it. The words are read out once, from the live region. */
-export function CopyKey({ text, label, from }: { text: string; label: string; from?: RefObject<HTMLElement | null> }) {
+function CopyKey({ text, label, from }: { text: string; label: string; from?: RefObject<HTMLElement | null> }) {
   const [said, setSaid] = useState(''), [wide, setWide] = useState('Copied'), t = useRef(0), word = useRef<HTMLSpanElement>(null);
   /* the key's word turns on flaps to "Copied" and back */
   useFlapText(word, said || 'Copy');

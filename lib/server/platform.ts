@@ -7,7 +7,7 @@ import { emailOK } from '@/lib/forms';
 import { fakeSupabase } from './env';
 
 /* createdAt: when the supabase.com account was made (votes from accounts made that day are a sign for the hosts) */
-export type PlatformUser = { email: string; name: string | null; createdAt?: string | null };
+type PlatformUser = { email: string; name: string | null; createdAt?: string | null };
 export type PlatformResult = { ok: true; user: PlatformUser } | { ok: false; status: number; error: string };
 
 const RAN_OUT = 'Your Supabase sign-in has run out. Sign in on supabase.com again, then come back.';

@@ -66,8 +66,8 @@ function entryOfRow(e: Row, host: boolean, stuffed?: Map<string, Stuffed>): Desk
 }
 
 /* which heavy parts each tab needs; everything else is small and always read. A tab not named here reads none. */
-export type Slice = 'votes' | 'log' | 'standings';
-export function slicesFor(tab: string | null): Slice[] {
+type Slice = 'votes' | 'log' | 'standings';
+function slicesFor(tab: string | null): Slice[] {
   if (tab === 'all') return ['votes', 'log', 'standings'];
   if (tab === 'entries') return ['votes'];
   if (tab === 'log') return ['log'];
@@ -264,14 +264,14 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       let parsed: Parsed;
       if (a.from === 'luma') {
         /* the same preview and the same import, with the list read from the city's Luma event */
-        if (!lumaOn()) return { ok: false, error: 'Luma is not connected on this server. Import the CSV instead.' };
+        if (!lumaOn()) return { ok: false, error: 'Luma is not connected on this server. Add people one at a time instead.' };
         const cr = await cityRow(city!), ev = cr?.luma_event_id as string | undefined;
         if (!ev) return { ok: false, error: 'This city has no Luma event yet. A super admin sets it under Cities.' };
         try {
           const seen = new Set<string>(); let repeats = 0;
           const guests = (await approvedGuests(ev)).filter((g) => { if (seen.has(g.email)) { repeats++; return false; } seen.add(g.email); return emailOK(g.email); });
           parsed = { guests, bad: [], skipped: 0, repeats };
-        } catch (e) { return { ok: false, error: (e instanceof Error ? e.message : 'Luma did not answer.') + ' Try again, or import the CSV.' }; }
+        } catch (e) { return { ok: false, error: (e instanceof Error ? e.message : 'Luma did not answer.') + ' Try again, or add people one at a time.' }; }
       } else return { ok: false, error: 'Sync from Luma, or add one person.' };
       const emails = parsed.guests.map((g) => g.email);
       /* places are matched on the address they were listed under, whoever holds them now */
@@ -302,7 +302,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       if (kept === 'checked-in') return { ok: false, error: email + ' is already checked in at ' + ((await cityRow(pass.city))?.name || pass.city) + ', so the place was not moved.' };
       await log(d, 'add guest', city, p.id, { moved });
       /* a walk-in at the door: added and checked in with one press */
-      if (a.checkIn === true && !pass.checked_in_at) await checkIn(pass, 'host', d.person.id);
+      if (a.checkIn === true && !pass.checked_in_at) await checkIn(pass, d.person.id);
       return { ok: true, moved, person: p.id };
     }
     /* the door: a host checks a guest in (the only way in now; owner, 2026-11-25), or takes it back; both go in the
@@ -311,7 +311,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
     case 'guest.out': {
       const pass = await passOf(String(a.person || ''), event!);
       if (!pass || pass.city !== city) return { ok: false, error: 'That person is not on this city’s list.', status: 404 };
-      if (a.action === 'guest.in') await checkIn(pass, 'host', d.person.id);
+      if (a.action === 'guest.in') await checkIn(pass, d.person.id);
       else if (pass.checked_in_at) await uncheck(pass, d.person.id);
       return { ok: true };
     }

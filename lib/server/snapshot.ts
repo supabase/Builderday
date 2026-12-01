@@ -5,7 +5,7 @@
 
    What is kept is the whole truth; what leaves for the public is publicCity/publicDay: while a city's counts are
    hidden (from the start of building until its event's show_at minutes in) no count leaves, worked out at the moment
-   of each answer, so no cache can carry a count into the hidden stretch or hold one back after it. citySnapshot/daySnapshot are the truth and only for the desk and the server's own checks. */
+   of each answer, so no cache can carry a count into the hidden stretch or hold one back after it. citySnapshot/daySnapshot are the truth and stay inside this file. */
 import { hiddenSpan, publicSnap, type CitySnap, type DaySnap, type SnapCity, type SnapEntry, type SnapStep } from '@/lib/event/snapshot';
 import { admin } from './supabase';
 import { EVENT } from '@/lib/day-data';
@@ -68,23 +68,29 @@ async function build(ids: string[] | null): Promise<CitySnap[]> {
   const ent = Array.from(byId.keys());
   for (let k = 0; k < ent.length; k += 150) {
     const chunk = ent.slice(k, k + 150);
-    for (let from = 0; ; from += 1000) {
-      const { data, error } = await db.from('votes').select('entry, n, kind, created_at').in('entry', chunk).order('created_at').order('id').range(from, from + 999);
-      if (error) throw new Error(error.message);
-      (data || []).forEach((v: Row) => {
-        const e = byId.get(v.entry as string); if (!e) return;
-        const judge = v.kind === 'judge', n = (v.n as number) * (judge ? weight.get(e.city) || 1 : 1);
-        const list = steps.get(e.city) || []; list.push([e.no, ms(v.created_at as string)!, n, judge ? 1 : 0]); steps.set(e.city, list);
-      });
-      if (!data || data.length < 1000) break;
-    }
+    /* the chunk's votes and its reactions are read side by side; each keeps its own pages in order */
+    const voteSteps = async () => {
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await db.from('votes').select('entry, n, kind, created_at').in('entry', chunk).order('created_at').order('id').range(from, from + 999);
+        if (error) throw new Error(error.message);
+        (data || []).forEach((v: Row) => {
+          const e = byId.get(v.entry as string); if (!e) return;
+          const judge = v.kind === 'judge', n = (v.n as number) * (judge ? weight.get(e.city) || 1 : 1);
+          const list = steps.get(e.city) || []; list.push([e.no, ms(v.created_at as string)!, n, judge ? 1 : 0]); steps.set(e.city, list);
+        });
+        if (!data || data.length < 1000) break;
+      }
+    };
     /* the reactions, counted by kind */
-    for (let from = 0; ; from += 1000) {
-      const { data, error } = await db.from('reactions').select('entry, kind').in('entry', chunk).range(from, from + 999);
-      if (error) throw new Error(error.message);
-      (data || []).forEach((r: Row) => { const e = byId.get(r.entry as string); if (!e) return; const c = (e.reacts ||= {}); c[r.kind as string] = (c[r.kind as string] || 0) + 1; });
-      if (!data || data.length < 1000) break;
-    }
+    const reactCounts = async () => {
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await db.from('reactions').select('entry, kind').in('entry', chunk).range(from, from + 999);
+        if (error) throw new Error(error.message);
+        (data || []).forEach((r: Row) => { const e = byId.get(r.entry as string); if (!e) return; const c = (e.reacts ||= {}); c[r.kind as string] = (c[r.kind as string] || 0) + 1; });
+        if (!data || data.length < 1000) break;
+      }
+    };
+    await Promise.all([voteSteps(), reactCounts()]);
   }
   return (cities.data || []).map((c: Row) => {
     const city = cityOf(c, rules);
@@ -116,7 +122,7 @@ async function readCity(id: string): Promise<CitySnap | null> {
   return snap;
 }
 
-export async function citySnapshot(id: string): Promise<CitySnap | null> {
+async function citySnapshot(id: string): Promise<CitySnap | null> {
   const hit = cache.get(id);
   if (hit && Date.now() - hit.at < TTL) return hit.snap;
   const old = last.get(id);
@@ -143,7 +149,7 @@ async function readDay(): Promise<DaySnap> {
   cities.forEach((c) => { cache.set(c.city.id, { at: Date.now(), snap: c }); last.set(c.city.id, c); });
   return snap;
 }
-export async function daySnapshot(): Promise<DaySnap | null> {
+async function daySnapshot(): Promise<DaySnap | null> {
   if (dayHit && Date.now() - dayHit.at < TTL) return dayHit.snap;
   if (dayLast && isDown()) { quiet(readDay().catch((e) => { downAt = Date.now(); throw e; })); return { ...dayLast, stale: true }; }
   try {

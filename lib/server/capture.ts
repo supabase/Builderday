@@ -10,8 +10,8 @@ import { forget } from './snapshot';
 import { PAGE_SCRIPT } from './capture-page';
 
 /* the products, by the path the page called */
-export const PRODUCTS = ['database', 'auth', 'realtime', 'storage', 'functions'] as const;
-export type Product = (typeof PRODUCTS)[number];
+const PRODUCTS = ['database', 'auth', 'realtime', 'storage', 'functions'] as const;
+type Product = (typeof PRODUCTS)[number];
 const PRODUCT_OF: Record<string, Product> = { rest: 'database', graphql: 'database', auth: 'auth', realtime: 'realtime', storage: 'storage', functions: 'functions' };
 
 export const captureOn = () => !!process.env.CAPTURE_SNAPSHOT;
@@ -23,7 +23,7 @@ async function put(bucket: 'pictures' | 'clips', path: string, body: Buffer, typ
 }
 
 /* the anon key is a JWT: its ref and iat (issued at) say which project and from when; a publishable key says neither */
-export function keyFacts(key?: string, ref?: string): { ref?: string; keyIat?: number } | null {
+function keyFacts(key?: string, ref?: string): { ref?: string; keyIat?: number } | null {
   const out: { ref?: string; keyIat?: number } = {};
   if (ref && /^[a-z0-9]{8,40}$/.test(ref)) out.ref = ref;
   const parts = (key || '').split('.');

@@ -53,7 +53,7 @@ const VALUE = /^[a-z0-9-]{1,60}$/;
 const CITY_AT = /^\/city\/([^/?#]+)(?:\/p\/([^/?#]+))?\/?$/;
 
 /* the values for a page: path without the base path, search as in location.search */
-export function returnValues(path: string, search: string, test: boolean): string {
+function returnValues(path: string, search: string, test: boolean): string {
   const q = new URLSearchParams(search), out = new URLSearchParams();
   const dec = (s: string) => { try { return decodeURIComponent(s); } catch { return ''; } };
   const m = CITY_AT.exec(path);

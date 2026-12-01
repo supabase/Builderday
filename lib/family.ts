@@ -37,18 +37,18 @@ export type FamilyCfg = {
   globeGlass: number; globeBleed: number;
 };
 
-export const FAMILY_DEF: FamilyCfg = {
+const FAMILY_DEF: FamilyCfg = {
   key: 'pill', labels: 'sentence', chip: 'boxed', headline: 'news', frame: 'same', arrive: 'turn', standings: 'dock', nowLine: 'off', voteBox: 'joined', endStub: 'off', sans: 'geist',
   people: 5, keyH: 48, cellH: 56, chipH: 28, display: 64, displayCity: 108, h2: 56, label: 12, labelTrack: 0.02, rowH: 72, picTop: 176, picRest: 128, cityFirst: 62, globeGlass: 0.5, globeBleed: 0.24,
 };
 
-export const FAMILY_CHOICES: { [K in keyof FamilyCfg]?: string[] } = {
+const FAMILY_CHOICES: { [K in keyof FamilyCfg]?: string[] } = {
   key: ['square', 'pill'], labels: ['sentence', 'upper'], chip: ['boxed', 'bare', 'cell'], headline: ['news', 'name'], frame: ['same', 'loose'], arrive: ['turn', 'cut'],
   standings: ['dock', 'fixed', 'off'], nowLine: ['on', 'off'], voteBox: ['joined', 'apart'], endStub: ['off', 'on'], sans: ['geist', 'study'],
 };
 
 /* [min, max, step]: the tested ends */
-export const FAMILY_BOUNDS: { [K in keyof FamilyCfg]?: [number, number, number] } = {
+const FAMILY_BOUNDS: { [K in keyof FamilyCfg]?: [number, number, number] } = {
   people: [0, 50, 1], keyH: [44, 56, 2], cellH: [32, 60, 2], chipH: [24, 36, 2], display: [48, 96, 2], displayCity: [72, 132, 2], h2: [40, 72, 2], label: [11, 13, 1], labelTrack: [0, 0.12, 0.01],
   rowH: [56, 96, 2], picTop: [112, 176, 4], picRest: [96, 176, 4], cityFirst: [50, 100, 1], globeGlass: [0, 1, 0.05], globeBleed: [0, 0.45, 0.01],
 };
@@ -64,7 +64,7 @@ export function clampFamily(o: unknown): FamilyCfg {
 }
 
 /* the sizes as tokens (the kit's stylesheet reads them) */
-export function familyVars(c: FamilyCfg): Record<string, string> {
+function familyVars(c: FamilyCfg): Record<string, string> {
   return {
     '--k-key-h': c.keyH + 'px', '--k-cell-h': c.cellH + 'px', '--k-chip-h': c.chipH + 'px', '--k-display': c.display + 'px', '--k-display-city': c.displayCity + 'px',
     '--k-h2': c.h2 + 'px', '--k-label': c.label + 'px', '--k-label-track': c.labelTrack + 'em', '--k-row-h': c.rowH + 'px', '--k-pic-top': c.picTop + 'px', '--k-pic-rest': c.picRest + 'px',

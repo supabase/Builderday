@@ -8,7 +8,7 @@
 export type SignalId =
   | 'old-commits' | 'other-history' | 'big-first' | 'fork-old' | 'own-template' | 'others' | 'late-push' | 'force'
   | 'gone' | 'elsewhere' | 'archived' | 'no-supabase' | 'no-supabase-repo' | 'same' | 'votes';
-export type NoteId = 'template' | 'supabase-old' | 'key' | 'demo' | 'no-deploys' | 'unchecked' | 'fork';
+type NoteId = 'template' | 'supabase-old' | 'key' | 'demo' | 'no-deploys' | 'unchecked' | 'fork';
 
 /* one reason: its weight, the words for the hosts, and where to look */
 export type Signal = { id: SignalId | NoteId; w: number; say: string; link?: string };
@@ -22,14 +22,14 @@ export const WEIGHT: Record<SignalId, number> = {
   same: 0.7, votes: 0.4,
 };
 
-export const CHECK_AT = 0.3, LIKELY_AT = 0.7;
-export type Tier = 'clear' | 'check' | 'likely';
+const CHECK_AT = 0.3, LIKELY_AT = 0.7;
+type Tier = 'clear' | 'check' | 'likely';
 export type Review = 'cleared' | 'removed' | null;
 
 export function scoreOf(signals: { w: number }[]): number {
   return 1 - signals.reduce((p, s) => p * (1 - Math.max(0, Math.min(1, s.w))), 1);
 }
-export function tierOf(score: number): Tier { return score >= LIKELY_AT ? 'likely' : score >= CHECK_AT ? 'check' : 'clear'; }
+function tierOf(score: number): Tier { return score >= LIKELY_AT ? 'likely' : score >= CHECK_AT ? 'check' : 'clear'; }
 /* where an entry stands: a host's decision wins; a clear entry needs nothing */
 export type Standing = 'clear' | 'check' | 'likely' | 'cleared' | 'removed';
 export function standingOf(score: number, review: Review): Standing {

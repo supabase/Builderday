@@ -34,7 +34,7 @@ export type MotionCfg = {
   slow: number;
 };
 
-export const MOTION_DEF: MotionCfg = {
+const MOTION_DEF: MotionCfg = {
   press: 0.97, durPress: 90,
   durHover: 140, wash: 120, previewScale: 0.98,
   durPanel: 280, durPanelExit: 200, easeDrawer: 'drawer', easeExit: 'exit', sheetFrom: 'edge',
@@ -48,7 +48,7 @@ export const MOTION_DEF: MotionCfg = {
   slow: 1,
 };
 
-export const MOTION_BOUNDS: Record<string, [number, number, number]> = {
+const MOTION_BOUNDS: Record<string, [number, number, number]> = {
   press: [0.9, 1, 0.01], durPress: [0, 300, 10],
   durHover: [0, 400, 10], wash: [0, 400, 10], previewScale: [0.9, 1, 0.01],
   durPanel: [100, 700, 10], durPanelExit: [60, 500, 10],
@@ -63,7 +63,7 @@ export const MOTION_BOUNDS: Record<string, [number, number, number]> = {
 };
 
 /* named curves: the select shows the names, the tokens get the cubic-bezier */
-export const EASES: Record<string, string> = {
+const EASES: Record<string, string> = {
   drawer: 'cubic-bezier(0.32, 0.72, 0, 1)',
   out: 'cubic-bezier(0.23, 1, 0.32, 1)',
   expo: 'cubic-bezier(0.16, 1, 0.3, 1)',
@@ -73,9 +73,9 @@ export const EASES: Record<string, string> = {
   'in-out': 'cubic-bezier(0.77, 0, 0.175, 1)',
 };
 /* edge: the sheet slides its whole width from the right edge; nudge: it moves 32px and fades */
-export const SHEET_FROM: Record<string, [string, number]> = { edge: ['100%', 1], nudge: ['32px', 0] };
+const SHEET_FROM: Record<string, [string, number]> = { edge: ['100%', 1], nudge: ['32px', 0] };
 
-export const MOTION_CHOICES: Record<string, string[]> = {
+const MOTION_CHOICES: Record<string, string[]> = {
   easeDrawer: ['drawer', 'out', 'expo', 'quart'],
   easeExit: ['exit', 'in-quad', 'out', 'in-out'],
   sheetFrom: ['edge', 'nudge'],
@@ -89,7 +89,7 @@ export function clampMotion(c: Partial<MotionCfg>): MotionCfg {
 }
 
 /* the tokens; slow multiplies every duration (the tuning page uses it to look; the saved pages ignore it) */
-export function motionVars(c: MotionCfg, slow = 1): Record<string, string> {
+function motionVars(c: MotionCfg, slow = 1): Record<string, string> {
   const ms = (v: number) => Math.round(v * slow) + 'ms', from = SHEET_FROM[c.sheetFrom] || SHEET_FROM.edge;
   return {
     '--press': String(c.press), '--dur-press': ms(c.durPress),

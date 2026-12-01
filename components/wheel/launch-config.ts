@@ -5,13 +5,13 @@
 import saved from '@/saved/launch.config.json';
 
 /* on: the press plays the launch; off: the link simply opens Luma */
-export const LAUNCH_ONS = ['on', 'off'] as const;
+const LAUNCH_ONS = ['on', 'off'] as const;
 /* when Luma opens: as the rocket lands (the press waits for the flight), or at once with the rocket flying behind */
-export const LAUNCH_OPENS = ['land', 'press'] as const;
+const LAUNCH_OPENS = ['land', 'press'] as const;
 /* what the ship leaves behind: the globe's characters fading along the path, a dotted line, or nothing */
-export const LAUNCH_TRAILS = ['chars', 'dots', 'none'] as const;
+const LAUNCH_TRAILS = ['chars', 'dots', 'none'] as const;
 /* how the ticket comes back after the launch: printed again from the left, or faded in */
-export const LAUNCH_BACKS = ['print', 'fade'] as const;
+const LAUNCH_BACKS = ['print', 'fade'] as const;
 
 export type LaunchCfg = {
   on: (typeof LAUNCH_ONS)[number];
@@ -33,7 +33,7 @@ export type LaunchCfg = {
   backMs: number; backDelay: number;
 };
 
-export const LAUNCH_DEF: LaunchCfg = {
+const LAUNCH_DEF: LaunchCfg = {
   on: 'on', open: 'land', trail: 'chars', back: 'print',
   pressMs: 90, press: 0.97,
   foldMs: 320, shipW: 112, shipH: 0.3,
@@ -43,7 +43,7 @@ export const LAUNCH_DEF: LaunchCfg = {
   backMs: 420, backDelay: 600,
 };
 
-export const LAUNCH_BOUNDS: Record<string, [number, number, number]> = {
+const LAUNCH_BOUNDS: Record<string, [number, number, number]> = {
   pressMs: [0, 200, 10], press: [0.94, 1, 0.005],
   foldMs: [160, 700, 10], shipW: [64, 180, 2], shipH: [0.24, 0.5, 0.01],
   flightMs: [300, 1200, 10], arc: [0, 0.9, 0.05], shrink: [0.1, 0.6, 0.01], turn: [0.05, 0.6, 0.01], sway: [0, 12, 0.5],
@@ -52,9 +52,9 @@ export const LAUNCH_BOUNDS: Record<string, [number, number, number]> = {
   backMs: [160, 900, 10], backDelay: [0, 1600, 50],
 };
 
-export const LAUNCH_CHOICES: Record<string, readonly string[]> = { on: LAUNCH_ONS, open: LAUNCH_OPENS, trail: LAUNCH_TRAILS, back: LAUNCH_BACKS };
+const LAUNCH_CHOICES: Record<string, readonly string[]> = { on: LAUNCH_ONS, open: LAUNCH_OPENS, trail: LAUNCH_TRAILS, back: LAUNCH_BACKS };
 
-export function clampLaunch(v: Partial<LaunchCfg> | null | undefined): LaunchCfg {
+function clampLaunch(v: Partial<LaunchCfg> | null | undefined): LaunchCfg {
   const c = { ...LAUNCH_DEF, ...(v || {}) } as Record<string, unknown>;
   for (const [k, [lo, hi]] of Object.entries(LAUNCH_BOUNDS)) { const n = Number(c[k]); c[k] = Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : LAUNCH_DEF[k as keyof LaunchCfg]; }
   for (const [k, list] of Object.entries(LAUNCH_CHOICES)) if (!list.includes(String(c[k]))) c[k] = LAUNCH_DEF[k as keyof LaunchCfg];

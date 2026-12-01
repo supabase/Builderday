@@ -32,14 +32,14 @@ export type VoteFn = (id: number) => void;
 const q = (n: number) => Math.round(n * 100) / 100;
 
 /* minutes to the city's next change, or null once it has closed */
-export function leftOf(W: CityWorld): number | null {
+function leftOf(W: CityWorld): number | null {
   if (W.state === 'next') return W.x.start - W.now;
   if (W.state === 'build') return W.x.buildEnd - W.now;
   if (W.state === 'vote') return W.x.end - W.now;
   return null;
 }
 /* how close 4th is: within this many votes of 3rd, while voting is on, it is "catching" */
-export function catching(W: CityWorld): { row: Row; gap: number } | null {
+function catching(W: CityWorld): { row: Row; gap: number } | null {
   const a = W.ranked[2], b = W.ranked[3];
   if (!W.voting || !a || !b) return null;
   const gap = a.v - b.v;
@@ -83,7 +83,7 @@ export function CityHero({ W, hx, clock, first, look, onSubmit, mon = true, pick
 }
 
 /* ---------- a vote cell: one press; it fills ---------- */
-export function VoteCell({ o, W, vote, name }: { o: Row; W: CityWorld; vote: VoteFn; name: string }) {
+function VoteCell({ o, W, vote, name }: { o: Row; W: CityWorld; vote: VoteFn; name: string }) {
   const on = !!o.mine;
   if (!W.voting) return null;
   return (
@@ -94,7 +94,7 @@ export function VoteCell({ o, W, vote, name }: { o: Row; W: CityWorld; vote: Vot
 }
 
 /* the votes a row gained in the last ten minutes, from the shared curves */
-export function gained(o: Row, W: CityWorld): number { return Math.max(0, votesAtMin(o.r, W.x, W.now) - votesAtMin(o.r, W.x, W.now - 10)); }
+function gained(o: Row, W: CityWorld): number { return Math.max(0, votesAtMin(o.r, W.x, W.now) - votesAtMin(o.r, W.x, W.now - 10)); }
 
 /* a spark: the row's votes since it arrived, on the city's shared scale */
 function Spark({ o, W, w = 96, h = 20, big }: { o: Row; W: CityWorld; w?: number; h?: number; big?: boolean }) {

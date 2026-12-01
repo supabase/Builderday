@@ -39,7 +39,7 @@ export function finalLine(W: HomeWorld): string {
   return c.in + ' of ' + c.of + ' finalists are in. ' + EVENT.pickers + ' pick one at ' + hhmm(W.S.pickAt) + ' UTC.';
 }
 /* a city's state in a few words, for the column beside its name */
-export function cityNote(x: HomeCity): string {
+function cityNote(x: HomeCity): string {
   if (x.state === 'next') return 'Opens in ' + dur(x.wait!, true);
   if (x.state === 'build') return 'Building · ' + dur(x.left!, true) + ' left';
   if (x.state === 'vote') return 'Voting · ' + dur(x.left!, true) + ' left';

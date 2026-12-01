@@ -99,7 +99,7 @@ export function cameBack(): boolean {
 
 /* ?signin=1: signing in on for whoever adds it, for this tab, while it is off for everyone else */
 const TEST_KEY = 'hackday:v1:signin-test';
-export function signinTest(): boolean {
+function signinTest(): boolean {
   if (typeof window === 'undefined') return false;
   try {
     if (new URLSearchParams(location.search).get('signin') === '1') { sessionStorage.setItem(TEST_KEY, '1'); return true; }

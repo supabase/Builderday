@@ -40,7 +40,7 @@ function urlFor(p: Project): string {
   }
   return u;
 }
-export function usePicture(p: Project | null | undefined): string {
+function usePicture(p: Project | null | undefined): string {
   return useSyncExternalStore(subscribe, () => (p ? urlFor(p) : ''), () => (p && p.image) || '');
 }
 

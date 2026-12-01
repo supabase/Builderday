@@ -24,10 +24,10 @@ function Digit({ d, x }: { d: string; x: number }) {
 }
 
 export type Legend = 'OPENS' | 'BUILD' | 'VOTE' | 'CLOSED';
-export const LEGENDS: Legend[] = ['OPENS', 'BUILD', 'VOTE', 'CLOSED'];
+const LEGENDS: Legend[] = ['OPENS', 'BUILD', 'VOTE', 'CLOSED'];
 
 /* the reading for a number of seconds left */
-export function segText(secs: number, withSecs: boolean): { digits: string; days: boolean } {
+function segText(secs: number, withSecs: boolean): { digits: string; days: boolean } {
   const s = Math.max(0, Math.floor(secs)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60, p = (n: number) => String(n).padStart(2, '0');
   if (h > 99) { const d = Math.floor(h / 24); return { digits: p(Math.min(99, d)) + ':' + p(h % 24) + (withSecs ? ':' + p(m) : ''), days: true }; }
   return { digits: p(h) + ':' + p(m) + (withSecs ? ':' + p(x) : ''), days: false };

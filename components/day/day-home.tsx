@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import dynamic from 'next/dynamic';
 import { nowOf, sched } from '@/lib/day-data';
 import { moments as homeMoments, pageVars, DEF as HOME_DEF, type HomeCfg } from '@/lib/home';
 import { realMinute } from '@/lib/clock';
@@ -20,7 +21,6 @@ import lookCfg from '@/saved/lab-home.config.json';
 import screenCfg from '@/saved/screen.config.json';
 import { clampScreen } from '@/components/screen/config';
 import { DayScreen, dayOf, useLabClock } from './shared';
-import { HowItWorks, PrizeBlock } from './explain';
 import { dayFinalOf, Board, Fastext, Hero, Prizes, Thirty, Wall, homeKeys, type Href, type Look } from './home-parts';
 import { DayFooter } from './footer';
 import { clampFoot, type FootCfg } from './footer-config';
@@ -59,6 +59,11 @@ import { clampWheel } from '@/components/wheel/config';
 import wheelSaved from '@/saved/wheel.config.json';
 import partsSaved from '@/saved/parts.config.json';
 
+/* how it works and the prizes are drawn on tubes (the beam's WebGL, the scenes, the glass): only the board directions
+   show them, not the saved one, so their code loads only when one of those is drawn */
+const HowItWorks = dynamic(() => import('./explain').then((m) => m.HowItWorks));
+const PrizeBlock = dynamic(() => import('./explain').then((m) => m.PrizeBlock));
+
 const WHEEL = clampWheel(wheelSaved);
 const AIR = clampAir((partsSaved as { air?: Partial<AirParts> }).air);
 
@@ -68,7 +73,7 @@ const AIR = clampAir((partsSaved as { air?: Partial<AirParts> }).air);
    Every number is the home's world at the board's minute, the same world a city page draws, so the two agree. The
    look comes from saved/day-home.config.json and saved/parts.config.json. Keys with the panel: \ panel, S save. */
 
-export type HomeDir = 'mix' | 'flat' | 'board' | 'wall' | 'strips';
+type HomeDir = 'mix' | 'flat' | 'board' | 'wall' | 'strips';
 export type DayHomeCfg = { dir: HomeDir; hero: 'wheel' | 'news' | 'tower' | 'ledger' | 'float'; lRows: number; hold: number; stay: number; tRows: number; tFeed: number; tChart: number; tClip: number; recent: number; mix: BoardMix['mode']; list: BoardMix['list']; gMode: SpinCfg['mode']; gSpeed: number; gDwell: number; gTurn: number; gWake: number; gSize: number; gBleed: number; final: 'print' | 'thirty' | 'diagram'; fastext: number; leaderPic: number; how: number }
   & Pick<AirHomeCfg, 'order' | 'marks' | 'startLine' | 'wire' | 'night'> & { finWait: NonNullable<AirHomeCfg['finWait']> } & { howFeed: AirHomeCfg['how'] };
 type State = DayHomeCfg & { t: number; live: number; speed: number; worst: number; hidden: 'auto' | 'on' | 'off' };

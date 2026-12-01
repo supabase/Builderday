@@ -14,9 +14,9 @@ import { mulberry32 } from '@/lib/day-data';
    - the newest blocks are green (an instruction booklet shows only the new parts), then settle; at the submit the whole
      build turns green, the colour Gig map keeps in the votes and the final. */
 
-export type BuildShape = 'mark' | 'stack' | 'heap';
-export type BuildShade = 'print' | 'hatch' | 'ramp' | 'dots';
-export type BuildArrive = 'drop' | 'print';
+type BuildShape = 'mark' | 'stack' | 'heap';
+type BuildShade = 'print' | 'hatch' | 'ramp' | 'dots';
+type BuildArrive = 'drop' | 'print';
 export type BuildLook = {
   shape: BuildShape; shade: BuildShade; arrive: BuildArrive; seed: number;
   /* the grid: columns and rows of characters, and the font size (px at the panel's width) */
@@ -30,17 +30,17 @@ export type BuildLook = {
   /* the faces' inks (0 to 1 of the page's ink), the plan of blocks still to come (0 hides it), the face edges */
   left: number; right: number; ghost: number; edge: number;
 };
-export const BUILD_SHAPES: BuildShape[] = ['mark', 'stack', 'heap'];
-export const BUILD_SHADES: BuildShade[] = ['print', 'hatch', 'ramp', 'dots'];
-export const BUILD_ARRIVES: BuildArrive[] = ['drop', 'print'];
-export const BUILD_DEF: BuildLook = {
+const BUILD_SHAPES: BuildShape[] = ['mark', 'stack', 'heap'];
+const BUILD_SHADES: BuildShade[] = ['print', 'hatch', 'ramp', 'dots'];
+const BUILD_ARRIVES: BuildArrive[] = ['drop', 'print'];
+const BUILD_DEF: BuildLook = {
   shape: 'stack', shade: 'print', arrive: 'drop', seed: 12,
   cols: 44, rows: 17, font: 10,
   cube: 5, tall: 1.2, ground: 0,
   fill: 0.6, fall: 5, drop: 2, settle: 12, sweep: 5,
   left: 0.62, right: 0.55, ghost: 0.5, edge: 0.3,
 };
-export const BUILD_BOUNDS: Record<string, [number, number, number]> = {
+const BUILD_BOUNDS: Record<string, [number, number, number]> = {
   seed: [1, 99999, 1], cols: [36, 80, 1], rows: [12, 24, 1], font: [8, 12, 0.5],
   cube: [2, 5, 1], tall: [0.6, 1.6, 0.05], ground: [0, 3, 1],
   fill: [0.1, 1, 0.05], fall: [1, 10, 0.5], drop: [0, 5, 0.5], settle: [0, 30, 1], sweep: [0, 8, 0.5],

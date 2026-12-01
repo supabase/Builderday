@@ -18,7 +18,7 @@ function rgba(css: string): RGBA {
 }
 const over = (top: RGBA, under: [number, number, number]): [number, number, number] => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])) as [number, number, number];
 const lum = (c: [number, number, number]) => { const f = (v: number) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
-export const ratio = (a: [number, number, number], b: [number, number, number]) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const ratio = (a: [number, number, number], b: [number, number, number]) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 const dim = (c: [number, number, number], a: number, g: [number, number, number]) => [0, 1, 2].map((i) => c[i] * (1 - a) + g[i] * a) as [number, number, number];
 
 export function measure(doc: Document, cfg: ScreenCfg): Contrast {

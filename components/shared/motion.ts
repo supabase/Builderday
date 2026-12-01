@@ -21,7 +21,7 @@ export function tokEase(name: string, fallback = 'ease-out'): string {
   if (typeof window === 'undefined') return fallback;
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 }
-export function stillPage(): boolean {
+function stillPage(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 /* a one-shot animation that leaves nothing behind (fill: backwards holds the first frame through the delay) */

@@ -77,7 +77,7 @@ export const EDITORS: Editor[] = [
 ];
 
 /* the person's own address, split into the server's base and their key (the key is the last part of the address) */
-export function splitKey(address: string): { base: string; key: string | null } {
+function splitKey(address: string): { base: string; key: string | null } {
   const m = /^(.*)\/([A-Za-z0-9_-]{40,60})$/.exec(address);
   return m ? { base: m[1], key: m[2] } : { base: address, key: null };
 }

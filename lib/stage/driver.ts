@@ -26,7 +26,7 @@ export type StageDriver = {
 };
 
 export type Clock = { now: () => number };
-export const realClock: Clock = { now: () => Date.now() };
+const realClock: Clock = { now: () => Date.now() };
 
 export type LocalDriver = StageDriver & {
   setCity: (c: Partial<CityLive>) => void;
