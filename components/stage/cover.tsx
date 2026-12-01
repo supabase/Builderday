@@ -58,7 +58,7 @@ export function CoverDoors({ city, world, now, url }: SceneProps) {
         <Cells items={[<>It is <Num v={placeTime(city, now)} width={5} /></>, ...(city.listed !== null ? [city.listed + ' on the list'] : []), ...(city.here !== null ? [city.here + ' here'] : [])]} />
         <p className="stc-b">{TO_SUBMIT}</p>
       </div>
-      <Door url={url} code={city.room_code} />
+      <Door url={url} />
       <Others others={world.others} />
     </div>
   );
@@ -105,11 +105,11 @@ export function CoverSay() {
     </div>
   );
 }
-export function CoverQuestions({ city, url }: SceneProps) {
+export function CoverQuestions({ url }: SceneProps) {
   return (
     <div className="stc-sc stc-questions">
       <Big v="Questions?" cls="stc-d0" />
-      <Door url={url} code={city.room_code} size="small" />
+      <Door url={url} size="small" />
     </div>
   );
 }
@@ -143,7 +143,7 @@ export function CoverRules({ step }: SceneProps) {
       {step >= RULES.length ? (
         <In i={RULES.length} as="dl" className="stc-who">
           <div><dt className="stc-k">Submit</dt><dd className="stc-b">People on the Luma list, signed in with Supabase and checked in at the door.</dd></div>
-          <div><dt className="stc-k">Vote</dt><dd className="stc-b">Anyone: give an email and confirm it once.</dd></div>
+          <div><dt className="stc-k">Vote</dt><dd className="stc-b">Anyone signed in with a Supabase account.</dd></div>
         </In>
       ) : null}
     </div>
@@ -164,7 +164,7 @@ export function CoverPrizes({ step }: SceneProps) {
       {step >= 1 ? (
         <In i={1} className="stc-prize stc-prize-g">
           <p className="stc-g stc-amount">{ev.bd ? amount : cap(ev.prize || 'To be announced')}</p>
-          <p className="stc-h stc-2">For the pick from the {n} finalists</p>
+          <p className="stc-h stc-2">For the global 1st, picked from the {n} finalists</p>
         </In>
       ) : null}
       {step >= 1 ? <In i={1} as="p" className="stc-h stc-prizes-cut"><span className="stc-g">The top {ev.finalists}</span> in each city go to the final.</In> : null}

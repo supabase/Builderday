@@ -67,7 +67,7 @@ function formOf(c: DeskCity) { return { name: c.name, prize: c.prize, start: clo
 const KINDS: { id: RoleKind; one: string; many: string; can: string }[] = [
   { id: 'admin', one: 'Admin', many: 'Admins', can: 'Everything in this event: its places, people, format and final.' },
   { id: 'host', one: 'Host', many: 'Hosts', can: 'Runs a place on the day: the guest list, the door, the stage and the clock.' },
-  { id: 'judge', one: 'Judge', many: 'Judges', can: 'Votes or scores the entries, and sees their flags.' },
+  { id: 'judge', one: 'Judge', many: 'Judges', can: 'Votes on the entries from the minute judges come in, and sees their flags.' },
   { id: 'super', one: 'Super admin', many: 'Super admins', can: 'Everything in every event, and makes new events.' },
 ];
 export function People({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a: Ask) => void }) {

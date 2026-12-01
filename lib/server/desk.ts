@@ -88,9 +88,13 @@ export function slicesFor(tab: string | null): Slice[] {
 /* want: the event and place asked for. Someone who sees one event goes straight to it, and someone who sees one place
    of it (or an event with one place) straight to that place. Every read below runs in one wave (Promise.all), so a
    state costs the slowest query, not the sum of them. */
+export const ONE_EVENT = true;
+
 export async function deskState(d: Desk, want: { event?: string | null; city?: string | null; tab?: string | null }): Promise<DeskState> {
   const db = admin(), now = Date.now(), slices = slicesFor(want.tab ?? null);
-  const all = (await events()).filter((e) => d.sees(e.id));
+  /* Builder Day only until after the day (owner, 2026-12-01: "only see builderday not a select"); ONE_EVENT off
+     brings the other events and the list of events back */
+  const all = (await events()).filter((e) => d.sees(e.id) && (!ONE_EVENT || e.id === EVENT.id));
   let evId: string | null = want.city ? d.eventOf(want.city) : want.event || null;
   if (evId && !all.some((e) => e.id === evId)) evId = null;
   const live = all.filter((e) => !e.archived);

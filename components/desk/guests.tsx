@@ -3,12 +3,10 @@
    someone, and per person: whether they have signed in, check them in (or take it back), end their editor line, remove.
    Nothing is emailed (owner, 2026-11-25): people sign in with their Supabase account and find their place. Only a
    checked-in guest may submit (rule 7c); the Check-in tab is the door, and walk-ins are added here first. */
-import { useMemo, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { lumaLine, type DeskAct, type DeskCity, type DeskState, type ImportPreview } from '@/lib/event/desk';
-import { ago, copyText, Sec, Status, usePress, type Ask } from './parts';
-import { BASE } from '@/lib/routes';
+import { useMemo, useState, type FormEvent } from 'react';
+import { type DeskAct, type DeskCity, type DeskState, type ImportPreview } from '@/lib/event/desk';
+import { ago, Sec, Status, usePress, type Ask } from './parts';
 
-const noop = () => () => {};
 const plural = (n: number, one: string, many: string) => n + ' ' + (n === 1 ? one : many);
 
 export function Guests({ s, c, now, act, ask }: { s: DeskState; c: DeskCity; now: number; act: DeskAct; ask: (a: Ask) => void }) {
@@ -64,11 +62,6 @@ export function Guests({ s, c, now, act, ask }: { s: DeskState; c: DeskCity; now
           <Status said={said} k="all" />
         </Sec>
       ) : null}
-
-      <Sec title="Luma’s confirmation message" id="dk-luma-line">
-        <p className="dk-note">Paste this line into the confirmation message on {c.name}’s Luma event. It is the same for every city.</p>
-        <LumaLine said={said} say={say} />
-      </Sec>
 
       <Sec title="Add a person" id="dk-add">
         <form className="dk-form" onSubmit={add} noValidate>
@@ -126,15 +119,3 @@ export function Guests({ s, c, now, act, ask }: { s: DeskState; c: DeskCity; now
 export const TEMPLATE: Record<string, string> = { link: 'Their link (old)', again: 'Their link again (old)', code: 'A sign-in code', role: 'A desk role', reminder: 'A reminder (old)', claim: 'A code to add an email' };
 export const STATUS: Record<string, string> = { queued: 'Waiting', sent: 'Sent', failed: 'Failed', not_sent: 'Not sent (email not connected)' };
 
-/* the line for Luma's confirmation message, with a copy key; the site's address is read after load */
-function LumaLine({ said, say }: { said: { key: string; text: string; error: boolean } | null; say: (k: string, t: string, bad?: boolean) => void }) {
-  const site = useSyncExternalStore(noop, () => window.location.origin + BASE, () => '');
-  const line = site ? lumaLine(site) : '';
-  return (
-    <>
-      <div className="dk-f"><label className="sr-only" htmlFor="dk-luma-l">The line for Luma</label><input id="dk-luma-l" className="fm-i" readOnly value={line} onFocus={(e) => e.target.select()} /></div>
-      <div className="dk-acts-row"><button type="button" className="fm-b" disabled={!line} onClick={async () => say('lumaline', (await copyText(line)) ? 'Copied.' : 'Select the line above and copy it.')}>Copy the line</button></div>
-      <Status said={said} k="lumaline" />
-    </>
-  );
-}

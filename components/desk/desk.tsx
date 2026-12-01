@@ -116,7 +116,7 @@ export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0 }: {
     <div className={'dk' + (wide ? ' is-wide' : '')}>
       <header className="dk-head" ref={headRef}>
         <nav className="dk-bar dk-path" aria-label="Where you are on the desk">
-          {s.events.length > 1 || s.me.super ? (
+          {s.events.length > 1 ? (
             <button type="button" className="dk-crumb" aria-current={!s.event ? 'page' : undefined} onClick={() => go(null, null)}>Events</button>
           ) : <span className="dk-crumb is-still">Desk</span>}
           {ev ? (

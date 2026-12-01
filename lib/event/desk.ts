@@ -67,9 +67,6 @@ export type DeskState = {
 };
 export type DeskPick = { place: number; no: number; name: string; city: string; at: number };
 
-/* the line hosts paste into Luma's confirmation message, the same for everyone. It must not ask
-   people to confirm or register anywhere else: Luma drops such events from discovery. */
-export const lumaLine = (site: string) => 'Set up your editor before the day: ' + site.replace(/\/+$/, '') + '/in';
 export type ImportPreview = { fresh: number; already: number; elsewhere: number; bad: number; badList: string[]; skipped: number; repeats: number };
 
 /* the flags, in words for the desk */
@@ -88,9 +85,11 @@ export const FLAG_WORDS: Record<string, string> = {
 
 /* the host's one next thing, in order through the day */
 export type Next = { key: string; label: string; hint: string };
-/* the words follow the event: votes or judging after building, and how many are revealed at the end */
-export type DayWords = { vote: 'Voting' | 'Judging'; top: string; final: boolean };
-const BD_WORDS: DayWords = { vote: 'Voting', top: 'the top 3', final: true };
+/* the words follow the event: votes or judging after building, and how many are called up at the end (the counts
+   show from minute 60, so the top 3 are known at the close: the stage calls them up, it does not uncover them) */
+/* show and judge: minutes after the start when the counts show and the judges come in (null: from the start) */
+export type DayWords = { vote: 'Voting' | 'Judging'; top: string; final: boolean; show?: number | null; judge?: number | null };
+const BD_WORDS: DayWords = { vote: 'Voting', top: 'the top 3', final: true, show: 60, judge: 60 };
 export function nextThing(c: DeskCity, now: number, w: DayWords = BD_WORDS): Next {
   if (c.buildStart == null) {
     if (now < c.planned - 90 * 60000) return { key: 'door', label: 'Open the door', hint: 'Check people in on Check-in as they arrive. Only people you check in can submit.' };
@@ -98,7 +97,7 @@ export function nextThing(c: DeskCity, now: number, w: DayWords = BD_WORDS): Nex
   }
   if (now < (c.buildEnd ?? 0)) return { key: 'add5', label: 'Add 5 minutes', hint: 'Only if the room needs it: the minutes cannot be taken back.' };
   if (now < (c.voteEnd ?? 0)) return { key: 'rank', label: w.vote === 'Voting' ? 'Show the ranking' : 'Show what was built', hint: 'Building is closed. ' + w.vote + ' closes ' + clockText(c.voteEnd!, c.offset) + '.' };
-  return { key: 'top3', label: 'Reveal ' + w.top, hint: w.vote + ' is closed. Reveal ' + w.top + ' on the stage' + (w.final ? ', then hand over to the final.' : '.') };
+  return { key: 'top3', label: 'Call up ' + w.top, hint: w.vote + ' is closed and ' + w.top + ' are set. Call them up on the stage, third to first' + (w.final ? ', then hand over to the final.' : '.') };
 }
 export function clockText(ms: number, offset: number): string {
   const d = new Date(ms + offset * 60000);
@@ -112,7 +111,13 @@ export type DeskAct = (action: string, p?: Record<string, unknown>) => Promise<D
 /* where a city is in its day, in words, for the top of Today */
 export function phaseLine(c: DeskCity, now: number, w: DayWords = BD_WORDS): { word: string; line: string } {
   if (c.buildStart == null) return { word: 'Before the start', line: 'Building is planned for ' + clockText(c.planned, c.offset) + ', for ' + c.buildMin + ' minutes.' };
-  if (now < (c.buildEnd ?? 0)) return { word: 'Building', line: 'Building ends ' + clockText(c.buildEnd!, c.offset) + '. ' + w.vote + ' closes ' + clockText(c.voteEnd!, c.offset) + '.' };
+  if (now < (c.buildEnd ?? 0)) {
+    /* one block: building and voting close together; the counts and the judges come in on their minute */
+    const end = c.voteEnd != null && c.voteEnd > c.buildEnd! ? 'Building ends ' + clockText(c.buildEnd!, c.offset) + '. ' + w.vote + ' closes ' + clockText(c.voteEnd, c.offset) + '.' : 'Building and ' + w.vote.toLowerCase() + ' close at ' + clockText(c.buildEnd!, c.offset) + '.';
+    const at = (m: number | null | undefined) => (m ? c.buildStart! + m * 60000 : null), show = at(w.show), judge = at(w.judge);
+    const more = show && now < show ? (judge === show ? ' Counts show and judges vote from ' + clockText(show, c.offset) + '.' : ' Counts show from ' + clockText(show, c.offset) + '.') : judge && now < judge ? ' Judges vote from ' + clockText(judge, c.offset) + '.' : '';
+    return { word: 'Building', line: end + more };
+  }
   if (now < (c.voteEnd ?? 0)) return { word: w.vote, line: 'Building is closed. ' + w.vote + ' closes ' + clockText(c.voteEnd!, c.offset) + '.' };
   return { word: 'Closed', line: w.vote + ' closed at ' + clockText(c.voteEnd!, c.offset) + '.' };
 }

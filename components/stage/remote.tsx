@@ -89,7 +89,7 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
     ctl.push({ label: snap.can.super ? 'Close voting' : 'Close voting (super admin)', a: { t: 'close' }, off: !voting || !snap.can.super });
   }
   if (s?.kind === 'top3') {
-    ctl.push({ label: step < 3 ? ['Reveal third', 'Reveal second', 'Reveal first'][step] : 'All three shown', a: { t: 'next' }, off: step >= 3 });
+    ctl.push({ label: step < 3 ? ['Call up third', 'Call up second', 'Call up first'][step] : 'All three on stage', a: { t: 'next' }, off: step >= 3 });
     ctl.push({ label: talk ? 'Talk timer' : 'Start talk timer', a: { t: 'talk' }, on: !!talk, time: talk ? mmss(talk / 1000) : undefined });
   }
   if (s?.kind === 'showcase') {

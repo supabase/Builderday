@@ -86,7 +86,7 @@ export function CoverBuilding(p: LiveProps) {
       <div className="stb-top">
         {before ? <Clock k={'Building · ' + city.build_min + ' minutes, from the host’s word'} secs={city.build_min * 60} /> : <Clock k={world.phase === 'build' ? 'Building closes in' : 'Building is closed'} secs={world.phase === 'build' ? world.left : 0} tone={world.phase === 'build' ? 'g' : undefined} />}
         <Cells className="stb-cells" items={[world.inNow + (world.inNow === 1 ? ' entry' : ' entries'), ...(city.here !== null ? [city.here + ' here'] : []), 'Ends ' + (city.build_end ? placeTime(city, city.build_end) : '--:--')]} />
-        <Door url={url} code={city.room_code} size="small" />
+        <Door url={url} size="small" />
       </div>
       <Strip v={v} />
       <View v={v.on} {...p} />
@@ -104,7 +104,7 @@ export function CoverVoting(p: LiveProps) {
       <div className="stb-top">
         <Clock k={open ? 'Voting closes in' : 'Voting is closed'} secs={open ? world.left : 0} tone={open ? 'g' : undefined} />
         <p className="stc-b stb-how">{url && hasVote(ev) ? TO_VOTE.replace('Anyone can vote', 'Anyone can vote at ' + bare(url)) : TO_VOTE}</p>
-        <Door url={url} code={null} size="small" addr={false} />
+        <Door url={url} size="small" addr={false} />
       </div>
       <Strip v={v} />
       <View v={v.on} {...p} />

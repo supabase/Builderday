@@ -10,7 +10,7 @@ export function Today({ s, c, now, act, ask, go }: { s: DeskState; c: DeskCity; 
   const { busy, said, run } = usePress(act);
   const ev = s.events.find((x) => x.id === s.event), f = ev?.f || BUILDER_DAY, ours = s.event === EVENT.id;
   const many = (ev?.places ?? 1) > 1, final = f.finalOn && many;
-  const words: DayWords = { vote: f.decide === 'judges' ? 'Judging' : 'Voting', top: final ? 'the top ' + f.finalists : f.decide === 'votes' ? 'the winner' : 'the result', final };
+  const words: DayWords = { vote: f.decide === 'judges' ? 'Judging' : 'Voting', top: final ? 'the top ' + f.finalists : f.decide === 'votes' ? 'the winner' : 'the result', final, show: f.showAt, judge: f.judgeAt ?? f.publicAt };
   const ph = phaseLine(c, now, words), next = nextThing(c, now, words);
   const host = s.can.host;
   const press = () => {
@@ -58,7 +58,7 @@ export function Today({ s, c, now, act, ask, go }: { s: DeskState; c: DeskCity; 
         ) : s.can.judge ? (
           <div className="dk-next">
             <a className="dk-key is-plain" href={at('/city/' + c.id)} target="_blank" rel="noreferrer">Judge on the {c.name} page<IconOut /></a>
-            <p className="dk-note">Your votes are on the city page, as on the day: up to {s.me.roles.find((r) => r.role === 'judge')?.budget ?? 50} in all, several on one project if you like. Flags on entries are under Entries.</p>
+            <p className="dk-note">You vote on the city page: {s.me.roles.find((r) => r.role === 'judge')?.budget ?? f.judgeBudget} votes{f.judgeWeight > 1 ? ', each worth ' + f.judgeWeight : ''}{f.judgeAt ? ', from minute ' + f.judgeAt : ''}, several on one project if you like. Flags on entries are under Entries.</p>
           </div>
         ) : null}
       </section>

@@ -41,7 +41,7 @@ export function Doors({ city, world, now, url }: SceneProps) {
         {city.listed !== null ? <p className="st-b st-2">{city.listed} on the list{city.here !== null ? ', ' + city.here + ' here' : ''}</p> : null}
         <p className="st-b st-key">{TO_SUBMIT}</p>
       </div>
-      <Door url={url} code={city.room_code} />
+      <Door url={url} />
       <Others others={world.others} />
     </div>
   );
@@ -109,7 +109,7 @@ export function ProductSlide({ s }: SceneProps) {
     <div className="st-sc st-product st-product-pic">
       <div className="st-product-l">
         {words}
-        {d.url ? <Door url={d.url} code={null} size="small" /> : null}
+        {d.url ? <Door url={d.url} size="small" /> : null}
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element -- a product picture from the deck, any address */}
       <img className="st-product-p" src={d.picture} alt="" />
@@ -118,7 +118,7 @@ export function ProductSlide({ s }: SceneProps) {
   return (
     <div className="st-sc st-product">
       {words}
-      {d.url ? <Door url={d.url} code={null} /> : null}
+      {d.url ? <Door url={d.url} /> : null}
     </div>
   );
 }
@@ -262,7 +262,7 @@ export function Rules({ step }: SceneProps) {
       {step >= RULES.length ? (
         <In i={RULES.length} as="dl" className="st-who">
           <div><dt className="st-k">Submit</dt><dd className="st-b">People on the Luma list, signed in with Supabase and checked in at the door.</dd></div>
-          <div><dt className="st-k">Vote</dt><dd className="st-b">Anyone: give an email and confirm it once.</dd></div>
+          <div><dt className="st-k">Vote</dt><dd className="st-b">Anyone signed in with a Supabase account.</dd></div>
         </In>
       ) : null}
     </div>
@@ -290,7 +290,7 @@ function EventPrizes({ step }: SceneProps) {
       {final && step >= 1 ? (
         <In i={1} className="st-prize">
           <p className="st-d3"><Num v={ev.prize ? cap(ev.prize) : 'To be announced'} /></p>
-          <p className="st-b st-2">For the pick from the final</p>
+          <p className="st-b st-2">For the global 1st, picked from the final</p>
         </In>
       ) : null}
       {final && step >= 1 ? <In i={1} as="p" className="st-h st-prizes-cut"><span className="st-g" data-g="">The top {ev.finalists}</span> of each place go to the final.</In> : null}
@@ -313,7 +313,7 @@ function BuilderPrizes({ step }: SceneProps) {
             ? <div className="st-prize-d st-glass"><PrizeGlass amount={amount} cities={cities} cfg={{ mirror: SCOPE.gMirror, through: SCOPE.gThrough, fringe: SCOPE.gFringe, turn: SCOPE.gTurn, size: SCOPE.gSize, row: !!SCOPE.gRow, on: !!SCOPE.gOn, big: SCOPE.gBig, touch: SCOPE.gTouch }} /></div>
             : <p className="st-d3"><Num v={amount} /></p>}
           {cfg.dir === 'tube' ? <p className="sr-only">{amount}</p> : null}
-          <p className="st-b st-2">For the pick from the {n} finalists</p>
+          <p className="st-b st-2">For the global 1st, picked from the {n} finalists</p>
         </In>
       ) : null}
       {step >= 1 ? <In i={1} as="p" className="st-h st-prizes-cut"><span className="st-g" data-g="">The top {EVENT.finalists}</span> in each city go to the final.</In> : null}
@@ -322,7 +322,7 @@ function BuilderPrizes({ step }: SceneProps) {
 }
 
 /* 12. How to submit: from the editor, then on the web */
-export function Submit({ s, step, city, url }: SceneProps) {
+export function Submit({ s, step, url }: SceneProps) {
   const { name, fresh } = useWall();
   return (
     <div className="st-sc st-submit">
@@ -332,17 +332,17 @@ export function Submit({ s, step, city, url }: SceneProps) {
         <p className="st-b st-2">It works once a host has checked you in at the door.</p>
       </div>
       {/* the web half holds its place from the first step, so the second press lands it without moving the first */}
-      <div className={'st-submit-r' + (step >= 1 ? (fresh(1) ? ' st-in' : '') : ' st-hide')} aria-hidden={step < 1}><p className="st-h">{url ? 'Or on the web' : 'At the door'}</p><Door url={url} code={city.room_code} /><p className="st-l st-key">{TO_SUBMIT}</p></div>
+      <div className={'st-submit-r' + (step >= 1 ? (fresh(1) ? ' st-in' : '') : ' st-hide')} aria-hidden={step < 1}><p className="st-h">{url ? 'Or on the web' : 'Check in at the door'}</p><Door url={url} /><p className="st-l st-key">{TO_SUBMIT}</p></div>
     </div>
   );
 }
 
 /* 13. Questions? */
-export function Questions({ city, url }: SceneProps) {
+export function Questions({ url }: SceneProps) {
   return (
     <div className="st-sc st-questions">
       <h1 className="st-d1"><Words v="Questions?" /></h1>
-      <Door url={url} code={city.room_code} size="small" />
+      <Door url={url} size="small" />
     </div>
   );
 }
