@@ -2,7 +2,7 @@
 import { away } from '@/lib/routes';
 import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import { CITIES, EPOCH, EVENT, CITY_WORD } from '@/lib/day-data';
+import { CITIES, EPOCH, EVENT, CITY_WORD, CITY_NOUN } from '@/lib/day-data';
 import type { HomeWorld } from '@/lib/home';
 import { hhmm } from '@/lib/format';
 import { LUMA_LIVE, lumaHref } from '@/lib/luma';
@@ -123,7 +123,7 @@ export function DayFooter({ W, day, href, sound, city, cfg: given, sections, min
   const vars = { ...style, '--ft-size': cfg.size + 'px', '--ft-rise': cfg.rise, '--ft-gap': cfg.gap + 'px', '--ft-name': cfg.nameSize + 'px', '--ft-cell': cfg.cellH + 'px' } as CSSProperties;
 
   const cities = (
-    <nav className="ft-cities" aria-label={`The ${CITY_WORD} cities`}>
+    <nav className="ft-cities" aria-label={`The ${CITY_WORD} ${CITY_NOUN}`}>
       <ol>
         {W.cs.map((x, i) => {
           const p = pos(i), w = cityWord(x, W, day), me = i === lit;

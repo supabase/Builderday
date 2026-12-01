@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { CITIES, EVENT, CITY_WORD, CITY_WORD_CAP } from '@/lib/day-data';
+import { CITIES, EVENT, CITY_WORD, CITY_WORD_CAP, CITY_NOUN } from '@/lib/day-data';
 import type { HomeCity, HomeWorld } from '@/lib/home';
 import { dur, fmtN, hhmm, ord, tz } from '@/lib/format';
 import { StateChip } from '@/components/screen/chip';
@@ -72,7 +72,7 @@ export function Hero({ W, day, clock, first, href, segSecs, globe, mine, childre
   return (
     <section className="dh" aria-labelledby="dh-h" data-hero-globe={globe ?? 'none'}>
       <div className="dh-text">
-        <p className="bd-k dh-k"><span className="dh-kp">{DATE}</span> <span className="dh-kp"><span className="dh-dot">· </span>{CITY_WORD} cities, east to west</span></p>
+        <p className="bd-k dh-k"><span className="dh-kp">{DATE}</span> <span className="dh-kp"><span className="dh-dot">· </span>{CITY_WORD} {CITY_NOUN}, east to west</span></p>
         {W.picked ? <><p className="dh-hk">Picked</p><h1 id="dh-h" className="dh-h dh-hp">{W.final.p.name}</h1></> : <h1 id="dh-h" className="dh-h">{EVENT.name}</h1>}
         {W.picked ? null : <p className="dh-sub">Each city builds for {day.buildMin} minutes from its own start and votes from the start until {dur(day.voteAfter)} after. The top 3 in each city go to the final, and {EVENT.pickers} pick one of them.</p>}
         {now ? (
@@ -122,11 +122,11 @@ export function Board({ W, day, look, href, tick, strips, pic }: { W: HomeWorld;
   return (
     <section className="db" aria-labelledby="db-h" data-strips={strips ? '' : undefined} {...h.props}>
       <div className="db-top">
-        <h2 id="db-h" className="db-h">{CITY_WORD_CAP} cities</h2>
+        <h2 id="db-h" className="db-h">{CITY_WORD_CAP} {CITY_NOUN}</h2>
         <span className="bd-k db-note">{V.allDone ? 'East to west. Every city has closed.' : <>East to west. The board turns every {tick} s{h.held ? '; held while you read it' : ''}.</>}</span>
       </div>
       <table className="db-t" role="table">
-        <caption className="sr-only">The {CITY_WORD} cities at {hhmm(V.now)} UTC: state, leader, votes, entries and what comes next.</caption>
+        <caption className="sr-only">The {CITY_WORD} {CITY_NOUN} at {hhmm(V.now)} UTC: state, leader, votes, entries and what comes next.</caption>
         <thead><tr>
           <th scope="col" className="db-city">City</th><th scope="col" className="db-local">Local</th><th scope="col" className="db-st">State</th>
           <th scope="col" className="db-lead">Leader</th><th scope="col" className="db-v">Leader&rsquo;s votes</th><th scope="col" className="db-n">Entries</th><th scope="col" className="db-next">Next</th>
@@ -158,7 +158,7 @@ export function Wall({ W, day, look, href }: { W: HomeWorld; day: Day; look: Loo
   return (
     <section className="dw" aria-labelledby="dw-h" {...h.props}>
       <div className="db-top">
-        <h2 id="dw-h" className="db-h">{CITY_WORD_CAP} cities</h2>
+        <h2 id="dw-h" className="db-h">{CITY_WORD_CAP} {CITY_NOUN}</h2>
         <span className="bd-k db-note">East to west. A test card before a city opens, its leader while it is live, its finalists after{h.held ? '; held while you read it' : ''}.</span>
       </div>
       <ol className="dw-grid">{V.cs.map((x) => {
@@ -220,7 +220,7 @@ export function Prizes({ W }: { W?: HomeWorld }) {
 export function DayFooter({ href, sound }: { href: Href; sound: boolean }) {
   return (
     <footer className="df">
-      <nav aria-label={`The ${CITY_WORD} cities`}><ul className="df-cities">{CITIES.map((c) => <li key={c.id}><Link href={href(c.id)}><span className="dw-code">{CODE[c.id]}</span> {c.name} <span className="bd-k">{tz(c.offset)}</span></Link></li>)}</ul></nav>
+      <nav aria-label={`The ${CITY_WORD} ${CITY_NOUN}`}><ul className="df-cities">{CITIES.map((c) => <li key={c.id}><Link href={href(c.id)}><span className="dw-code">{CODE[c.id]}</span> {c.name} <span className="bd-k">{tz(c.offset)}</span></Link></li>)}</ul></nav>
       <div className="df-end"><Switches sound={sound} /><span className="bd-k">{EVENT.name} · {DATE}</span></div>
     </footer>
   );
@@ -232,7 +232,7 @@ export function Fastext({ keys }: { keys: Key[] }) {
   return <nav className="fx" aria-label="Quick keys"><ul>{keys.map((k) => <li key={k.label}><Link href={k.href} data-tone={k.tone}><i aria-hidden="true" /><span>{k.label}</span></Link></li>)}</ul></nav>;
 }
 export function homeKeys(W: HomeWorld, href: Href): Key[] {
-  const fx = focusCity(W), prev = W.cs[(fx.i + 9) % 10], next = W.cs[(fx.i + 1) % 10];
+  const fx = focusCity(W), n = W.cs.length, prev = W.cs[(fx.i + n - 1) % n], next = W.cs[(fx.i + 1) % n];
   return [
     { label: prev.name, href: href(prev.id), tone: 'blue' }, { label: next.name, href: href(next.id), tone: 'orange' },
     { label: 'The final', href: '#final', tone: 'ink' }, { label: W.allDone ? 'Prizes' : 'Vote in ' + fx.name, href: W.allDone ? '#day-prizes' : href(fx.id), tone: 'grey' },

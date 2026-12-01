@@ -19,7 +19,14 @@ export type City = { i: number; id: string; name: string; offset: number; rise: 
 function hm(s: string): number { const p = s.split(':'); return +p[0] * 60 + +p[1]; }
 /* id, name, December UTC offset, sunrise, sunset, the local start and end (the Luma event's, as read on 30 November;
    with the backend on, the pages follow Luma's own times: lib/server/signups.ts) */
-const C: [string, string, number, string, string, string, string][] = [
+/* A run-through: this site for another event on another date, set by NEXT_PUBLIC_RUN on that run's own deploy (and its
+   local dev server). The production site never sets it. 'internal': the internal Builder Day, Friday 4 December 2026,
+   one place from 14:00 to 16:30 UTC (its Luma event: supabase-o4ll), with its own row in the database. */
+export const RUN: 'internal' | null = process.env.NEXT_PUBLIC_RUN === 'internal' ? 'internal' : null;
+const RUN_C: [string, string, number, string, string, string, string][] = [
+  ['internal', 'Internal', 0, '07:59', '15:51', '14:00', '16:30'],
+];
+const DAY_C: [string, string, number, string, string, string, string][] = [
   ['seoul', 'Seoul', 540, '07:40', '17:15', '18:30', '22:00'],
   ['singapore', 'Singapore', 480, '06:59', '19:00', '18:00', '21:30'],
   ['peshawar', 'Peshawar', 300, '07:00', '17:05', '11:30', '15:00'],
@@ -35,6 +42,7 @@ const C: [string, string, number, string, string, string, string][] = [
   ['mexico-city', 'Mexico City', -360, '07:05', '18:00', '18:00', '21:00'],
   ['san-francisco', 'San Francisco', -480, '07:14', '16:51', '17:30', '21:30'],
 ];
+const C = RUN ? RUN_C : DAY_C;
 /* east to west, always (rule 1) */
 export const CITIES: City[] = C.map((r, i) => ({ i, id: r[0], name: r[1], offset: r[2], rise: hm(r[3]), set: hm(r[4]), start: hm(r[5]), ends: hm(r[6]) }));
 export const CITY_IDS: string[] = CITIES.map((c) => c.id);
@@ -51,15 +59,17 @@ const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'e
 export const CITY_COUNT = CITIES.length;
 export const CITY_WORD = WORDS[CITY_COUNT] ?? String(CITY_COUNT);
 export const CITY_WORD_CAP = CITY_WORD[0].toUpperCase() + CITY_WORD.slice(1);
+/* "cities", or "place" when there is one (a run-through) */
+export const CITY_NOUN = CITY_COUNT === 1 ? 'place' : 'cities';
 
 export const EVENT = {
   /* the event's row in the database (events.id): one event per site; a later event is a new row */
-  id: 'builder-day-2026',
-  date: '10 December 2026',
-  year: 2026, month: 12, day: 10,
+  id: RUN ? 'internal-2026' : 'builder-day-2026',
+  date: RUN ? '4 December 2026' : '10 December 2026',
+  year: 2026, month: 12, day: RUN ? 4 : 10,
   /* the name where it stands alone (tab title, share text, an email's subject), and where Supabase is already beside it */
-  name: 'Supabase Builder Day',
-  short: 'Builder Day',
+  name: RUN ? 'Supabase Internal Builder Day' : 'Supabase Builder Day',
+  short: RUN ? 'Internal Builder Day' : 'Builder Day',
   /* who picks the global 1st, 2nd and 3rd from the finalists (prize sheet, 2026-11-25) */
   pickers: 'the Supabase team',
   /* the top this many in each city go to the final */
@@ -204,7 +214,9 @@ export function seedData(seed: number): SeedDay {
   }); });
   /* the place of the picked finalist: its own generator, after every other draw */
   const place = 1 + Math.floor(mulberry32(seed * 7919 + 71)() * EVENT.finalists);
-  return (CACHE[seed] = { cities: out, pick, final: { city: pick, place } });
+  /* fewer cities than ten (a run-through has one): the pick wraps onto one that exists; with fourteen it never moves */
+  const pc = pick % CITIES.length;
+  return (CACHE[seed] = { cities: out, pick: pc, final: { city: pc, place } });
 }
 /* The full list for one city: the home's seven, the other thirteen sample projects, then generated entries up to the
    entry count. Every entry gets an arrival (a fraction of the build) and a vote curve. The tail is held under the

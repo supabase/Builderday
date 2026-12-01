@@ -203,7 +203,7 @@ export function AirHome({ W, day, clock, first, bm, href, cfg, air, wheel, live,
       ) : (
       <section className="oa-first" aria-labelledby="oa-h">
           <div className="oa-words">
-            <h1 id="oa-h" className="oa-h"><span>{words(W.cs.length)} cities, one day.</span> <span>{now1}</span></h1>
+            <h1 id="oa-h" className="oa-h"><span>{words(W.cs.length)} {W.cs.length === 1 ? 'place' : 'cities'}, one day.</span> <span>{now1}</span></h1>
             <Cells clock={clock} first={first} W={W} />
           </div>
           <LiveMap cities={cities} aim={aim} point={setPointed} wheel={wheel} minute={bm} label={`A map of the world in characters, with the ${W.cs.length} cities marked by their state: ${W.live.length} live now.`}

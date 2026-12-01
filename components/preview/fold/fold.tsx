@@ -304,7 +304,7 @@ export function FoldPage({ cfg, wheel, ours, forced, here = null, noGl, nowMs, e
     return c;
   }, [ours.date, ours.buildMin, n, ord, g]);
   const flap = useMemo(() => ({ flapMs: cfg.flapMs, flaps: line && cfg.arrive === 'tube' ? cfg.flaps : 0, stagger: cfg.flapStagger }), [cfg.flapMs, cfg.flaps, cfg.flapStagger, cfg.arrive, line]);
-  const lede = `${count(n)} cities, one day: ${ours.date}. Each city starts at its own local time and builds for ${ours.buildMin} minutes. Votes are shown from minute ${EVENT.showAt ?? 60}.`;
+  const lede = `${count(n)} ${n === 1 ? 'place' : 'cities'}, one day: ${ours.date}. Each city starts at its own local time and builds for ${ours.buildMin} minutes. Votes are shown from minute ${EVENT.showAt ?? 60}.`;
   const late = ord === 'prize-first';
   /* each row shows its own start, so the lede only says what picking does */
   const cityLede = 'Pick your city and every Register button switches to it.';
@@ -336,7 +336,7 @@ export function FoldPage({ cfg, wheel, ours, forced, here = null, noGl, nowMs, e
       case 'how': return <FoldHow key={id} cfg={cfg} cities={howCities} mine={cur} finalists={cities.length * EVENT.finalists} buildMin={ours.buildMin} date={ours.date} />;
       case 'cities': return (
         <section key={id} ref={boardRef} id="cities" className="pf-part pf-cities" data-part={id} aria-labelledby="cities-h">
-          <h2 id="cities-h" className="pf-h">{count(n)} cities, one day</h2>
+          <h2 id="cities-h" className="pf-h">{count(n)} {n === 1 ? 'place' : 'cities'}, one day</h2>
           <p className="pf-lede">{cityLede}</p>
           <FoldBoard cities={board} cur={cur} nearest={nearest} pick={choose} mode={line ? cfg.cities : 'board'} beltSpan={cfg.beltSpan} beltLead={cfg.beltLead} beltMs={cfg.beltMs} dot={cfg.dotSize}
             mine={mine} onMine={forms ? () => forms.account() : undefined} />
@@ -366,7 +366,7 @@ export function FoldPage({ cfg, wheel, ours, forced, here = null, noGl, nowMs, e
   ) : undefined;
   const words = line && !column && cfg.words === 'lede' ? (
     <div ref={wordsRef} className="pf-words">
-      <p className="pf-words-1"><span data-t={`Build for ${ours.buildMin} minutes.`}>Build for {ours.buildMin} minutes.</span> <span data-t={`${count(n)} cities, one day.`}>{count(n)} cities, one day.</span></p>
+      <p className="pf-words-1"><span data-t={`Build for ${ours.buildMin} minutes.`}>Build for {ours.buildMin} minutes.</span> <span data-t={`${count(n)} ${n === 1 ? 'place' : 'cities'}, one day.`}>{count(n)} {n === 1 ? 'place' : 'cities'}, one day.</span></p>
       <p className="pf-words-2">{LUMA_LIVE && ours.regOpen ? 'Registration is open.' : 'Registration opens soon.'}</p>
     </div>
   ) : null;

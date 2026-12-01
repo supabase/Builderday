@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { FM_H, FM_P, StillSheet, useSheetId } from './sheet';
 import { BuilderLogo } from '@/components/wheel/builder-logo';
-import { CITY_WORD_CAP, DAY_SHORT, EVENT } from '@/lib/day-data';
+import { CITY_WORD_CAP, DAY_SHORT, EVENT, CITY_NOUN } from '@/lib/day-data';
 import { at } from '@/lib/routes';
 import './forms.css';
 import './in-card.css';
@@ -29,7 +29,7 @@ export function InCard({ title, text, word = 'Sign in', children }: { title: str
     <main className="in-page">
       <a className="in-mark" href={at('/')}><BuilderLogo className="in-logo" /><span>{EVENT.short}</span></a>
       <div className="in-ticket">
-        <StillSheet label={word} art={{ word, lines: [EVENT.short, DAY_SHORT, CITY_WORD_CAP + ' cities'] }}>
+        <StillSheet label={word} art={{ word, lines: [EVENT.short, DAY_SHORT, CITY_WORD_CAP + ' ' + CITY_NOUN] }}>
           <Body title={title} text={text}>{children}</Body>
         </StillSheet>
       </div>

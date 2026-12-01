@@ -44,7 +44,7 @@ export function clampCfg<T extends HomeCfg>(c: T, extra?: { def?: Record<string,
 /* ---------------- time ---------------- */
 export type Moment = [id: string, label: string, t: number];
 export function moments(c: HomeCfg): Moment[] {
-  const S = sched(c), mid = S.cs[6];
+  const S = sched(c), mid = S.cs[Math.min(6, S.cs.length - 1)];
   return [
     ['announced', 'Announced', 0],
     ['first', 'First city live', tOf(S.first + Math.min(45, c.buildMin / 2), S)],

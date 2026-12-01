@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { StatusIcon, STATUS_LABEL } from '@/components/wheel/wheel';
 import { CODE } from '@/lib/places';
-import { CITY_WORD } from '@/lib/day-data';
+import { CITY_WORD, CITY_NOUN } from '@/lib/day-data';
 import type { OurFact } from '../facts';
 import { flapInto, flapOpts, reducedMotion } from './flap';
 import familySaved from '@/saved/family.config.json';
@@ -146,7 +146,7 @@ export function FoldBoard({ cities, cur, nearest, pick, mode, beltSpan, beltLead
         </div>
       ) : mode === 'clocks' ? <Clocks cities={cities} /> : null}
       <table className="pf-board">
-        <caption className="sr-only">The {CITY_WORD} cities, east to west, each with its local start</caption>
+        <caption className="sr-only">The {CITY_WORD} {CITY_NOUN}, east to west, each with its local start</caption>
         <thead>
           <tr><th scope="col" className="pf-c-city">City</th><th scope="col" className="pf-c-at">Starts there</th><th scope="col" className="pf-c-at">For you</th>{anyPeople ? <th scope="col" className="pf-c-people">People</th> : null}<th scope="col">State</th><th scope="col" className="pf-c-go"><span className="sr-only">Register</span></th></tr>
         </thead>

@@ -5,7 +5,7 @@ import { emit, followAgain, store, type Session } from './store';
 import { FM_ACT, FM_F, FM_FORM, FM_H, FM_L, FM_NOTE, FM_P, FM_T, ErrBox, Sheet, useSheet } from './sheet';
 import * as supa from './supabase';
 import { EMAIL_FALLBACK, SIGNIN_BACK, SIGNIN_ELSEWHERE, SIGNIN_RETURN, SIGNIN_WHY, SIGNIN_WITH } from '@/lib/signin';
-import { DAY_SHORT, EVENT } from '@/lib/day-data';
+import { CITY_COUNT, CITY_WORD_CAP, DAY_SHORT, EVENT } from '@/lib/day-data';
 import type { ArtSubject } from './art-config';
 
 /* Sign-in: with a supabase.com account (owner, 2026-11-25). Used on its own and as the step before a first vote or a
@@ -20,7 +20,7 @@ export type Who = { handle: string; email: string };
 
 /* the sheet's picture: what the sheet is for, in characters (SIGN IN, VOTE, SUBMIT), the globe on the city when there is one */
 export function signInArt(o: SignInOpts): ArtSubject {
-  return { word: o.label || 'Sign in', city: o.city || null, lines: [EVENT.short, DAY_SHORT, o.cityName || 'Fourteen cities'] };
+  return { word: o.label || 'Sign in', city: o.city || null, lines: [EVENT.short, DAY_SHORT, o.cityName || CITY_WORD_CAP + (CITY_COUNT === 1 ? ' place' : ' cities')] };
 }
 
 /* the email fallback applies only on a live site where the shared login cannot reach */

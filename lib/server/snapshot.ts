@@ -41,9 +41,10 @@ const CITY_COLS = 'id, i, event, name, offset_min, venue, luma_url, editor_name,
 async function build(ids: string[] | null): Promise<CitySnap[]> {
   const db = admin(), at = Date.now();
   let cq = db.from('cities').select(CITY_COLS).order('i');
-  if (ids) cq = cq.in('id', ids);
+  /* all at once: this site's event only (another event's places, such as a run-through, are never in its day) */
+  if (ids) cq = cq.in('id', ids); else cq = cq.eq('event', EVENT.id);
   let eq = db.from('entries').select('id, no, city, slug, name, pitch, url, repo, video, picture, favicon, clip, products, via, created_at, with_names, people!entries_owner_fkey(name), tie_rank, tally(votes, judge_votes, reached_at)').is('hidden_at', null);
-  if (ids) eq = eq.in('city', ids);
+  if (ids) eq = eq.in('city', ids); else eq = eq.eq('event', EVENT.id);
   const [cities, entries, rules] = await Promise.all([cq, eq, rulesOf()]);
   if (cities.error) throw new Error(cities.error.message);
   if (entries.error) throw new Error(entries.error.message);

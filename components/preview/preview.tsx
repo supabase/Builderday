@@ -3,12 +3,12 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { countdown, nearestCity, type Here, type OurFact, type OurFacts } from './facts';
 import './preview.css';
 import '@/components/day/explain.css';
-import { CITY_WORD } from '@/lib/day-data';
+import { CITY_WORD, CITY_NOUN } from '@/lib/day-data';
 
 /* What the preview page (components/preview/fold) shares: the wheel's caption, and our cities with their countdowns and
    the one to open on (the visitor's nearest by time zone, or ?city=). */
 
-export const CAPTION = `The ${CITY_WORD} cities, from the first to start to the last`;
+export const CAPTION = `The ${CITY_WORD} ${CITY_NOUN}, from the first to start to the last`;
 
 /* the clock, in 30 second steps; the server has none, so the countdown cell appears after hydration */
 const tick = (f: () => void) => { const t = window.setInterval(f, 30000); return () => window.clearInterval(t); };
