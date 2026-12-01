@@ -4,8 +4,9 @@
 // host checks people in and starts the clock; builders submit with the link and the repo; the checks hold every entry
 // for a host; people vote (counts hidden until 60); the close stops it all; and Builder Day's own rows never move.
 //   node supabase/scripts/internal-test.mjs [--site http://localhost:4339] [--keep]
-// The site must run on the local stack with HACKDAY_FAKE_SUPABASE=1 and NEXT_PUBLIC_RUN=internal. It makes people under
-// @internal.test and deletes them after (unless --keep); the event and the place stay, ready for the day.
+// The site must run on the local stack with HACKDAY_FAKE_SUPABASE=1, NEXT_PUBLIC_RUN=internal and the test domains
+// counted as the team (NEXT_PUBLIC_STAFF_DOMAINS=supabase.io,supabase.com,internal.test,hackday.test). It makes people
+// under @internal.test and deletes them after (unless --keep); the event and the place stay, ready for the day.
 import { env, rest } from './env.mjs';
 
 const e = env(), args = process.argv.slice(2), SITE = args.includes('--site') ? args[args.indexOf('--site') + 1] : 'http://localhost:4339';
@@ -21,8 +22,8 @@ function jar() {
     const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { /* not json */ } return { status: r.status, body: j, text: t, to: r.headers.get('location') };
   };
   return {
-    go: async (p, body) => done(await fetch(SITE + p, { method: body ? 'POST' : 'GET', redirect: 'manual', headers: { 'Content-Type': 'application/json', Cookie: cookie() }, body: body ? JSON.stringify(body) : undefined })),
-    form: async (p, f) => done(await fetch(SITE + p, { method: 'POST', redirect: 'manual', headers: { Cookie: cookie() }, body: f })),
+    go: async (p, body) => done(await fetch(SITE + (p === '/' ? '' : p), { method: body ? 'POST' : 'GET', redirect: 'manual', headers: { 'Content-Type': 'application/json', Cookie: cookie() }, body: body ? JSON.stringify(body) : undefined })),
+    form: async (p, f) => done(await fetch(SITE + (p === '/' ? '' : p), { method: 'POST', redirect: 'manual', headers: { Cookie: cookie() }, body: f })),
   };
 }
 async function bySupabase(email) {
@@ -69,26 +70,39 @@ try {
   const scenes = await rest(e, 'scenes?city=eq.' + ID + '&select=id');
   check('it has the stage deck', scenes.length > 0, scenes.length);
 
-  // B. the pages: the preview until they open, then the day; only this run's place
+  // B. the team wall: no page for anyone signed out, no sign-in for anyone outside the team
   const anon = jar();
+  for (const p of ['/', '/city/' + ID, '/desk']) {
+    const r = await anon.go(p);
+    check('signed out, ' + p + ' shows the team sign-in', r.status === 200 && /Supabase team only/.test(r.text), r.status);
+  }
+  const out1 = await jar().go('/api/auth/supabase', { token: 'fake.outsider@gmail.com' });
+  check('a Supabase account outside the team cannot sign in', out1.status === 403, out1.status + ' ' + JSON.stringify(out1.body));
+  const out2 = await jar().go('/api/auth/code', { email: 'outsider@gmail.com' });
+  check('nor get an email code', out2.status >= 400 && /Supabase team/.test(out2.body?.error || ''), out2.status + ' ' + JSON.stringify(out2.body));
+  const viewer = await bySupabase(em('viewer'));
+  const inside = await viewer.go('/');
+  check('a team member gets past it', inside.status === 200 && !/Supabase team only/.test(inside.text), inside.status);
+
+  // C. the pages: the preview until they open, then the day; only this run's place
   const shut = await desk({ action: 'gate.set', open: 'closed' });
   await sleep(5500);
-  const before = await anon.go('/city/' + ID);
+  const before = await viewer.go('/city/' + ID);
   check('before the day pages open, its page sends people to the preview', shut.body?.ok && before.status === 307, before.status);
-  const pre = await anon.go('/');
+  const pre = await viewer.go('/');
   check('the preview names the run and its date', pre.status === 200 && /Internal Builder Day/.test(pre.text) && /4 December/.test(pre.text), pre.status);
   const open = await desk({ action: 'gate.set', open: 'open' });
   await sleep(5500);   /* the gate is kept 5 seconds where pages are served */
-  const page = await anon.go('/city/' + ID);
+  const page = await viewer.go('/city/' + ID);
   check('once the desk opens the day pages, its page opens for anyone', open.body?.ok && page.status === 200, page.status + ' ' + page.to);
-  const london = await anon.go('/city/london');
-  check('Builder Day’s cities are not pages here', london.status === 404, london.status);
-  const day = await anon.go('/api/day/snapshot');
+  const london = await viewer.go('/city/london');
+  check('Builder Day’s cities are not pages here', london.status === 404, london.status + ' ' + london.to);
+  const day = await viewer.go('/api/day/snapshot');
   check('the day snapshot is this run’s one place', day.status === 200 && (day.body?.cities || []).map((c) => c.city?.id).join() === ID, JSON.stringify((day.body?.cities || []).map((c) => c.city?.id)));
-  const home = await anon.go('/');
+  const home = await viewer.go('/');
   check('the day home draws', home.status === 200, home.status);
 
-  // C. the door: a host lists and checks people in; one is listed only
+  // D. the door: a host lists and checks people in; one is listed only
   const names = ['ana', 'bo', 'chi', 'dev'];
   for (const n of names) { const r = await desk({ action: 'guest.add', city: ID, email: em(n), name: n[0].toUpperCase() + n.slice(1), checkIn: true }); if (!r.body?.ok) check('check in ' + n, false, JSON.stringify(r.body)); }
   const late = await desk({ action: 'guest.add', city: ID, email: em('late'), name: 'Late' });
@@ -97,11 +111,11 @@ try {
   const me = await js.ana.go('/api/me');
   check('a builder’s account knows their place and that the day is open for them', me.body?.pass?.city === ID && me.body?.open === true, JSON.stringify({ pass: me.body?.pass?.city, open: me.body?.open }));
 
-  // D. before the clock: no submits
+  // E. before the clock: no submits
   const early = await submit(js.ana, 'https://supabase.com/blog', 'https://github.com/vercel/nextjs-subscription-payments');
   check('submitting before the host starts is refused', early.status >= 400, JSON.stringify(early.body));
 
-  // E. the host starts building; the builders submit with two fields
+  // F. the host starts building; the builders submit with two fields
   const go = await desk({ action: 'clock.start', city: ID });
   check('the host starts building', go.body?.ok, JSON.stringify(go.body));
   /* the repositories here are years old; the clock is moved to just before the one used, so the submit's own block on old
@@ -117,7 +131,7 @@ try {
   const refused = await submit(js.late, 'https://supabase.com/storage', SP);
   check('someone listed but not checked in cannot submit', refused.status >= 400, JSON.stringify(refused.body));
 
-  // F. the checks: the same repository four times, so every entry waits for a host
+  // G. the checks: the same repository four times, so every entry waits for a host
   let waits = [];
   for (let t0 = Date.now(); Date.now() - t0 < 120000; await sleep(2000)) {
     waits = await rest(e, 'entry_checks?select=entry,score,signals,entries!inner(city)&entries.city=eq.' + ID);
@@ -126,7 +140,7 @@ try {
   check('the checks read all four', waits.length === 4, waits.length);
   check('the shared repository flags them for a host', waits.every((k) => (k.signals || []).some((s) => s.id === 'same') && k.score >= 0.3), JSON.stringify(waits.map((k) => k.score)));
 
-  // G. voting from the start, counts hidden until minute 60
+  // H. voting from the start, counts hidden until minute 60
   await setClock(Date.now() - 30 * min, Date.now() + 60 * min);
   const entries = await rest(e, 'entries?city=eq.' + ID + '&select=id,no,name,owner&order=no');
   const voters = await Promise.all(['v1', 'v2', 'v3', 'v4', 'v5'].map((n) => bySupabase(em(n))));
@@ -143,7 +157,7 @@ try {
   const shown = await citySnap();
   check('from minute 60 the counts show', shownVotes(shown) === 6, JSON.stringify((shown?.entries || []).map((x) => [x.no, x.votes])));
 
-  // H. the desk: everything to check, and a host clears them
+  // I. the desk: everything to check, and a host clears them
   const dk = await host.go('/api/desk?city=' + ID + '&tab=entries');
   const list = dk.body?.entries || dk.body?.city?.entries || [];
   if (list.length) check('the desk lists the four entries to check', list.filter((x) => x.check && x.check.standing === 'check' || x.check?.standing === 'likely').length === 4, JSON.stringify(list.map((x) => x.check?.standing)));
@@ -151,7 +165,7 @@ try {
   const after = await rest(e, 'entry_checks?select=review,entries!inner(city)&entries.city=eq.' + ID);
   check('a host clears all four', after.length === 4 && after.every((k) => k.review === 'cleared'), JSON.stringify(after.map((k) => k.review)));
 
-  // I. the close: no more votes or submits; the ranking stands
+  // J. the close: no more votes or submits; the ranking stands
   await setClock(Date.now() - 91 * min, Date.now() - min);
   const lateVote = await voters[3].go('/api/vote', { city: ID, entry: top.no, on: true });
   check('after the close a vote is refused', lateVote.status >= 400, JSON.stringify(lateVote.body));
@@ -161,7 +175,7 @@ try {
   const rank = (fin?.entries || []).slice().sort((a, b) => b.votes - a.votes);
   check('the winner is the entry with the most votes', rank[0]?.no === top.no && rank[0]?.votes === 4, JSON.stringify(rank.map((x) => [x.no, x.votes])));
 
-  // J. Builder Day untouched
+  // K. Builder Day untouched
   check('Builder Day’s event, cities and entries never moved', (await dayRows()) === day0);
 } catch (x) { check('the run finished', false, x.stack || x); }
 finally {

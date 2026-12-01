@@ -20,6 +20,15 @@ export const SIGNIN_HOSTS = (process.env.NEXT_PUBLIC_SIGNIN_HOSTS || 'supabase.c
 export const EMAIL_FALLBACK = process.env.NEXT_PUBLIC_EMAIL_SIGNIN === 'on';
 export const FAKE_SUPABASE = process.env.NEXT_PUBLIC_FAKE_SUPABASE === '1' && process.env.NODE_ENV !== 'production';
 
+/* A run-through is for the Supabase team only: every page waits behind a sign-in (proxy.ts, app/team) and the server
+   signs in nobody else (lib/server/auth.ts). The team is whoever signs in with an email on these domains. */
+export const STAFF_DOMAINS = (process.env.NEXT_PUBLIC_STAFF_DOMAINS || 'supabase.io,supabase.com').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+export const isStaff = (email: string | null | undefined): boolean => {
+  const e = String(email || '').trim().toLowerCase(), at = e.lastIndexOf('@');
+  return at > 0 && STAFF_DOMAINS.indexOf(e.slice(at + 1)) >= 0;
+};
+export const STAFF_ONLY = 'Internal Builder Day is for the Supabase team. Sign in with your @' + (STAFF_DOMAINS[0] || 'supabase.io') + ' account.';
+
 /* a stand-in token carries the email it pretends to be */
 export const FAKE_PREFIX = 'fake.';
 
@@ -35,7 +44,8 @@ export const SIGNIN_ELSEWHERE = 'Signing in works on supabase.com/builderday, wi
      back=<city id> or back=desk, p=<project slug>, city=<wheel index>, signin=1 (the test switch).
    Same tab only while NEXT_PUBLIC_SIGNIN_RETURN=on, once that dashboard page is live; until then supabase.com opens in
    a new tab and the page waits for the login to appear. */
-export const SIGNIN_RETURN = process.env.NEXT_PUBLIC_SIGNIN_RETURN === 'on';
+/* a run-through (lib/day-data.ts RUN) lives at another path, which the dashboard does not send people back to: new tab */
+export const SIGNIN_RETURN = process.env.NEXT_PUBLIC_SIGNIN_RETURN === 'on' && !process.env.NEXT_PUBLIC_RUN;
 export const SIGNIN_BACK = 'You sign in on supabase.com and come straight back here.';
 /* the dashboard's own rule for returnTo, copied so the stand-in on a dev server refuses what supabase.com refuses */
 export const RETURN_SAFE = /^\/[a-zA-Z0-9/\-_]*(?:\?[a-zA-Z0-9\-_=&]*)?$/;

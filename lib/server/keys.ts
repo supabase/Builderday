@@ -8,6 +8,7 @@
    'in' for the link, 'mcp' for the editor. */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { need } from './env';
+import { RUN } from '@/lib/day-data';
 
 export type KeyUse = 'in' | 'mcp';
 const b64 = (b: Buffer) => b.toString('base64url');
@@ -32,7 +33,7 @@ export function readKey(use: KeyUse, key: string): { pass: string; check: (versi
 
 /* the desk's mark: set when a person signs in with their Supabase account (or the six-digit code while that switch is
    on), bound to their Auth user, so only a session that proved the email opens the desk */
-export const DESK_COOKIE = 'hd_desk';
+export const DESK_COOKIE = RUN ? 'hd_desk_' + RUN : 'hd_desk';   /* a run's own, as its session's (supabase.ts) */
 export function deskMark(authUser: string): string { return createHmac('sha256', need('HACKDAY_KEY_SECRET')).update('desk:' + authUser).digest('base64url'); }
 export function deskMarkOk(authUser: string, mark: string | undefined): boolean {
   if (!mark) return false;

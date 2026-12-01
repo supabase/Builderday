@@ -8,9 +8,13 @@ import { createServerClient } from '@supabase/ssr';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { need } from './env';
 import { BASE } from '@/lib/routes';
+import { RUN } from '@/lib/day-data';
 
 /* our cookies stay under our own path: on supabase.com/builderday they must not reach the rest of supabase.com */
 export const COOKIE_PATH = BASE || '/';
+/* a run-through lives under Builder Day's path (supabase.com/builderday/internal), so Builder Day's cookies reach it too:
+   its own session cookie has its own name, so the two never read each other's */
+export const COOKIE_OPTS = { path: COOKIE_PATH, ...(RUN ? { name: 'sb-' + RUN + '-auth-token' } : {}) };
 
 let adminClient: SupabaseClient | null = null;
 export function admin(): SupabaseClient {
@@ -24,7 +28,7 @@ export function admin(): SupabaseClient {
 export async function asUser(): Promise<SupabaseClient> {
   const jar = await cookies();
   return createServerClient(need('NEXT_PUBLIC_SUPABASE_URL'), need('NEXT_PUBLIC_SUPABASE_ANON_KEY'), {
-    cookieOptions: { path: COOKIE_PATH },
+    cookieOptions: COOKIE_OPTS,
     cookies: {
       getAll: () => jar.getAll(),
       setAll: (list) => { try { list.forEach(({ name, value, options }) => jar.set(name, value, options)); } catch { /* a server component cannot set cookies; the next route call will */ } },

@@ -6,6 +6,7 @@
    stand-in on a dev server (FAKE_SUPABASE). */
 import { useSyncExternalStore } from 'react';
 import { AuthClient, navigatorLock, type AuthChangeEvent } from '@supabase/supabase-js';
+import { RUN } from '@/lib/day-data';
 import { FAKE_PREFIX, FAKE_SUPABASE, PLATFORM, SIGNIN_HOSTS, SIGNIN_RETURN, returnTo } from '@/lib/signin';
 import { BASE, at, unbase } from '@/lib/routes';
 
@@ -109,5 +110,5 @@ const never = () => () => {};
 /* signing in on this page: the saved switch, or the test switch (read after hydration, so the first paint is the same) */
 export function useSigninOn(saved: 'on' | 'off' | string): boolean {
   const test = useSyncExternalStore(never, signinTest, () => false);
-  return saved === 'on' || test;
+  return saved === 'on' || test || !!RUN;   /* a run-through always signs people in */
 }
