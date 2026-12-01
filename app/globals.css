@@ -4,6 +4,8 @@
    The base palette (--ground, --ink, --ink2, --minor, --major, --green, --tagink, --brand) is written on <html> before
    first paint (components/ground), from one OKLCH object per ground in lib/palette.ts; the roles below derive from it, so
    changing the ground re-tints the whole page, utilities included. */
+/* UI SDK's own few rules sit in this layer, declared first so every style here wins over them */
+@layer ui-sdk;
 @import "tailwindcss";
 
 /* ---- the theme: brand tokens only. The default theme (palette, sizes, curves, breakpoints) is cleared. ---- */
@@ -175,5 +177,4 @@ html.preload *, html.preload *::before, html.preload *::after { transition: none
   :focus-visible { outline: 2px solid var(--c-ink); outline-offset: 2px; }
   ::selection { background: color-mix(in oklch, var(--c-ink) 22%, transparent); }
   /* the page behind a sheet does not scroll */
-  html.fm-lock { overflow: hidden; }
 }

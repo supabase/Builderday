@@ -31,7 +31,7 @@ export const BUILDER_DAY: Format = {
   decide: 'both', judging: 'budget', judgeBudget: 10, criteria: CRITERIA,
   finalOn: true, finalists: 3, finalBy: 'pickers', pickers: 'the Supabase team',
   buildMin: 90, voteAfter: 0, showAt: 60, publicAt: 0, judgeAt: 60, judgeWeight: 5,
-  roomCode: true, repoRequired: true, repoNew: true, demoRequired: false,
+  roomCode: true, repoRequired: true, repoNew: true, demoRequired: true,
   prize: 'A MacBook Pro', placePrize: 'A Meta Quest 3',
 };
 

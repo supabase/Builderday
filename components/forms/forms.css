@@ -1,6 +1,6 @@
 /* forms.css: the sheets that collect something from a person (sign-in, the email step for voting, submit, remind me,
    share). Layout and type are utilities in the components (the class strings in components/forms/sheet.tsx). What stays
-   here: the sizes globals.css does not have, the <dialog> shell with its backdrop, motion and phone bottom sheet, and the
+   here: the sizes globals.css does not have, the sheet's shell with its backdrop, motion and phone bottom sheet, and the
    controls whose many states read better as one rule each (the field, the code boxes, the checkbox, the picture drop,
    the button). Every value comes from the tokens. */
 :root {
@@ -31,16 +31,18 @@
   margin: auto; padding: 0; border: 0; border-radius: var(--r-0); background: var(--c-ground); color: var(--c-ink);
   font: var(--w-regular) var(--t-md)/1.5 var(--font-sans); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
   box-shadow: 0 0 0 var(--line-thin) var(--c-line), var(--fm-lift);
-  overflow: auto; overscroll-behavior: contain;
-  opacity: 0; transform: translateY(var(--s-3));
-  transition: opacity var(--dur-panel-exit) var(--ease-exit), transform var(--dur-panel-exit) var(--ease-exit); }
+  overflow: auto; overscroll-behavior: contain; position: fixed; inset: 0; height: fit-content;
+  transition: opacity var(--dur-panel) var(--ease-drawer), transform var(--dur-panel) var(--ease-drawer); }
+/* in and out on UI SDK's transition attributes: it rises a little and fades in, and leaves faster than it came */
+.fm[data-starting-style], .fm[data-ending-style] { opacity: 0; transform: translateY(var(--s-3)); }
+.fm[data-ending-style] { transition: opacity var(--dur-panel-exit) var(--ease-exit), transform var(--dur-panel-exit) var(--ease-exit); }
 .fm [hidden] { display: none !important; }
 /* a focused field scrolls clear of the sticky header, with its label in view */
 .fm input, .fm button, .fm a { scroll-margin: calc(var(--fm-hit) + var(--s-6)) 0 var(--s-5); }
 .fm.is-wide { width: min(var(--fm-w-wide), calc(100vw - 2 * var(--s-5))); }
-.fm[data-state="open"] { opacity: 1; transform: none; transition: opacity var(--dur-panel) var(--ease-drawer), transform var(--dur-panel) var(--ease-drawer); }
-.fm::backdrop { background: color-mix(in oklch, var(--c-ground) 72%, transparent); opacity: 0; transition: opacity var(--dur-panel-exit) var(--ease-exit); }
-.fm[data-state="open"]::backdrop { opacity: 1; transition: opacity var(--dur-panel) var(--ease-drawer); }
+.fm-bd { position: fixed; inset: 0; background: color-mix(in oklch, var(--c-ground) 72%, transparent); transition: opacity var(--dur-panel) var(--ease-drawer); }
+.fm-bd[data-starting-style], .fm-bd[data-ending-style] { opacity: 0; }
+.fm-bd[data-ending-style] { transition: opacity var(--dur-panel-exit) var(--ease-exit); }
 .fm:focus { outline: none; }
 /* a long sheet scrolls with a quiet bar: no track, a thin thumb in the hairline's colour, a little brighter while
    held or hovered. Chrome and Safari draw it from the webkit rules (the thumb is inset by a clear border, so it reads
@@ -110,17 +112,16 @@
 
 /* ---------------- phone: a bottom sheet that sits above the keyboard ---------------- */
 @media (max-width: 719px) {
-  .fm, .fm.is-wide { position: fixed; inset: auto 0 var(--fm-kb, 0px) 0; width: 100%; max-width: 100%; margin: 0;
-    max-height: calc(var(--fm-vh, 100dvh) - var(--fm-gap-top)); transform: translateY(100%); opacity: 1;
-    box-shadow: 0 calc(-1 * var(--line-thin)) 0 var(--c-line);
-    transition: transform var(--dur-panel-exit) var(--ease-exit); }
-  .fm[data-state="open"] { transform: none; transition: transform var(--dur-panel) var(--ease-drawer); }
+  .fm, .fm.is-wide { width: 100%; max-width: 100%; margin: 0; box-shadow: 0 calc(-1 * var(--line-thin)) 0 var(--c-line); }
+  /* our own bottom sheet, above the keyboard */
+  .fm { position: fixed; inset: auto 0 var(--keyboard-inset, 0px) 0; max-height: calc(var(--visual-viewport-height, 100dvh) - var(--fm-gap-top)); }
+  .fm[data-starting-style], .fm[data-ending-style] { opacity: 1; transform: translateY(100%); }
 }
 }
 /* no movement under reduced motion: the sheet and its backdrop only fade */
 @media (prefers-reduced-motion: reduce) {
-  .fm, .fm.is-wide, .fm[data-state="open"] { transform: none; }
-  .fm:not([data-state="open"]) { opacity: 0; }
+  .fm, .fm.is-wide { transform: none !important; }
+  .fm[data-starting-style], .fm[data-ending-style] { opacity: 0 !important; }
 }
 
 /* the code on the screen: four characters, spaced so each can be checked against the wall */
@@ -184,3 +185,8 @@
 }
 /* the labs draw a sheet open on the page */
 .fm.is-still, .fm.is-still.is-wide { position: relative; inset: auto; margin: 0; max-height: none; overflow: visible; opacity: 1; transform: none; transition: none; }
+
+/* the preview page, read: its icon and title under the link */
+.fm-peek { display: flex; align-items: center; gap: var(--s-2); margin: calc(var(--s-2) * -1) 0 0; font-size: var(--t-sm, 14px); line-height: 1.3; min-width: 0; }
+.fm-peek img { flex: none; width: 16px; height: 16px; object-fit: contain; }
+.fm-peek > span:not(.text-ink-3) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

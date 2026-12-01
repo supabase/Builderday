@@ -21,7 +21,7 @@ function cardColours(): CardColours {
 }
 function fallbackCopy(text: string): boolean {
   const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
-  const host = document.querySelector('dialog[open]') || document.body; host.appendChild(t); t.select(); let ok = false;
+  const host = document.querySelector('[data-slot="dialog-content"][data-open]') || document.body; host.appendChild(t); t.select(); let ok = false;
   try { ok = document.execCommand('copy'); } catch { /* no copy */ }
   t.remove(); return ok;
 }

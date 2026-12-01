@@ -34,6 +34,7 @@
     "lineHour": 18,
     "lineChar": "|",
     "lineInk": 0.7,
-    "markDim": 0.55
+    "markDim": 0.55,
+    "wireAt": "off"
   }
 }

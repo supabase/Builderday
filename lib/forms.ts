@@ -28,7 +28,7 @@ export const CHECKS: Record<FieldName, (v: string | boolean) => string> = {
   name: (v) => String(v).trim() ? '' : 'Add a project name.',
   pitch: (v) => String(v).trim() ? '' : 'Add a one-line pitch. Say what it does in one sentence.',
   repo: (v) => !String(v).trim() ? 'Add the link to the GitHub repo.' : githubOK(String(v)) ? '' : 'Use the GitHub link to the repo, like https://github.com/you/project.',
-  demo: (v) => !String(v).trim() || urlOK(String(v)) ? '' : 'Check the demo link. Use a full address, like https://demo.example.com.',
+  demo: (v) => !String(v).trim() ? 'Add the link where your project runs, so people can try it.' : urlOK(String(v)) ? '' : 'Check the preview link. Use a full address, like https://my-app.vercel.app.',
   video: (v) => !String(v).trim() || urlOK(String(v)) ? '' : 'Check the video link. Use a full address, like https://youtu.be/abc123.',
   rules: (v) => v ? '' : 'Check the box to confirm you built this during Builder Day.',
 };

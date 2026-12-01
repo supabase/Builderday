@@ -9,6 +9,7 @@ import { FromEditor } from '@/components/day/get-ready';
 import { RULES, SERVER } from '@/lib/hackday-server';
 import { submit } from '@/lib/submit';
 import { NOT_SAVED, checkInStep, notListedAnywhere } from '@/lib/event/rule';
+import { at } from '@/lib/routes';
 
 /* Submit: one entry per person. The same sheet edits it until building closes, then says so. A new entry gets two
    parts under one sentence about the rules: from your editor first (the sentence to say), then in the browser (this
@@ -23,26 +24,26 @@ const isPast = (d: Date | string) => Date.now() > new Date(d).getTime();
 
 export function SubmitSheet({ o, who, done, again, share }: { o: SubmitOpts; who: Who; done: (e: Entry | null) => void; again: () => void; share: (e: Entry) => void }) {
   const [mine] = useState(() => store.entryFor(who.handle));
-  const edit = !!mine, saved = useRef<Entry | null>(null), nameRef = useRef<HTMLInputElement>(null);
+  const edit = !!mine, saved = useRef<Entry | null>(null), nameRef = useRef<HTMLInputElement>(null), demoRef = useRef<HTMLInputElement>(null);
   const cityName = edit ? (mine!.cityName || cityLabel(mine!.city)) : (o.cityName || cityLabel(o.city));
   const [doneEntry, setDoneEntry] = useState<Entry | null>(null), [gone, setGone] = useState(false);
   const [needRoom] = useState(() => { const m = meNow(); return store.isLive() && !!m?.pass && !m.pass.checkedIn; }), roomRef = useRef<HTMLButtonElement>(null);
   /* signed in but on no city's list: they can vote, and the sheet says how to get on a list rather than show a form */
   const [unlisted] = useState(() => store.isLive() && !mine && !meNow()?.pass);
   return (
-    <Sheet wide label={doneEntry ? (edit ? 'Saved' : 'Submitted') : cityName ? 'Entry · ' + cityName : 'Entry'} focusRef={needRoom ? roomRef : nameRef} onDone={() => done(saved.current)}>
+    <Sheet wide label={doneEntry ? (edit ? 'Saved' : 'Submitted') : cityName ? 'Entry · ' + cityName : 'Entry'} focusRef={needRoom ? roomRef : demoRef} onDone={() => done(saved.current)}>
       {unlisted ? <NotListedView />
         : gone ? <GoneView cityName={cityName} />
         : doneEntry
         ? <DoneView edit={edit} entry={doneEntry} cityName={cityName} until={until(edit, mine, o)} again={again} share={share} />
-        : <SubmitForm o={o} who={who} mine={mine} cityName={cityName} nameRef={nameRef} roomRef={roomRef} needRoom={needRoom} onSaved={(e) => { saved.current = e; setDoneEntry(e); }} onDeleted={() => { saved.current = null; setGone(true); }} />}
+        : <SubmitForm o={o} who={who} mine={mine} cityName={cityName} nameRef={nameRef} demoRef={demoRef} roomRef={roomRef} needRoom={needRoom} onSaved={(e) => { saved.current = e; setDoneEntry(e); }} onDeleted={() => { saved.current = null; setGone(true); }} />}
     </Sheet>
   );
 }
 function deadlineOf(edit: boolean, mine: Entry | null, o: SubmitOpts) { return edit ? (mine!.deadline || o.deadline) : o.deadline; }
 function until(edit: boolean, mine: Entry | null, o: SubmitOpts) { const d = deadlineOf(edit, mine, o); return d ? atCity(d, o.off) : ''; }
 
-function SubmitForm({ o, who, mine, cityName, nameRef, roomRef, needRoom, onSaved, onDeleted }: { o: SubmitOpts; who: Who; mine: Entry | null; cityName: string; nameRef: React.RefObject<HTMLInputElement | null>; roomRef: React.RefObject<HTMLButtonElement | null>; needRoom: boolean; onSaved: (e: Entry) => void; onDeleted: () => void }) {
+function SubmitForm({ o, who, mine, cityName, nameRef, demoRef, roomRef, needRoom, onSaved, onDeleted }: { o: SubmitOpts; who: Who; mine: Entry | null; cityName: string; nameRef: React.RefObject<HTMLInputElement | null>; demoRef: React.RefObject<HTMLInputElement | null>; roomRef: React.RefObject<HTMLButtonElement | null>; needRoom: boolean; onSaved: (e: Entry) => void; onDeleted: () => void }) {
   const { id, busy: busyRef, open: openRef, focus } = useSheet(), edit = !!mine;
   const city = edit ? mine!.city : o.city, deadline = deadlineOf(edit, mine, o), untilT = until(edit, mine, o);
   const otherCity = edit && o.city && mine!.city !== o.city;
@@ -67,7 +68,7 @@ function SubmitForm({ o, who, mine, cityName, nameRef, roomRef, needRoom, onSave
   const toRoom = (reason: string) => { setRoom(true); setWhy(reason); setHostSaid(''); window.setTimeout(() => roomRef.current?.focus(), 0); };
   const leaveRoom = () => {
     setRoom(false); setWhy(''); setHostSaid(''); setFormErr(''); setInNote('Checked in. You can submit until the end of building.'); emit();
-    window.setTimeout(() => focus(document.getElementById(id + '-name')), 0);
+    window.setTimeout(() => focus(document.getElementById(id + '-demo')), 0);
   };
   /* a host checks the person in at the desk while this step is open: look again when the step shows, every few
      seconds, when the page comes back into view, and when they say so */
@@ -82,13 +83,30 @@ function SubmitForm({ o, who, mine, cityName, nameRef, roomRef, needRoom, onSave
   useEffect(() => {
     if (!room || !live) return;
     let on = true;
-    const look = () => { if (document.visibilityState !== 'visible') return; store.refresh().then(() => { if (on && meNow()?.pass?.checkedIn) { on = false; setRoom(false); setWhy(''); setHostSaid(''); setFormErr(''); setInNote('Checked in. You can submit until the end of building.'); window.setTimeout(() => focus(document.getElementById(id + '-name')), 0); } }); };
+    const look = () => { if (document.visibilityState !== 'visible') return; store.refresh().then(() => { if (on && meNow()?.pass?.checkedIn) { on = false; setRoom(false); setWhy(''); setHostSaid(''); setFormErr(''); setInNote('Checked in. You can submit until the end of building.'); window.setTimeout(() => focus(document.getElementById(id + '-demo')), 0); } }); };
     look();
     const iv = window.setInterval(look, 8000);
     window.addEventListener('focus', look); document.addEventListener('visibilitychange', look);
     return () => { on = false; window.clearInterval(iv); window.removeEventListener('focus', look); document.removeEventListener('visibilitychange', look); };
   }, [room, live, focus, id]);
 
+  /* the preview page, read once its link is in: its icon and title show under the field, and an empty name and pitch
+     start from the page's own title and description (the person edits them as they like) */
+  const [peek, setPeek] = useState<{ url: string; icon: string; title: string; busy: boolean; filled: boolean } | null>(null);
+  const peekAt = async (raw: string) => {
+    const url = withScheme(raw.trim()); if (!live || !url || CHECKS.demo(url) || peek?.url === url) return;
+    setPeek({ url, icon: '', title: '', busy: true, filled: false });
+    try {
+      const r = await fetch(at('/api/entry/peek'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) });
+      const j = (await r.json()) as { found?: boolean; title?: string; description?: string; icon?: string };
+      if (!openRef.current) return;
+      const title = (j.title || '').trim(), desc = (j.description || '').trim();
+      const name = title.split(/\s[|·–—-]\s/)[0].slice(0, 40).trim(), pitch = desc.length > 100 ? desc.slice(0, 99).replace(/\s+\S*$/, '') + '…' : desc;
+      const filled = (!f.name.trim() && !!name) || (!f.pitch.trim() && !!pitch);
+      setF((x) => ({ ...x, name: x.name.trim() || name, pitch: x.pitch.trim() || pitch }));
+      setPeek({ url, icon: j.found ? j.icon || '' : '', title: j.found ? title : '', busy: false, filled });
+    } catch { setPeek({ url, icon: '', title: '', busy: false, filled: false }); }
+  };
   const check = (n: FieldName, v: string | boolean) => { const m = CHECKS[n](v); setErr((e) => ({ ...e, [n]: m })); return !m; };
   const set = (n: FieldName, v: string | boolean) => { setF((x) => ({ ...x, [n]: v })); if (err[n]) check(n, v); };
   const takeFile = (file: File | null | undefined) => {
@@ -139,7 +157,7 @@ function SubmitForm({ o, who, mine, cityName, nameRef, roomRef, needRoom, onSave
     });
   };
 
-  const attrs = (n: FieldName) => ({ className: 'fm-i', id: id + '-' + n, name: n, 'aria-describedby': id + '-e-' + n, 'aria-invalid': err[n] ? true : undefined, ref: n === 'name' ? nameRef : undefined });
+  const attrs = (n: FieldName) => ({ className: 'fm-i', id: id + '-' + n, name: n, 'aria-describedby': id + '-e-' + n, 'aria-invalid': err[n] ? true : undefined, ref: n === 'name' ? nameRef : n === 'demo' ? demoRef : undefined });
   const onBlurField = (n: FieldName) => { const v = f[n]; if (typeof v === 'string' && (v.trim() || err[n])) check(n, v); };
   const field = (n: FieldName, label: string, input: React.ReactNode, hint?: React.ReactNode) => (
     <div className={FM_F}><label className={FM_L} htmlFor={id + '-' + n}><span>{label}</span>{hint}</label>{input}<ErrBox id={id + '-e-' + n} msg={err[n] || ''} /></div>
@@ -177,11 +195,22 @@ function SubmitForm({ o, who, mine, cityName, nameRef, roomRef, needRoom, onSave
               onChange={(e) => { setBy(e.target.value); if (byErr && e.target.value.trim()) setByErr(''); }} />
             <ErrBox id={id + '-e-by'} msg={byErr} /></div>
         ) : null}
+        {field('demo', 'Preview link', <input {...attrs('demo')} {...text('demo')} onBlur={() => { onBlurField('demo'); peekAt(f.demo); }} onPaste={(e) => { const v = e.clipboardData.getData('text'); window.setTimeout(() => peekAt(v), 0); }} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://your-app.vercel.app" enterKeyHint="next" />,
+          <small>Where your project runs</small>)}
+        {peek && (peek.busy || peek.title || peek.icon) ? (
+          <p className="fm-peek" role="status">
+            {peek.busy ? <span className="text-ink-3">Reading the page…</span> : <>
+              {/* eslint-disable-next-line @next/next/no-img-element -- the page's own icon, from its own site */}
+              {peek.icon ? <img src={peek.icon} alt="" width={16} height={16} onError={(e) => { e.currentTarget.hidden = true; }} /> : null}
+              <span className="text-ink">{peek.title || peek.url.replace(/^https?:\/\//, '')}</span>
+              {peek.filled ? <span className="text-ink-3"> · name and pitch taken from the page, edit them as you like</span> : null}
+            </>}
+          </p>
+        ) : null}
+        {field('repo', 'GitHub repo', <input {...attrs('repo')} {...text('repo')} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://github.com/you/project" enterKeyHint="next" />)}
         {field('name', 'Project name', <input {...attrs('name')} {...text('name')} type="text" maxLength={40} autoComplete="off" spellCheck={false} enterKeyHint="next" />)}
         {field('pitch', 'One-line pitch', <input {...attrs('pitch')} {...text('pitch')} type="text" maxLength={100} autoComplete="off" spellCheck enterKeyHint="next" />,
           <span className={clsx('tabular-nums', f.pitch.length >= 100 ? 'text-ink' : 'text-ink-3')} id={id + '-ct'} aria-hidden="true">{f.pitch.length}/100</span>)}
-        {field('repo', 'GitHub repo', <input {...attrs('repo')} {...text('repo')} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://github.com/you/project" enterKeyHint="next" />)}
-        {field('demo', 'Demo link', <input {...attrs('demo')} {...text('demo')} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://" enterKeyHint="next" />, <small>Optional</small>)}
         {field('video', 'Video link', <input {...attrs('video')} {...text('video')} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://" enterKeyHint="next" />, <small>Optional</small>)}
         <div className={FM_F}>
           <span className={FM_L} id={id + '-pl'}><span>Picture</span><small>Optional</small></span>
@@ -196,7 +225,7 @@ function SubmitForm({ o, who, mine, cityName, nameRef, roomRef, needRoom, onSave
               <span className="grid justify-items-center gap-y-1 p-4 text-center text-sm text-ink-2 [&_b]:font-medium [&_b]:text-ink" data-pic-t hidden={!!pic.preview}><b>Add a picture</b><span>Drop it here or choose a file</span></span>
             </label>
             <div className="grid content-end gap-y-2">
-              <p className={FM_NOTE} id={id + '-ph'}>Shown at 16:9 in the list and on your project page. JPEG, PNG or WebP, up to 5{' '}MB.</p>
+              <p className={FM_NOTE} id={id + '-ph'}>{live ? 'We take a screenshot and a short scroll video of your preview link. Add a picture only to show something else. ' : ''}Shown at 16:9 in the list and on your project page. JPEG, PNG or WebP, up to 5{' '}MB.</p>
               <div className="flex flex-wrap gap-x-4" data-pic-a hidden={!pic.preview}>
                 <button className={FM_T} type="button" onClick={() => fileRef.current?.click()}>Change picture</button>
                 <button className={FM_T} type="button" onClick={removePic}>Remove picture</button>

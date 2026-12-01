@@ -272,8 +272,14 @@ button.wh-cta { appearance: none; margin: 0; padding: 0; border: 0; background: 
 .wh-reg-words > * { grid-area: 1 / 1; }
 .wh-reg-city { white-space: nowrap; }
 .wh-reg-sizer { visibility: hidden; }
-:is(.wh-reg-mark, .wh-reg-names) { display: inline-grid; vertical-align: top; }
-:is(.wh-reg-mark, .wh-reg-names) > * { grid-area: 1 / 1; white-space: pre; }
+:is(.wh-reg-mark, .wh-reg-mark-s, .wh-reg-names) { display: inline-grid; vertical-align: top; }
+:is(.wh-reg-mark, .wh-reg-mark-s, .wh-reg-names) > * { grid-area: 1 / 1; white-space: pre; }
+/* the verb's slot: every verb stacked unseen (the mark), the one shown set at its end, against the name */
+.wh-reg-line { white-space: nowrap; }
+.wh-reg-v { display: inline-grid; vertical-align: top; }
+.wh-reg-v > * { grid-area: 1 / 1; }
+.wh-reg-mark { visibility: hidden; }
+.wh-reg-verb-t { justify-self: end; white-space: pre; }
 
 /* the small type in the stub and the spoke's facts rolls flat: at 13 px a turning drum shows both faces
    at once as a smudge. The drum itself only holds the time (its animation's end ends the turn); the faces slide, the new
@@ -406,6 +412,8 @@ button.wh-cta { appearance: none; margin: 0; padding: 0; border: 0; background: 
 .wh-pin[data-dock] .wh-stub-no { display: none; }
 .wh-pin[data-dock] .wh-stub-code { font-size: 18px; }
 .wh-pin[data-dock] .wh-reg-sizer { display: none; }
+/* docked, the name stands apart from the wheel: the verb hugs it, with no slot */
+.wh-pin[data-dock] .wh-reg-mark { display: none; }
 /* a narrow phone (360): the stub gives up width and the words step down, so the longest city still fits its line */
 @media (max-width: 380px) { .wh-pin[data-dock] .wh-ticket { --stub: 128px; } .wh-pin[data-dock] .wh-reg { font-size: 18px; } .wh-pin[data-dock] .wh-stub { padding-right: 10px; } }
 .wh-stub-t-short { display: none; }

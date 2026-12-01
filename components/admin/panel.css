@@ -43,3 +43,14 @@ html.has-lab-cursor .dl-page { cursor: crosshair; }
 .proto-picker-item[data-active] { color: #fff; }
 .proto-picker-divider { width: 1px; height: 16px; margin: 0 4px; background: rgba(255, 255, 255, 0.12); }
 .proto-picker-replay { padding: 0 10px; font-size: 14px; }
+
+/* the home's scenes (components/air/scenes.tsx): what is on air, and every kind of moment with what the hero does */
+.lab-scenes ol { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); clear: both; }
+.lab-scenes li p { margin: var(--s-1) 0 0; color: var(--c-ink-2); line-height: 1.4; }
+.lab-scenes li button { height: auto; min-height: 28px; padding-block: 6px; display: flex; justify-content: space-between; align-items: center; gap: var(--s-2); width: 100%; text-align: left; }
+.lab-scenes li button:disabled { opacity: 0.45; cursor: default; }
+.lab-scenes-w { font: var(--w-medium) var(--t-label)/1 var(--font-mono); opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lab-scenes-now { clear: both; display: grid; gap: var(--s-1); margin: 0 0 var(--s-2); line-height: 1.4; }
+.lab-scenes-now span { font: var(--w-medium) var(--t-label)/1 var(--font-mono); color: var(--c-ink-2); text-transform: uppercase; letter-spacing: var(--t-label-track); }
+.lab-scenes-now b { font-weight: var(--w-medium); }
+.lab-scenes-auto { width: 100%; margin-bottom: var(--s-2); }

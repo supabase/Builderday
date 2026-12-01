@@ -42,7 +42,7 @@ async function build(ids: string[] | null): Promise<CitySnap[]> {
   const db = admin(), at = Date.now();
   let cq = db.from('cities').select(CITY_COLS).order('i');
   if (ids) cq = cq.in('id', ids);
-  let eq = db.from('entries').select('id, no, city, slug, name, pitch, url, repo, video, picture, via, created_at, with_names, people!entries_owner_fkey(name), tie_rank, tally(votes, judge_votes, reached_at)').is('hidden_at', null);
+  let eq = db.from('entries').select('id, no, city, slug, name, pitch, url, repo, video, picture, favicon, clip, products, via, created_at, with_names, people!entries_owner_fkey(name), tie_rank, tally(votes, judge_votes, reached_at)').is('hidden_at', null);
   if (ids) eq = eq.in('city', ids);
   const [cities, entries, rules] = await Promise.all([cq, eq, rulesOf()]);
   if (cities.error) throw new Error(cities.error.message);
@@ -56,6 +56,7 @@ async function build(ids: string[] | null): Promise<CitySnap[]> {
       via: e.via as 'editor' | 'web', created: ms(e.created_at as string)!,
       votes: (t?.votes as number) || 0, judge: (t?.judge_votes as number) || 0, reached: ms(t?.reached_at as string) || ms(e.created_at as string)!,
       tie: e.tie_rank == null ? null : Number(e.tie_rank),
+      favicon: (e.favicon as string) || null, clip: (e.clip as string) || null, products: (e.products as string[]) || [], reacts: {},
     });
   });
   /* a judge's vote at its event's weight, as the tally counts it */
@@ -74,6 +75,13 @@ async function build(ids: string[] | null): Promise<CitySnap[]> {
         const judge = v.kind === 'judge', n = (v.n as number) * (judge ? weight.get(e.city) || 1 : 1);
         const list = steps.get(e.city) || []; list.push([e.no, ms(v.created_at as string)!, n, judge ? 1 : 0]); steps.set(e.city, list);
       });
+      if (!data || data.length < 1000) break;
+    }
+    /* the reactions, counted by kind */
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await db.from('reactions').select('entry, kind').in('entry', chunk).range(from, from + 999);
+      if (error) throw new Error(error.message);
+      (data || []).forEach((r: Row) => { const e = byId.get(r.entry as string); if (!e) return; const c = (e.reacts ||= {}); c[r.kind as string] = (c[r.kind as string] || 0) + 1; });
       if (!data || data.length < 1000) break;
     }
   }

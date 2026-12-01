@@ -33,3 +33,6 @@ export async function DELETE() {
   const r = await deleteEntry(p);
   return r.ok ? ok({ deleted: true }) : no(r.error, r.status || 400, r.field ? { field: r.field } : undefined);
 }
+
+/* the page capture runs after the answer, inside this function: give it room */
+export const maxDuration = 120;

@@ -146,19 +146,26 @@
 /* Get ready, short (short.tsx): two steps, then the head start folded under one row. */
 .rd-short .rd-steps > li { padding: 22px 0 24px; }
 .rd-more { border-bottom: 1px solid var(--pf-hair); }
-.rd-more > summary { display: grid; grid-template-columns: 28px auto 1fr 16px; align-items: center; gap: 16px; min-height: 64px; cursor: pointer; list-style: none; color: var(--pf-soft); transition: color var(--dur-hover, 140ms) var(--ease-out, ease-out); }
-.rd-more > summary::-webkit-details-marker { display: none; }
-.rd-more > summary:focus-visible { outline: 2px solid var(--pf-soft); outline-offset: -2px; }
+.rd-more-s { display: grid; grid-template-columns: 28px auto 1fr 16px; align-items: center; gap: 16px; min-height: 64px; cursor: pointer; list-style: none; color: var(--pf-soft); transition: color var(--dur-hover, 140ms) var(--ease-out, ease-out); }
+.rd-more-s { width: 100%; padding: 0; border: 0; background: none; font: inherit; text-align: left; touch-action: manipulation; }
+.rd-more-s:focus-visible { outline: 2px solid var(--pf-soft); outline-offset: -2px; }
 .rd-more-t { grid-column: 2; font: 500 clamp(18px, 1.6vw, 22px)/1.1 var(--wh-sans); letter-spacing: -0.02em; }
 .rd-more-k { font: 500 11px/1 var(--wh-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--pf-muted); }
 /* a plus that loses its upright when open */
 .rd-more-x { position: relative; width: 12px; height: 12px; justify-self: end; }
 .rd-more-x::before, .rd-more-x::after { content: ''; position: absolute; left: 0; top: 50%; width: 12px; height: 1px; background: currentColor; }
 .rd-more-x::after { rotate: 90deg; transition: rotate var(--dur-panel, 280ms) var(--ease-out, ease-out); }
-.rd-more[open]:not([data-closing]) .rd-more-x::after { rotate: 0deg; }
-/* the body clips only while its height eases (script), so focus rings show at rest */
-.rd-more-b[data-moving] { overflow: hidden; }
-@media (hover: hover) and (pointer: fine) { .rd-more > summary:hover { color: var(--pf-ink); } }
+.rd-more[data-open] .rd-more-x::after { rotate: 0deg; }
+/* the panel on UI SDK's Collapsible: its measured height eases open and shut (a press mid-way turns it round from
+   where it is); the rows rise a few pixels a step apart on the way in and fade together, a little faster, on the way out */
+.rd-more-b { overflow: clip; overflow-clip-margin: 4px; height: var(--collapsible-panel-height); transition: height var(--dur-panel, 280ms) var(--ease-drawer); }
+.rd-more-b[data-starting-style] { height: 0; }
+.rd-more-b[data-ending-style] { height: 0; transition-duration: var(--dur-panel-exit, 200ms); }
+.rd-more-b > ul > li { transition: opacity var(--dur-panel, 280ms) var(--ease-out) calc(var(--i, 0) * var(--stagger, 60ms)), translate var(--dur-panel, 280ms) var(--ease-out) calc(var(--i, 0) * var(--stagger, 60ms)); }
+.rd-more-b[data-starting-style] > ul > li { opacity: 0; translate: 0 6px; }
+.rd-more-b[data-ending-style] > ul > li { opacity: 0; transition: opacity calc(var(--dur-panel-exit, 200ms) * 0.7) var(--ease-exit, ease-in); }
+@media (prefers-reduced-motion: reduce) { .rd-more-b, .rd-more-b > ul > li { transition: none; } }
+@media (hover: hover) and (pointer: fine) { .rd-more-s:hover { color: var(--pf-ink); } }
 .rd-extra { list-style: none; margin: 0; padding: 0 0 12px 44px; display: grid; }
 .rd-extra > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 32px; padding: 18px 0; border-top: 1px dashed var(--pf-hair); }
 .rd-extra > li > div:first-child { display: grid; gap: 4px; min-width: 0; }
@@ -178,10 +185,10 @@
 .rd-extra > .rd-extra-ed { grid-template-columns: minmax(0, 1fr); }
 .rd-extra-line { display: grid; gap: 12px; max-width: 760px; min-width: 0; }
 @media (max-width: 600px) {
-  .rd-more > summary { grid-template-columns: auto 1fr 16px; }
+  .rd-more-s { grid-template-columns: auto 1fr 16px; }
   .rd-more-t { grid-column: 1; }
   .rd-extra { padding-left: 0; }
   .rd-extra > li { grid-template-columns: minmax(0, 1fr); }
   .rd-extra .rd-sb { justify-self: start; }
 }
-@media (prefers-reduced-motion: reduce) { .rd-more > summary, .rd-more-x::after, .rd-links-t, .rd-away { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .rd-more-s, .rd-more-x::after, .rd-links-t, .rd-away { transition: none; } }

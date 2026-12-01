@@ -638,6 +638,8 @@ export function createWheel(els: Els, first: { cfg: WheelCfg; cities: WheelCity[
           row.style.translate = rowDocks ? (ls ? `0 ${-ls}px` : '') : `${x}px ${view.y / view.ratio - ls}px`;
           /* the page's words stand on the same line, above the row (wheel.css reads it) */
           pin.style.setProperty('--wh-line', `${view.y / view.ratio}px`);
+          /* where the wheel's names start (from the pin's left): what sits under the row ends before them */
+          pin.style.setProperty('--wh-names-x', `${namesStart}px`);
           if (flow && fontsIn && !row.hasAttribute('data-placed')) row.setAttribute('data-placed', '');
         }
         /* in a page the cells wait unseen until this first placing, so it is not a layout shift */

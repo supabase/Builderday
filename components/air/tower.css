@@ -1,0 +1,177 @@
+/* The broadcast's tower (tower.tsx): a column docked right of the wheel on a wide window, under it on a narrow one.
+   Furniture: hairlines, monospace labels, the one green on the row on air and the dot. Every part keeps its slot. */
+
+.oa-air[data-hero='tower'] { --oa-tw-w: clamp(360px, 24vw, 440px); --oa-tw-pic: clamp(64px, 9.5svh, 112px); --oa-tw-chart: clamp(150px, 22svh, 230px); }
+.oa-tw { display: flex; flex-direction: column; gap: 22px; box-sizing: border-box; color: var(--pf-ink, #f4f4f2); font: 400 14px/1.3 var(--wh-sans, inherit); }
+@media (min-width: 1001px) {
+  /* the wheel keeps the stage; the column takes the right */
+  /* the column keeps its own width flush to the screen's right edge; everything else (the page's wide margin included)
+     goes to the stage */
+  .oa-air[data-hero='tower'] .wh-pin { right: auto; width: calc(100% - var(--oa-tw-w)); }
+  .oa-air[data-hero='tower'] .oa-tw { position: absolute; z-index: 2; top: 0; right: 0; width: var(--oa-tw-w); height: 100svh; padding: 104px clamp(20px, 2vw, 40px) 28px 24px; border-left: 1px solid var(--pf-hair, #2b2c2c); overflow: hidden; }
+}
+@media (max-width: 1000px) {
+  .oa-air[data-hero='tower'] .oa-tw { position: relative; z-index: 2; padding: 28px var(--pf-edge, 20px) 8px; background: var(--pf-paper, #0c0d0d); }
+}
+
+.oa-tw-h { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; font: 500 12px/1 var(--oa-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--pf-muted, #b4b4af); }
+.oa-tw-h b { font-weight: 500; color: var(--pf-ink, #f4f4f2); }
+.oa-tw-name { text-transform: none; letter-spacing: 0; font: 500 15px/1 var(--wh-sans, inherit); color: var(--pf-ink, #f4f4f2); }
+.oa-tw-st { margin-left: auto; font-variant-numeric: tabular-nums; }
+.oa-tw-empty, .oa-tw-none { margin: 0; color: var(--pf-muted, #b4b4af); font: 500 12px/1.4 var(--oa-mono); }
+
+/* the chart: the city page's, in a fixed slot */
+.oa-tw-chart { position: relative; height: var(--oa-tw-chart); display: grid; place-items: center stretch; overflow: hidden; }
+.oa-tw-chart .oa-chart, .oa-tw-chart .oa-chart-panel { min-height: 0; height: 100%; }
+.oa-tw-chart .oa-tape { min-height: 0; height: 100%; grid-template-rows: auto auto minmax(60px, 1fr); gap: 8px; }
+.oa-tw-chart .oa-tape > :nth-child(n + 4) { display: none; }
+.oa-tw-chart .oa-tape-big { font-size: 13px; }
+.oa-tw-chart > .oa-tw-empty { place-self: center; }
+
+/* two or more cities live: a block each, the one on air marked */
+.oa-tw-many { display: flex; flex-direction: column; gap: 18px; }
+.oa-tw-many .oa-tw-row { min-height: 44px; }
+.oa-tw-many .oa-tw-pic { width: calc(var(--oa-tw-pic) * 0.8); }
+.oa-tw-many .oa-tw-row { grid-template-columns: 3.5ch calc(var(--oa-tw-pic) * 0.8) minmax(0, 1fr) 4ch; }
+.oa-tw-onair { display: inline-flex; align-items: center; gap: 6px; color: var(--oa-green); }
+.oa-tw-onair::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.oa-tw-many .oa-tw-city:not([data-on]) .oa-tw-name { color: var(--pf-soft, #c9c9c5); }
+
+/* the top rows: place, picture, name and maker, votes; the cut after 3; the row on air lit */
+.oa-tw-top, .oa-tw-in ol { list-style: none; margin: 0; padding: 0; }
+.oa-tw-row { position: relative; display: grid; grid-template-columns: 3.5ch var(--oa-tw-pic, 64px) minmax(0, 1fr) 4ch; align-items: center; gap: 12px; min-height: 52px; padding: 6px 0; border-top: 1px solid var(--pf-hair, #2b2c2c); }
+.oa-tw-row[data-cut] { border-bottom: 1px dashed var(--oa-green); }
+.oa-tw-row[data-lit]::before { content: ''; position: absolute; left: -12px; top: 10px; bottom: 10px; width: 2px; background: var(--oa-green); }
+.oa-tw-p, .oa-tw-v { font: 500 13px/1 var(--oa-mono); font-variant-numeric: tabular-nums; color: var(--pf-muted, #b4b4af); }
+.oa-tw-v { text-align: right; color: var(--pf-ink, #f4f4f2); }
+.oa-tw-row[data-lit] .oa-tw-p { color: var(--oa-green); }
+.oa-tw-pic { display: block; width: var(--oa-tw-pic, 64px); aspect-ratio: 16 / 10; object-fit: cover; border: 1px solid var(--pf-hair, #2b2c2c); background: #000; }
+.oa-tw-n { display: flex; flex-direction: column; gap: 3px; min-width: 0; color: inherit; text-decoration: none; }
+.oa-tw-n > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oa-tw-m { font: 500 12px/1 var(--oa-mono); color: var(--pf-muted, #b4b4af); }
+@media (hover: hover) and (pointer: fine) { .oa-tw-n:hover > span:first-child { text-decoration: underline; text-underline-offset: 3px; } }
+.oa-tw-n:focus-visible { outline: 2px solid var(--pf-ink, #f4f4f2); outline-offset: 3px; }
+
+/* Just in: a flipper, the newest at the top; it fills what is left of the column and drops what does not fit */
+.oa-tw-in { min-height: 0; flex: 1; display: flex; flex-direction: column; }
+.oa-tw-in ol { overflow: hidden; flex: 1; }
+.oa-tw-in li { display: grid; grid-template-columns: 3.5ch 5ch minmax(0, 1fr); align-items: center; gap: 10px; height: 30px; border-top: 1px solid var(--pf-hair, #2b2c2c); }
+.oa-tw-in .oa-tw-n { flex-direction: row; align-items: center; gap: 8px; }
+.oa-tw-code { font: 500 12px/1 var(--oa-mono); color: var(--pf-ink, #f4f4f2); }
+.oa-tw-ago { font: 500 12px/1 var(--oa-mono); font-variant-numeric: tabular-nums; color: var(--pf-muted, #b4b4af); }
+.oa-tw-in .oa-fav { width: 14px; height: 14px; flex: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .oa-tw-in li:first-child { animation: oa-tw-in var(--dur-hover, 150ms) var(--ease-out, ease-out) both; }
+}
+@keyframes oa-tw-in { from { opacity: 0; } }
+@media (max-width: 1000px) { .oa-tw-in li:nth-child(n + 6) { display: none; } }
+
+/* the program: the project on air, under the headline */
+/* the program's picture width, by layout; its slot keeps the picture's height whether a project is on air or not, so
+   the words above it never move */
+.oa-air { --oa-card-w: clamp(168px, 26svh, 300px); }
+@media (min-width: 641px) { .oa-air:is([data-hero='ledger'], [data-hero='float']) { --oa-card-w: clamp(128px, 19svh, 260px); } }
+@media (max-width: 640px) { .oa-air { --oa-card-w: 112px; } }
+.oa-card-slot { min-height: calc(var(--oa-card-w) * 10 / 16 + 2px); display: flex; align-items: center; }
+.oa-card { display: grid; grid-template-columns: var(--oa-card-w) minmax(0, 1fr); align-items: center; gap: 16px; max-width: 34em; color: inherit; text-decoration: none; }
+.oa-card-pic { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--wh-rule, #6b6c6b); background: #000; }
+.oa-card-pic .oa-card-img, .oa-card-pic video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.oa-card-t { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.oa-card-n { display: flex; align-items: center; gap: 8px; font: 500 17px/1.2 var(--wh-sans, inherit); }
+.oa-card-n .oa-fav { width: 16px; height: 16px; }
+.oa-card-m { font: 500 12px/1.4 var(--oa-mono); color: var(--wh-muted, #8a8a86); }
+.oa-card:focus-visible { outline: 2px solid var(--green, #3ecf8e); outline-offset: 4px; }
+@media (hover: hover) and (pointer: fine) { .oa-card:hover .oa-card-n { text-decoration: underline; text-underline-offset: 3px; } }
+@media (prefers-reduced-motion: no-preference) { .oa-card { animation: oa-air-in var(--dur-slide, 240ms) var(--ease-out, ease-out) both; } }
+@media (max-width: 640px) { .oa-card { gap: 12px; } .oa-card-n { font-size: 15px; } }
+.oa-tw-chart .oa-tape-n { font-size: 44px; }
+
+.oa-tw-in li.oa-tw-none, .oa-tw-top li.oa-tw-none { display: block; height: auto; padding: 8px 0; }
+/* a city's line stays on one line in a slim column: the name gives way first */
+.oa-tw-h { white-space: nowrap; min-width: 0; }
+.oa-tw-h .oa-tw-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.oa-tw-onair, .oa-tw-st { flex: none; }
+/* touch: Just in's lines are links, so each gets a 44 px row */
+@media (pointer: coarse) { .oa-tw-in li { height: 44px; } }
+
+/* Ledger and float (heroes `ledger`, `float`): no column. The wheel and the text globe keep the whole screen; the facts
+   sit on the hero's own lines: under the ticket (ledger) or over the globe (float), and Just in on a band at the foot. */
+.oa-air[data-hero='ledger'], .oa-air[data-hero='float'] { --oa-tw-pic: clamp(56px, 7svh, 84px); --oa-rail-h: 44px; }
+
+/* the ledger: as wide as the gap before the wheel's names (at most 34rem), ink on the night ground, hairlines only */
+.oa-lg { width: min(34rem, calc(var(--wh-names-x, 100vw) - var(--wh-gutter, 20px) - 40px), calc(100vw - 2 * var(--wh-gutter, 20px))); display: flex; flex-direction: column; gap: 12px; color: var(--wh-ink, #f4f4f2); font: 400 14px/1.3 var(--wh-sans, inherit); }
+.oa-lg .oa-tw-h { margin: 0 0 8px; }
+.oa-lg .oa-tw-row { min-height: 0; padding: 7px 0; }
+.oa-lg .oa-tw-row[data-lit]::before { left: -14px; }
+.oa-lg-also { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin: 0; font: 500 12px/1.4 var(--oa-mono); color: var(--pf-muted, #b4b4af); }
+.oa-lg-also > span { text-transform: uppercase; letter-spacing: 0.04em; }
+.oa-lg-also a { color: var(--pf-soft, #c9c9c5); text-decoration: none; }
+.oa-lg-also b { font-weight: 500; color: var(--wh-ink, #f4f4f2); }
+@media (hover: hover) and (pointer: fine) { .oa-lg-also a:hover { color: var(--wh-ink, #f4f4f2); text-decoration: underline; text-underline-offset: 3px; } }
+.oa-lg-also a:focus-visible { outline: 2px solid var(--wh-ink, #f4f4f2); outline-offset: 3px; }
+/* the city changes with the wheel: its rows come in as the program card does */
+@media (prefers-reduced-motion: no-preference) { .oa-lg-in { animation: oa-air-in var(--dur-slide, 240ms) var(--ease-out, ease-out) both; } }
+/* wide: under the ticket (the wheel's foot); narrow: stacked under the wheel, as the tower is */
+.oa-lg-narrow { display: none; }
+@media (max-width: 1000px) {
+  .oa-air[data-hero='ledger'] .wh-col-foot { display: none; }
+  .oa-air[data-hero='ledger'] .oa-lg-narrow { display: block; position: relative; z-index: 2; padding: 24px var(--pf-edge, 20px) 8px; background: var(--pf-paper, #0c0d0d); }
+  .oa-lg-narrow .oa-lg { width: auto; }
+}
+
+/* float: the tower's facts over the globe, at the screen's right, with no rule and no ground of their own; a soft fade of
+   the night under them keeps the globe's characters from reading through the type */
+@media (min-width: 1001px) {
+  .oa-air[data-hero='float'] .oa-tw { position: absolute; z-index: 2; top: 50%; right: 0; transform: translateY(-50%); width: var(--oa-tw-w); height: auto; max-height: calc(100svh - 200px); padding: 0 var(--pf-edge, 40px) 0 32px; border: 0; overflow: hidden;
+    background: linear-gradient(to right, transparent, color-mix(in srgb, var(--pf-paper, #0c0d0d) 82%, transparent) 30%); }
+}
+@media (max-width: 1000px) { .oa-air[data-hero='float'] .oa-tw { position: relative; z-index: 2; padding: 24px var(--pf-edge, 20px) 8px; background: var(--pf-paper, #0c0d0d); } }
+
+/* Just in on a band at the foot of the hero: one line, the newest at the left (it fades in, the rest move over by one),
+   fading off the right edge; the line scrolls sideways, so every link it holds can be reached */
+/* no edge of its own: the row itself fades from clear at its top to the page's ground at its foot, so the band and the
+   page below are one */
+.oa-rail { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 20px; box-sizing: border-box; height: calc(var(--oa-rail-h, 44px) + 16px); padding: 16px var(--pf-edge, 20px) 0; background: linear-gradient(to bottom, transparent, var(--pf-paper, #0c0d0d)); color: var(--wh-ink, #f4f4f2); }
+.oa-rail-k { flex: none; margin: 0; font: 500 12px/1 var(--oa-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--wh-ink, #f4f4f2); }
+/* both ends fade: the new line comes out of the left one, the old ones go into the right one */
+.oa-rail ol { flex: 1; min-width: 0; display: flex; gap: 28px; list-style: none; margin: 0 0 0 -16px; padding: 0 0 0 18px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, transparent, #000 18px, #000 85%, transparent); mask-image: linear-gradient(to right, transparent, #000 18px, #000 85%, transparent); }
+.oa-rail li { flex: none; }
+.oa-rail a { display: flex; align-items: center; gap: 8px; min-height: 44px; color: inherit; text-decoration: none; white-space: nowrap; font: 400 14px/1 var(--wh-sans, inherit); }
+.oa-rail .oa-fav { width: 14px; height: 14px; }
+.oa-rail-n { color: var(--pf-soft, #c9c9c5); }
+@media (hover: hover) and (pointer: fine) { .oa-rail a:hover .oa-rail-n { color: var(--wh-ink, #f4f4f2); text-decoration: underline; text-underline-offset: 3px; } }
+.oa-rail a:focus-visible { outline: 2px solid var(--wh-ink, #f4f4f2); outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) { .oa-rail li:first-child { animation: oa-tw-in var(--dur-hover, 150ms) var(--ease-out, ease-out) both; } }
+.oa-rail li.oa-tw-none { color: var(--pf-muted, #b4b4af); font: 500 12px/1 var(--oa-mono); }
+@media (max-width: 1000px) { .oa-rail { position: relative; } }
+/* the band and the float wait for the wheel's ticket to be placed, so they never stand alone on the first paint */
+.oa-air:not(:has(.wh-ticket[data-placed])) :is(.oa-rail, .oa-tw[data-float]) { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) { :is(.oa-rail, .oa-tw[data-float]) { transition: opacity var(--dur-slide, 240ms) var(--ease-out, ease-out); } }
+/* the ledger's wheel keeps its line at the middle of the screen, so the words over it have less height than in the tower:
+   the program's picture follows the window's height a little more */
+.oa-rail ol::-webkit-scrollbar { display: none; }
+/* touch: the other live cities are links too */
+@media (pointer: coarse) { .oa-lg-also a { display: inline-flex; align-items: center; gap: 0.5ch; min-height: 44px; } }
+/* a phone: the ledger is in the page's flow, so it keeps one height whichever city is on air */
+@media (max-width: 1000px) { .oa-lg-narrow .oa-lg-in { min-height: calc(30px + var(--oa-lg-n, 3) * 52px); } .oa-lg-narrow .oa-lg { min-height: calc(30px + var(--oa-lg-n, 3) * 52px + 44px); } }
+/* float: the city on air is marked by its dot alone (its line already says where it stands); a fourth city fades out at
+   the foot rather than being cut */
+.oa-tw[data-float] .oa-tw-onair { font-size: 0; gap: 0; }
+@media (min-width: 1001px) { .oa-air[data-hero='float'] .oa-tw { padding-bottom: 24px; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); } }
+/* the program's words stay one line each, so the card is never taller than its picture's slot */
+.oa-card-n, .oa-card-m { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oa-card-n { display: block; }
+.oa-card-n .oa-fav { display: inline-block; vertical-align: -2px; margin-right: 8px; }
+
+/* the band's preview: over the band, centred on the item pointed at, kept inside the hero's edges */
+.oa-rail-peek { bottom: calc(100% - 8px); left: clamp(var(--pf-edge, 20px), calc(var(--oa-peek-x, 0px) - var(--oa-peek-w) / 2), calc(100% - var(--oa-peek-w) - var(--pf-edge, 20px))); }
+.oa-rail-peek .oa-peek-k b { color: var(--pf-ink, #f4f4f2); font-weight: 500; }
+/* while its preview is up, the band stands over the wheel and the rows under the ticket */
+.oa-rail:has(.oa-peek) { z-index: 6; }
+/* a row is pressed anywhere along it: the name's link stretches over the row (its picture and place too) */
+.oa-tw-row .oa-tw-n::after { content: ''; position: absolute; inset: 0; }
+.oa-tw-row .oa-tw-n:focus-visible { outline: none; }
+.oa-tw-row:has(.oa-tw-n:focus-visible) { outline: 2px solid var(--wh-ink, #f4f4f2); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .oa-tw-row:hover .oa-tw-n > span:first-child { text-decoration: underline; text-underline-offset: 3px; } }
+/* the ledger keeps one height whichever city is on air, at every width: its line and n rows, filled or not */
+.oa-lg .oa-lg-in { min-height: calc(30px + var(--oa-lg-n, 3) * (var(--oa-tw-pic, 64px) * 10 / 16 + 15px)); }

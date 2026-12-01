@@ -15,7 +15,7 @@ export type AirParts = {
   wireRate: number; wireHold: number;
   /* where the wire sits: in the header beside the mark (a strip under the bar on a narrow screen), always a strip
      under the bar, or on the page as a box; and its widest line in the header, in characters */
-  wireAt: 'header' | 'strip' | 'page'; wireCh: number;
+  wireAt: 'header' | 'strip' | 'page' | 'off'; wireCh: number;
   /* the trail after a row moves, in ticks; the print rate of the final and the ranking (characters a second) */
   trail: number; printRate: number;
   /* the start line: its local hour, its character and its ink (0 to 1) */
@@ -27,7 +27,7 @@ export const AIR_DEF: AirParts = { barCells: 16, barScale: 0, bar: 'hatch', wire
 export const AIR_BOUNDS: Record<string, [number, number, number]> = {
   barCells: [6, 32, 1], barScale: [0, 20, 1], wireRate: [12, 120, 1], wireHold: [1, 12, 0.5], wireCh: [32, 96, 2], trail: [0, 3, 1], printRate: [200, 3000, 50], lineHour: [0, 23, 1], lineInk: [0.2, 1, 0.05], markDim: [0.3, 1, 0.05],
 };
-export const AIR_CHOICES: Record<string, string[]> = { bar: ['hatch', 'blocks', 'none'], lineChar: ['|', ':', '¦'], wireAt: ['header', 'strip', 'page'] };
+export const AIR_CHOICES: Record<string, string[]> = { bar: ['hatch', 'blocks', 'none'], lineChar: ['|', ':', '¦'], wireAt: ['header', 'strip', 'page', 'off'] };
 export function clampAir(s: Partial<AirParts> | undefined): AirParts {
   const o = { ...AIR_DEF, ...(s ?? {}) } as AirParts;
   for (const [k, [lo, hi]] of Object.entries(AIR_BOUNDS)) { const v = Number((o as Record<string, unknown>)[k]); (o as Record<string, unknown>)[k] = Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : (AIR_DEF as Record<string, unknown>)[k]; }
@@ -63,8 +63,8 @@ export type Change = { glyph: '▲' | '▼' | '='; n: number; text: string; said
 export function change(now: number, before: number | null | undefined): Change {
   if (before == null) return { glyph: '=', n: 0, text: '=', said: 'no change' };
   const d = now - before;
-  if (d > 0) return { glyph: '▲', n: d, text: '▲' + d, said: 'up ' + d };
-  if (d < 0) return { glyph: '▼', n: -d, text: '▼' + -d, said: 'down ' + -d };
+  if (d > 0) return { glyph: '▲', n: d, text: '+' + d, said: d + (d === 1 ? ' vote' : ' votes') };
+  if (d < 0) return { glyph: '▼', n: -d, text: '−' + -d, said: -d + (d === -1 ? ' vote' : ' votes') + ' fewer' };
   return { glyph: '=', n: 0, text: '=', said: 'no change' };
 }
 

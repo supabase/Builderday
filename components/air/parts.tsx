@@ -26,7 +26,7 @@ export function Count({ v, w = 4, hidden = false }: { v: number | null; w?: numb
 export function Delta({ now, before, hidden = false }: { now: number; before: number | null | undefined; hidden?: boolean }) {
   if (hidden) return <span className="oa-d" aria-hidden="true">{'   '}</span>;
   const c = change(now, before);
-  return <span className="oa-d" data-g={c.glyph === '▲' ? 'up' : c.glyph === '▼' ? 'down' : 'same'}><span aria-hidden="true">{c.text.padEnd(4, ' ')}</span><span className="sr-only">{c.said} in 10 minutes</span></span>;
+  return <span className="oa-d" data-g={c.glyph === '▲' ? 'up' : c.glyph === '▼' ? 'down' : 'same'}><span aria-hidden="true">{c.text.padEnd(4, ' ')}</span><span className="sr-only">{c.said} in the last 10 minutes</span></span>;
 }
 
 /* a city's state: its mark (the shape) and its word */

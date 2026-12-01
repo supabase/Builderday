@@ -292,12 +292,15 @@ export function inAt(sd: SeedCity, x: CitySched, m: number): number {
 }
 /* the first minute an entry can be voted on: its arrival, or when voting opens if that is later */
 export function voteFrom(r: Entry, x: CitySched): number { return Math.min(x.end - 1, Math.max(arriveAt(r, x), publicMin(x))); }
-export function votesAtMin(r: Entry, x: CitySched, m: number): number { if (r.steps) return stepsAt(r.steps, m); const a = voteFrom(r, x); return m >= x.end ? r.votes : m <= a ? 0 : votesAt(r, (m - a) / (x.end - a)); }
+/* a judge's press lands whole: a count that falls inside one stays below it until all of it is in */
+function whole(r: Entry, v: number): number { for (const p of r.jv) if (p.n - p.c < v && v < p.n) return p.n - p.c; return v; }
+export function votesAtMin(r: Entry, x: CitySched, m: number): number { if (r.steps) return stepsAt(r.steps, m); const a = voteFrom(r, x); return m >= x.end ? r.votes : m <= a ? 0 : whole(r, votesAt(r, (m - a) / (x.end - a))); }
 /* the minute an entry reached its n-th vote (live: the minute of the press that took it there; not reached yet: its
    last press) */
 export function minOfVote(r: Entry, x: CitySched, n: number): number {
   if (r.steps) { const s = r.steps; if (n <= 0 || !s.at.length) return arriveAt(r, x); const i = s.n.findIndex((v) => v >= n); return i >= 0 ? s.at[i] : s.at[s.at.length - 1]; }
-  const a = voteFrom(r, x); return a + fOfVote(r, n) * (x.end - a);
+  /* a vote inside a judge's press landed with the press's last one */
+  const p = r.jv.find((q) => q.n - q.c < n && n < q.n), a = voteFrom(r, x); return a + fOfVote(r, p ? p.n : n) * (x.end - a);
 }
 /* how many of an entry's votes are judges' once it has v votes; at minute m */
 export function judgeOf(r: Entry, v: number): number { let j = 0; for (const x of r.jv) { if (x.n <= v) j += x.c; else if (x.n - x.c < v) j += v - (x.n - x.c); } return j; }

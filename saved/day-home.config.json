@@ -1,5 +1,8 @@
 {
   "dir": "mix",
+  "hero": "ledger",
+  "hold": 4,
+  "recent": 12,
   "mix": "globe",
   "list": "flat",
   "final": "print",
@@ -7,7 +10,7 @@
   "order": "live",
   "marks": "state",
   "startLine": "on",
-  "wire": "typed",
+  "wire": "off",
   "night": "on",
   "howFeed": "real",
   "gMode": "spin",
@@ -16,5 +19,12 @@
   "gTurn": 1400,
   "gWake": 3,
   "gSize": 1.15,
-  "gBleed": 0.24
+  "gBleed": 0.24,
+  "tRows": 5,
+  "tFeed": 10,
+  "tChart": 1,
+  "tClip": 1,
+  "stay": 3,
+  "finWait": "seats",
+  "lRows": 3
 }

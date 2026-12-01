@@ -66,6 +66,7 @@ export function LabPanel({ tab = 'Lab', title, cfg, bounds, choices, groups, set
       <aside ref={aside} className="lab" aria-label={title} hidden={closed}>
         <div className="lab-h"><h2>{title}</h2>{cfg.seed === undefined || cfg.seed === '–' ? null : <span className="lab-seed">Seed {String(cfg.seed)}</span>}</div>
         <div className="lab-moments">{moments.map((m, i) => <button key={m[0]} type="button" aria-pressed={i === momentIdx} onClick={() => set('t', m[2])}>{m[1]}</button>)}</div>
+        {children}
         {groups.map((g) => (
           <fieldset key={g.name}><legend>{g.name}</legend>
             {g.knobs.map((n) => {
@@ -75,7 +76,6 @@ export function LabPanel({ tab = 'Lab', title, cfg, bounds, choices, groups, set
             })}
           </fieldset>
         ))}
-        {children}
         <div className="lab-btns">{buttons.map(([t, fn, pri]) => <button key={t} type="button" className={pri ? 'pri' : undefined} onClick={fn}>{t}</button>)}</div>
         <p className={'lab-meter' + (meter.bad ? ' bad' : '')}>{meter.text}</p>
         <p className="lab-msg">{msg}</p>

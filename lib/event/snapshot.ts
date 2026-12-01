@@ -23,6 +23,11 @@ export type SnapEntry = {
   votes: number; judge: number; reached: number;
   /* the host's order inside a tie once voting has closed (1 first); null: not placed */
   tie: number | null;
+  /* read from the demo page after submitting: its icon, a clip of it scrolled top to bottom, the Supabase products it
+     called; null or empty until the capture is in */
+  favicon?: string | null; clip?: string | null; products?: string[];
+  /* reactions by kind; empty while the city's counts are hidden */
+  reacts?: Partial<Record<string, number>>;
 };
 /* every vote that counts, oldest first: [entry no, ms, n, 1 when a judge's] (n is 1 for a public vote; a judge's press, at the judge weight,
    may be several, or negative when taken back) */
@@ -67,7 +72,7 @@ export function publicSnap(s: CitySnap, ms: number): CitySnap {
   steps.forEach(([no, t, n, judge]) => { const x = at.get(no) || { v: 0, j: 0, reached: 0 }; x.v += n; if (judge) x.j += n; if (n > 0) x.reached = t; at.set(no, x); });
   const entries = s.entries.map((e) => {
     const x = at.get(e.no);
-    return { ...e, votes: x ? x.v : 0, judge: x ? x.j : 0, reached: x && x.reached ? x.reached : e.created };
+    return { ...e, votes: x ? x.v : 0, judge: x ? x.j : 0, reached: x && x.reached ? x.reached : e.created, reacts: {} };
   });
   return { ...s, entries, steps, hidden: span };
 }

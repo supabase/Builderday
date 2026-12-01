@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { CITIES, EPOCH, EVENT, sched } from '@/lib/day-data';
 import { slugOf, type CityWorld, type Row, type Votes } from '@/lib/city';
 import { realMinute } from '@/lib/clock';
@@ -38,10 +38,13 @@ import './rank-view.css';
 import './explain.css';
 import '@/components/forms/forms.css';
 import { AirCity, AIR_CITY_CHOICES, AIR_CITY_DEF, type AirCityCfg } from '@/components/air/city';
+import { useReacts } from '@/components/air/reacts';
+import { CHART_BOUNDS, CHART_DEF, CHART_MODES, clampChart, type ChartCfg } from '@/components/air/vote-chart';
 import { clampAir, type AirParts } from '@/components/air/devices';
 import { clampWheel } from '@/components/wheel/config';
 import { routes, projectSlugIn } from '@/lib/routes';
 import { DEMO } from '@/lib/demo';
+import { SAMPLE_CAPTURE, type Project } from '@/lib/data';
 import wheelSaved from '@/saved/wheel.config.json';
 import partsSaved from '@/saved/parts.config.json';
 
@@ -57,8 +60,12 @@ const AIR = clampAir((partsSaved as { air?: Partial<AirParts> }).air);
    the order waits for the board's tick. The look comes from saved/day-city.config.json and saved/parts.config.json. */
 
 export type CityDir = 'mix' | 'facing' | 'board' | 'scope' | 'wall';
-export type DayCityCfg = { dir: CityDir; pylon: number; spark: number; rows: number; how: number } & PicCfg & Partial<Omit<AirCityCfg, 'first' | 'rank'>>;
-type State = DayCityCfg & { city: string; t: number; live: number; speed: number; worst: number };
+export type DayCityCfg = { dir: CityDir; pylon: number; spark: number; rows: number; how: number; chart?: Partial<ChartCfg> } & PicCfg & Partial<Omit<AirCityCfg, 'first' | 'rank'>>;
+/* the vote chart's knobs, flat on the panel as ch_<key>, saved as one `chart` object */
+const CH_KEYS = Object.keys(CHART_DEF) as (keyof ChartCfg)[];
+const chFlat = (c: ChartCfg) => Object.fromEntries(CH_KEYS.map((k) => ['ch_' + k, c[k]]));
+const chOf = (o: Record<string, unknown>): ChartCfg => clampChart(Object.fromEntries(CH_KEYS.map((k) => [k, o['ch_' + k]])) as Partial<ChartCfg>);
+type State = DayCityCfg & { city: string; t: number; live: number; speed: number; worst: number } & Record<string, unknown>;
 const DIRS_ALL: [string, string][] = [['mix', 'Board, pylon and facing'], ['facing', 'Facing'], ['board', 'Board and pylon'], ['scope', 'Scope'], ['wall', 'Wall']];
 const MOMENTS: [string, string][] = [['before', 'Before'], ['build', 'Building'], ['hidden', 'Votes hidden'], ['vote', 'Votes shown'], ['last', 'Last minutes'], ['reveal', 'Reveal'], ['closed', 'Closed'], ['picked', 'Picked']];
 const momentsOf = (city: string, worst: number): [string, string, number][] => {
@@ -73,6 +80,13 @@ const rowBySlug = (W: CityWorld, slug: string | null | undefined): Row | null =>
 const at = (min: number) => new Date(EPOCH + min * 60000);
 
 /* page: the server's time and the city; slug: the project open in the address */
+/* the sample day: whoever is 1st at this moment carries the sample capture (still, icon, scroll clip), so first place
+   always shows what a capture reads. Never on real data. */
+export function sampleFirst<T extends { ranked: { p: Project }[] }>(W: T, sample: boolean): T {
+  const t = sample ? W.ranked[0] : null;
+  if (t && !t.p.clip) t.p = { ...t.p, ...SAMPLE_CAPTURE };
+  return W;
+}
 export function DayCity({ saved, parts, q, page, live }: {
   saved: Partial<DayCityCfg>; parts: Partial<PartsCfg>; q: Record<string, string | undefined>;
   /* the real page with a backend: the first snapshots, read by the server, so the page arrives with real numbers;
@@ -83,16 +97,18 @@ export function DayCity({ saved, parts, q, page, live }: {
   /* demo: the sample day (lib/demo.ts); the page draws the seeded day, opens the panel and keeps the switch on its links */
   const P = clampParts(parts), demo = q[DEMO] !== undefined, admin = demo || q.admin !== undefined;
   const DIRS = DIRS_ALL;
-  const CHOICES: Record<string, string[]> = { dir: DIRS.map(([d]) => d), city: CITIES.map((c) => c.id), pics: PIC_MODES.map(([m]) => m), ...AIR_CITY_CHOICES };
-  const LABELS: Record<string, string> = { ...Object.fromEntries(DIRS_ALL), ...Object.fromEntries(CITIES.map((c) => [c.id, c.name])), ...Object.fromEntries(PIC_MODES), hatch: 'Hatch', blocks: 'Block eighths', none: 'None', header: 'In the header', pylon: 'The pylon', equator: 'The equator', rule: 'A rule', decay: 'Decays', on: 'On', off: 'Off', dock: 'Docked', row: 'In its row' };
+  const CHOICES: Record<string, string[]> = { dir: DIRS.map(([d]) => d), city: CITIES.map((c) => c.id), pics: PIC_MODES.map(([m]) => m), ...AIR_CITY_CHOICES, ch_mode: CHART_MODES, ch_label: ['name', 'code'], ch_span: ['auto', 'fixed'], ch_pre: ['globe', 'chart'], ch_tape: ['on', 'off'], ch_podium: ['lead', 'row', 'off'], ch_chips: ['on', 'off'], ch_hover: ['spot', 'dim'], ch_readout: ['cross', 'off'], ch_rest: ['steps', 'dots'], ch_look: ['how', 'calm', 'dense'] };
+  const LABELS: Record<string, string> = { ...Object.fromEntries(DIRS_ALL), ...Object.fromEntries(CITIES.map((c) => [c.id, c.name])), ...Object.fromEntries(PIC_MODES), hatch: 'Hatch', blocks: 'Block eighths', none: 'None', header: 'In the header', pylon: 'The pylon', equator: 'The equator', rule: 'A rule', decay: 'Decays', on: 'On', off: 'Off', dock: 'Docked', row: 'In its row', bump: 'Places (bump)', lines: 'Votes (lines)', bars: 'Bars now', globe: 'The globe', name: 'Name', code: 'Three letters', auto: 'Follows the day', fixed: 'Fixed', chart: 'The empty chart', calm: 'Calm (dots)', dense: 'Dense (steps)', how: 'As How it works' };
   const GROUPS: Group[] = [
+    { name: 'Vote chart (hero) and podium', knobs: [{ k: 'ch_mode', kind: 'select', label: 'Chart' }, { k: 'ch_look', kind: 'select', label: 'Lines look' }, { k: 'ch_ghost', kind: 'range', label: 'Hidden minutes’ ink (calm)' }, { k: 'ch_dot', kind: 'range', label: 'Dot size (calm)' }, { k: 'ch_ease', kind: 'range', label: 'Minutes between points (how)' }, { k: 'ch_tape', kind: 'select', label: 'While counts hide: vote tape' }, { k: 'ch_tapeLines', kind: 'range', label: 'Tape lines' }, { k: 'ch_podium', kind: 'select', label: 'Ranking’s top 3' }, { k: 'ch_chips', kind: 'select', label: 'Top 3 line ends as cards' }, { k: 'ch_hover', kind: 'select', label: 'Pointing at a line' }, { k: 'ch_readout', kind: 'select', label: 'Readout at the minute' }, { k: 'ch_rest', kind: 'select', label: 'Lines past the top' }, { k: 'ch_snap', kind: 'range', label: 'Snap to a line, rows' }, { k: 'ch_fade', kind: 'range', label: 'Other lines while one is picked' }, { k: 'ch_pre', kind: 'select', label: 'Before the city opens' }, { k: 'ch_n', kind: 'range', label: 'Entries shown' }, { k: 'ch_nPhone', kind: 'range', label: 'Entries on a phone' }, { k: 'ch_full', kind: 'range', label: 'Lines at full ink' }, { k: 'ch_dim', kind: 'range', label: 'The rest’s ink' }, { k: 'ch_span', kind: 'select', label: 'Time span' }, { k: 'ch_tail', kind: 'range', label: 'Hidden minutes kept (auto)' }, { k: 'ch_from', kind: 'range', label: 'First minute drawn (fixed)' }, { k: 'ch_cell', kind: 'range', label: 'Cell size' }, { k: 'ch_hatch', kind: 'range', label: 'Hidden minutes hatch' }, { k: 'ch_turn', kind: 'range', label: 'Columns a place change takes' }, { k: 'ch_strip', kind: 'range', label: 'Arrivals strip rows' }, { k: 'ch_label', kind: 'select', label: 'Labels' }, { k: 'ch_print', kind: 'range', label: 'First print, ms' }] },
     { name: 'Time', knobs: [{ k: 't', kind: 'range', label: 'Time' }, { k: 'live', kind: 'toggle', label: 'Clock runs' }, { k: 'speed', kind: 'range', label: 'Seconds a second' }, { k: 'worst', kind: 'toggle', label: 'Worst content' }] },
     { name: 'On air (Facing)', knobs: [{ k: 'bars', kind: 'select', label: 'Vote bars' }, { k: 'top', kind: 'select', label: 'Top three' }, { k: 'cut', kind: 'select', label: 'The cut' }, { k: 'trail', kind: 'select', label: 'Trail after a move' }, { k: 'gauge', kind: 'select', label: 'Votes to the final, on 4th' }, { k: 'you', kind: 'select', label: 'Your own row' }, { k: 'rowsFirst', kind: 'range', label: 'Rows before “Print all”' }] },
     { name: 'Direction', knobs: [{ k: 'dir', kind: 'select', label: 'First screen' }, { k: 'pylon', kind: 'toggle', label: 'Pylon' }, { k: 'spark', kind: 'toggle', label: 'A spark per board row' }, { k: 'rows', kind: 'range', label: 'Rows before “Show all”' }, { k: 'how', kind: 'toggle', label: 'How it works and the prize block' }] },
     { name: 'Pictures', knobs: [{ k: 'pics', kind: 'select', label: 'Pictures' }, { k: 'thumbW', kind: 'range', label: 'Picture width (rows, strip)' }, { k: 'picRows', kind: 'range', label: 'Rows with a picture' }, { k: 'cols', kind: 'range', label: 'Monitors across (multiviewer)' }, { k: 'tally', kind: 'toggle', label: 'Tally lamps' }, { k: 'dim', kind: 'range', label: 'Picture brightness at rest' }] },
   ];
   const [cfg, setCfg] = useState<State>(() => {
-    const c: State = { dir: 'mix', pylon: 1, spark: 0, rows: 30, how: 1, ...PIC_DEF, ...AIR_CITY_DEF, ...saved, ...clampPics(saved), city: page.city, t: 0, live: 1, speed: 1, worst: 0 };
+    const c: State = { dir: 'mix', pylon: 1, spark: 0, rows: 30, how: 1, ...PIC_DEF, ...AIR_CITY_DEF, ...saved, ...clampPics(saved), ...chFlat(clampChart(saved.chart)), city: page.city, t: 0, live: 1, speed: 1, worst: 0 };
+    if (q.chart && (CHART_MODES as string[]).includes(q.chart)) c.ch_mode = q.chart;
     if (!CHOICES.dir.includes(c.dir)) c.dir = 'mix';
     for (const k of Object.keys(AIR_CITY_CHOICES)) if (q[k] && AIR_CITY_CHOICES[k].includes(q[k]!)) (c as Record<string, unknown>)[k] = q[k];
     if (q.pics && CHOICES.pics.includes(q.pics)) c.pics = q.pics as PicMode;
@@ -108,7 +124,8 @@ export function DayCity({ saved, parts, q, page, live }: {
     return c;
   });
   const bare = !admin;
-  const set = (k: string, v: unknown) => setCfg((c) => ({ ...c, [k]: k === 'rows' || k === 'thumbW' || k === 'picRows' || k === 'cols' || k === 'rowsFirst' ? Math.round(Number(v)) : v }));
+  const set = (k: string, v: unknown) => setCfg((c) => ({ ...c, [k]: k === 'rows' || k === 'thumbW' || k === 'picRows' || k === 'cols' || k === 'rowsFirst' ? Math.round(Number(v)) : k.startsWith('ch_') && typeof v === 'string' && isFinite(+v) && v !== '' ? +v : v }));
+  const chart = useMemo(() => chOf(cfg), [cfg]);
   const day = dayOf(cfg.worst), S = sched(day), i = CITIES.findIndex((c) => c.id === cfg.city);
   const ms = momentsOf(cfg.city, cfg.worst);
   const clock = useLabClock(cfg.t, !!cfg.live, cfg.speed), bm = useTick(clock, cfg.t, P.tick), moved = useRealClock(clock, !demo, q);
@@ -124,13 +141,16 @@ export function DayCity({ saved, parts, q, page, live }: {
   if (cSnap) Object.entries(presses).forEach(([id, [d, t]]) => { if (t > cSnap.at) adj[id] = d; });
   const homeOf = (m: number) => { const H0 = homeAt(day, m); return live && dSnap ? liveHome(H0, dSnap, m) : H0; };
   const worldOf = (m: number, v: Votes, H0: ReturnType<typeof homeAt>) => { const W0 = cityAt(day, cfg.city, m, v); return live && cSnap && dSnap ? liveCityWorld(W0, cSnap, H0, m, v, undefined, adj) : W0; };
-  const H = homeOf(bm), W = worldOf(bm, voted, H), W10 = worldOf(bm - 10, voted, homeOf(bm - 10)), hx = H.cs[i], word = cityWord(hx, H, day);
+  const H = homeOf(bm), W = sampleFirst(worldOf(bm, voted, H), !(live && cSnap && dSnap)), W10 = worldOf(bm - 10, voted, homeOf(bm - 10)), hx = H.cs[i], word = cityWord(hx, H, day);
   const vote = (id: number) => {
     if (!W.voting) return;
     const mine = store.votes(voteKey);
     if (mine[id]) { const n = { ...mine }; delete n[id]; setPresses((o) => ({ ...o, [id]: [-1, Date.now()] })); store.setVotes(voteKey, n); step(P.sound === 'steps'); return; }
     (forms ? forms.ensureVoter() : Promise.resolve(true)).then((ok) => { if (ok) { setPresses((o) => ({ ...o, [id]: [1, Date.now()] })); store.setVotes(voteKey, { ...store.votes(voteKey), [id]: 1 }); step(P.sound === 'steps'); } });
   };
+  /* reactions: the same sign-in as a vote; counts hidden with the vote counts */
+  const ensure = useCallback(() => (forms ? forms.ensureVoter() : Promise.resolve(true)), [forms]);
+  const reacts = useReacts({ city: cfg.city, live: !!live, hidden: W.hidden, snapAt: cSnap?.at ?? null, ensure });
   const remind = () => {
     if (!forms) { setReminded((r) => !r); return; }
     forms.remind({ city: W.city.id, cityName: W.city.name, when: at(W.x.start), off: W.off }).then((ok) => { if (ok) setReminded(true); });
@@ -160,7 +180,7 @@ export function DayCity({ saved, parts, q, page, live }: {
   /* the one the Supabase team picked, when it is from this city */
   const pk = H.picked && H.final.city.i === i ? { id: H.final.p.id, name: H.final.p.name, place: H.final.place } : null;
   const { save, msg, rail } = useLabSave('day-city', 'lab-day-city-saved');
-  const doSave = useCallback(() => save({ dir: cfg.dir, pylon: cfg.pylon, spark: cfg.spark, rows: cfg.rows, how: cfg.how ? 1 : 0, ...clampPics(cfg), bars: cfg.bars, top: cfg.top, cut: cfg.cut, trail: cfg.trail, gauge: cfg.gauge, you: cfg.you, rowsFirst: cfg.rowsFirst }), [cfg, save]);
+  const doSave = useCallback(() => save({ dir: cfg.dir, pylon: cfg.pylon, spark: cfg.spark, rows: cfg.rows, how: cfg.how ? 1 : 0, ...clampPics(cfg), bars: cfg.bars, top: cfg.top, cut: cfg.cut, trail: cfg.trail, gauge: cfg.gauge, you: cfg.you, rowsFirst: cfg.rowsFirst, chart }), [cfg, save, chart]);
   const [res, setRes] = useState<Contrast | null>(null);
 
   useEffect(() => {
@@ -180,7 +200,7 @@ export function DayCity({ saved, parts, q, page, live }: {
   const look: CLook = { mark: P.mark, cardBars: P.cardBars, cardPalette: P.cardPalette, cards: P.cards, segSecs: P.segSecs, bugCorner: P.bugCorner, flap };
   let cur = -1; ms.forEach((m, k) => { if (Math.abs(cfg.t - m[2]) < 0.6) cur = k; });
   const out = (k: string) => k === 't' ? hhmm(cfg.t) + ' UTC · ' + hhmm(cfg.t + W.off) + ' local' : k === 'speed' ? cfg.speed + '×' : k === 'thumbW' ? cfg.thumbW + ' px' : k === 'picRows' ? (cfg.picRows >= 60 ? 'all' : String(cfg.picRows)) : k === 'dim' ? Math.round(cfg.dim * 100) + '%' : String((cfg as Record<string, unknown>)[k]);
-  const bounds = { t: [Math.min(S.cs[i].start - 90, Math.floor(cfg.t)), Math.max(S.pickAt + 60, Math.ceil(cfg.t)), 1] as [number, number, number], speed: [1, 120, 1] as [number, number, number], rows: [10, 60, 5] as [number, number, number], rowsFirst: [5, 40, 1] as [number, number, number], ...PIC_BOUNDS };
+  const bounds = { t: [Math.min(S.cs[i].start - 90, Math.floor(cfg.t)), Math.max(S.pickAt + 60, Math.ceil(cfg.t)), 1] as [number, number, number], speed: [1, 120, 1] as [number, number, number], rows: [10, 60, 5] as [number, number, number], rowsFirst: [5, 40, 1] as [number, number, number], ...PIC_BOUNDS, ...Object.fromEntries(Object.entries(CHART_BOUNDS).map(([k, b]) => ['ch_' + k, b])) };
   const meter = res ? { text: `Small text: ${res.n} pieces, lowest ${res.min.toFixed(1)}:1, ${res.under} under 7:1 with the lines on${res.under ? ': ' + res.worst.filter((w) => w.ratio < 7).slice(0, 4).map((w) => '“' + w.text.slice(0, 24) + '” ' + w.ratio.toFixed(1)).join(', ') : ''}.`, bad: res.under > 0 } : { text: 'Measuring…', bad: false };
   const pylon = cfg.pylon && cfg.dir !== 'wall' ? <Pylon W={W} W10={W10} hot={hot} setHot={setHot} swatch={view === 'time'} /> : null;
   const rankProps = { W, look, vote, open: show, spark: !!cfg.spark, rows: cfg.rows, more, setMore, pick: pk?.id, pics: clampPics(cfg), view, setView, hot, setHot };
@@ -188,10 +208,10 @@ export function DayCity({ saved, parts, q, page, live }: {
   return (
     <>
       {cfg.dir === 'facing' || cfg.dir === 'mix' ? (
-        <AirCity W={W} W10={W10} H={H} day={day} clock={clock} first={cfg.t} bm={bm} vote={vote} show={show} open={open} close={close} remind={remind} reminded={reminded} submit={submit}
+        <AirCity W={W} W10={W10} H={H} day={day} clock={clock} first={cfg.t} bm={bm} vote={vote} reacts={reacts} show={show} open={open} close={close} remind={remind} reminded={reminded} submit={submit}
           pick={pk} elsewhere={H.picked && !pk ? { name: H.final.p.name, city: H.final.city.name } : null} homeHref={routes.home() + carry(bm)} href={href}
           wheel={WHEEL} air={AIR} wire={wireItems(H, 12, i, W.off)} live={!!cfg.live}
-          cfg={{ ...AIR_CITY_DEF, first: cfg.dir === 'mix' ? 'mix' : 'facing', rank: 'print', bars: cfg.bars ?? AIR_CITY_DEF.bars, top: cfg.top ?? AIR_CITY_DEF.top, cut: cfg.cut ?? AIR_CITY_DEF.cut, trail: cfg.trail ?? AIR_CITY_DEF.trail, gauge: cfg.gauge ?? AIR_CITY_DEF.gauge, you: cfg.you ?? AIR_CITY_DEF.you, rowsFirst: cfg.rowsFirst ?? AIR_CITY_DEF.rowsFirst }} />
+          cfg={{ ...AIR_CITY_DEF, first: cfg.dir === 'mix' ? 'mix' : 'facing', rank: 'print', bars: cfg.bars ?? AIR_CITY_DEF.bars, top: cfg.top ?? AIR_CITY_DEF.top, cut: cfg.cut ?? AIR_CITY_DEF.cut, trail: cfg.trail ?? AIR_CITY_DEF.trail, gauge: cfg.gauge ?? AIR_CITY_DEF.gauge, you: cfg.you ?? AIR_CITY_DEF.you, rowsFirst: cfg.rowsFirst ?? AIR_CITY_DEF.rowsFirst }} chart={chart} />
       ) : (
         <>
           <DayScreen />

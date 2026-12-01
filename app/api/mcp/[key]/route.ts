@@ -13,3 +13,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ key: st
 }
 export function GET() { return new Response(null, { status: 405, headers: NO }); }
 export function DELETE() { return new Response(null, { status: 405, headers: NO }); }
+
+/* the page capture runs after the answer, inside this function: give it room */
+export const maxDuration = 120;

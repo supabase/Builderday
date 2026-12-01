@@ -6,8 +6,8 @@
      flag for the hosts;
    - the demo link: fetched once, guarded; no answer is a flag, never a block.
    The refusal words come from lib/submit.ts, so the form and the tool say the same thing.
-   The picture: the person's upload first; with no upload, the demo page's own share image, copied into our bucket.
-   The screenshot step is not built (it needs a browser on the host); until a picture is in, the pages show the seal. */
+   The picture: the person's upload first; with no upload, the demo page's own share image, copied into our bucket, until
+   the capture (capture.ts, after the answer) puts a screenshot, a scroll clip and the page's icon in. */
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { verify, type Draft, type RepoFacts, type Verdict } from '@/lib/submit';
@@ -22,6 +22,8 @@ import { entryOf, entryRowOf, type MyEntry } from './me';
 import { forget } from './snapshot';
 import { guardKey } from './repo-key';
 import { whenLocal } from './time';
+import { after } from 'next/server';
+import { captureEntry, captureOn } from './capture';
 
 export type SubmitInput = { name: string; pitch: string; repo: string; demo?: string; video?: string; by?: string };
 export type Upload = { bytes: Uint8Array; type: string };
@@ -30,7 +32,7 @@ type Row = Record<string, unknown>;
 
 const T = 5000;
 /* a fetch that only goes to public addresses, with a time limit and a size cap */
-async function guarded(url: string, accept: string, cap: number): Promise<{ type: string; body: Uint8Array; final: string } | null> {
+export async function guarded(url: string, accept: string, cap: number): Promise<{ type: string; body: Uint8Array; final: string } | null> {
   try {
     const u = new URL(url);
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
@@ -116,7 +118,7 @@ export async function submitEntry(p: Person, input: SubmitInput, o: { via: 'web'
   const db = admin(), now = Date.now(), ev = o.event || EVENT_ID;
   const rules = (await eventById(ev))?.f;
   /* the person's entry, if they have one: a second submit edits it */
-  const old = await entryRowOf(p.id, ev, 'id, city, slug, picture, picture_from');
+  const old = await entryRowOf(p.id, ev, 'id, city, slug, url, picture, picture_from, capture');
   /* rule 7c: on the city's list, then the clock, then checked in by a host (so a late press reads "closed",
      not "type the code") */
   const gate = await mayBuild(p, (old?.city as string) || null, ev);
@@ -138,7 +140,7 @@ export async function submitEntry(p: Person, input: SubmitInput, o: { via: 'web'
   if (!d.name) return { ok: false, error: 'Give your project a name.', field: 'name' };
   const needRepo = rules?.repoRequired !== false;
   if ((needRepo || d.repo) && !githubOK(d.repo)) return { ok: false, error: CHECKS.find((x) => x.id === 'repo')!.say!({ repo: d.repo || 'the repository' }), field: 'repo' };
-  if (rules?.demoRequired && !d.demo) return { ok: false, error: 'Add the link to your demo, where the judges can try it.', field: 'demo' };
+  if (rules?.demoRequired && !d.demo) return { ok: false, error: 'Add the link where your project runs, so people can try it.', field: 'demo' };
   if (!d.repo && !d.demo) return { ok: false, error: 'Add a link to your demo or your repository.', field: 'demo' };
   if (d.demo && !urlOK(d.demo)) return { ok: false, error: 'Check the demo link. It needs to be a full web address.', field: 'demo' };
   if (d.video && !urlOK(d.video)) return { ok: false, error: 'Check the video link. It needs to be a full web address.', field: 'video' };
@@ -177,6 +179,12 @@ export async function submitEntry(p: Person, input: SubmitInput, o: { via: 'web'
   else if (!(o.keepPicture && old?.picture) && d.demo) { const s = await shareImage(d.demo); if (s) { const u = await store(cityId, id, s); if (u) pic = { url: u, from: 'share' }; } }
   if (pic) await db.from('entries').update({ picture: pic.url, picture_from: pic.from }).eq('id', id);
   else if (!o.keepPicture && old?.picture && !o.upload) await db.from('entries').update({ picture: null, picture_from: null }).eq('id', id);
+
+  /* the capture: a new or changed demo link (or one never read) is read again after the answer */
+  if (captureOn() && d.demo && (!old || old.url !== d.demo || !old.capture || old.capture === 'failed')) {
+    await db.from('entries').update({ capture: 'queued' }).eq('id', id);
+    after(() => captureEntry(id));
+  } else if (!d.demo && old) await db.from('entries').update({ favicon: null, clip: null, products: [], capture: null }).eq('id', id);
 
   forget(cityId);
   return { ok: true, entry: (await entryOf(p.id, ev))!, verdict, ...(leak ? { keyFound: leak.say } : {}) };
