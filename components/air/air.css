@@ -105,7 +105,7 @@
 .oa-d { font: 500 13px/1 var(--oa-mono); white-space: pre; color: var(--pf-muted); }
 .oa-d[data-g='up'] { color: var(--pf-ink); }
 
-.oa-pic { display: block; width: 160px; aspect-ratio: 16 / 10; object-fit: cover; border: 1px solid var(--pf-rule); background: #000; }
+.oa-pic { display: block; width: 160px; aspect-ratio: 16 / 10; object-fit: cover; object-position: left top; border: 1px solid var(--pf-rule); background: #000; }
 .oa-name { font: 500 16px/1.25 var(--wh-sans); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oa-rule { margin: 0; font: 400 13px/1.4 var(--oa-mono); color: var(--pf-soft); }
 @media (max-width: 720px) {
@@ -275,7 +275,7 @@ a.oa-name { color: var(--pf-ink); text-decoration: none; }
 .oa-lead-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oa-lead-v { flex: none; }
 .oa-pic.oa-pic-s { width: 64px; max-width: none; flex: none; }
-.oa-just-pic { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; border: 1px solid var(--pf-rule); background: #000; }
+.oa-just-pic { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: left top; border: 1px solid var(--pf-rule); background: #000; }
 .oa-just-n { font: 500 16px/1.25 var(--wh-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oa-just-k { font: 500 12px/1.2 var(--oa-mono); color: var(--pf-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 720px) {
@@ -461,6 +461,10 @@ a.oa-name { color: var(--pf-ink); text-decoration: none; }
   .oa-mix.k-frame[data-frame='same'] .k-frame-g { position: absolute; z-index: 0; top: 50%; right: 0; height: 112%; aspect-ratio: 1; translate: calc(var(--k-bleed, 0.24) * 100%) -50%; pointer-events: none; }
   .oa-mix.k-frame[data-frame='same'] .oa-mix-world { width: 100%; height: 100%; margin: 0; }
 }
+/* the four cells need about 480px: in a narrower column (a chart or globe beside it, 961 to about 1300) they sit 2 by 2
+   instead of running under the drawing and clipping the state word */
+@media (min-width: 961px) { .oa-mix.k-frame[data-frame='same'] .k-frame-w { container: oa-first / inline-size; } }
+@container oa-first (max-width: 520px) { .oa-mix .k-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* the day globes carry some of the preview's glass: a fringe of the two lights, on the globe only (the ground stays plain) */
 .oa :is(.oa-mix-world, .oa-bmix-g) canvas { filter: drop-shadow(calc(var(--k-glass, 0.5) * 1.6px) 0 0 rgb(255 70 40 / calc(var(--k-glass, 0.5) * 0.55))) drop-shadow(calc(var(--k-glass, 0.5) * -1.6px) 0 0 rgb(60 140 255 / calc(var(--k-glass, 0.5) * 0.55))); }
 
@@ -493,6 +497,11 @@ button.oa-vb:focus-visible { outline: 2px solid var(--pf-ink); outline-offset: 3
   .oa-row[data-box] .oa-pic, .oa-row[data-box][data-rest] .oa-pic { width: 132px; }
   .oa-row[data-box] .oa-vb { grid-column: 3; grid-row: 2 / 4; justify-self: start; align-self: end; display: inline-flex; align-items: center; gap: 10px; width: auto; min-height: 44px; padding: 0 14px; }
   .oa-row[data-box] .oa-vb[data-still] { padding: 0; border: 0; min-height: 0; }
+}
+/* the narrowest phones (up to 400): a smaller picture, so the name and the pitch keep about 160px instead of 128 */
+@media (max-width: 400px) {
+  .oa-row, .oa-row[data-box], .oa-row[data-box][data-rest] { grid-template-columns: 4ch 104px minmax(0, 1fr); }
+  .oa-row .oa-pic, .oa-row[data-box] .oa-pic, .oa-row[data-box][data-rest] .oa-pic { width: 104px; }
 }
 @media (prefers-reduced-motion: reduce) { .oa-vb { transition: none; } button.oa-vb:active { scale: 1; } }
 
@@ -556,6 +565,12 @@ button.oa-vb:focus-visible { outline: 2px solid var(--pf-ink); outline-offset: 3
   .oa-board tbody th a { display: inline-flex; align-items: center; gap: 8px; }
   .oa-board .k-chip { white-space: nowrap; }
   .oa-board .oa-left { display: none; }
+}
+/* the narrowest phones: the code sits over the name, so the chip and the count keep their room inside the gutters */
+@media (max-width: 400px) {
+  .oa-board tbody th a { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
+  .oa-board tbody th .oa-code { font-size: 12px; line-height: 1; }
+  .oa-board tbody th { line-height: 1.15; }
 }
 
 /* ---------- the vote chart in the globe's place (live plan): the top n's votes over time, in the globe's characters.
@@ -651,6 +666,8 @@ button.oa-vb:focus-visible { outline: 2px solid var(--pf-ink); outline-offset: 3
 .oa-chip-n { font: 500 15px/1.2 var(--wh-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oa-chip-v { font-variant-numeric: tabular-nums; font-size: 15px; }
 .oa-chip-v i { font-style: normal; color: var(--pf-muted); font-size: 12px; }
+/* the chart beside the city's words (961–1300): the picture gives way so the name stays readable */
+@media (min-width: 961px) and (max-width: 1300px) { .oa-chip { grid-template-columns: auto minmax(0, 1fr) auto; padding-left: 10px; } .oa-chip .oa-chip-pic { display: none; } }
 @media (prefers-reduced-motion: reduce) { .oa-chip { transition: none; } }
 /* the chart's readout at the pointer's minute: follows the pointer with no motion (it moves every frame) */
 .oa-read { position: absolute; z-index: 2; margin: 0; display: grid; gap: 2px; padding: 6px 8px; border: 1px solid var(--pf-rule); background: var(--pf-ground, #0b0c0c); font: 500 12px/1.25 var(--oa-mono); color: var(--pf-muted); white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
@@ -718,6 +735,8 @@ html[data-sk-depth='big'] .oa-mix[data-chart]:not([data-chart='globe']) .oa-mix-
 /* on the project sheet the cells share its width (four fixed columns ran past its edge) */
 .oa-pass .oa-cells { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .oa-pass .oa-cells dd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the products wrap to a second line rather than lose the last one */
+.oa-pass .oa-cells dd.oa-cell-wrap { white-space: normal; text-overflow: clip; line-height: 1.35; }
 @media (max-width: 480px) { .oa-pass .oa-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ---------- the ranking row's words, in one rhythm: name and pitch as one block, then one quiet line (maker,

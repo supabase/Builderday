@@ -36,6 +36,8 @@ import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } fro
 import { Input, InputClear, InputGroup } from '@ui-sdk/react/input';
 import { Toggle } from '@ui-sdk/react/toggle';
 import { productNames, sampleProducts } from '@/lib/reactions';
+/* the products as one line that breaks only between them: a name never splits, and a dot never starts a line */
+const tagLine = (keys: readonly string[]) => productNames(keys).map((n) => n.replace(/ /g, '\u00a0')).join('\u00a0· ');
 import { Cells, Chip, FAMILY, Key, Notice } from '@/components/kit/kit';
 import { bothTimes, useYourTime } from '@/components/kit/time';
 
@@ -400,7 +402,7 @@ function RowLi({ li, o, k, up, tr, isPick, isNew, came, hidden, v10, scale, air,
         <span className="oa-row-n">
           <button type="button" onClick={() => show(o)} aria-haspopup="dialog" title={o.p.name}><Fav p={o.p} />{o.p.name}</button>
           {o.p.pitch ? <span className="oa-row-p">{o.p.pitch}</span> : null}
-          <span className="oa-row-m">@{o.p.handle}{!hidden && o.judges ? <span className="oa-row-j"> · {o.judges} from judges</span> : null}{products.length ? <span className="oa-row-s"><span aria-hidden="true"> · </span><span className="sr-only">, uses </span>{productNames(products).join(' · ')}</span> : null}</span>
+          <span className="oa-row-m">@{o.p.handle}{!hidden && o.judges ? <span className="oa-row-j">{'\u00a0· '}{o.judges}{'\u00a0'}from judges</span> : null}{products.length ? <span className="oa-row-s"><span aria-hidden="true">{'\u00a0· '}</span><span className="sr-only">, uses </span>{tagLine(products)}</span> : null}</span>
           {need ? <span className="oa-need">{need} vote{need === 1 ? '' : 's'} to the final</span> : null}
         </span>
         {reacts ? <RowReacts o={o} r={reacts} label={o.p.name} /> : null}
@@ -418,7 +420,7 @@ function RowLi({ li, o, k, up, tr, isPick, isNew, came, hidden, v10, scale, air,
 function ProjectPass({ W, open, close, vote, hidden, reacts }: Ctx & { hidden: boolean }) {
   if (!open) return null;
   const o = W.ranked.find((r) => r.p.id === open.p.id) ?? open;
-  const place = hidden ? hhmm(o.arrive + W.off) : ord(o.rank).toUpperCase();
+  const place = hidden ? hhmm(o.arrive + W.off) : o.rank > 0 ? ord(o.rank).toUpperCase() : '–';
   return (
     <Sheet label={W.city.name} art={{ word: place, city: CODE[W.city.id], lines: [o.p.name, '@' + o.p.handle, 'Entered ' + hhmm(o.arrive + W.off), hidden || o.votes == null ? 'Votes hidden' : o.votes + ' votes'] }} onDone={close}>
       <PassBody o={o} W={W} vote={vote} hidden={hidden} reacts={reacts} />
@@ -428,7 +430,7 @@ function ProjectPass({ W, open, close, vote, hidden, reacts }: Ctx & { hidden: b
 /* the same sheet over the home: a project pressed in the hero opens here, with a way on to its city's ranking */
 export function HomePass({ W, o, close, vote, reacts, cityHref }: { W: CityWorld; o: Row; close: () => void; vote: (id: number) => void; reacts?: Reacts; cityHref: string }) {
   const hidden = modelHidden(W).hidden, live = W.ranked.find((r) => r.p.id === o.p.id) ?? o;
-  const place = hidden ? hhmm(live.arrive + W.off) : ord(live.rank).toUpperCase();
+  const place = hidden ? hhmm(live.arrive + W.off) : live.rank > 0 ? ord(live.rank).toUpperCase() : '–';
   return (
     <Sheet label={W.city.name} art={{ word: place, city: CODE[W.city.id], lines: [live.p.name, '@' + live.p.handle, 'Entered ' + hhmm(live.arrive + W.off), hidden || live.votes == null ? 'Votes hidden' : live.votes + ' votes'] }} onDone={close}>
       <PassBody o={live} W={W} vote={vote} hidden={hidden} reacts={reacts} more={{ href: cityHref, words: 'All of ' + W.city.name }} />
@@ -445,11 +447,11 @@ function PassBody({ o, W, vote, hidden, reacts, more }: { o: Row; W: CityWorld; 
       <Clip o={o} />
       {reacts ? <ReactPicker o={o} r={reacts} label={o.p.name} /> : null}
       <dl className="oa-cells" style={{ marginTop: 16 }}>
-        <div><dt>{hidden && W.showAt != null ? 'Place shows' : 'Place'}</dt><dd className="oa-tab">{hidden ? (W.showAt != null ? hhmm(W.showAt + W.off) : 'Hidden') : ord(o.rank)}</dd></div>
+        <div><dt>{hidden && W.showAt != null ? 'Place shows' : 'Place'}</dt><dd className="oa-tab">{hidden ? (W.showAt != null ? hhmm(W.showAt + W.off) : 'Hidden') : o.rank > 0 ? ord(o.rank) : '–'}</dd></div>
         <div><dt>Votes</dt><dd className="oa-tab">{hidden || o.votes == null ? 'Hidden' : o.votes}</dd></div>
         <div><dt>Maker</dt><dd>@{o.p.handle}</dd></div>
         <div><dt>Entered</dt><dd className="oa-tab">{hhmm(o.arrive + W.off)}</dd></div>
-        {products.length ? <div className="oa-cell-wide"><dt>Supabase</dt><dd>{productNames(products).join(' · ')}</dd></div> : null}
+        {products.length ? <div className="oa-cell-wide"><dt>Supabase</dt><dd className="oa-cell-wrap">{tagLine(products)}</dd></div> : null}
       </dl>
       <div className="oa-face-acts" style={{ marginTop: 20 }}>
         {gate.can ? <Toggle className="oa-vote" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{o.mine ? 'Voted · take it back' : 'Vote'}</Toggle> : gate.early ? <span className="oa-from">Everyone votes from {gate.from}</span> : null}

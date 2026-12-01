@@ -13,7 +13,7 @@
 .oa-air-bug[data-paused] { color: var(--wh-muted); }
 
 /* the event: about the size of the preview's headline's body, so a long project name still fits beside the wheel */
-.oa-air .wh-lead h1 { font-size: min(max(26px, min(var(--f) * 0.95, 5.2svh)), 54px); line-height: 1.12; letter-spacing: -0.025em; max-width: min(max(var(--wh-h1-max, 100vw), 9em), 15em); margin: 0; }
+.oa-air .wh-lead h1 { font-size: min(max(32px, min(var(--f) * 0.95, 5.2svh)), 54px); /* 32 at least: the headline stays above the ticket's own words where the wheel is small (about 1024) */ line-height: 1.12; letter-spacing: -0.025em; max-width: min(max(var(--wh-h1-max, 100vw), 9em), 15em); margin: 0; }
 .oa-air-words { display: block; }
 /* two lines of room always, the words sitting on the program under them */
 .oa-air .wh-lead h1#oa-h { display: flex; flex-direction: column; justify-content: flex-end; min-height: calc(2lh); }

@@ -192,7 +192,9 @@ export function layoutChart(W: CityWorld, W10: CityWorld, cfg: ChartCfg, cols: n
   if (how && !hidden && showAt > a && showAt <= end) {
     /* how: the two stretches named over the plot, as the How it works chart does */
     const c = minCol(showAt), w = 'Hidden till ' + hhmm(showAt + W.off);
-    text(c + 2, top - 1, 'Live', 'lead');
+    /* "Live" right of the counts-shown line, but never across the now line: past it when the two sit close */
+    const lx = nowCol >= c + 1 && nowCol <= c + 6 && nowCol + 2 + 4 <= plotX1 + 1 ? nowCol + 2 : c + 2;
+    text(lx, top - 1, 'Live', 'lead');
     if (showAt > W.publicAt && c - plotX0 > w.length + 1) text(plotX0, top - 1, w, 'mark'); else if (showAt > W.publicAt && c - plotX0 > 7) text(plotX0, top - 1, 'Hidden', 'mark');
   } else if (!hidden && mode !== 'bars' && showAt > W.publicAt && showAt > a && calm) {
     /* calm: one word over the hidden stretch, on the marks' row, when it clears "counts shown" */
@@ -379,7 +381,9 @@ export function layoutChart(W: CityWorld, W10: CityWorld, cfg: ChartCfg, cols: n
     if (isChip(j)) { chips.push({ id: e.o.p.id, k: e.k, y: ys[j] }); hits.push({ id: e.o.p.id, y0: ys[j] - 1, y1: ys[j] + 1, x0: plotX0, x1: cols - 1 }); if (!how) put(plotX1 + 1, ys[j], '╴', inkOf(e.o, e.k), e.o.p.id); }
     else { labelAt(e.o, e.k, ys[j]); if (ys[j] !== e.y && !how) put(plotX1 + 1, ys[j], '╴', 'faint'); }
   });
-  if (lab2.length > 3) text(plotX1 + 2, ys[2] + (isChip(2) ? 2 : 1), how ? '↑ Top 3 go to the final' : '· · the final · ·', 'mark');
+  /* the cut's words: the longest that fits the label column, so a phone never clips it at the edge */
+  const cutWords = how ? ['↑ Top 3 go to the final', '↑ Top 3 to the final', '↑ Top 3 to final', '↑ Top 3'].find((s) => s.length <= labW) ?? '↑ Top 3' : '· · the final · ·';
+  if (lab2.length > 3) text(plotX1 + 2, ys[2] + (isChip(2) ? 2 : 1), cutWords, 'mark');
   if (you) { const e = ends.find((q) => q.o === you); if (e) { text(plotX1 + 2, Math.min(plotY1, e.y), fit('you, ' + you.rank + 'th · ' + you.v, labW), 'you', you.p.id); } }
   if (hidden) list.forEach((o, k) => labelAt(o, k, top + k));
   const fcol = (m: number) => plotX0 + ((m - a) / (end - a)) * plotW + 0.5;
