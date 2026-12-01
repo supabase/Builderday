@@ -78,10 +78,14 @@
 .st-pic .pic-empty { display: block; width: 100%; height: 100%; border: 1px dashed var(--cell); }
 
 /* ---------- 1. Doors ---------- */
-.st-doors { display: grid; grid-template-columns: 1fr auto; grid-template-rows: minmax(0, 1fr) auto; gap: calc(48 * var(--px)); }
+.st-doors { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, calc(680 * var(--px))); grid-template-rows: minmax(0, 1fr) auto; gap: calc(48 * var(--px)); }
 .st-doors .st-others { grid-column: 1 / -1; }
 .st-doors-l { display: grid; gap: calc(22 * var(--px)); align-content: start; padding-top: calc(40 * var(--px)); }
-.st-doors .st-door { padding-top: calc(40 * var(--px)); }
+.st-doors-r { display: grid; align-content: start; gap: calc(22 * var(--px)); padding-top: calc(40 * var(--px)); }
+/* the words take the door's width and never widen the column */
+.st-doors-r .st-key { width: 0; min-width: 100%; }
+/* a long name (San Francisco, New York City) on one line, so the column stays clear of the cities below */
+.st-doors .st-d1-long { font-size: calc(140 * var(--px)); white-space: nowrap; }
 
 /* ---------- 3. A speaker ---------- */
 .st-speaker { display: grid; grid-template-columns: 1fr calc(520 * var(--px)); align-items: center; gap: calc(80 * var(--px)); }

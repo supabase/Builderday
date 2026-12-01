@@ -6,6 +6,8 @@
 .en a { color: inherit; }
 /* on the preview page the ending keeps the sections' gutter (20 px on a phone), so their left edges line up */
 .bd.en { --bd-m: var(--pf-gutter, max(16px, 4.6vw)); }
+/* wider than the page's column (about 1780 and up), the ending keeps the column's edges, as every part above it does */
+.bd.en { padding-inline: max(var(--bd-m), calc((100% - var(--pf-width, 100%)) / 2)); }
 
 /* the teleprinter's start and end marks */
 .en-tx { margin: 0; font: 500 var(--bd-num, 13px)/1 var(--bd-face, ui-monospace, monospace); letter-spacing: 0.3em; color: var(--en-muted); }

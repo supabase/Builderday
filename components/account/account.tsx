@@ -142,7 +142,7 @@ function AccountBody({ me, email, here, onSignOut, onSignIn, moved, onClaimed }:
       <p className={FM_P}>This account has no place on a city’s list yet, so you can vote on the day but not submit.</p>
       <p className={FM_P}>Registered on Luma and still pending or on the waitlist? Your place shows here once Luma approves you.</p>
       {store.isLive() ? <Claim onClaimed={onClaimed} /> : <p className={FM_NOTE + ' mt-6'}>This site has no lists yet, so there is no place to find.</p>}
-      {LUMA_LIVE ? <p className={FM_P}><a className="underline-link" href={lumaHref()} {...away(lumaHref())}>Register for your city on Luma</a></p> : null}
+      {LUMA_LIVE ? <p className="mt-2"><a className={FM_T} href={lumaHref()} {...away(lumaHref())}>Register for your city on Luma</a></p> : null}
       {desk ? <Desk /> : null}
       {Out}
     </>
@@ -185,7 +185,7 @@ function Claim({ onClaimed }: { onClaimed?: (m: Moved) => void }) {
   const send = (e: FormEvent) => {
     e.preventDefault(); if (busy) return;
     const t = email.trim();
-    if (!emailOK(t)) { setErr('Check the email. It needs an @ and a domain.'); em.current?.focus(); return; }
+    if (!emailOK(t)) { setErr(t ? 'Check the email. It needs an @ and a domain.' : 'Enter the email you registered with on Luma.'); em.current?.focus(); return; }
     setBusy(true); setErr('');
     store.claim(t).then((r) => {
       setBusy(false);
@@ -208,6 +208,7 @@ function Claim({ onClaimed }: { onClaimed?: (m: Moved) => void }) {
     });
   };
 
+  const shut = () => { setOpen(false); setStep('email'); setErr(''); };
   if (!open) return <p className="mt-6"><button className={FM_T} type="button" onClick={() => { setOpen(true); window.setTimeout(() => em.current?.focus(), 0); }}>Registered on Luma with a different email? Add it</button></p>;
   if (step === 'done') return <p className={FM_P + ' mt-6'} role="status">{said}</p>;
   if (step === 'code') return (
@@ -228,11 +229,12 @@ function Claim({ onClaimed }: { onClaimed?: (m: Moved) => void }) {
     <form className={FM_FORM} onSubmit={send} noValidate>
       <div className={FM_F}>
         <label className={FM_L} htmlFor={id + '-m'}>The email you registered with on Luma</label>
-        <input ref={em} className="fm-i" id={id + '-m'} name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="send" value={email} aria-invalid={!!err || undefined} aria-describedby={id + '-e'} onChange={(e) => { setEmail(e.target.value); if (err) setErr(''); }} />
+        <input ref={em} className="fm-i" id={id + '-m'} name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="send" value={email} aria-invalid={!!err || undefined} aria-describedby={id + '-n ' + id + '-e'} onChange={(e) => { setEmail(e.target.value); if (err) setErr(''); }} />
         <ErrBox id={id + '-e'} msg={err} />
-        <p className={FM_NOTE}>We send a code there. Typing it adds that email’s place to your Supabase account.</p>
+        <p className={FM_NOTE} id={id + '-n'}>We send a code there. Typing it adds that email’s place to your Supabase account.</p>
       </div>
-      <div><button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? 'Sending code…' : 'Send a code'}</button></div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? 'Sending code…' : 'Send a code'}</button>
+        <button className={FM_T} type="button" disabled={busy} onClick={shut}>Cancel</button></div>
     </form>
   );
 }

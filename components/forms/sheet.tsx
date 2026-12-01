@@ -93,7 +93,7 @@ function shellStyle(mode: string, look: { band: number; side: number }) { return
 function SheetShell({ label, art, value, children }: { label: string; art?: ArtSubject; value: SheetValue; children: ReactNode }) {
   /* with a picture the small label gives way to it (the heading still names the sheet); the close key sits over it */
   const body = (
-    <div className="fm-in px-8 pt-6 pb-8 phone-window:px-4 phone-window:pt-3 phone-window:pb-[calc(var(--s-5)+env(safe-area-inset-bottom))]">
+    <div className="fm-in px-8 pt-6 phone-window:px-4 phone-window:pt-3">
         <div className="fm-top sticky top-0 z-1 -mt-2 mb-3 flex min-h-11 items-center justify-between bg-ground"><p className={LABEL}>{label}</p>
           {art ? null : <CloseKey />}</div>
         <div data-body><SheetContext.Provider value={value}>{children}</SheetContext.Provider></div>

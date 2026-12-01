@@ -35,13 +35,13 @@ export function Doors({ city, world, now, url }: SceneProps) {
     <div className="st-sc st-doors">
       <div className="st-doors-l">
         <p className="st-k">{ev.bd ? EVENT.name : ev.name}</p>
-        <h1 className="st-d1"><Words v={name} /></h1>
+        <h1 className={'st-d1' + (name.length > 9 ? ' st-d1-long' : '')}><Words v={name} /></h1>
         <p className="st-h"><span className="st-2">It is </span><Num v={placeTime(city, now)} width={5} /><span className="st-2"> here.</span></p>
         <p className="st-b">{city.build_start ? 'Building started at ' + placeTime(city, city.build_start) + '.' : now < city.planned_start ? 'Doors open at ' + placeTime(city, city.planned_start) + '. Building starts after the welcome.' : 'Building starts soon.'}</p>
         {city.listed !== null ? <p className="st-b st-2">{city.listed} on the list{city.here !== null ? ', ' + city.here + ' here' : ''}</p> : null}
-        <p className="st-b st-key">{TO_SUBMIT}</p>
       </div>
-      <Door url={url} />
+      {/* how to submit sits under the door, as on the other scenes, so the left column never runs into the cities */}
+      <div className="st-doors-r"><Door url={url} /><p className="st-l st-key">{TO_SUBMIT}</p></div>
       <Others others={world.others} />
     </div>
   );
