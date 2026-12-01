@@ -41,7 +41,7 @@ const rad = (d: number) => (d * Math.PI) / 180;
    the near side; 0 when it is already that high. The axis, side and front are the shader's own (crt.ts). */
 const norm = (v: number[]) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 const AXIS = norm([-0.22, 0.92, 0.32]), SIDE = norm([AXIS[1], -AXIS[0], 0]), FRONT = [SIDE[1] * AXIS[2] - SIDE[2] * AXIS[1], SIDE[2] * AXIS[0] - SIDE[0] * AXIS[2], SIDE[0] * AXIS[1] - SIDE[1] * AXIS[0]];
-export function leanFor(lat: number, turn: number): number {
+function leanFor(lat: number, turn: number): number {
   const p = [0, 1, 2].map((k) => Math.cos(lat) * (Math.sin(turn) * SIDE[k] + Math.cos(turn) * FRONT[k]) + Math.sin(lat) * AXIS[k]);
   const want = Math.sin(rad(28)); if (p[1] >= want) return 0;
   const R = Math.hypot(p[1], p[2]); if (R < want) return 0;

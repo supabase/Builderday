@@ -7,13 +7,13 @@ import { EVENT_ID, PASS_COLS, passOf, type Pass, type Person } from './people';
 import { eventById } from './events';
 import { notInRoom, notListed, notListedAnywhere } from '@/lib/event/rule';
 
-/* mark the pass as in the room; the first check-in is the one kept. how is always 'host' now ('room' was the old code) */
-export async function checkIn(pass: Pass, how: 'room' | 'host', by: string | null): Promise<Pass> {
+/* a host marks the pass as in the room; the first check-in is the one kept */
+export async function checkIn(pass: Pass, by: string): Promise<Pass> {
   if (pass.checked_in_at) return pass;
   const db = admin();
-  const { data } = await db.from('passes').update({ checked_in_at: new Date().toISOString(), checked_in_how: how, checked_in_by: how === 'host' ? by : null })
+  const { data } = await db.from('passes').update({ checked_in_at: new Date().toISOString(), checked_in_how: 'host', checked_in_by: by })
     .eq('id', pass.id).is('checked_in_at', null).select(PASS_COLS).maybeSingle();
-  await db.from('log').insert({ who: by || pass.person, what: how === 'room' ? 'in the room (room code)' : 'marked in the room', city: pass.city, target: pass.person });
+  await db.from('log').insert({ who: by, what: 'marked in the room', city: pass.city, target: pass.person });
   return (data as Pass | null) || pass;
 }
 
@@ -29,11 +29,10 @@ export type Gate = { ok: true; pass: Pass } | { ok: false; status: number; error
 /* event: the event the entry is in (Builder Day unless named). An event that does not ask for a check-in (its format's
    roomCode switch, kept under its old name) lets everyone on a place's list submit. */
 export async function mayBuild(p: Person, city: string | null, event: string = EVENT_ID): Promise<Gate> {
-  const cityName = nameOfCity;
   const pass = await passOf(p.id, event);
-  if (!pass) return { ok: false, status: 403, field: 'list', error: city ? notListed(await cityName(city)) : notListedAnywhere };
-  if (city && pass.city !== city) return { ok: false, status: 403, field: 'list', error: notListed(await cityName(city)) };
-  if (!pass.checked_in_at && (await eventById(event))?.f.roomCode !== false) return { ok: false, status: 403, field: 'room', city: pass.city, error: notInRoom(await cityName(pass.city)) };
+  if (!pass) return { ok: false, status: 403, field: 'list', error: city ? notListed(await nameOfCity(city)) : notListedAnywhere };
+  if (city && pass.city !== city) return { ok: false, status: 403, field: 'list', error: notListed(await nameOfCity(city)) };
+  if (!pass.checked_in_at && (await eventById(event))?.f.roomCode !== false) return { ok: false, status: 403, field: 'room', city: pass.city, error: notInRoom(await nameOfCity(pass.city)) };
   return { ok: true, pass };
 }
 

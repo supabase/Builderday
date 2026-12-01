@@ -9,8 +9,8 @@
    - spoke: the Luma box alone on the line, the facts set small above it as one line of type (the wheel's own dotted
      line runs on from the box's end to the globe). */
 
-export const HERO_MODES = ['row', 'ticket', 'spoke'] as const;
-export type HeroMode = (typeof HERO_MODES)[number];
+const HERO_MODES = ['row', 'ticket', 'spoke'] as const;
+type HeroMode = (typeof HERO_MODES)[number];
 
 export type HeroCfg = {
   mode: HeroMode;
@@ -57,11 +57,11 @@ export type HeroCfg = {
   perf: number; notch: number;
   /* ticket: the paper's grain, 0 (flat) to 1 (a fine speckle over a soft mottle, drawn as noise, no image) */
   paper: number;
-  /* the stub's serial */
+  /* the seed of the ticket's hatch */
   seed: number;
 };
 
-export const HERO_DEF: HeroCfg = {
+const HERO_DEF: HeroCfg = {
   mode: 'ticket', words: 'tight', weekday: true, rsvp: false, sub: 'off', hand: 'roll', width: 'fixed', reach: 'row', dock: 'foot', screen: 'wheel', state: 'ink', zone: 'local',
   titleK: 1.55, bodyK: 0.5, cellK: 2.1, stubK: 5, gapK: 0.6, liftK: 1.2,
   min: 24, grow: 1.15, tall: 0.05,
@@ -71,7 +71,7 @@ export const HERO_DEF: HeroCfg = {
   seed: 4217,
 };
 
-export const HERO_BOUNDS: Record<string, [number, number, number]> = {
+const HERO_BOUNDS: Record<string, [number, number, number]> = {
   titleK: [1, 2, 0.05], bodyK: [0.35, 0.7, 0.01], cellK: [1.6, 2.8, 0.05], stubK: [4, 7, 0.1], gapK: [0.2, 1.4, 0.05], liftK: [0.5, 2.2, 0.05],
   min: [18, 34, 1], grow: [1, 1.4, 0.01], tall: [0.04, 0.08, 0.002],
   stubPhone: [80, 140, 1], namePhone: [15, 26, 0.5],
@@ -80,7 +80,7 @@ export const HERO_BOUNDS: Record<string, [number, number, number]> = {
   seed: [1, 99999, 1],
 };
 
-export const HERO_CHOICES: Record<string, readonly string[]> = {
+const HERO_CHOICES: Record<string, readonly string[]> = {
   mode: HERO_MODES, words: ['stack', 'tight'], sub: ['off', 'facts', 'reach'], hand: ['fade', 'roll', 'none'], width: ['hug', 'fixed'], reach: ['row', 'wheel'], dock: ['line', 'foot'], screen: ['wheel', 'words', 'all'], state: ['block', 'ink'], zone: ['utc', 'local'],
 };
 
@@ -94,17 +94,12 @@ export function clampHero(v: Partial<HeroCfg> | null | undefined): HeroCfg {
   return c as HeroCfg;
 }
 
-/* mulberry32: the stub's serial comes from the seed and the city, so a saved look prints the same ticket again */
+/* mulberry32: the hatch comes from the seed and the city, so a saved look prints the same ticket again */
 function rng(seed: number) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
-
-/* the stub's serial: four digits, the ticket's number for this city */
-export function serialOf(seed: number, city: string): string {
-  return String(Math.floor(rng(seed ^ hash(city))() * 9000) + 1000);
-}
 
 /* the body's hatch: the room a stretched ticket's body has before its words, printed in the text globe's characters
    (:, | and a gap now and then), from the seed and the city */

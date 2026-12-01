@@ -6,15 +6,14 @@ import { clampArt, type ArtLook, type ArtSubject } from './art-config';
 import { paintArt, planArt, type ArtAssets, type ArtPlan } from './art';
 
 /* The sheets' picture on the page: a canvas that fills its box (the band over the sheet, or the column beside it) and
-   prints once when the sheet opens. The look is saved/sheet.config.json, unless a page (the lab) gives its own through
-   ArtLookProvider. The picture is decoration: aria-hidden, and every word it shows is also in the sheet as text. */
+   prints once when the sheet opens. The look is saved/sheet.config.json. The picture is decoration: aria-hidden, and
+   every word it shows is also in the sheet as text. */
 
 const SAVED = clampArt(saved as Partial<ArtLook>);
 /* the subjects already printed in this visit */
 const PRINTED = new Set<string>();
 
 const ArtLookContext = createContext<ArtLook>(SAVED);
-export const ArtLookProvider = ArtLookContext.Provider;
 export function useArtLook(): ArtLook { return useContext(ArtLookContext); }
 
 function cssVar(n: string, fb: string): string { return getComputedStyle(document.documentElement).getPropertyValue(n).trim() || fb; }

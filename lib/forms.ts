@@ -16,9 +16,9 @@ export function atCity(d: Date | string | number, off?: number): string {
   const m = ((x.getUTCHours() * 60 + x.getUTCMinutes() + off) % 1440 + 1440) % 1440;
   return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') + ' (' + utc(x) + ')';
 }
-export function utc(d: Date | string | number): string { const x = d instanceof Date ? d : new Date(d); if (isNaN(x.getTime())) return ''; return String(x.getUTCHours()).padStart(2, '0') + ':' + String(x.getUTCMinutes()).padStart(2, '0') + ' UTC'; }
+function utc(d: Date | string | number): string { const x = d instanceof Date ? d : new Date(d); if (isNaN(x.getTime())) return ''; return String(x.getUTCHours()).padStart(2, '0') + ':' + String(x.getUTCMinutes()).padStart(2, '0') + ' UTC'; }
 export function ordinal(n: number): string { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
-export function votesText(n: number): string { return Number(n).toLocaleString('en-US') + (n === 1 ? ' vote' : ' votes'); }
+function votesText(n: number): string { return Number(n).toLocaleString('en-US') + (n === 1 ? ' vote' : ' votes'); }
 export function cityLabel(id: string | null | undefined): string { return String(id || '').split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' '); }
 export function slugOf(s: string): string { return String(s).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'entry'; }
 
@@ -32,15 +32,12 @@ export const CHECKS: Record<FieldName, (v: string | boolean) => string> = {
   video: (v) => !String(v).trim() || urlOK(String(v)) ? '' : 'Check the video link. Use a full address, like https://youtu.be/abc123.',
   rules: (v) => v ? '' : 'Check the box to confirm you built this during Builder Day.',
 };
-export function pictureError(f: { type: string; size: number }): string {
-  return PIC_TYPES.indexOf(f.type) < 0 ? 'Use a JPEG, PNG or WebP picture.' : f.size > MAX_PIC ? 'That picture is ' + (f.size / 1048576).toFixed(1) + ' MB. Use one under 5 MB.' : '';
-}
 
 /* ---------------- share ---------------- */
 export type ShareProject = { name: string; pitch?: string; handle?: string; city?: string; cityName?: string; slug?: string; url?: string; rank?: number | null; votes?: number | null };
 /* a project's own address, under its city, on whatever host the page is served from (the live site when drawn
    outside a browser) */
-export const SITE = 'https://hackday-seven.vercel.app';
+const SITE = 'https://hackday-seven.vercel.app';
 export function projectURL(p: ShareProject): string {
   if (p.url) return p.url;
   const host = typeof location !== 'undefined' ? location.origin : SITE, slug = p.slug || slugOf(p.name);

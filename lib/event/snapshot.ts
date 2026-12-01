@@ -59,7 +59,7 @@ export function hiddenSpan(c: SnapCity): { from: number; until: number } | null 
   const from = c.buildStart, until = Math.min(c.buildStart + c.showAt * 60000, c.voteEnd ?? Infinity);
   return from < until ? { from, until } : null;
 }
-export function hiddenNow(c: SnapCity, ms: number): boolean { const h = hiddenSpan(c); return !!h && ms >= h.from && ms < h.until; }
+function hiddenNow(c: SnapCity, ms: number): boolean { const h = hiddenSpan(c); return !!h && ms >= h.from && ms < h.until; }
 
 /* What the public may see of a city at a moment. While its counts are hidden: the steps cut at the start of the
    stretch (none), so every count is 0 and each entry's tie-break time is its arrival: the order is the order they

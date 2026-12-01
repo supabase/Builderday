@@ -69,7 +69,7 @@ const VERBS = ['Register for', 'Waitlist for', 'Sold out in', 'Coming to'];
    type size from the preview through the day: Live now in (building), Vote now in, Coming to (starts later), See top 3 in */
 export const AIR_VERBS = { live: 'Live now in', vote: 'Vote now in', next: 'Coming to', done: 'See top 3 in' } as const;
 const SLOT = [...VERBS, ...Object.values(AIR_VERBS).filter((v) => !VERBS.includes(v))];
-export function regWords(status: WheelStatus, name: string) {
+function regWords(status: WheelStatus, name: string) {
   return `${status === 'sold' ? VERBS[2] : status === 'full' ? VERBS[1] : status === 'soon' ? VERBS[3] : VERBS[0]} ${name}`;
 }
 
@@ -160,7 +160,7 @@ function Pill({ ref, href, press, text, name, names, dot, hero, hatch, lands: la
 }
 
 /* the hero's knobs as the page's own variables and switches */
-export function heroVars(h: HeroCfg): CSSProperties {
+function heroVars(h: HeroCfg): CSSProperties {
   /* the sizes are shares of the name size (--wh-f, which the engine sets from the wheel and the room); min and pull are
      read by the engine */
   return { '--hero-title-k': h.titleK, '--hero-body-k': h.bodyK, '--hero-cell-k': h.cellK, '--hero-stub-k': h.stubK, '--hero-gap-k': h.gapK, '--hero-lift-k': h.liftK,

@@ -1,10 +1,10 @@
 'use client';
+import dynamic from 'next/dynamic';
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import type { WheelCfg } from '@/components/wheel/config';
 import type { WheelEngine, WheelFlow } from '@/components/wheel/engine';
 import { HERO, Wheel, wheelVars } from '@/components/wheel/wheel';
 import type { HeroCfg } from '@/components/wheel/hero-config';
-import { PrizeBlock } from '@/components/day/explain';
 import { GetReady } from '@/components/day/get-ready';
 import { DayScreen } from '@/components/day/shared';
 import { DayFooter } from '@/components/day/footer';
@@ -31,7 +31,8 @@ import { FoldBoard, type BoardCity } from './board';
 import { FoldReady } from './ready';
 import { FoldList } from './checklist';
 import { FoldShort } from './short';
-import { FoldPodium } from './podium';
+/* the podium's sheet stays with the page: the how table's .pz tags are styled there */
+import './podium.css';
 import { FoldPrizeType } from './prize-type';
 import { FoldHow } from './how';
 import { Unroll } from './unroll';
@@ -53,6 +54,11 @@ import type { Acct } from './header';
 import '@/components/board/board.css';
 import '@/components/day/explain.css';
 import './fold.css';
+
+/* the prizes as tubes or as a podium are the lab's other choices: the saved page shows the type, so their code (the
+   tubes' glass and the dithered photos) loads only when one of them is chosen */
+const PrizeBlock = dynamic(() => import('@/components/day/explain').then((m) => m.PrizeBlock));
+const FoldPodium = dynamic(() => import('./podium').then((m) => m.FoldPodium));
 
 /* The preview page without its sheet: the wheel as the first screen, then the day under the fold, as sections.
    - plain: the sheet's blocks stacked under the wheel at full width, nothing else;

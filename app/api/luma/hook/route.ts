@@ -26,13 +26,13 @@ export async function POST(req: Request) {
   const db = admin(), hookId = (req.headers.get('webhook-id') || '').slice(0, 120) || null;
   if (msg.type !== 'guest.registered' && msg.type !== 'guest.updated') return plain(200);
 
-  /* the same delivery twice: answered, not applied again */
-  if (hookId) {
-    const { data: seen } = await db.from('log').select('id').eq('what', 'luma hook').eq('target', hookId).limit(1);
-    if (seen && seen.length) return plain(200);
-  }
+  /* the same delivery twice: answered, not applied again (the city is looked up beside that read) */
   const g = msg.data || {}, eventId = String(g.event?.id || g.event?.api_id || g.event_id || '');
-  const city = eventId ? await cityByLumaEvent(eventId) : null;
+  const [seen, city] = await Promise.all([
+    hookId ? db.from('log').select('id').eq('what', 'luma hook').eq('target', hookId).limit(1).then((r) => r.data) : null,
+    eventId ? cityByLumaEvent(eventId) : null,
+  ]);
+  if (seen && seen.length) return plain(200);
   if (city) await applyGuest(city, { email: emailOf(g), name: nameOf(g), id: g.id || g.api_id || null, status: String(g.approval_status || ''), registeredAt: g.registered_at || null }, 'hook');
   await db.from('log').insert({ what: 'luma hook', city: city?.id || null, target: hookId, data: { type: msg.type, event: eventId.slice(0, 80), status: g.approval_status || null, known: !!city } });
   return plain(200);

@@ -3,7 +3,7 @@
    /v1/events/guests/list?event_id=, /v1/events/guests/get?event_id=&id=<email>) are tried first; the older ones
    (/v1/event/get-guests, /v1/event/get-guest, which Supabase's own hackathon platform calls) answer when the new path
    says 404. A Luma key belongs to one Luma calendar, so the ten city events must be on it. Without the key nothing
-   here runs: the CSV import and the room code carry everything. The key never leaves the server. */
+   here runs: hosts add people at the desk. The key never leaves the server. */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Guest } from '@/lib/luma';
 

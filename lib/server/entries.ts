@@ -118,9 +118,9 @@ function clockSays(c: Row, now: number): string | null {
    The event's own rules decide what is asked: a host's check-in, a repository, one made on the day, a demo link. */
 export async function submitEntry(p: Person, input: SubmitInput, o: { via: 'web' | 'editor'; upload?: Upload | null; keepPicture?: boolean; event?: string; fromPage?: boolean }): Promise<SubmitResult> {
   const db = admin(), now = Date.now(), ev = o.event || EVENT_ID;
-  const rules = (await eventById(ev))?.f;
-  /* the person's entry, if they have one: a second submit edits it */
-  const old = await entryRowOf(p.id, ev, 'id, city, slug, url, picture, picture_from, capture');
+  /* the event's rules, and the person's entry if they have one (a second submit edits it), read at once */
+  const [evRec, old] = await Promise.all([eventById(ev), entryRowOf(p.id, ev, 'id, city, slug, url, picture, picture_from, capture')]);
+  const rules = evRec?.f;
   /* rule 7c: on the city's list, then the clock, then checked in by a host (so a late press reads "closed",
      not "type the code") */
   const gate = await mayBuild(p, (old?.city as string) || null, ev);

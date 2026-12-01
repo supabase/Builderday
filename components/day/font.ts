@@ -75,8 +75,8 @@ const G: Record<string, number[][]> = {
 const STEP = 6;
 
 /* the height of a capital is 0.72 of the type size, as the mono face's capitals are */
-export const capOf = (size: number) => size * 0.72;
-export function strokeWidth(s: string, size: number) { return s.length ? (s.length * STEP - 2) * (capOf(size) / 6) : 0; }
+const capOf = (size: number) => size * 0.72;
+function strokeWidth(s: string, size: number) { return s.length ? (s.length * STEP - 2) * (capOf(size) / 6) : 0; }
 
 export function strokeText(s: string, x: number, y: number, size: number, align: Align = 'left'): Poly[] {
   const u = capOf(size) / 6, w = strokeWidth(s, size), x0 = align === 'left' ? x : align === 'center' ? x - w / 2 : x - w, top = y - 6 * u;

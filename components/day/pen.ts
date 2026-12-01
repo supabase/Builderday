@@ -96,7 +96,7 @@ export type BeamOpts = { dwell: number; speed: number; gain: number; view?: [num
 export type Word = { s: string; x: number; y: number; size: number; col: string; a: number; align: Align; m: number[]; clip: [number, number, number, number] | null; k?: string; keep?: boolean };
 type M = [number, number, number, number, number, number];
 const hexCache = new Map<string, [number, number, number]>();
-export function rgb(col: string): [number, number, number] {
+function rgb(col: string): [number, number, number] {
   let v = hexCache.get(col); if (v) return v;
   const h = col.replace('#', ''), n = parseInt(h.length === 3 ? h.split('').map((x) => x + x).join('') : h, 16);
   v = [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; hexCache.set(col, v); return v;

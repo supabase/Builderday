@@ -44,7 +44,7 @@ const ORBIT: Partial<Record<SceneKind, Pose>> = {
 };
 /* Print: the globe stays one size in the corner, and the scene's words are the picture */
 const PRINT: Pose = { x: 1560, y: 860, s: 0.5 };
-export function poseOf(dir: StageDir, kind: SceneKind | undefined): Pose {
+function poseOf(dir: StageDir, kind: SceneKind | undefined): Pose {
   if (dir === 'orbit') return (kind && ORBIT[kind]) || MID;
   if (dir === 'print') return kind === 'welcome' ? MID : PRINT;
   return MID;

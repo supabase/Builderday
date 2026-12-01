@@ -22,7 +22,7 @@ export type Me = {
   editor: { url: string } | null;
   open?: boolean;
 };
-export type Result<T = unknown> = { ok: true; data: T } | { ok: false; error: string; wait?: number; field?: string };
+type Result<T = unknown> = { ok: true; data: T } | { ok: false; error: string; wait?: number; field?: string };
 export type Entry = {
   id: string; handle: string; slug: string; name: string; pitch: string; repo: string; demo: string; video: string;
   city: string; cityName: string; deadline: string; picture: string | null; createdAt: string; updatedAt: string;
@@ -31,14 +31,14 @@ export type Entry = {
 };
 /* the checks, as the builder reads them (lib/server/me.ts) */
 export type EntryCheck = { standing: 'check' | 'cleared' | 'removed'; reasons: string[]; ready: string; note: string; removedWhy: string };
-export type EntryFields = Pick<Entry, 'name' | 'pitch' | 'repo' | 'demo' | 'video' | 'city' | 'cityName' | 'deadline'>;
+type EntryFields = Pick<Entry, 'name' | 'pitch' | 'repo' | 'demo' | 'video' | 'city' | 'cityName' | 'deadline'>;
 /* editor: the person's own address for the Builder Day MCP server, once they are signed in on a live site */
 export type FormsState = Readonly<{ signedIn: boolean; handle: string | null; email: string | null; voter: boolean; entry: Entry | null; editor: string | null }>;
 
 const PREFIX = RUN ? 'hackday:v1:' + RUN + ':' : 'hackday:v1:';   /* a run on supabase.com keeps its own, apart from Builder Day's */
 const LATENCY = 600;   /* a round trip, so busy states show */
 
-export function handleOf(email: string): string { return String(email).split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 15) || 'builder'; }
+function handleOf(email: string): string { return String(email).split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 15) || 'builder'; }
 
 function read<T>(k: string, d: T): T { try { const v = localStorage.getItem(PREFIX + k); return v == null ? d : JSON.parse(v) as T; } catch { return d; } }
 function write(k: string, v: unknown): boolean { try { if (v == null) localStorage.removeItem(PREFIX + k); else localStorage.setItem(PREFIX + k, JSON.stringify(v)); return true; } catch { return false; } }
@@ -256,7 +256,7 @@ export function useDriver(on: boolean, signin = false) {
    came from it. Elsewhere a supabase.com login is never read into a session here. */
 let following = false, followRun: Promise<void> | null = null;
 let followOn = false, returned = false, lookedBack = false, pressed = false;
-export function follow(): Promise<void> {
+function follow(): Promise<void> {
   if (!liveOn() || !loaded) return Promise.resolve();
   if (followRun) return followRun;
   followRun = (async () => {
@@ -287,7 +287,7 @@ function backAgain() {
   const t = Date.now(); if (t - askedAt < 2000) return; askedAt = t;
   loading = loadMe().finally(() => { loading = null; });
 }
-export function liveOn(): boolean { return driver === (live as unknown as Driver); }
+function liveOn(): boolean { return driver === (live as unknown as Driver); }
 export function meNow(): Me | null { return liveOn() ? me : null; }
 /* the first /api/me has answered (always true for the stand-in) */
 export function meLoaded(): boolean { return !liveOn() || loaded; }

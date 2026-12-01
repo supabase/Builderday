@@ -1,7 +1,7 @@
 /* What the board shows, from the model. Pure: the home's world (lib/home.ts) and a city's world (lib/city.ts) are
    built from the same day config, seed and minute, so the home and every city page say the same thing. Nothing here
    makes a number up. */
-import { CITIES, EVENT } from '@/lib/day-data';
+import { CITIES } from '@/lib/day-data';
 import { DEF as HOME_DEF, world as homeWorld, type HomeCfg, type HomeCity, type HomeWorld } from '@/lib/home';
 import { DEF as CITY_DEF, world as cityWorld, type CityCfg, type CityWorld, type Votes } from '@/lib/city';
 import { EVENT as EV, all, hiddenAt, inAt, leader, top3, votesAtMin, type CitySched, type SeedCity } from '@/lib/day-data';
@@ -74,7 +74,7 @@ function eventsOf(sd: SeedCity, x: CitySched): WireEvent[] {
 const listOf = (a: string[]) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 const kindOrder = (k: WireKind) => ['votes', 'entries', 'lead', 'open', 'close', 'final', 'pick'].indexOf(k);
 const ordOf = (n: number) => n + (['th', 'st', 'nd', 'rd'][n] || 'th');
-export function wireOf(W: HomeWorld, n: number, city?: number): WireEvent[] {
+function wireOf(W: HomeWorld, n: number, city?: number): WireEvent[] {
   let ev: WireEvent[] = [];
   W.cs.forEach((x, i) => { if (city != null && city !== i) return; ev = ev.concat(eventsOf(x.sd, W.S.cs[i]).filter((e) => e.m <= W.now)); });
   /* the pick is the day's news: it reaches every city's line, as ALL */
@@ -112,4 +112,4 @@ export function focusCity(W: HomeWorld): HomeCity {
     || W.cs[W.final.city.i];
 }
 
-export { CODE, PLACE, EVENT };
+export { CODE };

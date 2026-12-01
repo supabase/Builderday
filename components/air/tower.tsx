@@ -32,7 +32,7 @@ export function clampTower(p: Partial<TowerCfg> | undefined): TowerCfg {
 
 /* a project pressed in the hero opens over it; a press with a modifier (a new tab) or the middle button keeps the link */
 export type Open = ((city: string, o: Row) => void) | undefined;
-export const opener = (open: Open, city: string, o: Row) => open ? (e: MouseEvent) => {
+const opener = (open: Open, city: string, o: Row) => open ? (e: MouseEvent) => {
   if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault(); open(city, o);
 } : undefined;

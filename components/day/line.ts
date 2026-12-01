@@ -37,7 +37,7 @@ export const lineMo = (m?: Partial<LineMo>): LineMo => ({
    still owed to the globe when it started (dLon, degrees), how long the turn takes (T, 0 for a cut) and how long ago
    the press was (age). The clock (line-clock.ts) makes it; the scene only reads it. */
 export type Press = { old: number; target: number; dLon: number; T: number; age: number; /** from a click on the bar: the playhead stays where it was put */ bar?: boolean };
-export const FADE_OLD = 0.15, FADE_NEW = 0.35;
+const FADE_OLD = 0.15, FADE_NEW = 0.35;
 /* when the arc from your city reaches the panel: the frame and its header come in then */
 const ARRIVE = 1.6;
 export const pressEnd = (p: Press) => Math.max(p.T, FADE_NEW);
@@ -52,16 +52,16 @@ function bezier(x1: number, y1: number, x2: number, y2: number) {
     return ys[lo] + ((ys[hi] - ys[lo]) * (v - xs[lo])) / (xs[hi] - xs[lo] || 1);
   };
 }
-export const OUT = bezier(0.23, 1, 0.32, 1), INOUT = bezier(0.77, 0, 0.175, 1);
+const OUT = bezier(0.23, 1, 0.32, 1), INOUT = bezier(0.77, 0, 0.175, 1);
 export const smoother = (t: number) => { const u = cl(t); return u * u * u * (u * (u * 6 - 15) + 10); };
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 export const wrap180 = (d: number) => mod(d + 180, 360) - 180;
 
 /* ---------- who "you" are ---------- */
-export type Hero = { ci: number; place: number; cell: number; name: string; real: boolean };
+type Hero = { ci: number; place: number; cell: number; name: string; real: boolean };
 /* a city's seven in their final order (the model's: most votes first, the earlier arrival on a tie) */
 const finalOrder = (c: CityFact) => c.seven.map((r, i) => i).sort((p, q) => c.seven[q].v - c.seven[p].v || c.seven[p].af - c.seven[q].af);
-export function heroOf(f: Facts): Hero {
+function heroOf(f: Facts): Hero {
   const cs = f.cities ?? [], top = f.top, n = cs.length * top, ok = (i: number) => i >= 0 && i < n && !f.empty?.includes(i);
   let cell = -1, real = false;
   if (f.pick !== undefined && ok(f.pick)) { cell = f.pick; real = true; }
@@ -79,7 +79,7 @@ function votesAt(c: CityFact, i: number, m: number) {
 }
 
 /* ---------- the score ---------- */
-export type Typed = { s: string; t0: number; t1: number; green: boolean };
+type Typed = { s: string; t0: number; t1: number; green: boolean };
 export type Score = {
   loop: number; turn: number; rate: number; turns: number; theta0: number;
   B: number; V: number; Fs: number; acts: [number, number, number]; small: boolean;
@@ -205,7 +205,7 @@ const GRID: Float64Array[] = (() => {
    panel the full width under it and the caption under that, in a taller space (320 x VH_STACK), so every word is 12
    units (12px or more on a tube 320px wide) and a cell is 11.
    rb and rs: the first row's height in the panel and the most room between rows in Vote. */
-export const VH_STACK = 376;
+const VH_STACK = 376;
 export const isStack = (cfg: Pick<ScopeCfg, 'dir' | 'smallLayout'>, small?: boolean) => !!small && cfg.dir === 'line' && cfg.smallLayout === 'stacked';
 export const viewH = (cfg: Pick<ScopeCfg, 'dir' | 'smallLayout'>, small?: boolean) => (isStack(cfg, small) ? VH_STACK : VH);
 type Lay = { cg: number; stack: boolean; gx: number; gy: number; r: number; px0: number; px1: number; py0: number; py1: number; cy: number; fs: number; cw: number; lh: number; ly0: number; rb: number; rs: number; vh: number };
@@ -716,7 +716,7 @@ const finalIdx = (c: CityFact, place: number) => finalOrder(c)[place];
 /* on a phone the row you follow says YOU (as Final does), so its name is never cut */
 function heroLabel(S: Score) { return S.hero.real ? S.hero.name.toUpperCase() : S.small ? 'YOU' : 'YOUR PROJECT'; }
 /* a name in n characters: whole, or cut after the last whole word that fits, with an ellipsis (one long word: cut short) */
-export function fit(s: string, n: number) {
+function fit(s: string, n: number) {
   if (s.length <= n) return s;
   let c = s.slice(0, Math.max(1, n - 1)); const sp = c.lastIndexOf(' ');
   if (sp >= 3) c = c.slice(0, sp);

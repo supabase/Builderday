@@ -55,7 +55,7 @@ const FRAG = `
 `;
 
 /* the turn for a minute: the meridian where it is 10:00 sits at `face` */
-export function yawAt(minute: number, face: number): number { const h = (((minute / 60) % 24) + 24) % 24; return face - rad((10 - h) * 15); }
+function yawAt(minute: number, face: number): number { const h = (((minute / 60) % 24) + 24) % 24; return face - rad((10 - h) * 15); }
 function sunAt(minute: number): [number, number] { const h = (((minute / 60) % 24) + 24) % 24; return [rad(SUN_LAT), rad((12 - h) * 15)]; }
 
 export function DayGlobe({ lights, minute, face = WHEEL_DEF.face, night = 1, label, className }: { lights: GlobeLight[]; minute: number; face?: number; night?: number; label: string; className?: string }) {

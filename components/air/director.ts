@@ -19,11 +19,6 @@ export type AirEvent = { kind: AirKind; i: number; at: number; text: string; who
 export type DirectorCfg = { hold: number; recent: number; stay: number };
 export const DIRECTOR_DEF: DirectorCfg = { hold: 4, recent: 12, stay: 3 };
 export const DIRECTOR_BOUNDS: Record<keyof DirectorCfg, [number, number, number]> = { hold: [2, 8, 0.5], recent: [4, 30, 1], stay: [1, 6, 1] };
-export function clampDirector(p: Partial<DirectorCfg> | undefined): DirectorCfg {
-  const c = { ...DIRECTOR_DEF, ...(p ?? {}) };
-  for (const k of Object.keys(DIRECTOR_BOUNDS) as (keyof DirectorCfg)[]) { const [lo, hi] = DIRECTOR_BOUNDS[k]; const v = Number(c[k]); c[k] = isFinite(v) ? Math.min(hi, Math.max(lo, v)) : DIRECTOR_DEF[k]; }
-  return c;
-}
 
 /* one city's events up to minute now, oldest first. x: the city's schedule (W.S.cs[i]) */
 function cityEvents(c: HomeCity, x: CitySched, now: number): AirEvent[] {
@@ -66,7 +61,7 @@ export function dayEvents(W: HomeWorld): AirEvent[] {
 
 /* the segments the broadcast walks: per city with news in the last `recent` minutes, its newest `stay` events (oldest
    first); the cities in the order of their newest event, oldest first */
-export function pool(events: AirEvent[], now: number, recent: number, stay = 1): AirEvent[][] {
+function pool(events: AirEvent[], now: number, recent: number, stay = 1): AirEvent[][] {
   const by = new Map<number, AirEvent[]>();
   for (const e of events) if (e.at > now - recent && e.kind !== 'pick') { const l = by.get(e.i) ?? []; l.push(e); by.set(e.i, l); }
   return [...by.values()].map((l) => l.slice(-stay)).sort((a, b) => a[a.length - 1].at - b[b.length - 1].at || a[0].i - b[0].i);

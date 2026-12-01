@@ -95,7 +95,7 @@ export const Person = ({ on }: { on: boolean }) => (
 
 /* the sheet's picture: a place prints its city's code with the globe on the city, and the stub carries the city, the
    day and the start; signed in with no place, or signed out, it prints YOU */
-export function accountArt(me: Me | null): ArtSubject {
+function accountArt(me: Me | null): ArtSubject {
   const p = me?.pass;
   if (!p) return { word: 'You', lines: [EVENT.short, DAY_SHORT] };
   const start = localStart(p);
@@ -123,10 +123,10 @@ function AccountLive({ here, outRef }: { here?: string; outRef: RefObject<boolea
 }
 
 /* a place just moved here by a claim: said once, under the heading of the place */
-export type Moved = { cityName: string; replaced?: string | null };
+type Moved = { cityName: string; replaced?: string | null };
 
-/* the body, from a person: the lab draws it with a made-up one */
-export function AccountBody({ me, email, here, onSignOut, onSignIn, claimLook, moved, onClaimed }: { me: Me | null; email?: string | null; here?: string; onSignOut: () => void; onSignIn?: () => void; claimLook?: 'closed' | 'email' | 'code' | 'done'; moved?: Moved | null; onClaimed?: (m: Moved) => void }) {
+/* the body, from a person */
+function AccountBody({ me, email, here, onSignOut, onSignIn, moved, onClaimed }: { me: Me | null; email?: string | null; here?: string; onSignOut: () => void; onSignIn?: () => void; moved?: Moved | null; onClaimed?: (m: Moved) => void }) {
   const id = useId().replace(/[^a-z0-9]/gi, ''), sid = useSheetId(), hid = sid ? sid + '-h' : id + '-h';
   /* the claim swaps the body for the place's: focus goes to its heading, which the status line follows */
   const head = useRef<HTMLHeadingElement>(null), was = useRef(moved), city = me?.pass?.city;
@@ -141,7 +141,7 @@ export function AccountBody({ me, email, here, onSignOut, onSignIn, claimLook, m
       <h2 id={hid} className={FM_H} tabIndex={-1}>You’re signed in</h2>
       <p className={FM_P}>This account has no place on a city’s list yet, so you can vote on the day but not submit.</p>
       <p className={FM_P}>Registered on Luma and still pending or on the waitlist? Your place shows here once Luma approves you.</p>
-      {store.isLive() || claimLook ? <Claim look={claimLook} onClaimed={onClaimed} /> : <p className={FM_NOTE + ' mt-6'}>This site has no lists yet, so there is no place to find.</p>}
+      {store.isLive() ? <Claim onClaimed={onClaimed} /> : <p className={FM_NOTE + ' mt-6'}>This site has no lists yet, so there is no place to find.</p>}
       {LUMA_LIVE ? <p className={FM_P}><a className="underline-link" href={lumaHref()} {...away(lumaHref())}>Register for your city on Luma</a></p> : null}
       {desk ? <Desk /> : null}
       {Out}
@@ -175,10 +175,10 @@ const Desk = () => <p className={FM_P}><a className="underline-link" href={at('/
 
 /* "Registered on Luma with a different email?": the address on Luma gets six digits; typed here, that email's place
    joins this Supabase account. The same answer whether or not the address is on a list (rule 7). */
-function Claim({ look, onClaimed }: { look?: 'closed' | 'email' | 'code' | 'done'; onClaimed?: (m: Moved) => void }) {
+function Claim({ onClaimed }: { onClaimed?: (m: Moved) => void }) {
   const id = useId().replace(/[^a-z0-9]/gi, '');
-  const [open, setOpen] = useState(!!look && look !== 'closed'), [step, setStep] = useState<'email' | 'code' | 'done'>(look && look !== 'closed' ? look : 'email');
-  const [email, setEmail] = useState(look ? 'ana@example.com' : ''), [code, setCode] = useState('');
+  const [open, setOpen] = useState(false), [step, setStep] = useState<'email' | 'code' | 'done'>('email');
+  const [email, setEmail] = useState(''), [code, setCode] = useState('');
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false), [said, setSaid] = useState<ReactNode>('');
   const em = useRef<HTMLInputElement>(null), cd = useRef<HTMLInputElement>(null);
 
@@ -209,7 +209,7 @@ function Claim({ look, onClaimed }: { look?: 'closed' | 'email' | 'code' | 'done
   };
 
   if (!open) return <p className="mt-6"><button className={FM_T} type="button" onClick={() => { setOpen(true); window.setTimeout(() => em.current?.focus(), 0); }}>Registered on Luma with a different email? Add it</button></p>;
-  if (step === 'done') return <p className={FM_P + ' mt-6'} role="status">{said || <>Your place in <b>Berlin</b> is on this account now.</>}</p>;
+  if (step === 'done') return <p className={FM_P + ' mt-6'} role="status">{said}</p>;
   if (step === 'code') return (
     <form className={FM_FORM} onSubmit={verify} noValidate>
       <p id={id + '-s'} className={FM_P + ' mt-0'} role="status">If <b>{email.trim()}</b> is on a city’s list, we sent it a six-digit code. It works for 15 minutes.</p>

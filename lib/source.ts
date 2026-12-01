@@ -30,7 +30,7 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 /* a city's schedule: the live times once the host has started the clock; before that, the planned start (the doors,
    Luma's start), pushed to just after now once the doors have passed and the host has not started, so the page still
    says "next" (held: building starts when the host starts the clock, at no set minute) */
-export function schedOf(c: SnapCity, nowMin: number): Omit<CitySched, 'city'> {
+function schedOf(c: SnapCity, nowMin: number): Omit<CitySched, 'city'> {
   /* showAt: an answer without it keeps the event's default (show left out) */
   const hide = (start: number) => ({
     ...(c.showAt === undefined ? {} : { show: c.showAt == null ? null : start + c.showAt }),
@@ -43,7 +43,7 @@ export function schedOf(c: SnapCity, nowMin: number): Omit<CitySched, 'city'> {
   return { start, buildEnd: start + c.buildMin, end: start + c.buildMin + c.voteAfter, ...hide(start), ...(held ? { held } : {}) };
 }
 /* the day's schedule with every city's own times; cities without a snapshot keep the seeded schedule */
-export function liveSched(base: Sched, cities: SnapCity[], nowMin: number, pickAfter = 60): Sched {
+function liveSched(base: Sched, cities: SnapCity[], nowMin: number, pickAfter = 60): Sched {
   const cs = base.cs.map((x) => { const c = cities.find((y) => y.id === x.city.id); return c ? { city: x.city, ...schedOf(c, nowMin) } : x; });
   const first = Math.min(...cs.map((x) => x.start)), last = Math.max(...cs.map((x) => x.end));
   const pickAt = Math.ceil((last + pickAfter) / 15) * 15, winStart = Math.floor((first - 60) / 60) * 60;
@@ -77,10 +77,10 @@ function fit(T: number, a: number, x: Omit<CitySched, 'city'>, nowMin: number, h
   return { votes: fNow >= 1 ? T : T / Math.pow(fNow, e), e };
 }
 
-export type LiveCity = { sd: SeedCity; x: Omit<CitySched, 'city'>; ranked: SnapEntry[]; byNo: Map<number, Entry>; snap: CitySnap };
+type LiveCity = { sd: SeedCity; x: Omit<CitySched, 'city'>; ranked: SnapEntry[]; byNo: Map<number, Entry>; snap: CitySnap };
 /* One city's shapes from its snapshot: every entry at its real arrival minute, with its real presses when the
    snapshot has them (a city's own snapshot), else its count now on a fitted curve (the day snapshot). */
-export function liveCity(snap0: CitySnap, nowMin: number): LiveCity {
+function liveCity(snap0: CitySnap, nowMin: number): LiveCity {
   /* the server freezes what it sends; a snapshot read a moment before the freeze is frozen here by the visitor's clock,
      when it has the steps to do it (a city's own); the day's, without them, is shown as it came until the next read */
   const snap = snap0.steps.length ? publicSnap(snap0, EPOCH + nowMin * 60000) : snap0;
@@ -104,7 +104,7 @@ export function liveCity(snap0: CitySnap, nowMin: number): LiveCity {
 }
 
 /* one city's state at the minute, exact: the same fields cityState() gives the home row */
-export function liveState(L: LiveCity, city: CitySched['city'], nowMin: number): HomeCity {
+function liveState(L: LiveCity, city: CitySched['city'], nowMin: number): HomeCity {
   const { x, ranked, byNo } = L, N = L.snap.entries.length;
   const top: Top[] = nowMin < x.start ? [] : ranked.slice(0, EVENT.finalists).map((e, k) => ({ p: byNo.get(e.no)!.p, v: e.votes, j: e.judge, r: byNo.get(e.no)!, place: k + 1 }));
   const o: CityState = { i: city.i, id: city.id, name: city.name, city, start: x.start, buildEnd: x.buildEnd, end: x.end, entries: N, list: L.sd.list, sd: L.sd, state: 'done', top };

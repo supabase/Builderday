@@ -94,7 +94,7 @@ Tailwind CSS 4, set up in CSS (`app/globals.css`, through `postcss.config.mjs`).
 | `components/day/` | The home and the city page on the day (`day-home.tsx`, `day-city.tsx`), their parts, the ranking pictures and views, and the drawings of how it works and the prizes (`scope.ts`, `tube.tsx`, `explain.tsx`). |
 | `components/preview/` | The preview home: the wheel's facts and the sheet. |
 | `components/admin/` | The `?admin` panel: knobs, moments, Save and the contrast meter. |
-| `components/home/` | Parts of the earlier home that the day pages still draw (the final, the prize names, the timetable). Styles are utilities in the markup; its CSS (`day.css`, `sheet.css`) holds only what utilities cannot say well. |
+| `components/home/` | Parts of the earlier home that the day pages still draw (the final, the prize names). Styles are utilities in the markup; its CSS (`day.css`, `sheet.css`) holds only what utilities cannot say well. |
 | `components/forms/` | Sign-in, submit, voting email, remind me, share. `store.ts` is the one place the browser storage lives, so an API can replace it. |
 | `components/seal/`, `components/pictures/`, `components/ground/`, `components/shared/` | Seals, project pictures, the ground set before first paint, the parts both pages draw (`page-parts.tsx`) and every view transition (`view-transitions.css`). |
 | `components/wheel/` | The city wheel: the engine (the turning names, the picture, the loop that stops at rest and when hidden), the glass pass in WebGL with a flat fallback, the click sound and the mark. |

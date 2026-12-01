@@ -8,6 +8,7 @@
    - A place: Today, Guests, Entries, Stage, Check-in for its hosts (Today and Entries for a judge), and Place (its
      settings and clock) for the event's admins. An event with one place opens straight on it, with the event's own
      tabs after a rule. */
+import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DeskAct, DeskState } from '@/lib/event/desk';
 import { Announcer, unsavedNow, useAsk } from './parts';
@@ -16,17 +17,26 @@ import { Guests } from './guests';
 import { Entries } from './entries';
 import { Deck } from './deck';
 import { CheckIn } from './door';
-import { Place, Log, People, Switches } from './admin';
-import { EventList } from './events';
-import { Overview, Places, FormatTab, Final } from './event';
 import './desk.css';
 import '@/components/forms/forms.css';
+
+/* the screens only admins (and a judge of the whole event, for the Overview) open come in their own files, so a host's
+   phone does not load them; the desk asks for them as soon as it shows someone who can open one (see below) */
+const Place = dynamic(() => import('./admin').then((m) => m.Place));
+const Log = dynamic(() => import('./admin').then((m) => m.Log));
+const People = dynamic(() => import('./admin').then((m) => m.People));
+const Switches = dynamic(() => import('./admin').then((m) => m.Switches));
+const EventList = dynamic(() => import('./events').then((m) => m.EventList));
+const Overview = dynamic(() => import('./event').then((m) => m.Overview));
+const Places = dynamic(() => import('./event').then((m) => m.Places));
+const FormatTab = dynamic(() => import('./event').then((m) => m.FormatTab));
+const Final = dynamic(() => import('./event').then((m) => m.Final));
 
 type Tab = { id: string; label: string };
 const HOST: Tab[] = [{ id: 'today', label: 'Today' }, { id: 'guests', label: 'Guests' }, { id: 'entries', label: 'Entries' }, { id: 'stage', label: 'Stage' }, { id: 'door', label: 'Check-in' }];
 const JUDGE: Tab[] = [{ id: 'today', label: 'Today' }, { id: 'entries', label: 'Entries' }];
 
-export function tabsFor(s: DeskState): { place: Tab[]; event: Tab[] } {
+function tabsFor(s: DeskState): { place: Tab[]; event: Tab[] } {
   if (!s.event) return { place: [], event: [] };
   const ev = s.events.find((e) => e.id === s.event), many = (ev?.places ?? s.cities.length) > 1;
   const admin: Tab[] = s.can.admin ? [
@@ -45,6 +55,9 @@ export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0 }: {
   s: DeskState; act: DeskAct; now: number; onGo: (event: string | null, city: string | null) => void | Promise<boolean>; onTab?: (tab: string) => void; onSignOut?: () => void; tab?: string;
 }) {
   const { place, event } = useMemo(() => tabsFor(s), [s]);
+  /* someone who can open those screens has them fetched now, so their first press shows the screen at once */
+  const seesMore = s.can.admin || s.overview.length > 0 || s.events.length > 1;
+  useEffect(() => { if (seesMore) { void import('./admin'); void import('./event'); void import('./events'); } }, [seesMore]);
   const all = useMemo(() => place.concat(event), [place, event]);
   const [want, setTab] = useState(tab0 || ''), [was, setWas] = useState(tab0);
   if (was !== tab0) { setWas(tab0); if (tab0) setTab(tab0); }

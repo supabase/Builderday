@@ -7,7 +7,7 @@ import { at } from '@/lib/routes';
    use it, and the real pages show it under ?admin (moments, the clock and the saved look); without ?admin a real page
    renders none of it. */
 
-export type Knob = { k: string; kind: 'range' | 'select' | 'toggle'; label: string };
+type Knob = { k: string; kind: 'range' | 'select' | 'toggle'; label: string };
 export type Group = { name: string; knobs: Knob[] };
 type Cfg = Record<string, unknown>;
 

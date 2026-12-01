@@ -56,7 +56,7 @@ let rolling: (() => void) | null = null;
 
 /* The glide's curves. The page is already on screen and only moves, so every one speeds up and brakes; they differ in
    how soon the page answers the press. */
-export const GLIDE_EASES = { brake: [0.3, 0.1, 0.1, 1], ease: [0.25, 0.1, 0.25, 1], 'in-out': [0.65, 0, 0.35, 1] } as const;
+const GLIDE_EASES = { brake: [0.3, 0.1, 0.1, 1], ease: [0.25, 0.1, 0.25, 1], 'in-out': [0.65, 0, 0.35, 1] } as const;
 export type GlideEase = keyof typeof GLIDE_EASES;
 /* a cubic-bezier as a function of time: x(u) solved for u by Newton, bisection where Newton stalls */
 function bezier([x1, y1, x2, y2]: readonly number[]) {

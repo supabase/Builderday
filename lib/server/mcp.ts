@@ -94,15 +94,14 @@ async function call(who: Who, name: string, a: Record<string, unknown>, req: Req
   /* the event of the person's key: Builder Day's day gate holds only there */
   const ev = await eventOfCity(who.pass.city), isDay = ev === EVENT.id, evRec = await eventById(ev);
   if (name === 'whoami') {
-    const e = await entryOf(who.person.id, ev);
-    const city = await nameOfCity(who.pass.city), inRoom = !!who.pass.checked_in_at;
+    const [e, city] = await Promise.all([entryOf(who.person.id, ev), nameOfCity(who.pass.city)]), inRoom = !!who.pass.checked_in_at;
     return text((who.person.name ? who.person.name + ', you are' : 'You are') + ' signed in for ' + city + '. '
       + (inRoom ? 'Checked in by a host. ' : 'Not checked in yet: a host checks you in at the door before you can submit. ')
       + (e ? 'You have an entry: ' + e.name + ', ' + site + '/city/' + e.city + '/p/' + e.slug + '. Submitting again edits it.' : 'No entry yet.')
       + (who.person.name ? '' : ' Your city’s list has no name for you: pass by with your name when you submit.'),
     false, { city: who.pass.city, cityName: city, name: who.person.name, checkedIn: inRoom, entry: e ? { name: e.name, url: site + '/city/' + e.city + '/p/' + e.slug } : null });
   }
-  if (name === 'practice') return practice(who, s('repo'), site);
+  if (name === 'practice') return practice(who, s('repo'));
   if (name === 'submit' && isDay && !(await dayGate()).open) {
     const c = await cityRow(who.pass.city);
     return text('Submitting opens on the day, in the room: doors in ' + c.name + ' open at ' + whenLocal(c.planned_start, c.offset_min) + ', local time, and building starts when your host starts the clock. Until then, call practice to try the whole path; nothing is entered.', true, { early: true });
@@ -146,7 +145,7 @@ async function cityRow(id: string): Promise<CityRow> {
 
 /* the dry run: who, where, when, the check-in, and with a repository the checks the real submit
    runs, said as what would happen on the day. The made-today rule does not block here; it is said as advice. */
-async function practice(who: Who, repo: string, site: string) {
+async function practice(who: Who, repo: string) {
   const c = await cityRow(who.pass.city), now = Date.now();
   const open = !!c.build_start && now >= Date.parse(c.build_start) && (!c.build_end || now < Date.parse(c.build_end));
   const lines = [
@@ -168,7 +167,6 @@ async function practice(who: Who, repo: string, site: string) {
     }
   } else lines.push('Pass repo to try the repository checks too.');
   lines.push('On the day, say: Submit my project to ' + EVENT_NAME + '.');
-  void site;
   return text(lines.join(' '), false, { city: who.pass.city, open, checkedIn: !!who.pass.checked_in_at });
 }
 
@@ -225,7 +223,7 @@ async function one(m: Rpc, req: Request, who: () => Promise<Who | { error: strin
 }
 
 /* the key: the Authorization header first, then the address; never written to a log */
-export function keyOf(req: Request, fromPath?: string): string {
+function keyOf(req: Request, fromPath?: string): string {
   const h = req.headers.get('authorization') || '', b = /^Bearer\s+(\S+)$/i.exec(h.trim());
   return b ? b[1] : (fromPath || '');
 }

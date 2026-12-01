@@ -2,9 +2,9 @@
    the page is here and saved in saved/fold.config.json, which /preview reads. The motion values
    (the *Ms knobs and the curves) are kept here until the motion config can take them. Pure. */
 
-export const ARRIVALS = ['tune', 'scan', 'flap', 'print', 'mask', 'register', 'dial', 'east', 'quiet', 'sweep'] as const;
+const ARRIVALS = ['tune', 'scan', 'flap', 'print', 'mask', 'register', 'dial', 'east', 'quiet', 'sweep'] as const;
 export type Arrival = (typeof ARRIVALS)[number] | 'none';
-export type FoldDir = 'base' | 'plain' | 'line' | 'unroll';
+type FoldDir = 'base' | 'plain' | 'line' | 'unroll';
 export type FoldCfg = {
   dir: FoldDir;
   /* the whole page, or the first screen alone (the wheel at the window's height, no sign in, nothing under it) until the rest is ready */
@@ -83,7 +83,7 @@ export type FoldCfg = {
   howColW: number; howFade: number; howStep: number;
 };
 
-export const FOLD_DEF: FoldCfg = {
+const FOLD_DEF: FoldCfg = {
   dir: 'line', page: 'full',
   glass: 'fixed', globe: 'docks', input: 'hand', jump: 'smooth', scrollEase: 'brake', cities: 'belt', ready: 'dry', readyMore: 'closed', prizes: 'block', order: 'prize-first', words: 'lede', arrive: 'tube', arrival: 'tune', back: 'quiet', bar: 'none', topLink: 'none', acct: 'merged', acctTop: 'both', signin: 'on',
   peek: 56, firstTop: 28,

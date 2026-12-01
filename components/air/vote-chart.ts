@@ -100,9 +100,9 @@ export function clampChart(c: Partial<ChartCfg> | undefined): ChartCfg {
 export type Ink = 'lead' | 'top' | 'you' | 'rest' | 'faint' | 'mark' | 'hatch';
 /* g: drawn in the hidden minutes (calm: lighter ink) */
 /* under: other entries' dots in the same cell, painted first (a crossing never erases a line) */
-export type Cell = { ch: string; ink: Ink; id?: number; g?: boolean; under?: { ch: string; ink: Ink; id?: number; g?: boolean }[] };
-export type Hit = { id: number; y0: number; y1: number; x0: number; x1: number };
-export type Chip = { id: number; k: number; y: number };
+type Cell = { ch: string; ink: Ink; id?: number; g?: boolean; under?: { ch: string; ink: Ink; id?: number; g?: boolean }[] };
+type Hit = { id: number; y0: number; y1: number; x0: number; x1: number };
+type Chip = { id: number; k: number; y: number };
 /* a drawn entry's line, for the spotlight: its row in each column from c0 (-1: not in yet) and its votes there */
 export type Trace = { id: number; k: number; ink: Ink; ys: number[]; vs: number[]; sy?: number[]; pts?: [number, number][]; gi?: number; yf?: number[]; own?: { x: number; y: number; ch: string; g?: boolean }[] };
 
@@ -112,7 +112,7 @@ const BR = [[0x1, 0x2, 0x4, 0x40], [0x8, 0x10, 0x20, 0x80]];
 export const isDots = (ch: string) => { const k = ch.charCodeAt(0); return k >= 0x2800 && k <= 0x28ff; };
 export const dotsOf = (ch: string) => { const m = ch.charCodeAt(0) - 0x2800, out: [number, number][] = []; for (let dx = 0; dx < 2; dx++) for (let dy = 0; dy < 4; dy++) if (m & BR[dx][dy]) out.push([dx, dy]); return out; };
 /* how: what the painter strokes, in cell units (x: columns, y: rows from the top, a row's centre at +0.5) */
-export type Deco = { ruler?: { y: number; x0: number; x1: number; ticks: number[]; marks: number[] }; grid: number[]; was?: [number, number]; live?: number; now?: number; y0: number; y1: number };
+type Deco = { ruler?: { y: number; x0: number; x1: number; ticks: number[]; marks: number[] }; grid: number[]; was?: [number, number]; live?: number; now?: number; y0: number; y1: number };
 /* an arrival's dot, for the tooltip */
 export type Arr = { id: number; x: number; y: number; m: number };
 export type Chart = { deco?: Deco; arr?: Arr[]; cols: number; rows: number; cells: (Cell | null)[]; hits: Hit[]; plotX0: number; plotX1: number; nowCol: number; label: string; chips?: Chip[]; traces?: Trace[]; c0?: number; top?: number; plotY1?: number; t0?: number; t1?: number };

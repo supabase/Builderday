@@ -28,8 +28,8 @@ import { at } from '@/lib/routes';
      city. Characters shrunk into a 64 px icon are grey mush. */
 
 export const STUDY = { rows: 25, cols: 100, cx: 50, cy: 12, rx: 24, ry: 11.3, gridRy: 10.7, parallel: 6, first: -100, step: 3.6, frames: 100 };
-export const FRAMES_URL = '/wheel/ascii-globe.txt';
-export const LAND_URL = '/wheel/land.png';
+const FRAMES_URL = '/wheel/ascii-globe.txt';
+const LAND_URL = '/wheel/land.png';
 const rad = (d: number) => (d * Math.PI) / 180, deg = (r: number) => (r * 180) / Math.PI;
 
 export type Frames = string[][];
@@ -124,12 +124,12 @@ export function loadLand(): Promise<LandMap | null> {
 }
 
 /* the study's frame nearest a facing (degrees) */
-export function studyFrame(facing: number): number {
+function studyFrame(facing: number): number {
   const k = Math.round((facing - STUDY.first) / STUDY.step);
   return ((k % STUDY.frames) + STUDY.frames) % STUDY.frames;
 }
 /* the facing a frame shows: the study's frames step by 3.6 degrees; a generated globe steps whole columns at the equator */
-export function snapFacing(facing: number, size: Size, rows: number, study: boolean): number {
+function snapFacing(facing: number, size: Size, rows: number, study: boolean): number {
   if (size === 'large' && study) return STUDY.first + STUDY.step * Math.round((facing - STUDY.first) / STUDY.step);
   const step = size === 'small' ? 360 / 64 : deg(Math.asin(1 / gridOf(rows).rx));
   return step * Math.round(facing / step);
@@ -171,7 +171,7 @@ export function hash3(a: number, b: number, seed: number): number {
 
 /* ---- drawing ---- */
 export type Size = 'large' | 'mid' | 'small';
-export type Marks = 'one' | 'all' | 'tags';
+type Marks = 'one' | 'all' | 'tags';
 export type TextGlobeLook = {
   /* the grey of the land (0 to 255), the second ink's share of it (a globe still arriving), the grid's share, the other
      cities' marks' share, the green, the page's ground (reverse video), the font */
@@ -220,7 +220,7 @@ export function sizeOf(r: number, ratio: number, look: Pick<TextGlobeLook, 'mid'
   return h >= look.large ? 'large' : h >= look.mid ? 'mid' : 'small';
 }
 /* mid: rows that keep each row about 10 CSS px tall, odd so the equator is a row, never fewer than 11 */
-export function midRows(r: number, ratio: number): number {
+function midRows(r: number, ratio: number): number {
   const n = Math.floor((2 * r) / ratio / (0.904 * 10));
   return Math.max(11, Math.min(STUDY.rows, n - (n % 2 === 0 ? 1 : 0)));
 }
@@ -348,6 +348,8 @@ export function drawTextGlobe(ctx: CanvasRenderingContext2D, d: TextGlobeDraw): 
     printed = Math.round(f * g.rows * span);
   }
 
+  /* the inks, once a drawing rather than once a row */
+  const gridInk = grey(L.ink, L.grid), fullInk = grey(L.ink, 1), dimInk = grey(L.ink, L.dim);
   for (let r = 0; r < g.rows; r++) {
     let grid = '', land = '', dim = '', led = '', cur = '';
     for (let c = 0; c < g.cols; c++) {
@@ -381,11 +383,11 @@ export function drawTextGlobe(ctx: CanvasRenderingContext2D, d: TextGlobeDraw): 
       cur += cursor;
     }
     const at = top + r * lineH + lineH / 2;
-    ctx.fillStyle = grey(L.ink, L.grid); ctx.fillText(grid, left, at);
+    ctx.fillStyle = gridInk; ctx.fillText(grid, left, at);
     if (heavy) ctx.font = heavy;
-    ctx.fillStyle = grey(L.ink, 1); ctx.fillText(land, left, at); ctx.fillText(cur, left, at);
+    ctx.fillStyle = fullInk; ctx.fillText(land, left, at); ctx.fillText(cur, left, at);
     if (heavy) ctx.font = plain;
-    if (sweepRow >= 0) { ctx.fillStyle = grey(L.ink, L.dim); ctx.fillText(dim, left, at); }
+    if (sweepRow >= 0) { ctx.fillStyle = dimInk; ctx.fillText(dim, left, at); }
     if (lead.size) { ctx.fillStyle = L.green; ctx.fillText(led, left, at); }
   }
 
@@ -433,24 +435,28 @@ export function drawTextGlobe(ctx: CanvasRenderingContext2D, d: TextGlobeDraw): 
   return { size: lay.size, facing };
 }
 
+/* the four samples inside a small globe's cell */
+const QUARTERS = [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]] as const;
+
 /* The small globe: dots on a square grid. Land is a dot, the limb a ring of dots, the active city a green dot a little
    larger; the other cities are not drawn this small (they would read as land). Never fewer than 3 CSS px a dot. */
 function drawDots(ctx: CanvasRenderingContext2D, d: TextGlobeDraw): number {
   const L = d.look, css = (2 * d.r) / d.ratio, n = Math.max(8, Math.min(L.dots, Math.floor(css / 3)));
   const cell = (2 * d.r) / n, dot = Math.max(1, Math.round(cell * 0.5)), facing = snapFacing(d.facing, 'small', n, false), half = n / 2;
   ctx.save();
+  const landInk = grey(L.ink, 0.95), limbInk = grey(L.ink, L.grid * 0.9);
   const at = (i: number) => Math.round(d.x - d.r + (i + 0.5) * cell - dot / 2), aty = (j: number) => Math.round(d.y - d.r + (j + 0.5) * cell - dot / 2);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = (i + 0.5 - half) / half, y = (half - j - 0.5) / half, rr = Math.hypot(x, y);
     if (rr > 1) continue;
     let share = 0;
-    if (d.land) for (const [dx, dy] of [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]]) {
+    if (d.land) for (const [dx, dy] of QUARTERS) {
       const sx = (i + 0.5 + dx - half) / half, sy = (half - j - 0.5 - dy) / half, z2 = 1 - sx * sx - sy * sy;
       if (z2 > 0) share += landAt(d.land, deg(Math.asin(sy)), facing + deg(Math.atan2(sx, Math.sqrt(z2)))) / 4;
     }
     const limb = rr > 1 - 1.15 / half;
-    if (share >= 0.5) ctx.fillStyle = grey(L.ink, 0.95);
-    else if (limb) ctx.fillStyle = grey(L.ink, L.grid * 0.9);
+    if (share >= 0.5) ctx.fillStyle = landInk;
+    else if (limb) ctx.fillStyle = limbInk;
     else continue;
     ctx.fillRect(at(i), aty(j), dot, dot);
   }

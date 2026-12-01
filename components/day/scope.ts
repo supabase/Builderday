@@ -24,43 +24,43 @@ import {
   type Facts, type Poly, type Pt, type X,
 } from './draw';
 import { DIRS, dayStep, type Dir } from './acts';
-import { lineAct, lineMo, lineScene, lineScore, viewH, isStack, VH_STACK, type LineMo, type Press } from './line';
-export { viewH, isStack, VH_STACK };
+import { lineAct, lineMo, lineScene, lineScore, viewH, isStack, type LineMo, type Press } from './line';
+export { viewH, isStack };
 
 export type { Facts } from './draw';
-export { VW, VH } from './draw';
+export { VW } from './draw';
 
-export type BuildMode = 'beam' | 'boot';
-export type VoteMode = 'trace' | 'radar';
-export type FinalMode = 'thirty' | 'lissajous';
-export type CashMode = 'flap' | 'vector' | 'nixie';
+type BuildMode = 'beam' | 'boot';
+type VoteMode = 'trace' | 'radar';
+type FinalMode = 'thirty' | 'lissajous';
+type CashMode = 'flap' | 'vector' | 'nixie';
 /* how the prizes are shown: today's two tubes, under glass, the big flaps, nixie tubes, or the plain docket */
-export type PrizeMode = 'tubes' | 'glass' | 'flaps' | 'nixie' | 'docket';
-export type NeoMode = 'laptop' | 'ten' | 'glass' | 'drawn';
-export type ScopeLayout = 'reel' | 'stacked' | 'side';
-export type Renderer = 'beam' | 'canvas';
-export type Accent = 'green' | 'orange';
+type PrizeMode = 'tubes' | 'glass' | 'flaps' | 'nixie' | 'docket';
+type NeoMode = 'laptop' | 'ten' | 'glass' | 'drawn';
+type ScopeLayout = 'reel' | 'stacked' | 'side';
+type Renderer = 'beam' | 'canvas';
+type Accent = 'green' | 'orange';
 /* what the one tube plays: the direction (one object for the three steps) or today's three scenes */
-export type Story = 'acts' | 'scenes';
+type Story = 'acts' | 'scenes';
 /* how a press on a step gets there: the picture moves (the globe turns, the readings clear), or it cuts */
-export type Jump = 'move' | 'cut';
+type Jump = 'move' | 'cut';
 /* the words in a drawing: the site's mono (as the labels under the home's countdown), or the stroke letters the beam
    first wrote in; numbers are segment digits either way. The scan lines: the page's (saved/screen.config.json) or
    the tube's own (the scan knob). Both first-built looks stay here to compare. */
-export type Letters = 'mono' | 'stroke';
-export type Lines = 'page' | 'tube';
+type Letters = 'mono' | 'stroke';
+type Lines = 'page' | 'tube';
 export type Scene = 'build' | 'vote' | 'final' | 'cash' | 'neo' | 'reel' | 'day';
 /* the morning line (line.ts) beside today's four directions: how the globe turns (one speed, or the wheel's stepped
    turn), what the panel shows, what leaves an afterglow, and how the small tube is laid out */
-export type DayDir = Dir | 'line';
-export type TurnMode = 'steady' | 'stepped';
-export type PanelMode = 'story' | 'list' | 'off';
-export type Afterglow = 'events' | 'off' | 'all';
-export type SmallLayout = 'side' | 'stacked';
+type DayDir = Dir | 'line';
+type TurnMode = 'steady' | 'stepped';
+type PanelMode = 'story' | 'list' | 'off';
+type Afterglow = 'events' | 'off' | 'all';
+type SmallLayout = 'side' | 'stacked';
 
-export type LineGrid = 'wire' | 'template';
-export type LineMarks = 'dots' | 'plus';
-export type LineBanks = 'one' | 'two';
+type LineGrid = 'wire' | 'template';
+type LineMarks = 'dots' | 'plus';
+type LineBanks = 'one' | 'two';
 export type ScopeCfg = {
   seed: number; build: BuildMode; vote: VoteMode; final: FinalMode; cash: CashMode; neo: NeoMode; layout: ScopeLayout;
   renderer: Renderer; accent: Accent; dir: DayDir; prize: PrizeMode;
@@ -99,7 +99,7 @@ export type ScopeCfg = {
   story: Story; tour: number; tourPhone: number; bar: number; next: number; jump: Jump;
   letters: Letters; lines: Lines;
 };
-export const SCOPE_DEF: ScopeCfg = {
+const SCOPE_DEF: ScopeCfg = {
   seed: 7, build: 'beam', vote: 'trace', final: 'thirty', cash: 'flap', neo: 'laptop', layout: 'reel',
   renderer: 'canvas', accent: 'green', dir: 'globe', prize: 'tubes',
   turnMode: 'steady', panel: 'story', afterglow: 'events', smallLayout: 'side', lGrid: 'template', lMarks: 'plus', lBanks: 'two', lLand: 1, lLandA: 0.62,
@@ -113,7 +113,7 @@ export const SCOPE_DEF: ScopeCfg = {
   story: 'acts', tour: 1, tourPhone: 0, bar: 1, next: 1, jump: 'move',
   letters: 'mono', lines: 'page',
 };
-export const SCOPE_CHOICES: Record<string, string[]> = {
+const SCOPE_CHOICES: Record<string, string[]> = {
   build: ['beam', 'boot'], vote: ['trace', 'radar'], final: ['thirty', 'lissajous'], cash: ['flap', 'vector', 'nixie'], neo: ['laptop', 'ten', 'glass', 'drawn'], layout: ['reel', 'stacked', 'side'],
   renderer: ['beam', 'canvas'], accent: ['green', 'orange'], dir: ['line', 'globe', 'rack', 'plans', 'board'],
   turnMode: ['steady', 'stepped'], lGrid: ['wire', 'template'], lMarks: ['dots', 'plus'], lBanks: ['one', 'two'], panel: ['story', 'list', 'off'], afterglow: ['events', 'off', 'all'], smallLayout: ['side', 'stacked'],
@@ -121,7 +121,7 @@ export const SCOPE_CHOICES: Record<string, string[]> = {
   letters: ['mono', 'stroke'], lines: ['page', 'tube'],
 };
 
-export const SCOPE_BOUNDS: Record<string, [number, number, number]> = {
+const SCOPE_BOUNDS: Record<string, [number, number, number]> = {
   loop: [4, 20, 0.5], fps: [8, 60, 1], hold: [0, 0.5, 0.02], still: [0, 1, 0.01], glow: [0, 16, 0.5], lw: [0.75, 2.5, 0.05],
   jitter: [0, 1.5, 0.05], trail: [0, 14, 1], decay: [0.3, 0.9, 0.02], scan: [0, 0.5, 0.02], blips: [6, 48, 1], seed: [1, 99999, 1],
   bw: [0.2, 1.4, 0.02], halo: [2, 10, 0.25], haloW: [0, 0.6, 0.01], dwell: [0, 6, 0.1], speed: [0, 1, 0.05], expo: [0.4, 4, 0.05], hot: [0, 2, 0.05],
@@ -397,7 +397,7 @@ const SCENES: Record<string, Record<string, (x: X) => void>> = {
   build: { beam: buildBeam, boot: buildBoot }, vote: { trace: voteTrace, radar: voteRadar }, final: { thirty: finalThirty, lissajous: finalLissajous },
   cash: { flap: cashFlap, vector: cashVector, nixie: cashNixie }, neo: { laptop: neoLaptop, ten: neoTen, glass: neoLaptop, drawn: neoLaptop },
 };
-export const reelStep = (ph: number) => Math.min(2, Math.floor(ph * 3));
+const reelStep = (ph: number) => Math.min(2, Math.floor(ph * 3));
 /* which step a scene is on at a phase (the reel and the directions play three; the rest have none) */
 export function stepOf(scene: Scene, ph: number, cfg?: ScopeCfg, f?: Facts, mo?: Partial<LineMo>) {
   if (scene === 'day' && cfg?.dir === 'line' && f) { const S = lineScore(cfg, f, lineMo(mo)); return lineAct(S, ph * S.loop); }
@@ -406,7 +406,7 @@ export function stepOf(scene: Scene, ph: number, cfg?: ScopeCfg, f?: Facts, mo?:
 /* how many loops a scene's phase spans */
 export const spanOf = (scene: Scene) => (scene === 'reel' || scene === 'day' ? 3 : 1);
 
-export function drawScene(pen: Pen, scene: Scene, ph: number, cfg: ScopeCfg, f: Facts, boost = 1, from?: number, small?: boolean, press?: Press, mo?: Partial<LineMo>) {
+function drawScene(pen: Pen, scene: Scene, ph: number, cfg: ScopeCfg, f: Facts, boost = 1, from?: number, small?: boolean, press?: Press, mo?: Partial<LineMo>) {
   const frame = Math.floor(ph * cfg.loop * cfg.fps * spanOf(scene));
   const x: X = { pen, cfg, f, boost, frame, ph, from, small, press, mo };
   if (scene === 'day' && cfg.dir === 'line') { lineScene(x, ph); return; }

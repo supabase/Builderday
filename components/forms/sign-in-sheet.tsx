@@ -19,7 +19,7 @@ export type SignInOpts = { label?: string; title?: string; reason?: string; verb
 export type Who = { handle: string; email: string };
 
 /* the sheet's picture: what the sheet is for, in characters (SIGN IN, VOTE, SUBMIT), the globe on the city when there is one */
-export function signInArt(o: SignInOpts): ArtSubject {
+function signInArt(o: SignInOpts): ArtSubject {
   return { word: o.label || 'Sign in', city: o.city || null, lines: [EVENT.short, DAY_SHORT, o.cityName || CITY_WORD_CAP + (CITY_COUNT === 1 ? ' place' : ' cities')] };
 }
 
@@ -41,7 +41,7 @@ export function SignInSheet({ o, done }: { o: SignInOpts; done: (who: Who | null
 }
 
 /* the Supabase account: Continue as …, or Sign in / Create an account on supabase.com */
-export function SignInBody({ o, firstRef, onSignedIn }: { o: SignInOpts; firstRef?: React.RefObject<HTMLButtonElement | HTMLInputElement | null>; onSignedIn: (s: Session) => void }) {
+function SignInBody({ o, firstRef, onSignedIn }: { o: SignInOpts; firstRef?: React.RefObject<HTMLButtonElement | HTMLInputElement | null>; onSignedIn: (s: Session) => void }) {
   const { id, close, busy: busyRef, open: openRef } = useSheet();
   const live = store.isLive();
   const [m] = useState<supa.Mode | 'standin'>(() => (live ? supa.mode() : 'standin'));

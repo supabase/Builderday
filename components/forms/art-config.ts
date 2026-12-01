@@ -5,9 +5,9 @@
    `::|` fixed to the screen, for every solid cell and a `.` for a cell only partly covered; every glyph is decoration
    (aria-hidden) and every word in the sheet stays real text on plain ground; square corners, hairlines. */
 
-export type ArtMode = 'none' | 'masthead' | 'pass' | 'split';
-export type ArtReveal = 'none' | 'print' | 'sweep';
-export type ArtHatch = 'globe' | 'dense' | 'dots';
+type ArtMode = 'none' | 'masthead' | 'pass' | 'split';
+type ArtReveal = 'none' | 'print' | 'sweep';
+type ArtHatch = 'globe' | 'dense' | 'dots';
 export type ArtLook = {
   mode: ArtMode; seed: number;
   /* a cell's width (CSS px) and its height over its width; the word's height (share of the band); the band's height */
@@ -29,10 +29,10 @@ export type ArtLook = {
   /* split: the column's width (CSS px) */
   side: number;
 };
-export const ART_MODES: ArtMode[] = ['masthead', 'pass', 'split', 'none'];
-export const ART_REVEALS: ArtReveal[] = ['print', 'sweep', 'none'];
-export const ART_HATCHES: ArtHatch[] = ['globe', 'dense', 'dots'];
-export const ART_DEF: ArtLook = {
+const ART_MODES: ArtMode[] = ['masthead', 'pass', 'split', 'none'];
+const ART_REVEALS: ArtReveal[] = ['print', 'sweep', 'none'];
+const ART_HATCHES: ArtHatch[] = ['globe', 'dense', 'dots'];
+const ART_DEF: ArtLook = {
   mode: 'pass', seed: 11,
   cell: 4, aspect: 1.8, word: 0.72, band: 140,
   hatch: 'globe', solid: 0.5, edge: 0.18,
@@ -44,7 +44,7 @@ export const ART_DEF: ArtLook = {
   reveal: 'print', revealMs: 420, revealDelay: 80,
   side: 232,
 };
-export const ART_BOUNDS: Record<string, [number, number, number]> = {
+const ART_BOUNDS: Record<string, [number, number, number]> = {
   seed: [1, 99999, 1], cell: [3, 11, 1], aspect: [1.5, 2.3, 0.05], word: [0.35, 0.9, 0.01], band: [96, 200, 4],
   solid: [0.3, 0.8, 0.02], edge: [0.05, 0.45, 0.01],
   shadow: [0, 4, 1], shadowInk: [0, 0.6, 0.02],

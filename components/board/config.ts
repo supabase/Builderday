@@ -3,14 +3,14 @@
    in saved/parts.config.json. Every look value is here, so no
    page hardcodes one. */
 
-export type Face = 'wheel' | 'geist' | 'pixel';
+type Face = 'wheel' | 'geist' | 'pixel';
 export type AnnounceMode = 'flipper' | 'crawl' | 'rail';
 export type FlapMode = 'char' | 'word';
 export type ChangeMark = 'flash' | 'delta' | 'both';
-export type Lit = 'ink' | 'blue';
+type Lit = 'ink' | 'blue';
 export type CardPalette = 'wheel' | 'broadcast' | 'mono';
 export type Corner = 'tl' | 'tr' | 'bl' | 'br';
-export type Sound = 'off' | 'steps';
+type Sound = 'off' | 'steps';
 
 export type PartsCfg = {
   /* the character grid: one unit in px; rows and cells are whole numbers of it */
@@ -37,7 +37,7 @@ export type PartsCfg = {
   fastext: number;
 };
 
-export const PARTS_DEF: PartsCfg = {
+const PARTS_DEF: PartsCfg = {
   grid: 8, face: 'wheel',
   announce: 'flipper', dwell: 6, crawl: 60,
   flipMs: 60, flaps: 3, stagger: 22, flap: 'char',
@@ -50,7 +50,7 @@ export const PARTS_DEF: PartsCfg = {
   fastext: 0,
 };
 /* [min, max, step]; the ends are tested in the lab */
-export const PARTS_BOUNDS: Record<string, [number, number, number]> = {
+const PARTS_BOUNDS: Record<string, [number, number, number]> = {
   grid: [6, 10, 1], dwell: [3, 12, 0.5], crawl: [30, 120, 5],
   flipMs: [30, 140, 5], flaps: [0, 8, 1], stagger: [0, 60, 2],
   tick: [5, 120, 5],
@@ -59,7 +59,7 @@ export const PARTS_BOUNDS: Record<string, [number, number, number]> = {
   cardBars: [5, 9, 1],
   bugSize: [11, 16, 1],
 };
-export const PARTS_CHOICES: Record<string, string[]> = {
+const PARTS_CHOICES: Record<string, string[]> = {
   face: ['wheel', 'geist', 'pixel'], announce: ['flipper', 'crawl', 'rail'], flap: ['char', 'word'], mark: ['flash', 'delta', 'both'], lit: ['ink', 'blue'],
   cardPalette: ['wheel', 'broadcast', 'mono'], bugCorner: ['tl', 'tr', 'bl', 'br'], sound: ['off', 'steps'],
 };
@@ -79,7 +79,7 @@ export function clampParts(c: Partial<PartsCfg> | Record<string, unknown>): Part
 }
 
 /* the faces, as stacks; the pixel face is for labels and numbers only, at 11px or 22px, where its pixels land whole */
-export const FACE: Record<Face, string> = {
+const FACE: Record<Face, string> = {
   wheel: 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace',
   geist: 'var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace',
   pixel: '"Departure Mono", ui-monospace, "SF Mono", Menlo, monospace',

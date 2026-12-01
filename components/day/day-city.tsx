@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import dynamic from 'next/dynamic';
 import { CITIES, EPOCH, EVENT, sched } from '@/lib/day-data';
 import { slugOf, type CityWorld, type Row, type Votes } from '@/lib/city';
 import { realMinute } from '@/lib/clock';
@@ -21,7 +22,6 @@ import { measure, type Contrast } from '@/components/admin/contrast';
 import screenCfg from '@/saved/screen.config.json';
 import { clampScreen } from '@/components/screen/config';
 import { DayScreen, dayOf, useLabClock } from './shared';
-import { HowItWorks, PrizeBlock } from './explain';
 import { GetReady } from './get-ready';
 import { dayFinalOf } from './home-parts';
 import { DayFooter } from './footer';
@@ -48,6 +48,11 @@ import { SAMPLE_CAPTURE, type Project } from '@/lib/data';
 import wheelSaved from '@/saved/wheel.config.json';
 import partsSaved from '@/saved/parts.config.json';
 
+/* how it works and the prizes are drawn on tubes (the beam's WebGL, the scenes, the glass): only the board directions
+   show them, not the saved one, so their code loads only when one of those is drawn */
+const HowItWorks = dynamic(() => import('./explain').then((m) => m.HowItWorks));
+const PrizeBlock = dynamic(() => import('./explain').then((m) => m.PrizeBlock));
+
 const WHEEL = clampWheel(wheelSaved);
 const AIR = clampAir((partsSaved as { air?: Partial<AirParts> }).air);
 
@@ -59,7 +64,7 @@ const AIR = clampAir((partsSaved as { air?: Partial<AirParts> }).air);
    Every number is the city's world at the board's minute, from the same day the home draws. Your votes count at once;
    the order waits for the board's tick. The look comes from saved/day-city.config.json and saved/parts.config.json. */
 
-export type CityDir = 'mix' | 'facing' | 'board' | 'scope' | 'wall';
+type CityDir = 'mix' | 'facing' | 'board' | 'scope' | 'wall';
 export type DayCityCfg = { dir: CityDir; pylon: number; spark: number; rows: number; how: number; chart?: Partial<ChartCfg> } & PicCfg & Partial<Omit<AirCityCfg, 'first' | 'rank'>>;
 /* the vote chart's knobs, flat on the panel as ch_<key>, saved as one `chart` object */
 const CH_KEYS = Object.keys(CHART_DEF) as (keyof ChartCfg)[];

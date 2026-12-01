@@ -10,6 +10,7 @@ import { dropLumaPass, ensurePass, ensurePerson, norm, type Pass } from './peopl
 import { eventOfCity } from './events';
 import { guestStatus, lumaOn } from './luma';
 import { forget } from './snapshot';
+import { EVENT } from '@/lib/day-data';
 
 export type CityLite = { id: string; name: string; planned_start: string; offset_min: number; luma_event_id?: string | null };
 export type Registration = { email: string; name?: string | null; id?: string | null; status: string; registeredAt?: string | null };
@@ -54,7 +55,8 @@ export async function applyGuest(city: CityLite, g: Registration, how: 'hook' | 
    latest approved registration (registered minutes ago, the webhook not here yet). Only with LUMA_API_KEY. */
 export async function lookUpOnLuma(email: string): Promise<Pass | null> {
   if (!lumaOn()) return null;
-  const { data } = await admin().from('cities').select(CITY_COLS).not('luma_event_id', 'is', null);
+  /* only this site's event: a run-through and Builder Day share the database, and a person on both lists gets this one */
+  const { data } = await admin().from('cities').select(CITY_COLS).eq('event', EVENT.id).not('luma_event_id', 'is', null);
   const cities = (data || []) as CityLite[];
   if (!cities.length) return null;
   const found = await Promise.all(cities.map(async (c) => ({ c, g: await guestStatus(c.luma_event_id as string, email) })));

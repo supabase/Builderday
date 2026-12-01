@@ -17,7 +17,7 @@ import { WHEEL_DEF } from '@/components/wheel/config';
      base (one light, upper left; no outline), with a globe standing in front of the screen, bending its light. */
 
 export type GlassCity = { code: string; lat: number; lon: number };
-export type GlassLook = { mirror: number; through: number; fringe: number; turn: number };
+type GlassLook = { mirror: number; through: number; fringe: number; turn: number };
 export type GlassCfg = GlassLook & { size: number; row?: boolean; on?: boolean; big?: number; touch?: number };
 /* the laptop: lid height (of its width), base depth, screen light, rim light, the diagonal streak across the screen,
    the screen's light from blue to white, and the globe's size and place on the screen */

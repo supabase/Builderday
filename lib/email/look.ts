@@ -10,11 +10,11 @@
    - Square corners and hairlines, as on the site. One link a mail, said twice (the action, then the address).
    - The code goes in the subject first, as it does now, so it reads from the notification without opening the mail. */
 
-export type EmailMode = 'pass' | 'board' | 'globe' | 'plain';
+type EmailMode = 'pass' | 'board' | 'globe' | 'plain';
 /* none: the black ticket as on night, with no background around it, so it sits on the inbox's own white */
 export type EmailGround = 'none' | 'night' | 'paper';
-export type EmailHatch = 'globe' | 'dense' | 'dots';
-export type EmailButton = 'solid' | 'bracket' | 'outline';
+type EmailHatch = 'globe' | 'dense' | 'dots';
+type EmailButton = 'solid' | 'bracket' | 'outline';
 export type EmailLook = {
   mode: EmailMode; ground: EmailGround; seed: number;
   /* the picture: its width in columns; the type size of a column at 600 px and on a phone; line height over size */
@@ -33,11 +33,11 @@ export type EmailLook = {
   /* Geist from Google Fonts for the clients that load web fonts (Apple Mail); the rest use the system sans */
   webfont: boolean;
 };
-export const EMAIL_MODES: EmailMode[] = ['pass', 'board', 'globe', 'plain'];
-export const EMAIL_GROUNDS: EmailGround[] = ['none', 'night', 'paper'];
-export const EMAIL_HATCHES: EmailHatch[] = ['globe', 'dense', 'dots'];
-export const EMAIL_BUTTONS: EmailButton[] = ['solid', 'bracket', 'outline'];
-export const EMAIL_DEF: EmailLook = {
+const EMAIL_MODES: EmailMode[] = ['pass', 'board', 'globe', 'plain'];
+const EMAIL_GROUNDS: EmailGround[] = ['none', 'night', 'paper'];
+const EMAIL_HATCHES: EmailHatch[] = ['globe', 'dense', 'dots'];
+const EMAIL_BUTTONS: EmailButton[] = ['solid', 'bracket', 'outline'];
+const EMAIL_DEF: EmailLook = {
   mode: 'pass', ground: 'none', seed: 7,
   cols: 72, size: 11, sizePhone: 7, leading: 1.15,
   dotW: 2, dotH: 1, hatch: 'globe',
@@ -45,7 +45,7 @@ export const EMAIL_DEF: EmailLook = {
   globe: true, globeRows: 11, mark: true,
   perf: true, button: 'solid', webfont: true,
 };
-export const EMAIL_BOUNDS: Record<string, [number, number, number]> = {
+const EMAIL_BOUNDS: Record<string, [number, number, number]> = {
   seed: [1, 99999, 1], cols: [40, 80, 1], size: [9, 16, 0.5], sizePhone: [6, 11, 0.5], leading: [1, 1.4, 0.01],
   dotW: [1, 3, 1], dotH: [1, 2, 1],
   shadow: [0, 2, 1], shadowInk: [0, 0.6, 0.02], grid: [0, 8, 1], gridInk: [0, 0.5, 0.02],

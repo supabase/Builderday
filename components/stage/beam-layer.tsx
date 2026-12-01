@@ -12,7 +12,8 @@ import { useWall } from './use';
    It draws only while something moves: draw() says whether it is still moving, and the loop stops when it is not.
    Without WebGL2 the canvas pen draws the same lines. Decoration: what it shows is also words on the wall. */
 
-export const SW = 1920, SH = 1080;
+export const SW = 1920;
+const SH = 1080;
 const SCOPE: ScopeCfg = clampScope(savedScope as Partial<ScopeCfg>);
 
 /* draw(pen, now): draw the frame at performance time `now`; return true while anything still moves */

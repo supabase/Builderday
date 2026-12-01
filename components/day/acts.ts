@@ -49,7 +49,7 @@ function crossT(a: Pt, b: Pt, c: Pt, d: Pt): number {
   const t = ((c[0] - a[0]) * s1 - (c[1] - a[1]) * s0) / den, w = ((c[0] - a[0]) * r1 - (c[1] - a[1]) * r0) / den;
   return t >= 0 && t <= 1 && w >= 0 && w <= 1 ? t : -1;
 }
-export function haloCut(far: Poly[], near: Poly[], gap: number): Poly[] {
+function haloCut(far: Poly[], near: Poly[], gap: number): Poly[] {
   if (gap <= 0 || !near.length) return far;
   const CELL = 12, grid = new Map<number, [Pt, Pt][]>();
   const key = (i: number, j: number) => i * 4096 + j;

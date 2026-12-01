@@ -16,7 +16,7 @@ import { isCover } from '@/lib/stage/config';
    through the --px unit (stage.css). */
 
 const PARTS = clampParts(partsSaved);
-export const FLAP: FlapOpts = { flipMs: PARTS.flipMs, flaps: PARTS.flaps, stagger: PARTS.stagger, mode: PARTS.flap };
+const FLAP: FlapOpts = { flipMs: PARTS.flipMs, flaps: PARTS.flaps, stagger: PARTS.stagger, mode: PARTS.flap };
 
 /* a step the wall shows: it lands (rises and fades in) only when a press added it; on arrival it is simply there */
 export function In({ i, className, children, as: As = 'div' }: { i: number; className?: string; children: ReactNode; as?: 'div' | 'li' | 'p' | 'span' | 'dl' }) {
@@ -57,7 +57,7 @@ export function Countdown({ secs, lit, also, label }: { secs: number; lit: Legen
 
 /* the QR: dark modules on a light square with its quiet zone (a light-on-dark code fails on many phones), glass, so
    no lines cross it */
-export function Qr({ url, className }: { url: string; className?: string }) {
+function Qr({ url, className }: { url: string; className?: string }) {
   const path = useMemo(() => {
     const q = qrcode(0, 'M'); q.addData(url); q.make();
     const n = q.getModuleCount(); let d = '';

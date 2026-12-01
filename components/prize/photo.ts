@@ -3,21 +3,20 @@
    1-bit dither (Atkinson), halftone dots, characters, a grey duotone, or the photo itself. Every value comes from the
    look; the same look and the same photo draw the same picture. The drawing takes a 2D context and nothing else. */
 
-export const PHOTOS = ['pro', 'mini', 'neo', 'quest'] as const;
-export type Photo = (typeof PHOTOS)[number];
+export type Photo = 'pro' | 'mini' | 'neo' | 'quest';
 export const PHOTO_SRC: Record<Photo, string> = { pro: '/prizes/pro.jpg', mini: '/prizes/mini.jpg', neo: '/prizes/neo.jpg', quest: '/prizes/quest.png' };
 
 /* each laptop's screen in its photo (source px), measured: the press photo's own picture there is replaced */
 export const SCREEN: Partial<Record<Photo, { x: number; y: number; w: number; h: number }>> = {
   pro: { x: 50, y: 70, w: 883, h: 553 }, neo: { x: 150, y: 91, w: 680, h: 428 },
 };
-export const SCREENS = ['code', 'dark', 'photo'] as const;
+const SCREENS = ['code', 'dark', 'photo'] as const;
 export type Screen = (typeof SCREENS)[number];
 
-export const MODES = ['dither', 'halftone', 'ascii', 'duotone', 'photo'] as const;
+const MODES = ['dither', 'halftone', 'ascii', 'duotone', 'photo'] as const;
 export type Mode = (typeof MODES)[number];
-export const INKS = { ink: '#f4f4f2', soft: '#c9c9c5', muted: '#8a8a86' } as const;
-export type Ink = keyof typeof INKS;
+const INKS = { ink: '#f4f4f2', soft: '#c9c9c5', muted: '#8a8a86' } as const;
+type Ink = keyof typeof INKS;
 const PAPER = [11, 12, 12], GREEN = '#3ecf8e';
 const RAMP = ' .·:;|+=#';
 
@@ -48,12 +47,12 @@ export type PhotoLook = {
   expPro: number; expMini: number; expNeo: number; expQuest: number;
 };
 
-export const PHOTO_DEFAULT: PhotoLook = {
+const PHOTO_DEFAULT: PhotoLook = {
   mode: 'dither', screen: 'code', auto: true, cell: 3, gap: 0.15, round: false, ordered: true, contrast: 1.15, lift: 0, gamma: 1.1, edge: 0.6, accent: 0, ink: 'soft',
   tol: 0.03, feather: 1.5, pad: 0.04, lines: 0.35, sat: 0.15, reveal: true, expPro: 0.08, expMini: 0, expNeo: 0, expQuest: 0,
 };
 
-export const PHOTO_BOUNDS: Record<string, [number, number, number]> = {
+const PHOTO_BOUNDS: Record<string, [number, number, number]> = {
   cell: [2, 10, 0.5], gap: [0, 0.6, 0.05], contrast: [0.6, 2.5, 0.05], lift: [-0.3, 0.3, 0.01], gamma: [0.5, 2.5, 0.05], edge: [0, 2.5, 0.05],
   accent: [0, 0.3, 0.01], tol: [0.02, 0.3, 0.01], feather: [0, 6, 0.5], pad: [0, 0.2, 0.01], lines: [0, 1, 0.05], sat: [0, 1, 0.05],
   expPro: [-0.4, 0.4, 0.01], expMini: [-0.4, 0.4, 0.01], expNeo: [-0.4, 0.4, 0.01], expQuest: [-0.4, 0.4, 0.01],
@@ -134,7 +133,7 @@ export function place(b: { w: number; h: number }, W: number, H: number, pad: nu
 const lum = (r: number, g: number, b: number) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 export type Levels = { lo: number; hi: number };
 /* the product's own 2nd and 98th percentile of light (pixels at least half covered), every `step`th pixel */
-export function levels(d: Uint8ClampedArray, step = 1): Levels {
+function levels(d: Uint8ClampedArray, step = 1): Levels {
   const v: number[] = [];
   for (let i = 0; i < d.length; i += 4 * step) if (d[i + 3] > 127) v.push(lum(d[i], d[i + 1], d[i + 2]));
   if (v.length < 8) return { lo: 0, hi: 1 };
@@ -143,7 +142,7 @@ export function levels(d: Uint8ClampedArray, step = 1): Levels {
   return hi - lo > 0.05 ? { lo, hi } : { lo: 0, hi: 1 };
 }
 /* light to tone: levels into 0.05..0.72 (when on: silver prints as a light grey, not a white slab), then contrast round the middle, lift, exposure and the curve */
-export function tone(l: number, look: PhotoLook, exp: number, lv?: Levels) {
+function tone(l: number, look: PhotoLook, exp: number, lv?: Levels) {
   if (look.auto && lv) l = 0.05 + 0.67 * Math.min(1, Math.max(0, (l - lv.lo) / (lv.hi - lv.lo)));
   const v = Math.min(1, Math.max(0, (l - 0.5) * look.contrast + 0.5 + look.lift + exp));
   return Math.pow(v, look.gamma);
@@ -151,7 +150,7 @@ export function tone(l: number, look: PhotoLook, exp: number, lv?: Levels) {
 
 /* A grid of tones from a cell-sized sample (RGBA, one pixel a cell): tone times cover, plus the outline (the change
    in light, and the edge of the cover) times `edge`. */
-export function grid(s: Uint8ClampedArray, cols: number, rows: number, look: PhotoLook, exp: number) {
+function grid(s: Uint8ClampedArray, cols: number, rows: number, look: PhotoLook, exp: number) {
   const L = new Float32Array(cols * rows), A = new Float32Array(cols * rows), V = new Float32Array(cols * rows), lv = levels(s);
   for (let i = 0; i < cols * rows; i++) { A[i] = s[i * 4 + 3] / 255; L[i] = tone(lum(s[i * 4], s[i * 4 + 1], s[i * 4 + 2]), look, exp, lv) * A[i]; }
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
@@ -166,7 +165,7 @@ export function grid(s: Uint8ClampedArray, cols: number, rows: number, look: Pho
 }
 
 /* Atkinson: a sixth of the error to six neighbours, a quarter lost, which keeps the lights open and the print crisp */
-export function atkinson(V: Float32Array, cols: number, rows: number) {
+function atkinson(V: Float32Array, cols: number, rows: number) {
   const v = Float32Array.from(V), out = new Uint8Array(cols * rows);
   const add = (x: number, y: number, e: number) => { if (x >= 0 && x < cols && y < rows) v[y * cols + x] += e; };
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
@@ -179,7 +178,7 @@ export function atkinson(V: Float32Array, cols: number, rows: number) {
 
 /* Bayer 4 x 4: each cell compared with its place in the pattern */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-export function ordered(V: Float32Array, cols: number, rows: number) {
+function ordered(V: Float32Array, cols: number, rows: number) {
   const out = new Uint8Array(cols * rows);
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) out[y * cols + x] = V[y * cols + x] > (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16 ? 1 : 0;
   return out;

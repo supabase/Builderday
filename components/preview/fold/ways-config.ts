@@ -6,8 +6,8 @@
    behind the scenes, before building closes); both end on the same green Submitted at the same minute; the clock in
    the window's bar is the day's (0 to 90). */
 
-export type WaysChrome = 'window' | 'bare';
-export type WaysChecks = 'three' | 'none';
+type WaysChrome = 'window' | 'bare';
+type WaysChecks = 'three' | 'none';
 export type WaysLook = {
   chrome: WaysChrome; checks: WaysChecks;
   /* the drawing's progress (0 to 1) at which: the clock reaches the minutes the submit starts (lead), the first value is
@@ -18,14 +18,14 @@ export type WaysLook = {
   /* the swap between the ways (ms), and how far the new one rises (px) */
   swapMs: number; swapRise: number;
 };
-export const WAYS_CHROMES: WaysChrome[] = ['window', 'bare'];
-export const WAYS_CHECKS: WaysChecks[] = ['three', 'none'];
-export const WAYS_DEF: WaysLook = {
+const WAYS_CHROMES: WaysChrome[] = ['window', 'bare'];
+const WAYS_CHECKS: WaysChecks[] = ['three', 'none'];
+const WAYS_DEF: WaysLook = {
   chrome: 'window', checks: 'three',
   lead: 0.16, type1: 0.42, type2: 0.6, check: 0.64, checkStep: 0.06, send: 0.86,
   from: 38, at: 44, swapMs: 180, swapRise: 4,
 };
-export const WAYS_BOUNDS: Record<string, [number, number, number]> = {
+const WAYS_BOUNDS: Record<string, [number, number, number]> = {
   lead: [0, 0.4, 0.01], type1: [0.2, 0.6, 0.01], type2: [0.3, 0.75, 0.01], check: [0.35, 0.8, 0.01], checkStep: [0.02, 0.1, 0.005], send: [0.6, 0.97, 0.01],
   from: [10, 85, 1], at: [20, 89, 1], swapMs: [0, 400, 10], swapRise: [0, 12, 1],
 };

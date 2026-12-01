@@ -66,11 +66,13 @@ export type CheckOut = { ok: boolean; why?: string; score?: number };
    o.cascade: look again at entries that share a link with this one (off when called from one) */
 export async function checkEntry(id: string, o: { force?: boolean; sweep?: boolean; cascade?: boolean } = {}): Promise<CheckOut> {
   const db = admin();
-  const { data: e } = await db.from('entries').select('id, no, event, city, slug, name, repo, url, owner, products, capture, flags, hidden_at, cities(name, build_start, build_end, offset_min)').eq('id', id).maybeSingle();
+  const [{ data: e }, { data: prevRow }] = await Promise.all([
+    db.from('entries').select('id, no, event, city, slug, name, repo, url, owner, products, capture, flags, hidden_at, cities(name, build_start, build_end, offset_min)').eq('id', id).maybeSingle(),
+    db.from('entry_checks').select('*').eq('entry', id).maybeSingle(),
+  ]);
   if (!e) return { ok: false, why: 'gone' };
   const c = e.cities as unknown as Row, start = ms(c.build_start), end = ms(c.build_end), off = (c.offset_min as number) || 0;
   if (!Number.isFinite(start)) return { ok: false, why: 'not started' };
-  const { data: prevRow } = await db.from('entry_checks').select('*').eq('entry', id).maybeSingle();
   const prev = (prevRow || {}) as Row;
   const prevSignals = ((prev.signals as Signal[]) || []).concat((prev.notes as Signal[]) || []);
   const now = Date.now(), minute = (t: number) => Math.max(0, Math.round((t - start) / MIN)), hhmm = (t: number) => clockText(t, off);

@@ -10,7 +10,8 @@ async function who() { const u = await authUser(); return u ? (await personByAut
 
 export async function GET(req: Request) {
   const city = str(new URL(req.url).searchParams.get('city'), 40);
-  const p = await who(); if (!p || !city) return ok({ mine: {} });
+  if (!city) return ok({ mine: {} });
+  const p = await who(); if (!p) return ok({ mine: {} });
   return ok({ mine: await mineIn(p, city) });
 }
 

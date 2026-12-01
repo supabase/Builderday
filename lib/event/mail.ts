@@ -33,7 +33,7 @@ const DAY = EVENT.day + ' ' + MON[EVENT.month - 1];
 /* the city's id from its name (the outbox stores the name), for the globe and the three letters */
 const idOf = (name?: string) => (name ? CITIES.find((c) => c.name === name)?.id ?? null : null);
 
-export function letter(t: Template, d: MailData): Letter {
+function letter(t: Template, d: MailData): Letter {
   const city = d.city || 'your city', id = idOf(d.city), code3 = id ? CODE[id] : '';
   const hi = d.name ? 'Hi ' + d.name + ', ' : '';
   const time = d.when ? d.when.split(' on ')[0] : '';

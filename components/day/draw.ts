@@ -55,7 +55,6 @@ export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const pad = (n: number) => String(n).padStart(2, '0');
 export const hhmm = (m: number) => pad(Math.floor((((m / 60) % 24) + 24) % 24)) + ':' + pad(Math.floor(((m % 60) + 60) % 60));
 export const ordOf = (n: number) => n + (n % 10 === 1 && n % 100 !== 11 ? 'ST' : n % 10 === 2 && n % 100 !== 12 ? 'ND' : n % 10 === 3 && n % 100 !== 13 ? 'RD' : 'TH');
-export const fmtN = (n: number) => Math.round(n).toLocaleString('en-US');
 /* the share of the loop before the hold */
 export const act = (x: X, ph = x.ph) => cl(ph / Math.max(0.05, 1 - x.cfg.hold));
 
@@ -70,7 +69,7 @@ export function stroke(x: X, polys: Poly[], col: string, a = 1, w = 1, more = 1)
   x.pen.stroke(q, col, Math.min(1, a), w, more * x.boost);
 }
 /* a line that can be dropped: past the beam budget it is not drawn (rule 4). Draw what matters first. */
-export function strokeOpt(x: X, polys: Poly[], col: string, a = 1, w = 1, more = 1) {
+function strokeOpt(x: X, polys: Poly[], col: string, a = 1, w = 1, more = 1) {
   const L = polys.reduce((s, p) => s + plen(p), 0);
   if (x.pen.len + L > x.cfg.budget) return false;
   stroke(x, polys, col, a, w, more); return true;
@@ -90,7 +89,6 @@ export function rect(x0: number, y0: number, x1: number, y1: number): Poly { ret
 export function arc(cx: number, cy: number, rx: number, ry: number, a0: number, a1: number, n = 24): Poly {
   const p: Poly = []; for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; p.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]); } return p;
 }
-export { plen };
 /* the first share t of a drawing, by length, and where the beam is */
 export function cut(polys: Poly[], t: number): { out: Poly[]; head: Pt | null } {
   const total = polys.reduce((s, p) => s + plen(p), 0); let left = total * cl(t); const out: Poly[] = []; let head: Pt | null = null;

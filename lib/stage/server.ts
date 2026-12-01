@@ -11,6 +11,7 @@
    The clock lives on `cities`, which Realtime does not carry, so after a clock change the stage row is touched: every
    screen then reads the city's times again. */
 
+import { cache } from 'react';
 import { admin, asUser } from '@/lib/server/supabase';
 import { backendOn } from '@/lib/server/env';
 import { deskUser } from '@/lib/server/roles';
@@ -38,14 +39,15 @@ async function facts(id: string): Promise<{ room_code: string | null; listed: nu
 }
 
 /* a place's name from its row: Builder Day's cities and any place another event has on the desk. Null when the
-   backend is off, the place is not in the table, or it cannot be read. */
-export async function placeName(id: string): Promise<string | null> {
+   backend is off, the place is not in the table, or it cannot be read. Read once per request: the page and its
+   metadata both ask. */
+export const placeName = cache(async (id: string): Promise<string | null> => {
   if (!backendOn() || !/^[a-z0-9-]{1,80}$/.test(id)) return null;
   try {
     const { data } = await admin().from('cities').select('name').eq('id', id).maybeSingle();
     return (data as { name?: string } | null)?.name ?? null;
   } catch { return null; }
-}
+});
 
 /* the place's event for its wall and remote: Builder Day's (from the code, as always) for its own places, when the
    backend is off, or when the event cannot be read; another event's name, format, prizes and number of places */

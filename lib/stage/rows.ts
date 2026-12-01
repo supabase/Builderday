@@ -14,7 +14,7 @@ const ms = (v: unknown): number | null => {
 };
 const obj = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? v as Json : {});
 
-export function sceneFrom(r: Json): SceneRow {
+function sceneFrom(r: Json): SceneRow {
   return {
     id: String(r.id), city: String(r.city), position: Number(r.position) || 0, kind: String(r.kind) as SceneKind,
     title: String(r.title ?? ''), data: obj(r.data), notes: String(r.notes ?? ''), hidden: !!r.hidden,
