@@ -1,11 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { backendOn } from '@/lib/server/env';
-import { COOKIE_PATH } from '@/lib/server/supabase';
+import { COOKIE_OPTS } from '@/lib/server/supabase';
 import { dayGate, seesEarly } from '@/lib/server/gate';
-import { CITY_IDS } from '@/lib/day-data';
+import { CITY_IDS, RUN } from '@/lib/day-data';
 import { DEMO } from '@/lib/demo';
-import { backTo } from '@/lib/signin';
+import { backTo, isStaff } from '@/lib/signin';
 
 /* Three jobs.
    1. The old city address: /city.html?city=<id>&moment=vote becomes /city/<id>?moment=vote, every other parameter
@@ -16,8 +16,36 @@ import { backTo } from '@/lib/signin';
       /preview address redirects to /. Once they open, / is the day home, with no change of address. A signed-in host, judge
       or super admin passes; so does ?admin on a site without the backend, and on the local dev server; so does ?demo
       everywhere, since it draws only the seeded day (lib/demo.ts). The desk, the
-      stage, /in, the labs and the API are not gated. */
+      stage, /in, the labs and the API are not gated.
+   4. A run-through (lib/day-data.ts RUN) is for the Supabase team only: every page shows the team sign-in (app/team,
+      under the page's own address) until someone with a team email is signed in. The server signs in nobody else. */
 const GATED = /^\/(?:city\/([^/]+)(?:\/p\/[^/]+)?\/?)?$/, PREVIEW = /^\/preview\/?$/;
+
+/* the person signed in, from the session's cookies; refreshed cookies are passed on, as @supabase/ssr asks of a proxy */
+type Read = { user: { id: string; email: string } | null; res: NextResponse };
+async function signedIn(req: NextRequest): Promise<Read> {
+  const r: Read = { user: null, res: NextResponse.next({ request: req }) };
+  if (!backendOn() || !req.cookies.getAll().some((c) => c.name.startsWith('sb-'))) return r;
+  try {
+    const sb = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+      cookieOptions: COOKIE_OPTS,
+      cookies: {
+        getAll: () => req.cookies.getAll(),
+        setAll: (list) => {
+          list.forEach(({ name, value }) => req.cookies.set(name, value));
+          r.res = NextResponse.next({ request: req });
+          list.forEach(({ name, value, options }) => r.res.cookies.set(name, value, options));
+        },
+      },
+    });
+    const { data } = await sb.auth.getUser();
+    if (data.user?.email) r.user = { id: data.user.id, email: data.user.email.toLowerCase() };
+  } catch { /* the Auth server does not answer: treat as signed out */ }
+  return r;
+}
+const carry = (from: NextResponse, to: NextResponse) => { from.cookies.getAll().forEach((c) => to.cookies.set(c)); return to; };
+/* in a run, the pages anyone may open: the team sign-in itself, the dev server's stand-in, the code email's link */
+const OPEN_IN_RUN = /^\/(?:team|dev\/sign-in|in\/confirm)(?:\/|$)/;
 
 export async function proxy(req: NextRequest) {
   const url = req.nextUrl.clone();
@@ -34,33 +62,27 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(url, 307);
   }
 
+  let read: Read | null = null;
+  if (RUN && !OPEN_IN_RUN.test(url.pathname)) {
+    read = await signedIn(req);
+    if (!read.user || !isStaff(read.user.email)) {
+      const to = req.nextUrl.clone(); to.pathname = '/team'; to.search = '';
+      const out = carry(read.res, NextResponse.rewrite(to, { request: req }));
+      out.headers.set('Cache-Control', 'private, no-store'); out.headers.set('X-Robots-Tag', 'noindex, nofollow');
+      return out;
+    }
+  }
+
   const m = GATED.exec(url.pathname), old = PREVIEW.test(url.pathname);
-  if (!m && !old) return NextResponse.next();
+  if (!m && !old) return read ? read.res : NextResponse.next();
   /* the sample day: seeded numbers only, so it passes on any host; never indexed */
   if (!old && url.searchParams.has(DEMO)) { const r = NextResponse.next(); r.headers.set('X-Robots-Tag', 'noindex, nofollow'); return r; }
   const on = backendOn();
-  if (!old && url.searchParams.has('admin') && (!on || process.env.NODE_ENV !== 'production')) return NextResponse.next();
-  if ((await dayGate()).open) return NextResponse.next();
+  if (!old && url.searchParams.has('admin') && (!on || process.env.NODE_ENV !== 'production')) return read ? read.res : NextResponse.next();
+  if ((await dayGate()).open) return read ? read.res : NextResponse.next();
 
-  /* a session's cookies are read, and refreshed ones passed on, as @supabase/ssr asks of a proxy */
-  let res = NextResponse.next({ request: req });
-  if (on && req.cookies.getAll().some((c) => c.name.startsWith('sb-'))) {
-    try {
-      const sb = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-        cookieOptions: { path: COOKIE_PATH },
-        cookies: {
-          getAll: () => req.cookies.getAll(),
-          setAll: (list) => {
-            list.forEach(({ name, value }) => req.cookies.set(name, value));
-            res = NextResponse.next({ request: req });
-            list.forEach(({ name, value, options }) => res.cookies.set(name, value, options));
-          },
-        },
-      });
-      const { data } = await sb.auth.getUser();
-      if (data.user?.email && await seesEarly(data.user.id, data.user.email)) return res;
-    } catch { /* the Auth server does not answer: treat as signed out */ }
-  }
+  read = read || await signedIn(req);
+  if (read.user && await seesEarly(read.user.id, read.user.email)) return read.res;
 
   const to = req.nextUrl.clone();
   let out: NextResponse;
@@ -73,8 +95,8 @@ export async function proxy(req: NextRequest) {
     if (i >= 0) to.searchParams.set('city', String(i));
     out = NextResponse.redirect(to, 307);
   }
-  res.cookies.getAll().forEach((c) => out.cookies.set(c));
-  return out;
+  return carry(read.res, out);
 }
 
-export const config = { matcher: ['/', '/preview', '/city.html', '/city/:path*'] };
+/* every page (a run walls them all; elsewhere the rest pass straight through), never the API, assets or files */
+export const config = { matcher: ['/', '/city.html', '/((?!api/|_next/|.*\\.[A-Za-z0-9]+$).*)'] };

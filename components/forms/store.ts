@@ -7,6 +7,7 @@
 import { useSyncExternalStore } from 'react';
 import { slugOf } from '@/lib/forms';
 import { at } from '@/lib/routes';
+import { RUN } from '@/lib/day-data';
 import * as supa from './supabase';
 
 export type Session = { email: string; handle: string; voter: boolean };
@@ -34,7 +35,7 @@ export type EntryFields = Pick<Entry, 'name' | 'pitch' | 'repo' | 'demo' | 'vide
 /* editor: the person's own address for the Builder Day MCP server, once they are signed in on a live site */
 export type FormsState = Readonly<{ signedIn: boolean; handle: string | null; email: string | null; voter: boolean; entry: Entry | null; editor: string | null }>;
 
-const PREFIX = 'hackday:v1:';
+const PREFIX = RUN ? 'hackday:v1:' + RUN + ':' : 'hackday:v1:';   /* a run on supabase.com keeps its own, apart from Builder Day's */
 const LATENCY = 600;   /* a round trip, so busy states show */
 
 export function handleOf(email: string): string { return String(email).split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 15) || 'builder'; }

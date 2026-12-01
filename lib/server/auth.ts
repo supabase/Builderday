@@ -15,6 +15,11 @@ import { siteUrl } from './env';
 import { RESEND_S } from '@/lib/forms';
 import { lookUpOnLuma } from './registrations';
 import { platformUser } from './platform';
+import { RUN } from '@/lib/day-data';
+import { STAFF_ONLY, isStaff } from '@/lib/signin';
+
+/* a run-through signs in the Supabase team only (lib/signin.ts) */
+const refused = (email: string) => !!RUN && !isStaff(email);
 
 /* make (if new) the Auth user for this email and put its session in the cookies. Auth keeps one token per user, so
    two sign-ins for one email in the same instant (one person, two devices) can spend each other's token: try twice. */
@@ -54,6 +59,7 @@ async function afterSignIn(email: string, lookUp = false, name?: string | null):
 export type CodeResult = { ok: true; wait: number } | { ok: false; error: string; wait?: number };
 export async function sendCode(email: string, req: Request, next?: string): Promise<CodeResult> {
   const e = norm(email), db = admin();
+  if (refused(e)) return { ok: false, error: STAFF_ONLY };
   /* one code each RESEND_S seconds per address, counted from the outbox */
   const since = new Date(Date.now() - RESEND_S * 1000).toISOString();
   const { data: recent } = await db.from('outbox').select('created_at').eq('to_email', e).eq('template', 'code').gte('created_at', since).order('created_at', { ascending: false }).limit(1);
@@ -70,6 +76,7 @@ export async function sendCode(email: string, req: Request, next?: string): Prom
 }
 
 export async function verifyCode(email: string, code: string): Promise<{ ok: true; person: Person } | { ok: false; error: string }> {
+  if (refused(email)) return { ok: false, error: STAFF_ONLY };
   if (!/^\d{6}$/.test(code)) return { ok: false, error: 'Enter all six digits from the email.' };
   const sb = await asUser();
   const v = await sb.auth.verifyOtp({ type: 'email', email: norm(email), token: code });
@@ -84,6 +91,7 @@ export async function confirmToken(tokenHash: string): Promise<{ ok: true; perso
   const sb = await asUser();
   const v = await sb.auth.verifyOtp({ type: 'email', token_hash: tokenHash });
   if (v.error || !v.data.user?.email) return { ok: false, error: 'That link has been used or has run out. Ask for a new code.' };
+  if (refused(v.data.user.email)) { await sb.auth.signOut(); return { ok: false, error: STAFF_ONLY }; }
   await markDesk(v.data.user.id);
   return { ok: true, person: await afterSignIn(v.data.user.email, true) };
 }
@@ -94,6 +102,7 @@ export async function confirmToken(tokenHash: string): Promise<{ ok: true; perso
 export async function supabaseSignIn(token: string): Promise<{ ok: true; person: Person } | { ok: false; error: string; status: number }> {
   const u = await platformUser(token);
   if (!u.ok) return u;
+  if (refused(u.user.email)) return { ok: false, status: 403, error: STAFF_ONLY };
   const s = await signInAs(u.user.email);
   if (!s.ok) return { ok: false, status: 502, error: s.error };
   await markDesk(s.user);
