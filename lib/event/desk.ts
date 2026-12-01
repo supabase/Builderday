@@ -11,7 +11,7 @@ export type DeskCity = {
 /* inRoom: when a host checked them in at the door; only then may they submit (rule 7c) */
 /* listedAs: the address the place is listed under, when another account holds it (claimed with a code); editor: the
    last call from their editor ("editor connected") */
-export type DeskGuest = { person: string; email: string; name: string; source: 'luma' | 'host'; sent: number | null; opened: number | null; signedIn: boolean; inRoom: number | null; inRoomHow: 'room' | 'host' | null; entry: boolean; listedAs?: string | null; editor?: number | null };
+export type DeskGuest = { person: string; email: string; name: string; source: 'luma' | 'host'; signedIn: boolean; inRoom: number | null; inRoomHow: 'room' | 'host' | null; entry: boolean; listedAs?: string | null; editor?: number | null };
 export type DeskEntry = {
   no: number; slug: string; name: string; pitch: string; url: string; repo: string; picture: string | null; pictureFrom: string | null; via: string;
   by: string; byEmail: string; flags: string[]; hidden: boolean; created: number; votes: number; judge: number;
@@ -22,7 +22,9 @@ export type DeskEntry = {
 };
 export type DeskScene = { id: string; position: number; kind: string; title: string; data: Record<string, unknown>; notes: string; hidden: boolean; event: boolean };
 export type RoleKind = 'super' | 'admin' | 'host' | 'judge';
-export type DeskPerson = { role: string; kind: RoleKind; event: string | null; city: string | null; budget: number; person: string; email: string; name: string; signedIn: boolean; used: number; scored: number };
+export type DeskPerson = { role: string; kind: RoleKind; event: string | null; city: string | null; budget: number; person: string; email: string; name: string; signedIn: boolean; used: number; scored: number;
+  /* why the last email telling them their role did not arrive, when it did not */
+  mailFailed?: string };
 /* an event, as the desk lists it. phase: before its first place starts, while any place runs, or after all closed */
 export type DeskEvent = {
   id: string; name: string; short: string; day: string; archived: boolean; f: Format;
@@ -30,8 +32,8 @@ export type DeskEvent = {
   /* what this person is in it, in words ("Super admin", "Host, London") */
   mine: string;
 };
-/* one place on the event's overview */
-export type DeskPlace = { id: string; listed: number; inRoom: number; entries: number; votes: number; leader: string | null; editors: number };
+/* one place on the event's overview; entries, votes and leader come only with the standings (null and undefined until then) */
+export type DeskPlace = { id: string; listed: number; inRoom: number; entries: number | null; votes: number | null; leader?: string | null; editors: number };
 /* a finalist: the top N of a place, by the event's format */
 export type DeskFinalist = { no: number; name: string; city: string; by: string; value: number; place: number; picture: string | null; url: string };
 export type DeskOutbox = { id: string; to: string; template: string; city: string | null; status: string; error: string; at: number; link: string; code: string };
@@ -48,18 +50,22 @@ export type DeskState = {
   /* the super admins, for a super admin */
   supers: DeskPerson[];
   /* editors: places whose editor has called the server */
-  counts: { listed: number; opened: number; signedIn: number; inRoom: number; entries: number; votes: number; editors?: number } | null;
+  counts: { listed: number; signedIn: number; inRoom: number; entries: number; votes: number; editors?: number } | null;
   guests: DeskGuest[]; entries: DeskEntry[]; scenes: DeskScene[];
-  people: DeskPerson[]; outbox: DeskOutbox[]; log: DeskLog[]; pick: { no: number; name: string; city: string; at: number } | null;
-  /* Luma's calendar is read for new places when the server holds a key */
-  mail: 'resend' | 'outbox'; mailHeld?: boolean; mailTest?: number; devCodes: boolean;
+  people: DeskPerson[]; outbox: DeskOutbox[]; log: DeskLog[];
+  /* the Supabase team's global 1st to 3rd, and when they went on the site (null: not yet) */
+  picks: DeskPick[]; picksShown: number | null;
+  mail: 'resend' | 'outbox'; devCodes: boolean;
   /* true when the server holds a Luma key: the Guests screen offers Sync from Luma for a city with its event set */
   luma: boolean;
   /* when the day pages open (a super admin's switch): the time, the desk's override and where that leaves the gate */
   gate?: { open: boolean; opensAt: number; override: 'auto' | 'open' | 'closed'; why: 'time' | 'desk' } | null;
   /* true when the server holds Luma's webhook secret */
   hook?: boolean;
+  /* the heavy parts this read carries (lib/server/desk.ts slicesFor); the screen keeps the last of the others */
+  has: ('votes' | 'log' | 'standings')[];
 };
+export type DeskPick = { place: number; no: number; name: string; city: string; at: number };
 
 /* the line hosts paste into Luma's confirmation message, the same for everyone. It must not ask
    people to confirm or register anywhere else: Luma drops such events from discovery. */
@@ -87,7 +93,7 @@ export type DayWords = { vote: 'Voting' | 'Judging'; top: string; final: boolean
 const BD_WORDS: DayWords = { vote: 'Voting', top: 'the top 3', final: true };
 export function nextThing(c: DeskCity, now: number, w: DayWords = BD_WORDS): Next {
   if (c.buildStart == null) {
-    if (now < c.planned - 90 * 60000) return { key: 'door', label: 'Open the door', hint: 'Put Doors on the screen as people arrive. Guests on the list type the code beside the QR to check in; anyone else comes to you to be added.' };
+    if (now < c.planned - 90 * 60000) return { key: 'door', label: 'Open the door', hint: 'Check people in on Check-in as they arrive. Only people you check in can submit.' };
     return { key: 'start', label: 'Start building', hint: 'Press it when the intro ends. Submit then appears on every phone in the room at once. This cannot be undone.' };
   }
   if (now < (c.buildEnd ?? 0)) return { key: 'add5', label: 'Add 5 minutes', hint: 'Only if the room needs it: the minutes cannot be taken back.' };

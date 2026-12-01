@@ -68,6 +68,8 @@ export type HomeWorld = {
      Supabase team picks, which is one of the finalists (today's page reads pick, which is that city's first place) */
   finalists: (Top & { city: HomeCity })[];
   final: Top & { city: HomeCity };
+  /* the global 1st to 3rd as published on the desk (live only; the sample day has the one pick) */
+  podium?: { place: number; city: HomeCity; p: CityState['list'][number]['p'] }[];
 };
 export function world(c: HomeCfg): HomeWorld {
   const S = sched(c), now = minuteOf(c, S), SD = seedFor(c), archived = now > S.winEnd;

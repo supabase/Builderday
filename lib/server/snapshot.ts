@@ -130,11 +130,14 @@ export async function citySnapshot(id: string): Promise<CitySnap | null> {
 
 let dayHit: { at: number; snap: DaySnap } | null = null, dayLast: DaySnap | null = null;
 async function readDay(): Promise<DaySnap> {
-  const [cities, pk] = await Promise.all([once('day', null), admin().from('pick').select('entries(no, city)').eq('event', EVENT.id).maybeSingle()]);
+  /* the global 1st to 3rd, only once an admin has published them on the desk */
+  const [cities, pk, ev] = await Promise.all([once('day', null), admin().from('pick').select('place, entries(no, city)').eq('event', EVENT.id).order('place'), admin().from('events').select('picks_shown_at').eq('id', EVENT.id).maybeSingle()]);
   if (pk.error) throw new Error(pk.error.message);
   downAt = 0;
-  const pe = pk.data?.entries as unknown as { no: number; city: string } | null;
-  const snap: DaySnap = { at: Date.now(), cities, pick: pe ? { city: pe.city, no: pe.no } : null };
+  const shown = !!ev.data?.picks_shown_at;
+  const picks = shown ? (pk.data || []).map((r) => { const e = r.entries as unknown as { no: number; city: string }; return { place: r.place as number, city: e.city, no: e.no }; }) : [];
+  const first = picks.find((x) => x.place === 1);
+  const snap: DaySnap = { at: Date.now(), cities, pick: first ? { city: first.city, no: first.no } : null, picks };
   dayHit = { at: Date.now(), snap }; dayLast = snap;
   cities.forEach((c) => { cache.set(c.city.id, { at: Date.now(), snap: c }); last.set(c.city.id, c); });
   return snap;

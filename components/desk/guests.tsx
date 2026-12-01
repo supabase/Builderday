@@ -1,5 +1,5 @@
 'use client';
-/* Guests: import a list (pasted, or the CSV Luma exports) with a preview before anything is saved, add one person, find
+/* Guests: sync the list from Luma with a preview before anything is saved, add one person, find
    someone, and per person: whether they have signed in, check them in (or take it back), end their editor line, remove.
    Nothing is emailed (owner, 2026-11-25): people sign in with their Supabase account and find their place. Only a
    checked-in guest may submit (rule 7c); the Check-in tab is the door, and walk-ins are added here first. */
@@ -13,13 +13,9 @@ const plural = (n: number, one: string, many: string) => n + ' ' + (n === 1 ? on
 
 export function Guests({ s, c, now, act, ask }: { s: DeskState; c: DeskCity; now: number; act: DeskAct; ask: (a: Ask) => void }) {
   const { busy, said, run, say } = usePress(act);
-  const [text, setText] = useState(''), [preview, setPreview] = useState<ImportPreview | null>(null);
-  /* where the previewed list came from: the box (pasted or a CSV), or the city's Luma event (only with a Luma key) */
-  const [from, setFrom] = useState<'text' | 'luma'>('text');
+  const [preview, setPreview] = useState<ImportPreview | null>(null);
   const canLuma = s.luma && !!c.lumaEvent;
   const [email, setEmail] = useState(''), [name, setName] = useState(''), [q, setQ] = useState('');
-  /* a link from an email in the outbox, shown to copy by hand where the clipboard is refused */
-  const [shown, setShown] = useState<{ person: string; link: string } | null>(null);
   const inRoom = useMemo(() => s.guests.filter((g) => g.inRoom).length, [s.guests]);
 
   const list = useMemo(() => {
@@ -27,25 +23,14 @@ export function Guests({ s, c, now, act, ask }: { s: DeskState; c: DeskCity; now
     return k ? s.guests.filter((g) => g.email.indexOf(k) >= 0 || g.name.toLowerCase().indexOf(k) >= 0) : s.guests;
   }, [s.guests, q]);
 
-  const doPreview = async (e?: FormEvent) => {
-    e?.preventDefault();
-    if (!text.trim()) return say('imp', 'Paste the addresses or choose the CSV first.', true);
-    const r = await run('imp', 'import.preview', { city: c.id, text });
-    if (r.ok) { setFrom('text'); setPreview(r.preview as ImportPreview); }
-  };
   const fromLuma = async () => {
     const r = await run('imp', 'import.preview', { city: c.id, from: 'luma' });
-    if (r.ok) { setFrom('luma'); setPreview(r.preview as ImportPreview); }
+    if (r.ok) setPreview(r.preview as ImportPreview);
   };
-  const commit = () => run('imp', 'import.commit', from === 'luma' ? { city: c.id, from: 'luma' } : { city: c.id, text }, (r) => {
-    setText(''); setPreview(null); setFrom('text');
+  const commit = () => run('imp', 'import.commit', { city: c.id, from: 'luma' }, (r) => {
+    setPreview(null);
     return plural(r.added as number, 'guest', 'guests') + ' added to ' + c.name + '. They sign in with Supabase to find their place.';
   });
-  const onFile = async (f: File | undefined) => {
-    if (!f) return;
-    if (f.size > 2_000_000) return say('imp', 'That file is over 2 MB. Export only the approved guests.', true);
-    setText(await f.text()); setPreview(null); say('imp', f.name + ' is loaded. Press Preview.');
-  };
   const add = (e: FormEvent) => {
     e.preventDefault();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return say('add', 'Type the person’s email, like name@example.com.', true);
@@ -56,35 +41,20 @@ export function Guests({ s, c, now, act, ask }: { s: DeskState; c: DeskCity; now
   };
   return (
     <>
-      <Sec title="Import" id="dk-imp" aside={s.guests.length ? plural(s.guests.length, 'person', 'people') + ' on the list' : 'The list is empty'}>
-        <form className="dk-form" onSubmit={doPreview}>
-          <div className="dk-f">
-            <label className="dk-l" htmlFor="dk-imp-t">Addresses, or Luma’s CSV{' '}<small>One per line</small></label>
-            <textarea id="dk-imp-t" className="dk-area" value={text} spellCheck={false} autoComplete="off" placeholder={'ada@example.com, Ada Lovelace\ngrace@example.com'}
-              onChange={(e) => { setText(e.target.value); setPreview(null); setFrom('text'); }} />
+      <Sec title="From Luma" id="dk-imp" aside={s.guests.length ? plural(s.guests.length, 'person', 'people') + ' on the list' : 'The list is empty'}>
+        {preview ? (
+          <div className="dk-preview">
+            <p className="dk-big">{[(preview.fresh - preview.elsewhere) + ' new', preview.already ? preview.already + ' already on the list' : ''].filter(Boolean).join(', ')}</p>
+            {preview.elsewhere ? <p className="dk-note">{plural(preview.elsewhere, 'person is', 'people are')} on another city’s list and stay there unless this registration is the later one.</p> : null}
           </div>
-          <p className="sr-only" aria-live="polite">{preview ? (preview.fresh - preview.elsewhere) + ' new, ' + preview.already + ' already on the list, ' + preview.bad + ' not an email.' : ''}</p>
-          {preview ? (
-            <div className="dk-preview">
-              {from === 'luma' ? <p className="dk-note">Approved guests on {c.name}’s Luma event.</p> : null}
-              <p className="dk-big">{[(preview.fresh - preview.elsewhere) + ' new', preview.already ? preview.already + ' already on the list' : '', preview.bad ? preview.bad + (preview.bad === 1 ? ' line is' : ' lines are') + ' not an email' : ''].filter(Boolean).join(', ')}</p>
-              {preview.elsewhere ? <p className="dk-note">{plural(preview.elsewhere, 'person is', 'people are')} on another city’s list and stay there. Add them one by one to move them.</p> : null}
-              {preview.bad ? <p className="dk-note">Not an email: {preview.badList.join(', ')}{preview.bad > preview.badList.length ? ' and ' + (preview.bad - preview.badList.length) + ' more' : ''}.</p> : null}
-              {preview.skipped ? <p className="dk-note">{plural(preview.skipped, 'row was', 'rows were')} left out: not approved on Luma.</p> : null}
-            </div>
+        ) : <p className="dk-note">{canLuma ? 'Approved guests on ' + c.name + '’s Luma event. Sync shows what changes before anything is saved.' : s.luma ? c.name + ' has no Luma event yet. ' + (s.can.admin ? 'Set it under Place.' : 'An admin sets it under Place.') : 'Luma is not connected on this server. Add people one by one below.'}</p>}
+        <div className="dk-acts-row">
+          {preview && preview.fresh - preview.elsewhere > 0 ? (
+            <button type="button" className="fm-b g" onClick={commit} disabled={busy === 'imp'} aria-busy={busy === 'imp'}>{busy === 'imp' ? 'Adding…' : 'Add ' + plural(preview.fresh - preview.elsewhere, 'guest', 'guests')}</button>
           ) : null}
-          <div className="dk-acts-row">
-            {preview && preview.fresh - preview.elsewhere > 0 ? (
-              <button type="button" className="fm-b g" onClick={commit} disabled={busy === 'imp'} aria-busy={busy === 'imp'}>{busy === 'imp' ? 'Adding…' : 'Add ' + plural(preview.fresh - preview.elsewhere, 'guest', 'guests')}</button>
-            ) : (
-              <button type="submit" className="fm-b" disabled={busy === 'imp'} aria-busy={busy === 'imp'}>{busy === 'imp' ? 'Reading…' : 'Preview'}</button>
-            )}
-            {canLuma ? <button type="button" className="fm-b" onClick={fromLuma} disabled={busy === 'imp'}>Sync from Luma</button> : null}
-            <label className="fm-b dk-file">Choose CSV<input type="file" accept=".csv,text/csv,text/plain" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ''; }} /></label>
-          </div>
-          <Status said={said} k="imp" />
-          {s.luma && !c.lumaEvent ? <p className="dk-note">Luma is connected, but {c.name} has no Luma event yet. {s.can.super ? 'Set it under Cities' : 'A super admin sets it under Cities'} to sync the approved guests.</p> : null}
-        </form>
+          {canLuma ? <button type="button" className="fm-b" onClick={fromLuma} disabled={busy === 'imp'} aria-busy={busy === 'imp' && !preview}>{busy === 'imp' && !preview ? 'Reading Luma…' : preview ? 'Read again' : 'Sync from Luma'}</button> : null}
+        </div>
+        <Status said={said} k="imp" />
       </Sec>
 
       {s.can.super && s.luma ? (
@@ -145,27 +115,15 @@ export function Guests({ s, c, now, act, ask }: { s: DeskState; c: DeskCity; now
               );
             })}
           </ul>
-        ) : <p className="dk-note">{q ? 'Nobody on the list matches “' + q + '”.' : 'Nobody is on the list yet. Import the guests from Luma, or add a person.'}</p>}
+        ) : <p className="dk-note">{q ? 'Nobody on the list matches “' + q + '”.' : 'Nobody is on the list yet. Sync from Luma, or add a person.'}</p>}
         {list.length > 300 ? <p className="dk-note">Showing the first 300. Search to find someone.</p> : null}
       </Sec>
 
-      {s.outbox.length ? (
-        <Sec title="Emails from this city" id="dk-mail" aside={s.outbox.length > 12 ? 'The last 12' : undefined}>
-          <ul className="dk-list">
-            {s.outbox.slice(0, 12).map((o) => (
-              <li key={o.id} className="dk-row">
-                <div className="dk-who"><b>{o.to}</b><span>{TEMPLATE[o.template] || o.template} · {(STATUS[o.status] || o.status).toLowerCase()} · {ago(o.at, now)}</span>{shown?.person === 'o:' + o.id ? <input className="fm-i" style={{ marginTop: 'var(--s-2)' }} readOnly value={shown.link} aria-label={'Link sent to ' + o.to} onFocus={(e) => e.target.select()} /> : null}<Status said={said} k={'o:' + o.id} /></div>
-                {o.link ? <div className="dk-acts"><button type="button" className="dk-t" aria-label={'Copy the link sent to ' + o.to} onClick={async () => { if (await copyText(o.link)) say('o:' + o.id, 'Link copied.'); else { setShown({ person: 'o:' + o.id, link: o.link }); say('o:' + o.id, 'Copy the link above.'); } }}>Copy link</button></div> : null}
-              </li>
-            ))}
-          </ul>
-        </Sec>
-      ) : null}
     </>
   );
 }
 
-export const TEMPLATE: Record<string, string> = { link: 'Their link (old)', again: 'Their link again (old)', code: 'A sign-in code', role: 'A desk role', reminder: 'A reminder', claim: 'A code to add an email' };
+export const TEMPLATE: Record<string, string> = { link: 'Their link (old)', again: 'Their link again (old)', code: 'A sign-in code', role: 'A desk role', reminder: 'A reminder (old)', claim: 'A code to add an email' };
 export const STATUS: Record<string, string> = { queued: 'Waiting', sent: 'Sent', failed: 'Failed', not_sent: 'Not sent (email not connected)' };
 
 /* the line for Luma's confirmation message, with a copy key; the site's address is read after load */

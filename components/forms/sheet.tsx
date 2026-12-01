@@ -6,7 +6,7 @@ import { LABEL } from '@/components/shared/page-parts';
 import type { ArtSubject } from './art-config';
 import { SheetArt, useArtLook } from './sheet-art';
 
-/* The sheet: UI SDK's Dialog. Every form (sign-in, submit, remind, share) is one of these. It mounts open and calls
+/* The sheet: UI SDK's Dialog. Every form (sign-in, submit, share) is one of these. It mounts open and calls
    onDone once it has closed; it animates in and out on data-starting-style and data-ending-style (forms.css has the
    motion), keeps Tab inside, closes on Escape and on a press outside (not while busy), locks the page behind it and
    gives focus back to whatever opened it. Under 720 px it is our own bottom sheet (forms.css), kept above the

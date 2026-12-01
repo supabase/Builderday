@@ -93,8 +93,6 @@ const standIn = {
     });
   },
 
-  reminders(): Record<string, string> { return read('reminders', {}); },
-  remind(email: string, city: string) { const r = store.reminders(); r[city] = email; write('reminders', r); write('last-email', email); return wait(true); },
 
   /* this visitor's own votes, per city and seed */
   votes(key: string): Record<string, 1> { return read<Record<string, Record<string, 1>>>('votes', {})[key] || {}; },
@@ -185,10 +183,6 @@ const live = {
     return r;
   },
 
-  reminders(): Record<string, string> { return read('reminders', {}); },
-  remind(email: string, city: string) {
-    return call('/api/remind', 'POST', { email, city }).then((r) => { if (r.ok) { const m = live.reminders(); m[city] = email; write('reminders', m); write('last-email', email); } return r.ok; });
-  },
 
   votes(key: string): Record<string, 1> { const o: Record<string, 1> = {}; (me?.votes[cityOfKey(key)] || []).forEach((n) => { o[n] = 1; }); return o; },
   /* the page hands over the whole set it wants; each change goes to the server, shown at once and undone if refused */

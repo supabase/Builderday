@@ -3,11 +3,11 @@
    - Overview: every place at a glance (when it starts, where it stands, how many are listed and in the room, entries,
      who leads), and a row opens the place.
    - Places: add a place by picking its Luma event from the calendar (or by hand), and remove an empty one.
-   - Format: the name and day, who decides and how judges judge, the final, the times, the rules for an entry, prizes.
-   - Final: each place's finalists by the event's format, and the winner entered when it is said. */
+   - Format: the name and day, and the seven rules (block, voting, counts, judges, finalists), locked once a place starts.
+   - Final: each place's finalists, the global 1st to 3rd entered as they are said, and Publish. */
 import { useMemo, useState, type FormEvent } from 'react';
 import { clockText, type DeskAct, type DeskState } from '@/lib/event/desk';
-import { PRESETS, formatLine, formatProblem, maxScore, rankUnit, type Criterion, type Decide, type Format } from '@/lib/event/format';
+import { formatLine, formatProblem, rankUnit, type Format } from '@/lib/event/format';
 import { EVENT } from '@/lib/day-data';
 import { Sec, Status, usePress, useUnsaved, IconGo, type Ask } from './parts';
 import { dayText } from './events';
@@ -16,9 +16,15 @@ const phaseOf = (c: DeskState['cities'][number], now: number) => c.buildStart ==
 const evOf = (s: DeskState) => s.events.find((e) => e.id === s.event)!;
 
 /* ---------------------------------------------------------------- Overview */
-export function Overview({ s, now, open }: { s: DeskState; now: number; open: (id: string) => void }) {
+export function Overview({ s, now, act, ask, open }: { s: DeskState; now: number; act: DeskAct; ask: (a: Ask) => void; open: (id: string) => void }) {
   const ev = evOf(s);
-  const sum = s.overview.reduce((a, p) => ({ listed: a.listed + p.listed, inRoom: a.inRoom + p.inRoom, entries: a.entries + p.entries }), { listed: 0, inRoom: 0, entries: 0 });
+  const { busy, said, run } = usePress(act);
+  const sum = s.overview.reduce((a, p) => ({ listed: a.listed + p.listed, inRoom: a.inRoom + p.inRoom, entries: a.entries + (p.entries ?? 0) }), { listed: 0, inRoom: 0, entries: 0 });
+  const known = s.has.indexOf('standings') >= 0 || s.overview.some((p) => p.entries != null);
+  const num = (v: number | null | undefined) => (v == null ? <span className="dk-dim">…</span> : v);
+  /* an admin starts a place whose host has not: building starts at once there */
+  const start = (c: DeskState['cities'][number]) => ask({ title: 'Start building in ' + c.name + '?', text: 'Its host has not started yet. The ' + c.buildMin + ' minutes start now and Submit appears on every phone there. This cannot be undone.', yes: 'Start building', danger: true,
+    run: () => run('st:' + c.id, 'clock.start', { city: c.id }, () => 'Building has started in ' + c.name + '.') });
   return (
     <>
       <div className="dk-top">
@@ -31,25 +37,28 @@ export function Overview({ s, now, open }: { s: DeskState; now: number; open: (i
         <div><dt>Places</dt><dd>{s.cities.length}</dd></div>
         <div><dt>On the lists</dt><dd>{sum.listed}</dd></div>
         <div><dt>In the room</dt><dd>{sum.inRoom}</dd></div>
-        <div><dt>Entries</dt><dd>{sum.entries}</dd></div>
+        <div><dt>Entries</dt><dd>{known ? sum.entries : <span className="dk-dim">…</span>}</dd></div>
       </dl>
       <Sec title="Places" id="dk-ov" aside={'By start time'}>
         {s.cities.length ? (
           <table className="dk-tbl dk-ov">
-            <thead><tr><th>Place</th><th>Now</th><th className="dk-r">Listed</th><th className="dk-r">In the room</th><th className="dk-r">Entries</th><th>Leading</th><th><span className="sr-only">Open</span></th></tr></thead>
+            <thead><tr><th>Place</th><th>Now</th><th className="dk-r">Listed</th><th className="dk-r">In the room</th><th className="dk-r">Entries</th><th>Leading</th><th><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>
               {s.cities.slice().sort((a, b) => a.planned - b.planned).map((c) => {
-                const p = s.overview.find((x) => x.id === c.id);
+                const p = s.overview.find((x) => x.id === c.id), late = s.can.admin && c.buildStart == null && now >= c.planned;
                 return (
                   <tr key={c.id} className="dk-tr-go" onClick={() => open(c.id)}>
                     <td className="dk-lead"><button type="button" className="dk-rowgo" onClick={(e) => { e.stopPropagation(); open(c.id); }}>{c.name}</button>
-                      <span className="dk-oneline">{[phaseOf(c, now), (p?.listed ?? 0) + ' listed', (p?.entries ?? 0) + ' entries', p?.leader ? 'Leading: ' + p.leader : ''].filter(Boolean).join(' · ')}</span></td>
+                      <span className="dk-oneline">{[phaseOf(c, now), (p?.listed ?? 0) + ' listed', p?.entries != null ? p.entries + ' entries' : '', p?.leader ? 'Leading: ' + p.leader : ''].filter(Boolean).join(' · ')}</span>
+                      <Status said={said} k={'st:' + c.id} /></td>
                     <td className="dk-mid">{phaseOf(c, now)}</td>
                     <td className="dk-mid dk-r dk-tnum">{p?.listed ?? 0}</td>
                     <td className="dk-mid dk-r dk-tnum">{p?.inRoom ?? 0}</td>
-                    <td className="dk-mid dk-r dk-tnum">{p?.entries ?? 0}</td>
-                    <td className="dk-mid">{p?.leader || <span className="dk-dim">None yet</span>}</td>
-                    <td className="dk-go-cell" aria-hidden="true"><IconGo /></td>
+                    <td className="dk-mid dk-r dk-tnum">{num(p?.entries)}</td>
+                    <td className="dk-mid">{p?.leader === undefined ? <span className="dk-dim">…</span> : p.leader || <span className="dk-dim">None yet</span>}</td>
+                    <td className="dk-go-cell">{s.can.admin && c.buildStart == null
+                      ? <button type="button" className={'dk-t' + (late ? ' is-late' : '')} disabled={busy === 'st:' + c.id} onClick={(e) => { e.stopPropagation(); start(c); }} aria-label={'Start building in ' + c.name}>Start</button>
+                      : <span aria-hidden="true"><IconGo /></span>}</td>
                   </tr>
                 );
               })}
@@ -111,7 +120,7 @@ export function Places({ s, now, act, ask, open }: { s: DeskState; now: number; 
         {s.cities.length ? (
           <ul className="dk-list">
             {s.cities.slice().sort((a, b) => a.planned - b.planned).map((c) => {
-              const p = s.overview.find((x) => x.id === c.id), k = 'rm:' + c.id, empty = !p || (p.listed === 0 && p.entries === 0);
+              const p = s.overview.find((x) => x.id === c.id), k = 'rm:' + c.id, empty = !p || (p.listed === 0 && !p.entries);
               return (
                 <li key={c.id} className="dk-row">
                   <div className="dk-who">
@@ -168,7 +177,7 @@ export function Places({ s, now, act, ask, open }: { s: DeskState; now: number; 
                 </>
               )}
             </div>
-          ) : <p className="dk-note" style={{ marginTop: 0 }}>Luma is not connected on this server, so fill the place in by hand. Its guests can be imported from Luma’s CSV on Guests.</p>}
+          ) : <p className="dk-note" style={{ marginTop: 0 }}>Luma is not connected on this server, so fill the place in by hand. Its guests are added one by one on Guests.</p>}
           <form className="dk-form" onSubmit={submit} style={{ marginTop: 'var(--s-5)' }}>
             <div className="dk-two">
               <div className="dk-f"><label className="dk-l" htmlFor="dk-pl-name">Name{' '}<small>Usually the city</small></label><input id="dk-pl-name" className="fm-i" required minLength={2} maxLength={60} autoComplete="off" data-1p-ignore value={f.name} onChange={(e) => setF((o) => ({ ...o, name: e.target.value }))} /></div>
@@ -191,36 +200,28 @@ export function Places({ s, now, act, ask, open }: { s: DeskState; now: number; 
 }
 
 /* ---------------------------------------------------------------- Format */
-const DECIDE: { id: Decide; name: string; line: string }[] = [
-  { id: 'both', name: 'Votes and judges', line: 'Anyone votes; each judge has a budget of votes that adds to the same tally.' },
-  { id: 'votes', name: 'Votes only', line: 'Anyone with an email votes. There are no judges.' },
-  { id: 'judges', name: 'Judges only', line: 'Judges decide. Nobody else votes.' },
-  { id: 'apart', name: 'Judges, and a people’s choice', line: 'Judges decide the ranking; the votes give a separate people’s choice.' },
-];
+/* the seven rules the desk keeps (owner, 2026-12-01), each in minutes or a count; locked once any place has started */
+type Rules = Pick<Format, 'buildMin' | 'publicAt' | 'showAt' | 'judgeAt' | 'judgeBudget' | 'judgeWeight' | 'finalists'>;
+const rulesOf = (f: Format): Rules => ({ buildMin: f.buildMin, publicAt: f.publicAt ?? 0, showAt: f.showAt ?? 0, judgeAt: f.judgeAt ?? f.publicAt ?? 0, judgeBudget: f.judgeBudget, judgeWeight: f.judgeWeight, finalists: f.finalists });
 
 export function FormatTab({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a: Ask) => void }) {
   const ev = evOf(s);
   const { busy, said, run } = usePress(act);
-  const [f, setF] = useState<Format>(ev.f);
+  const [f, setF] = useState<Rules>(() => rulesOf(ev.f));
   const [head, setHead] = useState({ name: ev.name, short: ev.short, day: ev.day });
   /* reset only when another event is opened: the desk re-reads every few seconds and must not wipe what is typed */
   const [was, setWas] = useState(ev.id);
-  if (was !== ev.id) { setWas(ev.id); setF(ev.f); setHead({ name: ev.name, short: ev.short, day: ev.day }); }
-  const set = <K extends keyof Format>(k: K, v: Format[K]) => setF((o) => {
-    const n = { ...o, [k]: v };
-    /* in one tally, judges vote; scores need judges deciding alone or apart */
-    if (k === 'decide' && v === 'both' && n.judging === 'scores') n.judging = 'budget';
-    return n;
-  });
-  const judges = f.decide !== 'votes', canScore = f.decide === 'judges' || f.decide === 'apart';
-  const problem = formatProblem(f);
-  const changed = JSON.stringify(f) !== JSON.stringify(ev.f) || head.name !== ev.name || head.short !== ev.short || head.day !== ev.day;
+  if (was !== ev.id) { setWas(ev.id); setF(rulesOf(ev.f)); setHead({ name: ev.name, short: ev.short, day: ev.day }); }
+  const set = <K extends keyof Rules>(k: K, v: Rules[K]) => setF((o) => ({ ...o, [k]: v }));
+  const locked = s.cities.some((c) => c.buildStart != null);
+  const rulesChanged = JSON.stringify(f) !== JSON.stringify(rulesOf(ev.f));
+  const problem = formatProblem({ ...ev.f, ...f });
+  const changed = rulesChanged || head.name !== ev.name || head.short !== ev.short || head.day !== ev.day;
   useUnsaved('Format', changed);
-  const save = (e: FormEvent) => { e.preventDefault(); run('fmt', 'event.update', { event: ev.id, ...head, f }, () => 'Saved. ' + formatLine(f, ev.places)); };
-  const setCrit = (i: number, name: string) => set('criteria', f.criteria.map((c, j) => (j === i ? { ...c, name } : c)));
+  const save = (e: FormEvent) => { e.preventDefault(); run('fmt', 'event.update', { event: ev.id, ...head, ...(rulesChanged && !locked ? { f } : {}) }, () => 'Saved.'); };
+  const end = f.buildMin;
   return (
     <form className="dk-fmt" onSubmit={save}>
-      {ev.id === EVENT.id ? <p className="dk-warn"><b>The public pages say Builder Day’s format in their own words.</b> What you change here changes how votes, judging and entries work; tell whoever edits the pages if their words need to follow.</p> : null}
       <Sec title="The event" id="dk-f-ev">
         <div className="dk-two">
           <div className="dk-f"><label className="dk-l" htmlFor="dk-f-name">Name</label><input id="dk-f-name" className="fm-i" required minLength={2} maxLength={60} value={head.name} onChange={(e) => setHead((o) => ({ ...o, name: e.target.value }))} /></div>
@@ -228,98 +229,23 @@ export function FormatTab({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a
           <div className="dk-f"><label className="dk-l" htmlFor="dk-f-day">Day{' '}<small>Each place keeps its own start</small></label><input id="dk-f-day" className="fm-i" type="date" required value={head.day} onChange={(e) => setHead((o) => ({ ...o, day: e.target.value }))} /></div>
         </div>
       </Sec>
-      <Sec title="Who decides" id="dk-f-who" aside={PRESETS.find((p) => p.f.decide === f.decide && p.f.judging === f.judging)?.name}>
-        <fieldset className="dk-cards">
-          <legend className="sr-only">Who decides each place’s ranking</legend>
-          {DECIDE.map((d) => (
-            <label key={d.id} className="dk-card">
-              <input type="radio" name="dk-decide" value={d.id} checked={f.decide === d.id} onChange={() => set('decide', d.id)} />
-              <b>{d.name}</b><span>{d.line}</span>
-            </label>
-          ))}
+      <Sec title="The rules" id="dk-f-rules" aside={locked ? 'Locked: a place has started' : 'Minutes from when a host starts building'}>
+        {locked ? <p className="dk-note" style={{ marginTop: 0 }}>A place has started, so these stay as they are until the event is over.</p> : null}
+        <fieldset className="dk-two dk-fs" disabled={locked}>
+          <legend className="sr-only">The rules, for every place</legend>
+          <div className="dk-f"><label className="dk-l" htmlFor="dk-f-b">The block lasts{' '}<small>Minutes; building, submitting and voting all close at the end</small></label><NumIn id="dk-f-b" min={15} max={600} value={f.buildMin} onNum={(v) => set('buildMin', v)} /></div>
+          <div className="dk-f"><label className="dk-l" htmlFor="dk-f-po">Voting opens{' '}<small>Minute, for everyone</small></label><NumIn id="dk-f-po" min={0} max={end - 1} value={f.publicAt ?? 0} onNum={(v) => set('publicAt', v)} /></div>
+          <div className="dk-f"><label className="dk-l" htmlFor="dk-f-sh">Counts shown from{' '}<small>Minute; hidden before</small></label><NumIn id="dk-f-sh" min={0} max={end - 1} value={f.showAt ?? 0} onNum={(v) => set('showAt', v)} /></div>
+          <div className="dk-f"><label className="dk-l" htmlFor="dk-f-ja">Judges vote from{' '}<small>Minute</small></label><NumIn id="dk-f-ja" min={0} max={end - 1} value={f.judgeAt ?? 0} onNum={(v) => set('judgeAt', v)} /></div>
+          <div className="dk-f"><label className="dk-l" htmlFor="dk-f-bud">Votes per judge{' '}<small>Several can go on one project</small></label><NumIn id="dk-f-bud" min={1} max={1000} value={f.judgeBudget} onNum={(v) => set('judgeBudget', v)} /></div>
+          <div className="dk-f"><label className="dk-l" htmlFor="dk-f-w">A judge’s vote counts as{' '}<small>Votes</small></label><NumIn id="dk-f-w" min={1} max={20} value={f.judgeWeight} onNum={(v) => set('judgeWeight', v)} /></div>
+          {ev.places > 1 ? <div className="dk-f"><label className="dk-l" htmlFor="dk-f-n">To the final from each place{' '}<small>{f.finalists * ev.places} finalists in all</small></label><NumIn id="dk-f-n" min={1} max={20} value={f.finalists} onNum={(v) => set('finalists', v)} /></div> : null}
         </fieldset>
-        {judges ? (
-          <>
-            <fieldset className="dk-seg" style={{ marginTop: 'var(--s-5)' }}>
-              <legend className="dk-l">How judges judge</legend>
-              <label><input type="radio" name="dk-judging" checked={f.judging === 'budget'} onChange={() => set('judging', 'budget')} />A budget of votes</label>
-              <label className={canScore ? '' : 'is-off'}><input type="radio" name="dk-judging" disabled={!canScore} checked={f.judging === 'scores'} onChange={() => set('judging', 'scores')} />Scores on criteria</label>
-            </fieldset>
-            {!canScore ? <p className="dk-note">In one tally, judges vote. Choose judges only, or judges and a people’s choice, to score.</p> : null}
-            {f.judging === 'budget' ? (
-              <div className="dk-two" style={{ marginTop: 'var(--s-4)' }}>
-                <div className="dk-f"><label className="dk-l" htmlFor="dk-f-bud">Votes per judge{' '}<small>They can put several on one project</small></label><NumIn id="dk-f-bud" min={1} max={1000} value={f.judgeBudget} onNum={(v) => set('judgeBudget', v)} /></div>
-              </div>
-            ) : (
-              <div className="dk-crit">
-                <p className="dk-note">Each judge gives every project 1 to 5 on each criterion; a project’s score is the judges’ average total, out of {maxScore(f)}.</p>
-                <ol>
-                  {f.criteria.map((c: Criterion, i) => (
-                    <li key={i}>
-                      <label className="sr-only" htmlFor={'dk-f-c' + i}>Criterion {i + 1}</label>
-                      <input id={'dk-f-c' + i} className="fm-i" required maxLength={40} value={c.name} onChange={(e) => setCrit(i, e.target.value)} />
-                      {f.criteria.length > 1 ? <button type="button" className="dk-t" aria-label={'Remove ' + (c.name || 'this criterion')} onClick={() => set('criteria', f.criteria.filter((_, j) => j !== i))}>Remove</button> : null}
-                    </li>
-                  ))}
-                </ol>
-                {f.criteria.length < 6 ? <button type="button" className="dk-t" onClick={() => set('criteria', f.criteria.concat({ id: 'c' + (f.criteria.length + 1), name: '' }))}>Add a criterion</button> : null}
-              </div>
-            )}
-          </>
-        ) : null}
-      </Sec>
-      {ev.places > 1 ? (
-        <Sec title="The final" id="dk-f-fin" aside={f.finalOn ? 'Top ' + f.finalists + ' of each place' : 'No final'}>
-          <label className="fm-chk"><input type="checkbox" checked={f.finalOn} onChange={(e) => set('finalOn', e.target.checked)} /><span>A final across the places</span></label>
-          {f.finalOn ? (
-            <>
-              <div className="dk-two" style={{ marginTop: 'var(--s-4)' }}>
-                <div className="dk-f"><label className="dk-l" htmlFor="dk-f-n">From each place{' '}<small>{f.finalists * ev.places} finalists in all</small></label><NumIn id="dk-f-n" min={1} max={20} value={f.finalists} onNum={(v) => set('finalists', v)} /></div>
-              </div>
-              <fieldset className="dk-seg" style={{ marginTop: 'var(--s-4)' }}>
-                <legend className="dk-l">The winner is chosen by</legend>
-                <label><input type="radio" name="dk-finalby" checked={f.finalBy === 'pickers'} onChange={() => set('finalBy', 'pickers')} />Named people</label>
-                <label><input type="radio" name="dk-finalby" checked={f.finalBy === 'judges'} onChange={() => set('finalBy', 'judges')} />The event’s judges</label>
-              </fieldset>
-              {f.finalBy === 'pickers' ? <div className="dk-two" style={{ marginTop: 'var(--s-4)' }}>
-                <div className="dk-f"><label className="dk-l" htmlFor="dk-f-pk">Who picks the winner</label><input id="dk-f-pk" className="fm-i" maxLength={80} placeholder="the Supabase team" value={f.pickers} onChange={(e) => set('pickers', e.target.value)} /></div>
-              </div> : null}
-            </>
-          ) : null}
-        </Sec>
-      ) : null}
-      <Sec title="Time" id="dk-f-time">
-        <div className="dk-two">
-          <div className="dk-f"><label className="dk-l" htmlFor="dk-f-b">Building lasts{' '}<small>Minutes; for places added from now</small></label><NumIn id="dk-f-b" min={15} max={600} value={f.buildMin} onNum={(v) => set('buildMin', v)} /></div>
-          {f.decide !== 'judges' ? <div className="dk-f"><label className="dk-l" htmlFor="dk-f-v">Voting runs on after{' '}<small>Minutes after building ends</small></label><NumIn id="dk-f-v" min={0} max={240} value={f.voteAfter} onNum={(v) => set('voteAfter', v)} /></div>
-            : <div className="dk-f"><label className="dk-l" htmlFor="dk-f-v">Judging runs on after{' '}<small>Minutes after building ends</small></label><NumIn id="dk-f-v" min={0} max={240} value={f.voteAfter} onNum={(v) => set('voteAfter', v)} /></div>}
-        </div>
-        {f.decide !== 'judges' ? (
-          <div className="dk-two">
-            <div className="dk-f"><label className="dk-l" htmlFor="dk-f-po">Voting opens{' '}<small>Minutes after the start, for everyone</small></label><NumIn id="dk-f-po" min={0} max={600} value={f.publicAt ?? 0} onNum={(v) => set('publicAt', v)} /></div>
-            <div className="dk-f"><label className="dk-l" htmlFor="dk-f-sh">Counts shown from{' '}<small>Minutes after the start; hidden before</small></label><NumIn id="dk-f-sh" min={0} max={600} value={f.showAt ?? 0} onNum={(v) => set('showAt', v)} /></div>
-            {f.decide !== 'votes' ? <div className="dk-f"><label className="dk-l" htmlFor="dk-f-ja">Judges vote from{' '}<small>Minutes after the start</small></label><NumIn id="dk-f-ja" min={0} max={600} value={f.judgeAt ?? f.publicAt ?? 0} onNum={(v) => set('judgeAt', v)} /></div> : null}
-          </div>
-        ) : null}
-        <p className="dk-note">Each place’s own times are on its Place tab; the host starts building from the stage.</p>
-      </Sec>
-      <Sec title="Entries" id="dk-f-rules">
-        <div className="dk-checks">
-          <label className="fm-chk"><input type="checkbox" checked={f.roomCode} onChange={(e) => set('roomCode', e.target.checked)} /><span><b>Check-in at the door</b> Only people on the list whom a host has checked in can submit.</span></label>
-          <label className="fm-chk"><input type="checkbox" checked={f.repoRequired} onChange={(e) => set('repoRequired', e.target.checked)} /><span><b>A public repository</b> Every entry links one GitHub repository we can read.</span></label>
-          <label className={'fm-chk' + (f.repoRequired ? '' : ' is-off')}><input type="checkbox" disabled={!f.repoRequired} checked={f.repoNew && f.repoRequired} onChange={(e) => set('repoNew', e.target.checked)} /><span><b>Made on the day</b> A repository made before building starts is refused. Off, it is only flagged.</span></label>
-          <label className="fm-chk"><input type="checkbox" checked={f.demoRequired} onChange={(e) => set('demoRequired', e.target.checked)} /><span><b>A demo link</b> Every entry links a page the judges can try.</span></label>
-        </div>
-      </Sec>
-      <Sec title="Prizes" id="dk-f-prize">
-        <div className="dk-two">
-          {ev.places > 1 && f.finalOn ? <div className="dk-f"><label className="dk-l" htmlFor="dk-f-pz">The winner of the final</label><input id="dk-f-pz" className="fm-i" maxLength={120} value={f.prize} onChange={(e) => set('prize', e.target.value)} /></div> : null}
-          <div className="dk-f"><label className="dk-l" htmlFor="dk-f-pp">{ev.places > 1 ? 'First in each place' : 'First place'}{' '}<small>A place can name its own</small></label><input id="dk-f-pp" className="fm-i" maxLength={120} value={f.placePrize} onChange={(e) => set('placePrize', e.target.value)} /></div>
-        </div>
+        {ev.id === EVENT.id ? <p className="dk-note">The public pages describe Builder Day’s rules in their own words. If you change a minute here, tell whoever edits the pages.</p> : null}
       </Sec>
       <div className="dk-savebar">
-        <p className={'dk-status' + (problem ? ' is-error' : '')}>{problem || (changed ? 'Not saved yet.' : said?.key === 'fmt' ? said.text : 'Saved.')}</p>
-        <button type="submit" className="fm-b" disabled={!changed || !!problem || busy === 'fmt'} aria-busy={busy === 'fmt'}>{busy === 'fmt' ? 'Saving…' : 'Save'}</button>
+        <p className={'dk-status' + (problem && rulesChanged ? ' is-error' : '')}>{(rulesChanged && problem) || (changed ? 'Not saved yet.' : said?.key === 'fmt' ? said.text : 'Saved.')}</p>
+        <button type="submit" className="fm-b" disabled={!changed || (rulesChanged && !!problem) || busy === 'fmt'} aria-busy={busy === 'fmt'}>{busy === 'fmt' ? 'Saving…' : 'Save'}</button>
       </div>
       {s.me.super ? (
         <Sec title={ev.archived ? 'Archived' : 'Archive'} id="dk-f-arch">
@@ -333,40 +259,60 @@ export function FormatTab({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a
 }
 
 /* ---------------------------------------------------------------- Final */
+const PLACE_WORD = ['1st', '2nd', '3rd'];
 export function Final({ s, now, act, ask }: { s: DeskState; now: number; act: DeskAct; ask: (a: Ask) => void }) {
   const ev = evOf(s);
   const { busy, said, run } = usePress(act);
-  const who = ev.f.finalBy === 'judges' ? 'The event’s judges choose' : (ev.f.pickers || 'The pickers') + ' choose';
   const unit = rankUnit(ev.f);
-  const pickCity = s.pick ? s.cities.find((x) => x.id === s.pick!.city)?.name || s.pick.city : '';
-  const val = (v: number) => (ev.f.judging === 'scores' && ev.f.decide !== 'both' && ev.f.decide !== 'votes' ? v.toFixed(1) : String(v));
+  const cityName = (id: string) => s.cities.find((x) => x.id === id)?.name || id;
+  const at = (place: number) => s.picks.find((p) => p.place === place);
+  const placeOf = (city: string, no: number) => s.picks.find((p) => p.city === city && p.no === no)?.place;
+  const shown = s.picksShown != null;
+  const loading = s.has.indexOf('standings') < 0 && !s.finalists.length;
   return (
     <>
-      <Sec title="The winner" id="dk-fin-w" aside={s.pick ? 'Entered' : 'Not entered'}>
-        <p className="dk-note" style={{ marginTop: 0 }}>{who} one of the {ev.f.finalists * s.cities.length} finalists{ev.f.prize ? ', who wins ' + ev.f.prize : ''}. Enter the choice here when it is said; a place’s finalists are final once its voting closes.</p>
-        {s.pick ? (
-          <div className="dk-sw">
-            <div><b>{s.pick.name}</b><span>From {pickCity}</span></div>
-            <button type="button" className="fm-b" disabled={busy === 'clr'} onClick={() => ask({ title: 'Clear the winner?', text: s.pick!.name + ' is no longer named as the winner.', yes: 'Clear', danger: true, run: () => run('clr', 'pick.clear', { event: ev.id }, () => 'Cleared.') })}>Clear</button>
-          </div>
-        ) : null}
-        <Status said={said} k="clr" />
+      <Sec title="Global winners" id="dk-fin-w" aside={shown ? 'On the site' : s.picks.length ? 'Not on the site yet' : 'Not entered'}>
+        <p className="dk-note" style={{ marginTop: 0 }}>{cap(ev.f.pickers || 'the pickers')} choose the global 1st, 2nd and 3rd from the {ev.f.finalists * s.cities.length} finalists. Enter them below as they are decided; the site shows them only once you publish.</p>
+        <ol className="dk-list">
+          {[1, 2, 3].map((n) => {
+            const p = at(n);
+            return (
+              <li key={n} className="dk-row">
+                <div className="dk-who"><b>{PLACE_WORD[n - 1]}{p ? ': ' + p.name : ''}</b><span>{p ? 'From ' + cityName(p.city) : 'Not entered yet'}</span></div>
+                {p ? <div className="dk-acts"><button type="button" className="dk-t" disabled={busy === 'clr' + n} onClick={() => ask({ title: 'Clear ' + PLACE_WORD[n - 1] + '?', text: p.name + ' is no longer ' + PLACE_WORD[n - 1] + (shown ? ', on the desk and on the site.' : '.'), yes: 'Clear', danger: true, run: () => run('clr' + n, 'pick.clear', { event: ev.id, place: n }, () => PLACE_WORD[n - 1] + ' is cleared.') })}>Clear</button></div> : null}
+              </li>
+            );
+          })}
+        </ol>
+        <div className="dk-acts-row">
+          {shown
+            ? <button type="button" className="fm-b" disabled={busy === 'pub'} onClick={() => ask({ title: 'Take the winners off the site?', text: 'The site goes back to saying the winners are being picked.', yes: 'Take them off', danger: true, run: () => run('pub', 'picks.show', { event: ev.id, on: false }, () => 'The winners are off the site.') })}>Take off the site</button>
+            : <button type="button" className="fm-b g" disabled={busy === 'pub' || !s.picks.length} onClick={() => ask({ title: 'Publish the winners?', text: s.picks.slice().sort((a, b) => a.place - b.place).map((p) => PLACE_WORD[p.place - 1] + ': ' + p.name).join(', ') + '. They show on the site for everyone from this moment.', yes: 'Publish', run: () => run('pub', 'picks.show', { event: ev.id, on: true }, () => 'The winners are on the site.') })}>Publish on the site</button>}
+        </div>
+        <Status said={said} k="pub" />
+        {[1, 2, 3].map((n) => <Status key={n} said={said} k={'clr' + n} />)}
       </Sec>
-      {s.cities.slice().sort((a, b) => a.planned - b.planned).map((c) => {
+      {loading ? <p className="dk-note" aria-busy="true">Reading the finalists…</p> : s.cities.slice().sort((a, b) => a.planned - b.planned).map((c) => {
         const list = s.finalists.filter((x) => x.city === c.id), closed = c.voteEnd != null && now >= c.voteEnd;
         return (
           <Sec key={c.id} title={c.name} id={'dk-fin-' + c.id} aside={closed ? 'Final' : c.voteEnd ? 'Final at ' + clockText(c.voteEnd, c.offset) : 'Not started'}>
-            {list.length && !closed ? <p className="dk-note" style={{ marginTop: 0 }}>{c.voteEnd ? 'These can be entered as the winner once ' + (ev.f.decide === 'judges' ? 'judging' : 'voting') + ' here closes, at ' + clockText(c.voteEnd, c.offset) + '.' : 'These can be entered as the winner once this place has closed.'}</p> : null}
+            {list.length && !closed ? <p className="dk-note" style={{ marginTop: 0 }}>{c.voteEnd ? 'These can be entered once voting here closes, at ' + clockText(c.voteEnd, c.offset) + '.' : 'These can be entered once this place has closed.'}</p> : null}
             {list.length ? (
               <ol className="dk-list">
                 {list.map((e) => {
-                  const k = 'p:' + e.no, on = s.pick?.no === e.no;
+                  const k = 'p:' + c.id + ':' + e.no, has = placeOf(c.id, e.no);
                   return (
                     <li key={e.no} className="dk-row">
-                      <div className="dk-who"><b>{e.name}</b><span>{['First', 'Second', 'Third'][e.place - 1] || e.place + 'th'} · {e.by || 'No name'} · {val(e.value)} {unit}</span><Status said={said} k={k} /></div>
-                      <div className="dk-acts">
-                        <button type="button" className="dk-t" disabled={busy === k || on || !closed} aria-label={on ? e.name + ' is the winner' : 'Enter ' + e.name + ' as the winner'}
-                          onClick={() => ask({ title: 'Enter ' + e.name + ' as the winner?', text: 'It is named as the winner of ' + ev.short + ' from this moment.' + (s.pick ? ' It replaces ' + s.pick.name + '.' : ''), yes: 'Enter the winner', danger: true, run: () => run(k, 'pick.set', { city: c.id, no: e.no }, () => e.name + ' is the winner.') })}>{on ? 'The winner' : 'Enter as the winner'}</button>
+                      <div className="dk-who"><b>{e.name}</b><span>{['First', 'Second', 'Third'][e.place - 1] || e.place + 'th'} in {c.name} · {e.by || 'No name'} · {e.value} {unit}</span>
+                        {has ? <div className="dk-marks"><span className="is-on">Global {PLACE_WORD[has - 1]}</span></div> : null}
+                        <Status said={said} k={k} /></div>
+                      <div className="dk-acts dk-podium" role="group" aria-label={'Enter ' + e.name + ' as'}>
+                        {[1, 2, 3].map((n) => {
+                          const taken = at(n);
+                          return <button key={n} type="button" className="dk-t" aria-pressed={has === n} disabled={busy === k || !closed || has === n}
+                            onClick={() => ask({ title: 'Enter ' + e.name + ' as global ' + PLACE_WORD[n - 1] + '?', text: (taken ? 'It replaces ' + taken.name + '. ' : '') + (has ? 'It moves from ' + PLACE_WORD[has - 1] + '. ' : '') + (shown ? 'The site shows it at once.' : 'The site shows it once you publish.'), yes: 'Enter as ' + PLACE_WORD[n - 1],
+                              run: () => run(k, 'pick.set', { city: c.id, no: e.no, place: n }, () => e.name + ' is global ' + PLACE_WORD[n - 1] + '.') })}>{PLACE_WORD[n - 1]}</button>;
+                        })}
                       </div>
                     </li>
                   );
@@ -379,6 +325,7 @@ export function Final({ s, now, act, ask }: { s: DeskState; now: number; act: De
     </>
   );
 }
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /* a whole number field that can be cleared and retyped: it keeps what is typed, passes on a number only when there is
    one, and shows the last good number again if it is left empty */

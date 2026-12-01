@@ -5,12 +5,15 @@ import { admin } from './supabase';
 import { formatOf, type Format } from '@/lib/event/format';
 import { EVENT } from '@/lib/day-data';
 
-export type EventRec = { id: string; name: string; short: string; day: string; archived: boolean; created: number; f: Format };
+export type EventRec = { id: string; name: string; short: string; day: string; archived: boolean; created: number; f: Format;
+  /* when the global 1st to 3rd went on the site; null: not yet */
+  picksShown: number | null };
 type Row = Record<string, unknown>;
 
 export const eventOf = (r: Row): EventRec => ({
   id: r.id as string, name: r.name as string, short: r.short as string, day: String(r.day), archived: !!r.archived_at,
   created: r.created_at ? new Date(r.created_at as string).getTime() : 0, f: formatOf(r),
+  picksShown: r.picks_shown_at ? new Date(r.picks_shown_at as string).getTime() : null,
 });
 
 let all: { at: number; list: EventRec[] } | null = null;

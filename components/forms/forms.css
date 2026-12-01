@@ -1,10 +1,10 @@
-/* forms.css: the sheets that collect something from a person (sign-in, the email step for voting, submit, remind me,
+/* forms.css: the sheets that collect something from a person (sign-in, the email step for voting, submit,
    share). Layout and type are utilities in the components (the class strings in components/forms/sheet.tsx). What stays
    here: the sizes globals.css does not have, the sheet's shell with its backdrop, motion and phone bottom sheet, and the
    controls whose many states read better as one rule each (the field, the code boxes, the checkbox, the picture drop,
    the button). Every value comes from the tokens. */
 :root {
-  --fm-w: 480px;            /* a sheet with one field: sign-in, remind me */
+  --fm-w: 480px;            /* a sheet with one field: sign-in */
   --fm-w-wide: 600px;       /* the submit and share sheets */
   --fm-hit: 44px;           /* the smallest touch target */
   --fm-field: 44px;         /* input height on a pointer; 48px on touch, below */

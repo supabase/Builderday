@@ -29,20 +29,18 @@ export function Place({ s, c, now, act, ask }: { s: DeskState; c: DeskCity; now:
   const save = (e: FormEvent) => {
     e.preventDefault();
     const planned = plannedIso(c, f.start);
-    run('city', 'city.update', { city: c.id, name: f.name, venue: f.venue, luma: f.luma, lumaEvent: f.lumaEvent, editor: f.editor, prize: f.prize, buildMin: Number(f.buildMin), voteAfter: Number(f.voteAfter), ...(planned && !live ? { planned } : {}) }, () => f.name + ' is saved.');
+    run('city', 'city.update', { city: c.id, name: f.name, venue: f.venue, luma: f.luma, lumaEvent: f.lumaEvent, editor: f.editor, prize: f.prize, ...(planned && !live ? { planned } : {}) }, () => f.name + ' is saved.');
   };
-  const live = c.buildStart != null, building = live && now < (c.buildEnd ?? 0), voting = live && !building && now < (c.voteEnd ?? 0);
+  const live = c.buildStart != null, building = live && now < (c.buildEnd ?? 0);
   return (
     <>
       <Sec title={c.name} id="dk-city" aside={c.zone.replace(/_/g, ' ')}>
         <form className="dk-form" onSubmit={save}>
-          {live ? <p className="dk-note" style={{ margin: 0 }}><b>Set by the clock.</b> Building has started, so the three times are locked. Change them with the clock keys below.</p> : null}
+          {live ? <p className="dk-note" style={{ margin: 0 }}><b>Set by the clock.</b> Building has started, so the start is locked. Change the end with the clock keys below.</p> : null}
           <div className="dk-two">
             <div className="dk-f"><label className="dk-l" htmlFor="dk-c-n">Name</label><input id="dk-c-n" className="fm-i" required minLength={2} maxLength={60} autoComplete="off" value={f.name} onChange={set('name')} /></div>
             <div className="dk-f"><label className="dk-l" htmlFor="dk-c-s">Building starts{' '}<small>{c.name} time, {localDayOf(c)}</small></label><input id="dk-c-s" className="fm-i" type="time" required value={f.start} onChange={set('start')} disabled={live} /></div>
             <div className="dk-f"><label className="dk-l" htmlFor="dk-c-v">Venue</label><input id="dk-c-v" className="fm-i" maxLength={120} autoComplete="off" value={f.venue} onChange={set('venue')} /></div>
-            <div className="dk-f"><label className="dk-l" htmlFor="dk-c-b">Building lasts{' '}<small>Minutes</small></label><input id="dk-c-b" className="fm-i" type="number" inputMode="numeric" min={15} max={600} required value={f.buildMin} onChange={set('buildMin')} disabled={live} /></div>
-            <div className="dk-f"><label className="dk-l" htmlFor="dk-c-a">Voting runs on after{' '}<small>Minutes</small></label><input id="dk-c-a" className="fm-i" type="number" inputMode="numeric" min={0} max={240} required value={f.voteAfter} onChange={set('voteAfter')} disabled={live} /></div>
             <div className="dk-f"><label className="dk-l" htmlFor="dk-c-l">Luma link</label><input id="dk-c-l" className="fm-i" type="url" placeholder="https://lu.ma/…" autoComplete="off" spellCheck={false} value={f.luma} onChange={set('luma')} /></div>
             <div className="dk-f"><label className="dk-l" htmlFor="dk-c-le">Luma event ID{' '}<small>{s.luma ? 'For Sync from Luma' : 'Used once a Luma key is set'}</small></label><input id="dk-c-le" className="fm-i" type="text" placeholder="evt-…" autoComplete="off" autoCapitalize="none" spellCheck={false} data-1p-ignore value={f.lumaEvent} onChange={set('lumaEvent')} /></div>
             <div className="dk-f"><label className="dk-l" htmlFor="dk-c-e">Editor named on the page{' '}<small>Optional</small></label><input id="dk-c-e" className="fm-i" maxLength={40} autoComplete="off" value={f.editor} onChange={set('editor')} /></div>
@@ -52,21 +50,18 @@ export function Place({ s, c, now, act, ask }: { s: DeskState; c: DeskCity; now:
           <Status said={said} k="city" />
         </form>
       </Sec>
-      <Sec title="The clock" id="dk-clock" aside={live ? (building ? 'Building until ' + clockText(c.buildEnd!, c.offset) : voting ? 'Voting until ' + clockText(c.voteEnd!, c.offset) : 'Closed') : 'Not started'}>
+      <Sec title="The clock" id="dk-clock" aside={live ? (building ? 'Building and voting until ' + clockText(c.buildEnd!, c.offset) : 'Closed') : 'Not started'}>
         <div className="dk-acts-row dk-keys">
-          <button type="button" className="fm-b" disabled={!building || busy === 'clk'} onClick={() => run('clk', 'clock.add', { city: c.id, what: 'build', mins: 5 }, () => 'Five minutes added to building.')}>Add 5 minutes to building</button>
-          <button type="button" className="fm-b" disabled={!(building || voting) || busy === 'clk'} onClick={() => run('clk', 'clock.add', { city: c.id, what: 'vote', mins: 5 }, () => 'Five minutes added to voting.')}>Add 5 minutes to voting</button>
-          </div>
-        <div className="dk-acts-row dk-keys">
+          {!live ? <button type="button" className="fm-b g" disabled={busy === 'clk'} onClick={() => ask({ title: 'Start building in ' + c.name + ' now?', text: 'The ' + c.buildMin + ' minutes start now and Submit appears on every phone there. This cannot be undone.', yes: 'Start building', danger: true, run: () => run('clk', 'clock.start', { city: c.id }, () => 'Building has started in ' + c.name + '.') })}>Start building now</button> : null}
+          <button type="button" className="fm-b" disabled={!building || busy === 'clk'} onClick={() => run('clk', 'clock.add', { city: c.id, what: 'build', mins: 5 }, () => 'Five minutes added.')}>Add 5 minutes</button>
           <button type="button" className="fm-b" disabled={!building || busy === 'clk'} onClick={() => ask({ title: 'End building in ' + c.name + ' now?', text: 'Submit closes on every phone in the room. This cannot be undone.', yes: 'End building', danger: true, run: () => run('clk', 'clock.end', { city: c.id, what: 'build' }, () => 'Building has ended.') })}>End building now</button>
-          <button type="button" className="fm-b" disabled={!voting || busy === 'clk'} onClick={() => ask({ title: 'End voting in ' + c.name + ' now?', text: 'The ranking is final from this moment. This cannot be undone.', yes: 'End voting', danger: true, run: () => run('clk', 'clock.end', { city: c.id, what: 'vote' }, () => 'Voting has ended.') })}>End voting now</button>
         </div>
         <Status said={said} k="clk" />
       </Sec>
     </>
   );
 }
-function formOf(c: DeskCity) { return { name: c.name, prize: c.prize, start: clockText(c.planned, c.offset), venue: c.venue, luma: c.luma, lumaEvent: c.lumaEvent, editor: c.editor, buildMin: String(c.buildMin), voteAfter: String(c.voteAfter) }; }
+function formOf(c: DeskCity) { return { name: c.name, prize: c.prize, start: clockText(c.planned, c.offset), venue: c.venue, luma: c.luma, lumaEvent: c.lumaEvent, editor: c.editor }; }
 
 /* the kinds, in the order the list shows them, with what each can do */
 const KINDS: { id: RoleKind; one: string; many: string; can: string }[] = [
@@ -89,7 +84,7 @@ export function People({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a: A
     e.preventDefault();
     run('add', 'role.add', { event: ev.id, email: f.email, name: f.name, role: f.role, roleCity: scopeOf(f.role), budget: Number(f.budget) }, () => {
       const k = KINDS.find((x) => x.id === f.role)!;
-      const t = (f.name || f.email) + ' is ' + (f.role === 'admin' ? 'an admin' : 'a ' + k.one.toLowerCase()) + (f.role === 'super' ? '' : f.role === 'admin' ? ' of ' + ev.short : ' for ' + cityName(scopeOf(f.role))) + '. ' + (s.mail === 'outbox' ? 'The email is in the outbox, not sent.' : 'They have an email with the link.');
+      const t = (f.name || f.email) + ' is ' + (f.role === 'admin' ? 'an admin' : 'a ' + k.one.toLowerCase()) + (f.role === 'super' ? '' : f.role === 'admin' ? ' of ' + ev.short : ' for ' + cityName(scopeOf(f.role))) + '. ' + (s.mail === 'outbox' ? 'Email is not connected here, so nothing was sent.' : 'They have an email with the link.');
       setF((o) => ({ ...o, email: '', name: '' })); return t;
     });
   };
@@ -143,11 +138,12 @@ export function People({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a: A
                         <div className="dk-marks">
                           <span className={p.signedIn ? 'is-on' : ''}>{p.signedIn ? 'Has signed in' : 'Not signed in yet'}</span>
                           {work ? <span className="is-on">{work}</span> : null}
+                          {p.mailFailed ? <span className="dk-bad">The email did not arrive: {p.mailFailed}</span> : null}
                         </div>
                         <Status said={said} k={k} />
                       </div>
                       <div className="dk-acts">
-                        <button type="button" className="dk-t" disabled={busy === k} aria-label={'Send ' + (p.name || p.email) + ' their link again'} onClick={() => run(k, 'role.again', { id: p.role }, () => s.mail === 'outbox' ? 'In the outbox, not sent.' : 'Sent again.')}>Send it again</button>
+                        <button type="button" className="dk-t" disabled={busy === k} aria-label={'Send ' + (p.name || p.email) + ' their link again'} onClick={() => run(k, 'role.again', { id: p.role }, () => s.mail === 'outbox' ? 'Email is not connected here, so nothing was sent.' : 'Sent again.')}>{p.mailFailed ? 'Send again' : 'Send the email again'}</button>
                         {p.email !== s.me.email || (kind.id !== 'super' && kind.id !== 'admin') ? <button type="button" className="dk-t" disabled={busy === 'gone:' + kind.id} aria-label={'Remove ' + (p.name || p.email)} onClick={() => ask({ title: 'Remove ' + (p.name || p.email) + ' as ' + (kind.id === 'admin' ? 'an admin' : 'a ' + kind.one.toLowerCase()) + '?', text: kind.id === 'judge' ? 'What they have given stays counted.' : 'They lose the desk for ' + where.toLowerCase() + ' at once.', yes: 'Remove', danger: true, run: () => run('gone:' + kind.id, 'role.remove', { id: p.role }, () => (p.name || p.email) + ' is no longer ' + (kind.id === 'admin' ? 'an admin' : 'a ' + kind.one.toLowerCase()) + '.') })}>Remove</button> : null}
                       </div>
                     </li>
@@ -229,13 +225,13 @@ export function Switches({ s, c, act, ask }: { s: DeskState; c: DeskCity | null;
   );
 }
 
-export function Outbox({ s, now, act }: { s: DeskState; now: number; act: DeskAct }) {
+function Emails({ s, now, act }: { s: DeskState; now: number; act: DeskAct }) {
   const { busy, said, run, say } = usePress(act);
   /* when the browser refuses the clipboard, the link shows in a field that selects itself */
   const [shown, setShown] = useState<{ id: string; link: string } | null>(null);
   const what = (o: DeskState['outbox'][number]) => (TEMPLATE[o.template] || o.template) + (o.city ? ', ' + (s.cities.find((x) => x.id === o.city)?.name || o.city) : '');
   return (
-    <Sec title="Outbox" id="dk-out" aside={s.mail === 'outbox' ? 'Email not connected: nothing is sent' : s.mailHeld ? (s.mailTest ? 'Place emails on hold, except the test list' : 'Place emails on hold; sign-in emails send') : 'Sending through Resend'}>
+    <Sec title="Emails" id="dk-out" aside={s.mail === 'outbox' ? 'Email not connected: nothing is sent' : 'Codes and role emails, through Resend'}>
       {s.outbox.length ? (
         <table className="dk-tbl">
           <thead><tr><th>To</th><th>What</th><th>State</th><th>When</th><th><span className="sr-only">Actions</span></th></tr></thead>
@@ -265,8 +261,12 @@ export function Outbox({ s, now, act }: { s: DeskState; now: number; act: DeskAc
   );
 }
 
-export function Log({ s, now }: { s: DeskState; now: number }) {
+/* Log: what was done on the desk, and the emails the site sent (sign-in and claim codes, role emails) */
+export function Log({ s, now, act }: { s: DeskState; now: number; act: DeskAct }) {
+  if (s.has.indexOf('log') < 0 && !s.log.length) return <p className="dk-note" aria-busy="true">Reading the log…</p>;
   return (
+    <>
+    <Emails s={s} now={now} act={act} />
     <Sec title="Log" id="dk-log" aside={'Last ' + s.log.length}>
       {s.log.length ? (
         <table className="dk-tbl">
@@ -280,5 +280,6 @@ export function Log({ s, now }: { s: DeskState; now: number }) {
         </table>
       ) : <p className="dk-note">Nothing yet.</p>}
     </Sec>
+    </>
   );
 }

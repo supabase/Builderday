@@ -1,4 +1,5 @@
 'use client';
+import { lumaHref } from '@/lib/luma';
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { EVENT, votesAtMin } from '@/lib/day-data';
 import type { CityWorld, Row } from '@/lib/city';
@@ -49,11 +50,11 @@ export function catching(W: CityWorld): { row: Row; gap: number } | null {
 const noSub = () => () => {};
 
 /* ---------- the opening ---------- */
-export function CityHero({ W, hx, clock, first, look, onRemind, reminded, onSubmit, mon = true, pick, elsewhere }: {
-  W: CityWorld; hx: HomeCity; clock: DayClock; first: number; look: CLook; onRemind: () => void; reminded: boolean; onSubmit?: () => void; mon?: boolean; pick?: { id: number; name: string; place: number } | null; elsewhere?: { name: string; city: string } | null;
+export function CityHero({ W, hx, clock, first, look, onSubmit, mon = true, pick, elsewhere }: {
+  W: CityWorld; hx: HomeCity; clock: DayClock; first: number; look: CLook; onSubmit?: () => void; mon?: boolean; pick?: { id: number; name: string; place: number } | null; elsewhere?: { name: string; city: string } | null;
 }) {
   const c = W.city, seed = look.cards[c.id] ?? seedOf(c.id), lead = W.lead, left = leftOf(W), jump = mon ? '#rank' : '#top';
-  const doing = W.state === 'next' ? <><button type="button" className="ch2-btn ch2-remind" onClick={onRemind} aria-pressed={reminded}><span className="ch2-tick" aria-hidden="true">{reminded ? '✓ ' : ''}</span>Remind me</button><span className="bd-k">Opens {hhmm(W.x.start + W.off)} local</span></>
+  const doing = W.state === 'next' ? <><a className="ch2-btn" href={lumaHref(c.id)} target="_blank" rel="noreferrer">Register on Luma<span className="sr-only"> (opens in a new tab)</span></a><span className="bd-k">Opens {hhmm(W.x.start + W.off)} local</span></>
     : W.state === 'build' ? <>{onSubmit ? <button type="button" className="ch2-btn" onClick={onSubmit}>Submit your project</button> : null}{W.arrived.length && W.publicOpen ? <a className="ch2-btn" href={at(jump)}>Vote below</a> : null}<span className="bd-k">{W.publicOpen ? 'Submit and vote until ' + hhmm(W.x.end + W.off) : 'Building is on. Voting opens at ' + hhmm(W.publicAt + W.off) + '; everything closes at ' + hhmm(W.x.end + W.off)}</span></>
     : W.state === 'vote' ? (W.arrived.length ? <><a className="ch2-btn" href={at(jump)}>Vote below</a><span className="bd-k">Entries are closed; votes close at {hhmm(W.x.end + W.off)}</span></> : <span className="bd-k">Entries are closed. No projects came in.</span>)
     : pick ? <span className="ch2-pick">{EVENT.pickers} picked {pick.name}, {ord(pick.place)} here, from the {EVENT.finalists * 10} finalists.</span>

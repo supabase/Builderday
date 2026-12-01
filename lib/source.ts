@@ -136,6 +136,7 @@ export function liveHome(base: HomeWorld, day: DaySnap, nowMin: number): HomeWor
   return {
     S, now: nowMin, cs, live, done, allDone: done.length === cs.length, picked: !!(pk && pt), archived: nowMin > S.winEnd, early: nowMin < S.winStart,
     pick: pc, total: cs.reduce((a, x) => a + x.entries, 0), finalists, final,
+    podium: (day.picks || []).flatMap((k) => { const c = cs.find((x) => x.id === k.city), t = c?.top.find((y) => y.p.id === k.no); return c && t ? [{ place: k.place, city: c, p: t.p }] : []; }),
   };
 }
 

@@ -100,12 +100,13 @@ export async function rolesOf(person: string): Promise<Role[]> {
 }
 
 /* the first super admins come from SUPER_ADMINS; they get the role the first time they sign in */
-export async function bootstrapSuper(p: Person): Promise<void> {
-  if (superAdmins().indexOf(norm(p.email)) < 0) return;
-  const roles = await rolesOf(p.id);
-  if (roles.some((r) => r.role === 'super')) return;
+export async function bootstrapSuper(p: Person, known?: Role[]): Promise<boolean> {
+  if (superAdmins().indexOf(norm(p.email)) < 0) return false;
+  const roles = known || await rolesOf(p.id);
+  if (roles.some((r) => r.role === 'super')) return false;
   await admin().from('roles').insert({ person: p.id, role: 'super', city: null });
   await admin().from('log').insert({ who: p.id, what: 'super admin from SUPER_ADMINS' });
+  return true;
 }
 
 /* the editor key has its own version, so replacing it (a key found in a repository, a host ending it) leaves the link */

@@ -152,7 +152,7 @@ export function AirHome({ W, day, clock, first, bm, href, cfg, air, wheel, live,
 
   /* the lede: one sentence true now */
   const live0 = W.live[0], nextUp = W.cs.filter((x) => x.state === 'next').sort((a, b) => a.start - b.start)[0];
-  const now1 = W.picked ? `${EVENT.pickers} picked ${W.final.p.name}, from ${W.final.city.name}.`
+  const now1 = W.picked ? (podiumLine(W) || `${EVENT.pickers} picked ${W.final.p.name}, from ${W.final.city.name}.`)
     : W.allDone ? 'Every city has closed. The final is next.'
     : live0 ? liveSentence(W.live)
     : nextUp ? `${nextUp.name} opens first, at ${hhmm(nextUp.start + nextUp.city.offset)} local.` : '';
@@ -317,6 +317,12 @@ function Seats({ x }: { x: HomeCity }) {
     </ol>
   );
 }
+/* the published 1st to 3rd in one sentence, or null for the one pick */
+function podiumLine(W: HomeWorld): string | null {
+  const p = (W.podium || []).slice().sort((a, b) => a.place - b.place);
+  if (p.length < 2) return null;
+  return cap(EVENT.pickers) + ' picked ' + p.map((k) => k.p.name + ' from ' + k.city.name + ' (' + ord(k.place) + ')').join(', ') + '.';
+}
 function FinalGrid({ W, href, wait }: { W: HomeWorld; href: (id: string) => string; wait: 'seats' | 'next' | 'line' }) {
   const done = W.cs.filter((x) => x.state === 'done').sort((a, b) => (W.picked ? +(b.i === W.final.city.i) - +(a.i === W.final.city.i) : 0) || a.end - b.end);
   const open = W.cs.filter((x) => x.state !== 'done').sort((a, b) => a.end - b.end), next = open[0];
@@ -331,12 +337,12 @@ function FinalGrid({ W, href, wait }: { W: HomeWorld; href: (id: string) => stri
       {x.top.length ? (
         <ol className="oa-fin-r">
           {x.top.map((t) => {
-            const picked = W.picked && W.final.city.i === x.i && W.final.p.id === t.p.id;
+            const placed = W.podium?.find((k) => k.city.i === x.i && k.p.id === t.p.id), picked = placed ? true : W.picked && W.final.city.i === x.i && W.final.p.id === t.p.id;
             return (
               <li key={t.p.id} data-picked={picked ? '' : undefined}>
                 <a href={projectVia(href(x.id), x.id, slugOf(t.p))}>
                   <Picture p={t.p} cls="oa-just-pic" />
-                  <span className="oa-just-n">{picked ? <b className="oa-fin-pick">Picked · </b> : null}{t.p.name}</span>
+                  <span className="oa-just-n">{picked ? <b className="oa-fin-pick">{placed ? 'Global ' + ord(placed.place) : 'Picked'} · </b> : null}{t.p.name}</span>
                   <span className="oa-just-k">{ord(t.place)} · {t.v} votes · @{t.p.handle}</span>
                 </a>
               </li>
@@ -352,9 +358,9 @@ function FinalGrid({ W, href, wait }: { W: HomeWorld; href: (id: string) => stri
       <Seats x={x} />
     </li>
   );
-  const lede = W.picked ? `${PICK} picked ${W.final.p.name}, from ${W.final.city.name}.`
-    : wait === 'line' ? `The top ${EVENT.finalists} in each city make the final. ${inN} of ${total} are in. ${PICK} pick one winner.`
-    : `The top ${EVENT.finalists} in each city take a seat in the final, ${total} in all. ${PICK} pick one winner.`;
+  const lede = W.picked ? (podiumLine(W) || `${PICK} picked ${W.final.p.name}, from ${W.final.city.name}.`)
+    : wait === 'line' ? `The top ${EVENT.finalists} in each city make the final. ${inN} of ${total} are in. ${PICK} pick the global 1st, 2nd and 3rd.`
+    : `The top ${EVENT.finalists} in each city take a seat in the final, ${total} in all. ${PICK} pick the global 1st, 2nd and 3rd.`;
   return (
     <section id="final" className="pf-part oa-part" data-part="final" data-wait={wait} aria-labelledby="final-h">
       <h2 id="final-h" className="k-h2 pf-h">The final</h2>

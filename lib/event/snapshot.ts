@@ -37,7 +37,8 @@ export type SnapStep = [no: number, at: number, n: number, judge: 0 | 1];
    the counts are shown */
 export type CitySnap = { at: number; stale?: boolean; city: SnapCity; entries: SnapEntry[]; steps: SnapStep[]; hidden?: { from: number; until: number } | null };
 /* the pick, once a super admin has entered the Supabase team's choice */
-export type DaySnap = { at: number; stale?: boolean; cities: CitySnap[]; pick: { city: string; no: number } | null };
+/* picks: the global 1st to 3rd once published (pick is the 1st, which the home has always drawn) */
+export type DaySnap = { at: number; stale?: boolean; cities: CitySnap[]; pick: { city: string; no: number } | null; picks?: { place: number; city: string; no: number }[] };
 
 /* the ranking rule: most votes, then the host's order in a tie, then who reached that count first, then who arrived
    first */

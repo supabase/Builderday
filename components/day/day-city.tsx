@@ -54,8 +54,8 @@ const AIR = clampAir((partsSaved as { air?: Partial<AirParts> }).air);
 /* A city's page on the day: the header row, the wire, the opening, the ranking beside the pylon, how it works and the
    prizes, and a project as a sheet over the page (/city/<id>, and /city/<id>/p/<slug> with that project open).
    It follows the real clock; ?moment=, ?m= or ?t= move it, ?still=1 stops it, ?admin shows the panel. Votes go
-   through the forms (an email confirmed once) and are kept per city and seed, Remind me and Submit open their
-   sheets, and an open project has its own address: opening pushes it, Back closes it.
+   through the forms (an email confirmed once) and are kept per city and seed, Submit opens its
+   sheet, and an open project has its own address: opening pushes it, Back closes it.
    Every number is the city's world at the board's minute, from the same day the home draws. Your votes count at once;
    the order waits for the board's tick. The look comes from saved/day-city.config.json and saved/parts.config.json. */
 
@@ -133,7 +133,7 @@ export function DayCity({ saved, parts, q, page, live }: {
 
   /* votes: kept in the forms' store per city and seed (the same key the old page used) */
   const forms = useForms(), voteKey = cfg.city + ':' + day.seed, voted = useVotes(voteKey);
-  const [more, setMore] = useState(false), [reminded, setReminded] = useState(false);
+  const [more, setMore] = useState(false);
   /* live: the snapshots; your own press shows at once and until the next snapshot counts it (adj) */
   const snaps = useSnapshots(!!live, cfg.city), dSnap = snaps.day || live?.day || null, cSnap = snaps.city || live?.city || null;
   const [presses, setPresses] = useState<Record<string, [number, number]>>({});
@@ -151,10 +151,6 @@ export function DayCity({ saved, parts, q, page, live }: {
   /* reactions: the same sign-in as a vote; counts hidden with the vote counts */
   const ensure = useCallback(() => (forms ? forms.ensureVoter() : Promise.resolve(true)), [forms]);
   const reacts = useReacts({ city: cfg.city, live: !!live, hidden: W.hidden, snapAt: cSnap?.at ?? null, ensure });
-  const remind = () => {
-    if (!forms) { setReminded((r) => !r); return; }
-    forms.remind({ city: W.city.id, cityName: W.city.name, when: at(W.x.start), off: W.off }).then((ok) => { if (ok) setReminded(true); });
-  };
   const submit = forms ? () => { forms.submit({ city: W.city.id, cityName: W.city.name, deadline: at(W.x.buildEnd), off: W.off }); } : undefined;
 
   /* the open project: on the real page its address is /city/<id>/p/<slug>; opening pushes it, Back and Close close it */
@@ -208,7 +204,7 @@ export function DayCity({ saved, parts, q, page, live }: {
   return (
     <>
       {cfg.dir === 'facing' || cfg.dir === 'mix' ? (
-        <AirCity W={W} W10={W10} H={H} day={day} clock={clock} first={cfg.t} bm={bm} vote={vote} reacts={reacts} show={show} open={open} close={close} remind={remind} reminded={reminded} submit={submit}
+        <AirCity W={W} W10={W10} H={H} day={day} clock={clock} first={cfg.t} bm={bm} vote={vote} reacts={reacts} show={show} open={open} close={close} submit={submit}
           pick={pk} elsewhere={H.picked && !pk ? { name: H.final.p.name, city: H.final.city.name } : null} homeHref={routes.home() + carry(bm)} href={href}
           wheel={WHEEL} air={AIR} wire={wireItems(H, 12, i, W.off)} live={!!cfg.live}
           cfg={{ ...AIR_CITY_DEF, first: cfg.dir === 'mix' ? 'mix' : 'facing', rank: 'print', bars: cfg.bars ?? AIR_CITY_DEF.bars, top: cfg.top ?? AIR_CITY_DEF.top, cut: cfg.cut ?? AIR_CITY_DEF.cut, trail: cfg.trail ?? AIR_CITY_DEF.trail, gauge: cfg.gauge ?? AIR_CITY_DEF.gauge, you: cfg.you ?? AIR_CITY_DEF.you, rowsFirst: cfg.rowsFirst ?? AIR_CITY_DEF.rowsFirst }} chart={chart} />
@@ -219,7 +215,7 @@ export function DayCity({ saved, parts, q, page, live }: {
             <HeaderRow title={W.city.name} state={word} clock={clock} first={cfg.t} offset={W.off} zone={'Local · ' + CODE[cfg.city]} homeHref={'/' + carry(bm)} right={<><AccountCell here={W.city.id} /><span className="hr-keys">{P.sound === 'steps' ? <SoundKey /> : null}</span></>} />
             <YouLine city={W.city.id} cityName={W.city.name} date="10 December" start={hhmm(W.x.start + W.off)} state={W.state} />
             <Announce items={wireItems(H, 12, i, W.off)} mode={P.announce} dwell={P.dwell} crawl={P.crawl} flap={flap} startPaused={!cfg.live} label={'Announcements in ' + W.city.name} empty={'Nothing yet. ' + W.city.name + ' opens at ' + hhmm(W.x.start + W.off) + ' local.'} />
-            <CityHero W={W} hx={hx} mon={cfg.dir !== 'wall'} clock={clock} first={cfg.t} look={look} onRemind={remind} reminded={reminded} onSubmit={submit} pick={pk} elsewhere={H.picked && !pk ? { name: H.final.p.name, city: H.final.city.name } : null} />
+            <CityHero W={W} hx={hx} mon={cfg.dir !== 'wall'} clock={clock} first={cfg.t} look={look} onSubmit={submit} pick={pk} elsewhere={H.picked && !pk ? { name: H.final.p.name, city: H.final.city.name } : null} />
             {cfg.dir === 'wall' ? (
               <>
                 <TopWall W={W} look={look} vote={vote} open={show} pick={pk?.id} />

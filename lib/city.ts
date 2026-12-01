@@ -6,6 +6,7 @@
    moves under the pointer or focus; one winner, one cut line; nothing listed twice; vote where you look, no toast; no
    ranking while building; vote traces are step lines; every vote lands as a tick at the now line; the rest of the
    day is always one click away; the winner's mark is the city's seal. */
+import { lumaHref } from './luma';
 import { CITIES, CITY_IDS, EVENT, FINALIST_COUNT, TA, all, arriveAt, cityState, countMin, frozenOrder, hiddenAt, showMin, judgeMin, judgeOf, minOfVote, publicMin, sched, seedFor, slug, votesAtMin, type CitySched, type CityState, type Entry, type Sched, type SeedCity, type SeedDay } from './day-data';
 import type { Project } from './data';
 import { NB, clamp, dur as durAny, fmtN, hhmm, ord, pluralN as plural, r2, tz } from './format';
@@ -177,12 +178,12 @@ export function status(W: CityWorld): string {
   const fin = W.ranked.slice(0, EVENT.finalists).map((o) => o.p.name);
   return (fin.length > 1 ? fin.slice(0, -1).join(', ') + ' and ' + fin[fin.length - 1] + ' are' : fin[0] + ' is') + ' in the final.';   /* the pick is said once, on the line under the table */
 }
-/* the main action. Remind me and Submit open forms, so they are buttons; the rest are links.
+/* the main action. Submit opens a form, so it is a button; the rest are links (Register goes to Luma).
    While building, voting is open too: Submit stays the main action (entries close first), and every row has Vote. */
-export type Action = { t: string; act?: 'remind' | 'submit'; href?: string };
+export type Action = { t: string; act?: 'submit'; href?: string };
 export function action(W: CityWorld, L: Links): Action {
   const s = W.state;
-  if (s === 'next') return { t: 'Remind me', act: 'remind' };
+  if (s === 'next') return { t: 'Register on Luma', href: lumaHref(W.city.id) };
   if (s === 'build') return { t: 'Submit your project', act: 'submit' };
   if (s === 'vote') return W.lead ? { t: 'Vote', href: '#sheet' } : { t: 'See the other cities', href: homeHref(W, '', L) };
   return W.picked ? { t: 'See the pick', href: homeHref(W, '#final', L) } : { t: `See the ${FINALIST_COUNT} finalists`, href: homeHref(W, '#final', L) };

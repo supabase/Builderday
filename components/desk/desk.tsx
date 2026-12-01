@@ -3,7 +3,7 @@
 
    Three levels, named in the header as a path (Events / the event / the place), each part a switcher:
    - Events: every event this person sees; a super admin makes new ones here.
-   - An event: Overview (its places at a glance), Places, People, Format, Final, Switches, Outbox, Log, for its
+   - An event: Overview (its places at a glance), Places, People, Format, Final, Switches, Log, for its
      admins; someone who sees all its places but runs none (a judge of the whole event) gets the Overview.
    - A place: Today, Guests, Entries, Stage, Check-in for its hosts (Today and Entries for a judge), and Place (its
      settings and clock) for the event's admins. An event with one place opens straight on it, with the event's own
@@ -16,7 +16,7 @@ import { Guests } from './guests';
 import { Entries } from './entries';
 import { Deck } from './deck';
 import { CheckIn } from './door';
-import { Place, Log, Outbox, People, Switches } from './admin';
+import { Place, Log, People, Switches } from './admin';
 import { EventList } from './events';
 import { Overview, Places, FormatTab, Final } from './event';
 import './desk.css';
@@ -33,7 +33,7 @@ export function tabsFor(s: DeskState): { place: Tab[]; event: Tab[] } {
     ...(s.city && !many ? [] : [{ id: 'overview', label: 'Overview' }]),
     { id: 'places', label: 'Places' }, { id: 'people', label: 'People' }, { id: 'format', label: 'Format' },
     ...(ev?.f.finalOn && many ? [{ id: 'final', label: 'Final' }] : []),
-    { id: 'switches', label: 'Switches' }, { id: 'outbox', label: 'Outbox' }, { id: 'log', label: 'Log' },
+    { id: 'switches', label: 'Switches' }, { id: 'log', label: 'Log' },
   ] : s.overview.length ? [{ id: 'overview', label: 'Overview' }] : [];
   if (!s.city) return { place: [], event: admin };
   const place = (s.can.host ? HOST : s.can.judge || s.can.admin ? JUDGE : []).concat(s.can.admin ? [{ id: 'place', label: 'Place' }] : []);
@@ -41,8 +41,8 @@ export function tabsFor(s: DeskState): { place: Tab[]; event: Tab[] } {
   return { place, event: many ? [] : admin };
 }
 
-export function Desk({ s, act, now, onGo, onSignOut, tab: tab0 }: {
-  s: DeskState; act: DeskAct; now: number; onGo: (event: string | null, city: string | null) => void | Promise<boolean>; onSignOut?: () => void; tab?: string;
+export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0 }: {
+  s: DeskState; act: DeskAct; now: number; onGo: (event: string | null, city: string | null) => void | Promise<boolean>; onTab?: (tab: string) => void; onSignOut?: () => void; tab?: string;
 }) {
   const { place, event } = useMemo(() => tabsFor(s), [s]);
   const all = useMemo(() => place.concat(event), [place, event]);
@@ -54,6 +54,7 @@ export function Desk({ s, act, now, onGo, onSignOut, tab: tab0 }: {
   const ends = () => { const el = rowRef.current; if (!el) return; el.dataset.l = el.scrollLeft > 2 ? '1' : ''; el.dataset.r = el.scrollLeft + el.clientWidth < el.scrollWidth - 2 ? '1' : ''; };
   /* another tab starts at its top, the way another page would; the first one keeps where a reload left it */
   const shownTab = useRef(tab);
+  useEffect(() => { if (tab) onTab?.(tab); }, [tab, onTab]);
   useEffect(() => {
     if (!tab) return;
     if (shownTab.current && shownTab.current !== tab && window.scrollY > 0) window.scrollTo({ top: 0 });
@@ -63,6 +64,13 @@ export function Desk({ s, act, now, onGo, onSignOut, tab: tab0 }: {
     const u = new URL(location.href); if (u.searchParams.get('tab') !== tab) { u.searchParams.set('tab', tab); history.replaceState(history.state, '', u); }
   }, [tab]);
   useEffect(() => { window.addEventListener('resize', ends); return () => window.removeEventListener('resize', ends); }, []);
+  /* the head's height, for what pins itself under it (Check-in's count and search) */
+  const headRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = headRef.current; if (!el) return;
+    const ro = new ResizeObserver(() => el.parentElement?.style.setProperty('--dk-head-h', el.offsetHeight + 'px'));
+    ro.observe(el); return () => ro.disconnect();
+  }, []);
   /* where is being opened shows in the path while it loads */
   const [pend, setPend] = useState<{ event: string | null; city: string | null } | null>(null);
   const [seen, setSeen] = useState(s);
@@ -106,7 +114,7 @@ export function Desk({ s, act, now, onGo, onSignOut, tab: tab0 }: {
 
   return (
     <div className={'dk' + (wide ? ' is-wide' : '')}>
-      <header className="dk-head">
+      <header className="dk-head" ref={headRef}>
         <nav className="dk-bar dk-path" aria-label="Where you are on the desk">
           {s.events.length > 1 || s.me.super ? (
             <button type="button" className="dk-crumb" aria-current={!s.event ? 'page' : undefined} onClick={() => go(null, null)}>Events</button>
@@ -151,14 +159,13 @@ export function Desk({ s, act, now, onGo, onSignOut, tab: tab0 }: {
           : (
             <>
               <h1 className="sr-only">{label}</h1>
-              {tab === 'overview' ? <Overview s={s} now={now} open={(id) => go(s.event, id, 'today')} />
+              {tab === 'overview' ? <Overview s={s} now={now} act={act} ask={ask} open={(id) => go(s.event, id, 'today')} />
                 : tab === 'places' ? <Places s={s} now={now} act={act} ask={ask} open={(id) => go(s.event, id, 'place')} />
                   : tab === 'people' ? <People s={s} act={act} ask={ask} />
                     : tab === 'format' ? <FormatTab s={s} act={act} ask={ask} />
                       : tab === 'final' ? <Final s={s} now={now} act={act} ask={ask} />
                         : tab === 'switches' ? <Switches s={s} c={c} act={act} ask={ask} />
-                          : tab === 'outbox' ? <Outbox s={s} now={now} act={act} />
-                            : tab === 'log' ? <Log s={s} now={now} />
+                            : tab === 'log' ? <Log s={s} now={now} act={act} />
                               : !c ? <p className="dk-p">{s.cities.length ? 'Choose a place above.' : 'This event has no places yet.'}</p>
                                 : tab === 'today' ? <Today s={s} c={c} now={now} act={act} ask={ask} go={toTab} />
                                   : tab === 'guests' ? <Guests s={s} c={c} now={now} act={act} ask={ask} />

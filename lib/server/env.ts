@@ -41,17 +41,3 @@ export function ipOf(req: Request): string | null {
   return /^[0-9a-f.:]+$/i.test(ip) ? ip : null;
 }
 
-/* the hold on emails sent to many people at once (owner, 2026-11-19). Place emails are gone (owner, 2026-11-25: people
-   sign in with Supabase, nothing goes out when they register on Luma); what is left under the hold is Remind me. On
-   unless MAIL_HOLD=off: a held email still becomes an outbox row (not sent), so nothing is lost. */
-export function mailHeld(): boolean { return (process.env.MAIL_HOLD || '').trim().toLowerCase() !== 'off'; }
-
-/* the test list (MAIL_ALLOW): addresses, or whole domains written as @example.com, that get place emails while the
-   hold is on, so the team can try them on themselves before anyone else gets one. */
-export function mailAllowList(): string[] {
-  return (process.env.MAIL_ALLOW || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-}
-export function mailAllowed(to: string): boolean {
-  const t = to.trim().toLowerCase();
-  return mailAllowList().some((a) => (a.startsWith('@') ? t.endsWith(a) : t === a));
-}

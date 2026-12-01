@@ -7,11 +7,10 @@ import { useSigninOn } from './supabase';
 import { token } from './sheet';
 import { SignInSheet, type SignInOpts, type Who } from './sign-in-sheet';
 import { SubmitSheet, type SubmitOpts } from './submit-sheet';
-import { RemindSheet, type RemindOpts } from './remind-sheet';
 import { ShareSheet } from './share-sheet';
 import { AccountSheet } from '@/components/account/account';
 
-/* The forms a page can open: sign-in, the sign-in step before a vote, submit, remind me, share. Each returns a promise
+/* The forms a page can open: sign-in, the sign-in step before a vote, submit, share. Each returns a promise
    that settles when its sheet has closed, so a page asks and waits ("is this person a voter?") without knowing how
    the sheet works. The data goes through store.ts, the one boundary an API replaces later. */
 export type Forms = {
@@ -20,7 +19,6 @@ export type Forms = {
   account: (here?: string) => Promise<void>;
   ensureVoter: () => Promise<boolean>;
   submit: (o: SubmitOpts) => Promise<Entry | null>;
-  remind: (o: RemindOpts) => Promise<boolean>;
   share: (p: ShareProject) => Promise<void>;
   signOut: () => Promise<void>;
   reset: () => void;
@@ -73,7 +71,6 @@ export function FormsProvider({ children, live = false, signin = false }: { chil
         return emailStep(o).then((r) => !!r);
       },
       submit,
-      remind: (o) => show<boolean>((done) => <RemindSheet o={o} done={done} />),
       share,
       signOut: () => store.signOut().then(emit),
       reset: () => { store.reset(); emit(); },

@@ -65,9 +65,8 @@ export function Today({ s, c, now, act, ask, go }: { s: DeskState; c: DeskCity; 
       {s.counts ? (
         <section className="dk-sec" aria-labelledby="dk-counts">
           <h2 className="dk-h2" id="dk-counts">{c.name} so far</h2>
-          <dl className="dk-cells" data-n={(s.counts.editors != null ? 7 : 6) - (hasVotes(f) ? 0 : 1)}>
+          <dl className="dk-cells" data-n={(s.counts.editors != null ? 6 : 5) - (hasVotes(f) ? 0 : 1)}>
             <div className="dk-cell"><dt>On the list</dt><dd>{s.counts.listed}</dd></div>
-            <div className="dk-cell"><dt>Opened their link</dt><dd>{s.counts.opened}</dd></div>
             <div className="dk-cell"><dt>Signed in</dt><dd>{s.counts.signedIn}</dd></div>
             {s.counts.editors != null ? <div className="dk-cell"><dt>Editors connected</dt><dd>{s.counts.editors}</dd></div> : null}
             <div className="dk-cell"><dt>In the room</dt><dd>{s.counts.inRoom}</dd></div>

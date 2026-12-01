@@ -1,10 +1,9 @@
-/* mail.ts: the four emails, as words. Plain sentences, one link each, the city and its local time in the subject.
+/* mail.ts: the three emails, as words. Plain sentences, one link each, the city and its local time in the subject.
    Pure, so the desk's outbox can show exactly what was (or would have been) sent. The words become a
    letter here; lib/email/layout.ts sets the letter in the saved look (saved/email.config.json).
 
    code      your six-digit code, with a link that does the same (only while the email sign-in switch is on)
    role      you are a host or a judge, with the desk link
-   reminder  your city starts soon (Remind me)
    claim     a six-digit code to the address a place is listed under, when a Supabase account adds that address
    Nothing goes out when someone registers on Luma (owner, 2026-11-25): they sign in with Supabase and find their place. */
 import { CITIES, EVENT } from '@/lib/day-data';
@@ -13,7 +12,7 @@ import { layout, type Letter } from '@/lib/email/layout';
 import { clampEmail, type EmailLook } from '@/lib/email/look';
 import saved from '@/saved/email.config.json';
 
-export type Template = 'code' | 'role' | 'reminder' | 'claim';
+export type Template = 'code' | 'role' | 'claim';
 
 export type MailData = {
   city?: string;          /* the city's name */
@@ -74,15 +73,6 @@ export function letter(t: Template, d: MailData): Letter {
       lines: ['Someone signed in with Supabase' + (d.account ? ' as ' + d.account : '') + ' asked to add this email, and your place in ' + city + ', to that account. If that was you, type the code where it asked. It works for 15 minutes.'],
       after: ['If it was not you, ignore this email. Your place stays where it is.'],
       why: why('Your place in ' + city + ' is listed under this email at'),
-    };
-    case 'reminder': return {
-      subject: city + ' starts' + (d.when ? ' at ' + d.when : ' soon') + ', ' + EVENT.name,
-      pre: 'Voting opens when building starts.',
-      word: code3 || 'GO', stub: stub('Starts soon'), board: board('Starts soon'),
-      head: city + ' starts' + (d.when ? ' at ' + d.when + ', local time' : ' soon') + '.',
-      lines: [...(hi ? [hi.replace(/, $/, '.')] : []), 'Voting opens when building starts.'],
-      link: d.link ? { href: d.link, label: 'Open ' + city } : undefined,
-      why: why('You asked to be reminded about'),
     };
   }
 }

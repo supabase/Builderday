@@ -86,7 +86,6 @@ export async function removePlace(id: string): Promise<{ ok: true } | { ok: fals
   ]);
   if (listed || entries) return { ok: false, error: 'This place has people on its list or entries, so it stays. Remove those first.' };
   await db.from('roles').delete().eq('city', id);
-  await db.from('reminders').delete().eq('city', id);
   await db.from('outbox').update({ city: null }).eq('city', id);
   await db.from('log').update({ city: null }).eq('city', id);
   const { error } = await db.from('cities').delete().eq('id', id);

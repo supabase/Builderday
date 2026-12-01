@@ -1,4 +1,5 @@
 'use client';
+import { lumaHref } from '@/lib/luma';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { WheelCfg } from '@/components/wheel/config';
 import { useSecond, type DayClock } from '@/components/board/clock';
@@ -68,7 +69,7 @@ type Ctx = {
   W: CityWorld; W10: CityWorld; H: HomeWorld; day: Day; clock: DayClock; first: number; bm: number;
   vote: (id: number) => void; show: (r: Row) => void; open: Row | null; close: () => void;
   reacts?: Reacts;
-  remind: () => void; reminded: boolean; submit?: () => void;
+  submit?: () => void;
   pick: { id: number; name: string; place: number } | null; elsewhere: { name: string; city: string } | null;
   homeHref: string; href: (id: string) => string; wheel: WheelCfg; air: AirParts; cfg: AirCityCfg; wire: Item[]; live: boolean;
   /* the vote chart in the globe's place (mode globe: the globe) */
@@ -90,7 +91,7 @@ export function AirCity(c: Ctx) {
   /* the one thing to do now (rule 1: always something the visitor can do; a time or a rule is a Notice, never a Key).
      Before the vote gate a visitor not on the list watches the entries; the header's action cell follows the same table. */
   const entered = mine && !!me?.entry;
-  const action: Act = W.state === 'next' ? (mine ? { words: 'Your place in ' + W.city.name, short: 'You · ' + code, href: '#ready' } : { words: c.reminded ? 'Reminder set' : 'Remind me', short: 'Remind', press: c.remind })
+  const action: Act = W.state === 'next' ? (mine ? { words: 'Your place in ' + W.city.name, short: 'You · ' + code, href: '#ready' } : { words: 'Register on Luma', short: 'Register', href: lumaHref(W.city.id) })
     : W.state === 'build' && mine && c.submit ? { words: entered ? 'Edit your project' : 'Submit your project', short: entered ? 'Edit' : 'Submit', press: c.submit }
     : W.voting ? (gate.can ? { words: 'Vote in ' + W.city.name, short: 'Vote ' + code, href: '#ranking' } : { words: 'See the entries', short: 'Entries', href: '#ranking' })
     : { words: 'See the final', short: 'Final', href: c.homeHref + '#final' };
@@ -201,7 +202,7 @@ function Mix(c: Ctx & { hidden: boolean; action: Act; gate: ReturnType<typeof us
           : lead && !hidden && !charted ? <p className="oa-mix-lead"><span className="oa-leader-k">{W.state === 'done' ? '1st' : 'Leading'}</span> <b>{lead.p.name}</b>{votes != null ? <span className="oa-tab"> · {votes} votes</span> : null}</p> : null}
         {elsewhere ? <p className="oa-mix-lead">The pick went to {elsewhere.name}, {elsewhere.city}.</p> : null}
         <div className="oa-face-acts">
-          {action.press ? <Key onClick={action.press} popup={action.words !== 'Reminder set'}>{action.words}</Key> : <Key href={action.href}>{action.words}</Key>}
+          {action.press ? <Key onClick={action.press} popup>{action.words}</Key> : <Key href={action.href}>{action.words}</Key>}
           {second}
         </div>
         {note ? <Notice>{note}</Notice> : null}
