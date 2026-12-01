@@ -718,6 +718,15 @@ html[data-sk-depth='big'] .oa-mix[data-chart]:not([data-chart='globe']) .oa-mix-
 /* on the project sheet the cells share its width (four fixed columns ran past its edge) */
 .oa-pass .oa-cells { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .oa-pass .oa-cells dd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* lighter on the sheet: the keys and cells take the sheet's hairline, the vote is its one green action, and the
+   picture keeps clear of the pitch; the cells size to their labels, so "Place shows" stays on one line */
+.oa-pass .oa-pass-pic { display: block; width: 100%; height: auto; margin-top: 16px; box-shadow: 0 0 0 1px var(--c-line); }
+.oa-pass .oa-clip { border-color: var(--c-line); }
+.oa-pass .oa-react, .oa-pass .oa-cells > div { border-color: var(--c-line); }
+.oa-pass .oa-cells { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+.oa-pass .oa-cells dt { white-space: nowrap; }
+.oa-pass .oa-vote.oa-vote-main:not([aria-pressed='true']) { background: var(--c-accent); border-color: var(--c-accent); color: var(--c-accent-ink); font-family: var(--font-sans); }
+@media (hover: hover) and (pointer: fine) { .oa-pass .oa-vote.oa-vote-main:not([aria-pressed='true']):hover { background: color-mix(in oklch, var(--c-accent) 90%, var(--c-ink)); } }
 @media (max-width: 480px) { .oa-pass .oa-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ---------- the ranking row's words, in one rhythm: name and pitch as one block, then one quiet line (maker,

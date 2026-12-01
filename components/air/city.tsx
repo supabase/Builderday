@@ -452,8 +452,8 @@ function PassBody({ o, W, vote, hidden, reacts, more }: { o: Row; W: CityWorld; 
         {products.length ? <div className="oa-cell-wide"><dt>Supabase</dt><dd>{productNames(products).join(' · ')}</dd></div> : null}
       </dl>
       <div className="oa-face-acts" style={{ marginTop: 20 }}>
-        {gate.can ? <Toggle className="oa-vote" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{o.mine ? 'Voted · take it back' : 'Vote'}</Toggle> : gate.early ? <span className="oa-from">Everyone votes from {gate.from}</span> : null}
-        <button type="button" className="oa-vote" onClick={() => { navigator.clipboard?.writeText(link).then(() => setCopied(true), () => setCopied(false)); }}>{copied ? 'Link copied' : 'Copy the link'}</button>
+        {gate.can ? <Toggle className="oa-vote oa-vote-main" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{o.mine ? 'Voted · take it back' : 'Vote'}</Toggle> : gate.early ? <span className="oa-from">Everyone votes from {gate.from}</span> : null}
+        <button type="button" className="oa-vote" onClick={() => { navigator.clipboard?.writeText(link).then(() => setCopied(true), () => setCopied(false)); }}>{copied ? 'Link copied' : 'Copy link'}</button>
         {more ? <a className="oa-vote" href={at(more.href)}>{more.words}</a> : null}
       </div>
     </div>

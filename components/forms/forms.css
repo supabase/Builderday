@@ -14,6 +14,7 @@
   --fm-icon-s: 14px;        /* marks inside text: the error mark, the arrow on Share on X */
   --fm-box: 20px;           /* the checkbox */
   --fm-ring: 2px;           /* the focus outline, as on city.css */
+  --fm-bad: 2px;            /* an invalid field's frame: twice the resting hairline */
   --fm-lift: 0 24px 64px -24px var(--c-shade);   /* the sheet's drop, the same as the project sheet in city.css */
   /* the share card is always drawn on the night ground, whatever ground the page is on. These repeat the night values
      of lib/palette.ts so the card file can carry literal colours (an SVG file cannot read the page's custom properties). */
@@ -27,7 +28,8 @@
 
 @layer components {
 /* ---------------- the sheet ---------------- */
-.fm { box-sizing: border-box; width: min(var(--fm-w), calc(100vw - 2 * var(--s-5))); max-width: none; max-height: calc(100dvh - 2 * var(--s-6));
+.fm { --t-label: 11px;     /* the small caps labels read a step larger inside a sheet, where they name fields */
+  box-sizing: border-box; width: min(var(--fm-w), calc(100vw - 2 * var(--s-5))); max-width: none; max-height: calc(100dvh - 2 * var(--s-6));
   margin: auto; padding: 0; border: 0; border-radius: var(--r-0); background: var(--c-ground); color: var(--c-ink);
   font: var(--w-regular) var(--t-md)/1.5 var(--font-sans); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
   box-shadow: 0 0 0 var(--line-thin) var(--c-line), var(--fm-lift);
@@ -40,10 +42,16 @@
 /* a focused field scrolls clear of the sticky header, with its label in view */
 .fm input, .fm button, .fm a { scroll-margin: calc(var(--fm-hit) + var(--s-6)) 0 var(--s-5); }
 .fm.is-wide { width: min(var(--fm-w-wide), calc(100vw - 2 * var(--s-5))); }
-.fm-bd { position: fixed; inset: 0; background: color-mix(in oklch, var(--c-ground) 72%, transparent); transition: opacity var(--dur-panel) var(--ease-drawer); }
+.fm-bd { position: fixed; inset: 0; background: color-mix(in oklch, var(--c-ground) 68%, transparent); transition: opacity var(--dur-panel) var(--ease-drawer); }
 .fm-bd[data-starting-style], .fm-bd[data-ending-style] { opacity: 0; }
 .fm-bd[data-ending-style] { transition: opacity var(--dur-panel-exit) var(--ease-exit); }
 .fm:focus { outline: none; }
+/* the sheet's bottom padding is a sticky fade: while there is more below, the last line under the edge fades into the
+   ground, so a cut-off sheet reads as one that scrolls; at the end it is only the padding, ground on ground */
+.fm-in { --fm-pb: var(--s-6); }
+.fm-in::after { content: ""; position: sticky; bottom: 0; display: block; height: var(--fm-pb); pointer-events: none;
+  background: linear-gradient(to bottom, color-mix(in oklch, var(--c-ground) 0%, transparent), var(--c-ground) 85%) top / 100% calc(100% - var(--line-thin)) no-repeat; }
+/* (the last pixel stays clear, so the card's hairline along the bottom is never painted over) */
 /* a long sheet scrolls with a quiet bar: no track, a thin thumb in the hairline's colour, a little brighter while
    held or hovered. Chrome and Safari draw it from the webkit rules (the thumb is inset by a clear border, so it reads
    as a 4px line with room either side); Firefox takes the standard properties. */
@@ -61,7 +69,7 @@
 .fm-i::placeholder { color: var(--c-ink-3); opacity: 1; }
 .fm-i:focus { outline: none; }
 .fm-i:focus-visible { outline: var(--fm-ring) solid var(--c-ink); outline-offset: var(--fm-ring); }   /* the ring sits outside, so focus never looks like the invalid frame */
-.fm-i[aria-invalid="true"] { box-shadow: inset 0 0 0 var(--line-thick) var(--c-ink); }
+.fm-i[aria-invalid="true"] { box-shadow: inset 0 0 0 var(--fm-bad) var(--c-ink); }
 .fm-i:read-only { color: var(--c-ink-2); }
 /* the six-digit code */
 .fm-code { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s-2); margin: 0; padding: 0; border: 0; min-width: 0; }
@@ -69,7 +77,7 @@
   font: var(--w-medium) var(--t-xl)/1 var(--font-mono); font-variant-numeric: tabular-nums; caret-color: var(--c-ink); box-shadow: inset 0 0 0 var(--line-thin) var(--c-ink-3); appearance: none; touch-action: manipulation; }
 .fm-code input:focus { outline: none; }
 .fm-code input:focus-visible { outline: var(--fm-ring) solid var(--c-ink); outline-offset: var(--fm-ring); }
-.fm-code input[aria-invalid="true"] { box-shadow: inset 0 0 0 var(--line-thick) var(--c-ink); }
+.fm-code input[aria-invalid="true"] { box-shadow: inset 0 0 0 var(--fm-bad) var(--c-ink); }
 .fm-code[aria-busy="true"] input { color: var(--c-ink-2); }
 
 /* the checkbox row: the whole row is the label, no dead zones */
@@ -79,7 +87,7 @@
 .fm-chk input:checked::after { content: ""; position: absolute; left: 35%; top: 15%; width: 25%; height: 50%; border: solid var(--c-ground); border-width: 0 var(--fm-ring) var(--fm-ring) 0; transform: rotate(45deg); }
 .fm-chk input:focus { outline: none; }
 .fm-chk input:focus-visible { outline: var(--fm-ring) solid var(--c-ink); outline-offset: var(--fm-ring); }
-.fm-chk input[aria-invalid="true"] { box-shadow: inset 0 0 0 var(--line-thick) var(--c-ink); }
+.fm-chk input[aria-invalid="true"] { box-shadow: inset 0 0 0 var(--fm-bad) var(--c-ink); }
 
 
 /* the picture: a 16:9 frame that is the drop target and shows the preview */
@@ -116,6 +124,11 @@
   /* our own bottom sheet, above the keyboard */
   .fm { position: fixed; inset: auto 0 var(--keyboard-inset, 0px) 0; max-height: calc(var(--visual-viewport-height, 100dvh) - var(--fm-gap-top)); }
   .fm[data-starting-style], .fm[data-ending-style] { opacity: 1; transform: translateY(100%); }
+  .fm-in { --fm-pb: calc(var(--s-5) + env(safe-area-inset-bottom)); }
+  /* the strip of page above a tall bottom sheet steps further back, so a line it cuts through does not read as content */
+  .fm-bd { background: color-mix(in oklch, var(--c-ground) 82%, transparent); }
+  /* a shorter band on a phone, so the heading and the first field are in view when the sheet rises */
+  .fm-art { height: calc(var(--fm-band, 132px) * 0.78); }
 }
 }
 /* no movement under reduced motion: the sheet and its backdrop only fade */
@@ -184,6 +197,7 @@
   .fm-xr .fm-x { right: var(--s-3); }
 }
 /* the labs draw a sheet open on the page */
+.fm.is-still .fm-in::after { background: none; }
 .fm.is-still, .fm.is-still.is-wide { position: relative; inset: auto; margin: 0; max-height: none; overflow: visible; opacity: 1; transform: none; transition: none; }
 
 /* the preview page, read: its icon and title under the link */
@@ -193,6 +207,6 @@
 
 /* the checks, as the builder reads them in their entry: a ruled box, the reasons as a short list */
 .fm-check { display: grid; gap: var(--s-2); padding: var(--s-3) 0 var(--s-3) var(--s-3); border-left: 2px solid var(--c-ink); }
-.fm-check .gr-in { margin: 0; }
+.fm-check .gr-in { margin: 0; padding: 0; border: 0; font: var(--w-medium) var(--t-md)/1.35 var(--font-sans); letter-spacing: normal; text-transform: none; color: var(--c-ink); text-wrap: pretty; }
 .fm-reasons { margin: 0; padding-left: 1.1em; list-style: disc; display: grid; gap: 2px; font-size: var(--t-sm, 14px); }
-.fm-check textarea.fm-i { height: auto; min-height: 64px; padding: var(--s-2) var(--s-3); resize: vertical; }
+.fm-check textarea.fm-i { height: auto; min-height: 64px; padding: var(--s-2) var(--s-3); line-height: 1.5; resize: vertical; }

@@ -4,7 +4,7 @@ import { cardAlt, cardSVG, cityLabel, projectURL, shareText, slugOf, type CardCo
 import { forCity, toSvgString } from '@/lib/seal';
 import { useSealCfg } from '@/components/seal/seal-config';
 import { formsState } from './store';
-import { FM_H, FM_P, IconOut, Sheet, token, useSheet } from './sheet';
+import { FM_H, FM_P, FM_T, IconOut, Sheet, token, useSheet } from './sheet';
 
 /* Share: the project's link, a post on X, and the share card as a file */
 
@@ -76,12 +76,14 @@ function ShareBody({ p, linkRef }: { p: ShareProject; linkRef: React.RefObject<H
       {p.pitch ? <p className={FM_P}>{p.pitch}</p> : null}
       {/* eslint-disable-next-line @next/next/no-img-element -- a card drawn in the browser, as a blob URL */}
       {cardURL ? <img className="mt-6 block aspect-[1200/630] h-auto w-full [box-shadow:0_0_0_var(--line-thin)_var(--c-line)]" src={cardURL} alt={cardAlt({ ...p, cityName: p.cityName || cityLabel(p.city) })} width={1200} height={630} /> : <span className="mt-6 block aspect-[1200/630] w-full dash-frame" />}
-      <div className="mt-4 grid grid-cols-3 gap-2 phone-window:grid-cols-[minmax(0,1fr)] [&>.fm-b]:px-3">
+      <div className="mt-4 grid grid-cols-2 gap-2 phone-window:grid-cols-[minmax(0,1fr)] [&>.fm-b]:px-3">
         <a className="fm-b g" href={x} target="_blank" rel="noopener">Share on X <IconOut /><span className="sr-only"> (opens in a new tab)</span></a>
         <button ref={linkRef} className="fm-b" type="button" data-copy aria-live="polite" onClick={copy}>{copied == null ? 'Copy link' : copied ? 'Link copied' : 'Copy failed'}</button>
-        <button className="fm-b" type="button" data-svg onClick={download}>Download share card</button>
       </div>
-      <p className="mt-3 font-mono text-xs/[1.4] font-medium text-ink-2 wrap-anywhere select-all">{url.replace(/^https?:\/\//, '')}</p>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4">
+        <p className="m-0 min-w-0 font-mono text-xs/[1.4] font-medium text-ink-2 wrap-anywhere select-all">{url.replace(/^https?:\/\//, '')}</p>
+        <button className={FM_T} type="button" data-svg onClick={download}>Download share card</button>
+      </div>
     </>
   );
 }
