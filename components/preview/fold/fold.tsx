@@ -36,7 +36,7 @@ import './podium.css';
 import { FoldPrizeType } from './prize-type';
 import { FoldHow } from './how';
 import { Unroll } from './unroll';
-import { jumpTo, jumpTop, once, useConverge, useWrite } from './motion';
+import { jumpTo, jumpTop, once, useConverge, useLit, useWrite } from './motion';
 import { flapInto } from './flap';
 import { BACK_ATTR, arrivePlan } from './arrive';
 import { mountGlobes } from '@/components/screen/globe';
@@ -134,7 +134,7 @@ export function FoldPage({ cfg, wheel, ours, forced, here = null, noGl, nowMs, e
   }, [mine, pick, forced, start]);
 
   /* the header: on once the wheel is mostly gone; the cell of the part on screen is lit */
-  const [on, setOn] = useState(false), [paper, setPaper] = useState(false), [lit, setLit] = useState<string | null>(null);
+  const [on, setOn] = useState(false), [paper, setPaper] = useState(false);
   const introOn = line && cfg.arrival !== 'none', introRan = useRef(false);
   const [intro, setIntro] = useState<'hold' | 'in' | 'done'>(introOn ? 'hold' : 'done'), [drawn, setDrawn] = useState(false);
   /* the arrival actually played: the saved one, or quiet when the page was reached with Back or Forward */
@@ -162,15 +162,9 @@ export function FoldPage({ cfg, wheel, ours, forced, here = null, noGl, nowMs, e
     /* the sentinels live in the wheel, which is a new one when the glass or reduced motion changes */
   }, [line, fixed, rm]);
   const main = useRef<HTMLElement>(null);
-  /* a header jump lights its target at once; the sections it passes on the way are not lit (until it lands) */
-  const litHold = useRef(0);
-  useEffect(() => {
-    const m = main.current; if (!m || !line) return;
-    /* the closing line and the end board are parts of no cell: there, no cell is lit */
-    const parts = Array.from((m.parentElement ?? m).querySelectorAll<HTMLElement>('[data-part]'));
-    const io = new IntersectionObserver((es) => { if (performance.now() < litHold.current) return; for (const e of es) if (e.isIntersecting) setLit((e.target as HTMLElement).dataset.part ?? null); }, { rootMargin: '-40% 0px -55% 0px' });
-    parts.forEach((p) => io.observe(p)); return () => io.disconnect();
-  }, [line, ord, cfg.cities, cfg.ready]);
+  /* a header jump lights its target at once and holds it; the sections it passes on the way are not lit. The closing
+     line and the end board are parts of no cell: there, no cell is lit */
+  const [lit, holdLit] = useLit(() => main.current?.parentElement ?? main.current, line);
 
   /* where the globe docks: the header's register lens, measured on resize; the header sticks after a short scroll */
   const dockAt = useRef<{ x: number; y: number; r: number; stick: number } | null>(null);
@@ -287,18 +281,16 @@ export function FoldPage({ cfg, wheel, ours, forced, here = null, noGl, nowMs, e
   const jump = useCallback((id: string, e: MouseEvent) => {
     e.preventDefault();
     const byKey = e.detail === 0;
-    if (id === 'top') { jumpTop(line ? cfg.jump : 'cut', { min: cfg.scrollMin, max: cfg.scrollMax, ease: cfg.scrollEase, byKey }); history.replaceState(null, '', location.pathname + location.search); return; }
+    if (id === 'top') { jumpTop(line ? cfg.jump : 'cut', { min: cfg.scrollMin, max: cfg.scrollMax, ease: cfg.scrollEase, byKey }); history.replaceState(null, '', location.pathname + location.search); holdLit(null); return; }
     /* a jump lands on a finished section: its rows and its heading are simply there */
     const part = document.getElementById(id)?.closest('.pf-part') ?? document.getElementById(id);
     part?.querySelectorAll('[data-pf-wait]').forEach((n) => n.removeAttribute('data-pf-wait'));
     /* the headings the roll passes are settled too */
     document.querySelectorAll('.pf [data-pf-conv]').forEach((n) => n.removeAttribute('data-pf-conv'));
-    /* the lit cell renders between frames: the first frame of the scroll is not held for it */
-    startTransition(() => setLit(id));
-    /* the lit cell holds on the target while the page passes the parts between */
+    /* the lit cell holds on the target while the page passes the parts between, and after it lands */
     const ms = jumpTo(id, line ? cfg.jump : 'cut', { ms: cfg.rollMs, bar: cfg.rollBar, ease: tokEase('--ease-out', 'cubic-bezier(0.23, 1, 0.32, 1)'), byKey, scroller: main.current, min: cfg.scrollMin, max: cfg.scrollMax, glide: cfg.scrollEase });
-    litHold.current = performance.now() + ms + 100;
-  }, [line, cfg.jump, cfg.rollMs, cfg.rollBar, cfg.scrollMin, cfg.scrollMax, cfg.scrollEase]);
+    startTransition(() => holdLit(id, ms));
+  }, [holdLit, line, cfg.jump, cfg.rollMs, cfg.rollBar, cfg.scrollMin, cfg.scrollMax, cfg.scrollEase]);
 
   const n = cities.length, g = PRIZES.global.what;
   const order: string[] = ord === 'prize-first' ? ['prizes', 'how', 'cities', 'ready'] : ord === 'how-first' ? ['how', 'prizes', 'cities', 'ready'] : ['cities', 'how', 'prizes', 'ready'];

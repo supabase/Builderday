@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { reducedMotion } from './flap';
 
 /* The page's arrivals and its jumps. Every one runs once, uses transform, opacity or the colour edges only, and is a
@@ -142,4 +142,55 @@ export function jumpTo(id: string, mode: JumpMode, o: { ms: number; bar: number;
     const run = a; run.finished.then(() => run.cancel(), () => {}).finally(done);
   } catch { done(); }
   return o.ms;
+}
+
+/* The header's lit cell: the last part whose top has passed the reading line (42% down the window), measured from the
+   boxes on each scroll frame, so a fast scroll never leaves an earlier part lit and a gap between two parts keeps the
+   one above. A part marked data-part="" (the ending) lights none.
+   hold(id, ms) is a jump: the target is lit at once and stays lit through the jump and after it lands, even when the
+   landing leaves a short last part under the line; the reader's own scroll (wheel, touch, keys, scrollbar) lets go.
+   hold(null) lets go at once (a jump to the top). */
+export function useLit(root: () => Element | null, on = true) {
+  const [lit, setLit] = useState<string | null>(null);
+  const pin = useRef<{ id: string; land: number | null } | null>(null), timer = useRef(0), read = useRef<() => void>(() => {});
+  const rootRef = useRef(root);
+  useEffect(() => { rootRef.current = root; });
+  useEffect(() => {
+    if (!on) return;
+    let raf = 0;
+    const measure = () => {
+      raf = 0;
+      const p = pin.current;
+      if (p) { if (p.land === null || Math.abs(window.scrollY - p.land) <= 4) return; pin.current = null; }
+      const r = rootRef.current(); if (!r) return;
+      const y = window.innerHeight * 0.42; let id: string | null = null;
+      for (const el of Array.from(r.querySelectorAll<HTMLElement>('[data-part]'))) { if (el.getBoundingClientRect().top <= y) id = el.dataset.part || null; }
+      setLit((cur) => (cur === id ? cur : id));
+    };
+    const sched = () => { if (!raf) raf = requestAnimationFrame(measure); };
+    /* the reader takes over: a wheel or touch during (or after) a jump */
+    const free = () => { if (pin.current) { pin.current = null; window.clearTimeout(timer.current); } sched(); };
+    const key = (e: KeyboardEvent) => { if (/^(Arrow(Up|Down)|Page(Up|Down)|Home|End| )$/.test(e.key)) free(); };
+    read.current = sched;
+    sched();
+    window.addEventListener('scroll', sched, { passive: true });
+    window.addEventListener('resize', sched, { passive: true });
+    window.addEventListener('wheel', free, { passive: true });
+    window.addEventListener('touchstart', free, { passive: true });
+    window.addEventListener('keydown', key);
+    return () => {
+      cancelAnimationFrame(raf); read.current = () => {};
+      window.removeEventListener('scroll', sched); window.removeEventListener('resize', sched);
+      window.removeEventListener('wheel', free); window.removeEventListener('touchstart', free); window.removeEventListener('keydown', key);
+    };
+  }, [on]);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const hold = useCallback((id: string | null, ms = 0) => {
+    window.clearTimeout(timer.current);
+    if (id === null) { pin.current = null; read.current(); return; }
+    const p = { id, land: null as number | null }; pin.current = p; setLit(id);
+    /* where the jump landed: from here on, a scroll away from it is the reader's */
+    timer.current = window.setTimeout(() => { if (pin.current === p) p.land = window.scrollY; }, ms + 120);
+  }, []);
+  return [lit, hold] as const;
 }

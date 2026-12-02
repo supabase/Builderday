@@ -5,7 +5,7 @@ import { wheelVars } from '@/components/wheel/wheel';
 import { mountDotGlobes } from '@/components/wheel/dot-globes';
 import { FoldHeader, type Acct, type HeaderAction, type Part } from '@/components/preview/fold/header';
 import { clampFold, foldVars } from '@/components/preview/fold/config';
-import { jumpTo, jumpTop } from '@/components/preview/fold/motion';
+import { jumpTo, jumpTop, useLit } from '@/components/preview/fold/motion';
 import { DayScreen } from '@/components/day/shared';
 import { useForms } from '@/components/forms/forms-provider';
 import { meNow, useFormsState } from '@/components/forms/store';
@@ -41,7 +41,7 @@ export function AirShell({ wheel, parts, action, near, wire, children, foot, lab
   children: ReactNode; foot?: ReactNode; label: string;
 }) {
   const fold = useMemo(() => clampFold(foldSaved), []);
-  const [paper, setPaper] = useState(false), [lit, setLit] = useState<string | null>(null), [past, setPast] = useState(!wait);
+  const [paper, setPaper] = useState(false), [past, setPast] = useState(!wait);
   const lens = useRef<HTMLSpanElement>(null), main = useRef<HTMLElement>(null), first = useRef<HTMLDivElement>(null);
 
   /* the person, after /api/me answers (the first paint is the signed-out page) */
@@ -63,24 +63,26 @@ export function AirShell({ wheel, parts, action, near, wire, children, foot, lab
     const io = new IntersectionObserver(([e]) => setPast(!e.isIntersecting && e.boundingClientRect.top < 0)); io.observe(el);
     return () => io.disconnect();
   }, [wait]);
-  useEffect(() => {
-    const m = main.current; if (!m) return;
-    const els = Array.from(m.querySelectorAll<HTMLElement>('[data-part]'));
-    /* the lit cell is the part that crosses the reading line; above the first part (the hero) none is lit */
-    const read = () => { const y = window.innerHeight * 0.42; let id: string | null = null; for (const p of els) { const r = p.getBoundingClientRect(); if (r.top <= y && r.bottom > y) id = p.dataset.part || null; } setLit((cur) => (cur === id ? cur : id)); };
-    const io = new IntersectionObserver(read, { rootMargin: '-40% 0px -55% 0px' });
-    read();
-    els.forEach((p) => io.observe(p)); return () => io.disconnect();
-  }, [parts]);
+  /* the lit cell is the part that crosses the reading line (above the first part, the hero, none is); a press on a
+     cell lights it at once and holds it through the jump; the ending lights none */
+  const [lit, holdLit] = useLit(() => main.current?.parentElement ?? main.current);
   useEffect(() => (wheel.globe === 'ascii' ? mountDotGlobes(document, wheel) : undefined), [wheel]);
   const jump = useCallback((id: string, e: MouseEvent) => {
     e.preventDefault();
     const byKey = e.detail === 0;
-    if (id === 'top') { jumpTop(fold.jump, { min: fold.scrollMin, max: fold.scrollMax, ease: fold.scrollEase, byKey }); return; }
+    if (id === 'top') { jumpTop(fold.jump, { min: fold.scrollMin, max: fold.scrollMax, ease: fold.scrollEase, byKey }); holdLit(null); return; }
     const el = document.getElementById(id); if (!el) return;
-    setLit(id);
-    jumpTo(id, fold.jump, { ms: fold.rollMs, bar: fold.rollBar, ease: 'cubic-bezier(0.23, 1, 0.32, 1)', byKey, scroller: main.current, min: fold.scrollMin, max: fold.scrollMax, glide: fold.scrollEase });
-  }, [fold]);
+    const ms = jumpTo(id, fold.jump, { ms: fold.rollMs, bar: fold.rollBar, ease: 'cubic-bezier(0.23, 1, 0.32, 1)', byKey, scroller: main.current, min: fold.scrollMin, max: fold.scrollMax, glide: fold.scrollEase });
+    holdLit(id, ms);
+  }, [fold, holdLit]);
+  /* the ending's links to the page's own parts (How it works, Prizes, Questions) take the header's jump, as on the
+     preview; a modified click keeps the browser's own way */
+  const footJump = useCallback((e: MouseEvent) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const h = (e.target as Element).closest('a')?.getAttribute('href');
+    if (!h || !h.startsWith('#') || !document.getElementById(h.slice(1))) return;
+    jump(h.slice(1), e);
+  }, [jump]);
   const flap = useMemo(() => ({ flapMs: fold.flapMs, flaps: 0, stagger: fold.flapStagger }), [fold.flapMs, fold.flapStagger]);
 
   return (
@@ -97,7 +99,7 @@ export function AirShell({ wheel, parts, action, near, wire, children, foot, lab
         {wait ? <div ref={first} className="oa-sentinel" aria-hidden="true" /> : null}
         {children}
       </main>
-      {foot ? <div className="pf-foot">{foot}</div> : null}
+      {foot ? <div className="pf-foot" data-part="" onClick={footJump}>{foot}</div> : null}
     </div>
   );
 }
