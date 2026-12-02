@@ -221,7 +221,7 @@ export async function publicCity(id: string, ms = Date.now(), soon = false): Pro
 /* the day's answer for the public: every city frozen where hidden, then without the vote steps */
 export async function publicDay(ms = Date.now(), soon = false): Promise<DaySnap | null> {
   const d = await daySnapshot(soon);
-  return d ? { ...d, cities: d.cities.map((c) => ({ ...publicSnap(c, ms), steps: [] })) } : null;
+  return d ? { ...d, cities: d.cities.map((c) => ({ ...publicSnap(c, ms), steps: [], cast: undefined })) } : null;
 }
 /* How long an answer may be kept at the edge: the usual two seconds, unless a city's counts freeze or come back within
    the time a kept answer could still be served (s-maxage plus stale-while-revalidate); then not at all, so no cache

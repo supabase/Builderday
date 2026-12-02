@@ -20,7 +20,7 @@ type Ev = { t: number; kind: 'vote' | 'entry'; n: number; name?: string };
 
 const cssVar = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const monoFont = () => MONO.geist.replace(/var\((--[\w-]+)\)/g, (_m, v: string) => cssVar(v) || 'monospace');
-const hms = (min: number) => { const t = Math.max(0, Math.floor(min * 60)); return [Math.floor(t / 3600) % 24, Math.floor(t / 60) % 60, t % 60].map((n) => String(n).padStart(2, '0')).join(':'); };
+const hms = (min: number) => { const t = (((Math.floor(min * 60)) % 86400) + 86400) % 86400; return [Math.floor(t / 3600) % 24, Math.floor(t / 60) % 60, t % 60].map((n) => String(n).padStart(2, '0')).join(':'); };
 const fmt = (n: number) => n.toLocaleString('en-US');
 const PHONE = 640;
 
@@ -32,14 +32,17 @@ export function VoteTape({ W, clock, first, cfg }: { W: CityWorld; clock: DayClo
     const out: Ev[] = [];
     for (const o of W.rows) {
       out.push({ t: o.arrive, kind: 'entry', n: 0, name: o.p.name });
+      /* a live day sends no count while hidden, only when each vote landed (W.cast); the sample day knows the counts */
+      if (W.cast) continue;
       const total = o.r.votes;
       for (let n = 1; n <= total; n++) { const t = minOfVote(o.r, x, n); if (t >= until) break; out.push({ t, kind: 'vote', n: 0 }); }
     }
+    if (W.cast) for (const t of W.cast) if (t < until) out.push({ t, kind: 'vote', n: 0 });
     out.sort((a, b) => a.t - b.t);
     let v = 0, e = 0;
     for (const ev of out) ev.n = ev.kind === 'vote' ? ++v : ++e;
     return out;
-  }, [W.rows, x, until]);
+  }, [W.rows, W.cast, x, until]);
   /* how far the tape has got: the last event at or before now */
   let upto = 0; { let lo = 0, hi = evs.length; while (lo < hi) { const m = (lo + hi) >> 1; if (evs[m].t <= s) lo = m + 1; else hi = m; } upto = lo; }
   const shown = evs.slice(0, upto);
