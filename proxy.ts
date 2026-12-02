@@ -38,9 +38,12 @@ async function signedIn(req: NextRequest): Promise<Read> {
         },
       },
     });
-    const { data } = await sb.auth.getUser();
-    /* only a user this site signed in (lib/server/auth.ts marks them); Auth's own sign-up is open to anyone */
-    if (data.user?.email && data.user.app_metadata?.hd) r.user = { id: data.user.id, email: data.user.email.toLowerCase() };
+    /* the token's signature is checked here against the project's published keys (no trip to the Auth server; a token
+       that cannot be checked that way is asked of it). Only a user this site signed in (lib/server/auth.ts marks them):
+       Auth's own sign-up is open to anyone. */
+    const { data } = await sb.auth.getClaims();
+    const c = data?.claims, hd = (c?.app_metadata as { hd?: boolean } | undefined)?.hd;
+    if (c?.sub && typeof c.email === 'string' && c.email && hd) r.user = { id: c.sub, email: c.email.toLowerCase() };
   } catch { /* the Auth server does not answer: treat as signed out */ }
   return r;
 }
@@ -48,7 +51,14 @@ const carry = (from: NextResponse, to: NextResponse) => { from.cookies.getAll().
 /* in a run, the pages anyone may open: the team sign-in itself, the dev server's stand-in, the code email's link */
 const OPEN_IN_RUN = /^\/(?:team|dev\/sign-in|in\/confirm)(?:\/|$)/;
 
+/* the time this step took and where it ran, as Server-Timing on the answer (read in the browser's network panel) */
 export async function proxy(req: NextRequest) {
+  const t = Date.now(), out = await route(req);
+  try { out.headers.append('Server-Timing', 'proxy;dur=' + (Date.now() - t) + ';desc="' + (process.env.VERCEL_REGION || 'local') + '"'); } catch { /* a frozen response */ }
+  return out;
+}
+
+async function route(req: NextRequest): Promise<NextResponse> {
   /* production with a missing Supabase setting would draw the seeded sample day as if it were real (votes kept in the
      browser, nothing saved): say so plainly instead */
   if (process.env.VERCEL_ENV === 'production' && !backendOn() && !RUN) return new NextResponse('Builder Day is not available right now.', { status: 503, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } });

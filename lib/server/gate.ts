@@ -42,10 +42,18 @@ export async function landing(city: string | null, now = Date.now()): Promise<st
 }
 
 /* may this signed-in person see the day pages before they open? A host, a judge or a super admin may. */
+/* kept a minute per person in this server, so a builder clicking around before the day does not wait on two reads a page */
+const early = new Map<string, { at: number; yes: boolean }>();
 export async function seesEarly(authId: string, email: string): Promise<boolean> {
-  /* a linked person only: the email alone could be anyone's Auth sign-up */
-  const p = await personByAuth(authId);
-  if (!p) return false;
-  if (superAdmins().indexOf(email.toLowerCase()) >= 0) return true;
-  return (await rolesOf(p.id)).length > 0;
+  const k = early.get(authId); if (k && Date.now() - k.at < 60_000) return k.yes;
+  const yes = await (async () => {
+    /* a linked person only: the email alone could be anyone's Auth sign-up */
+    const p = await personByAuth(authId);
+    if (!p) return false;
+    if (superAdmins().indexOf(email.toLowerCase()) >= 0) return true;
+    return (await rolesOf(p.id)).length > 0;
+  })();
+  if (early.size > 5000) early.clear();
+  early.set(authId, { at: Date.now(), yes });
+  return yes;
 }
