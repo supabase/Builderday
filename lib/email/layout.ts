@@ -74,17 +74,23 @@ export function layout(l: Letter, look: EmailLook, city: string | null): { html:
   const fill = (h: string) => 'background-color:' + h + ';background-image:linear-gradient(' + h + ',' + h + ')';
   const big = Math.round(look.size * look.leading);
 
-  const stubLine = '<div class="ink3" style="font:500 11px/16px ' + mono + ';letter-spacing:0.06em;text-transform:uppercase;color:' + c.ink2 + '">' + l.stub.map(esc).join('&nbsp;&nbsp;·&nbsp;&nbsp;') + '</div>';
-  const p = (s: string) => '<p class="ink2" style="margin:0 0 14px;font:400 15px/23px ' + sans + ';color:' + c.ink2 + '">' + esc(s) + '</p>';
-  const head = '<h1 class="ink" style="margin:0 0 16px;font:500 24px/30px ' + sans + ';letter-spacing:-0.01em;color:' + c.ink + '">' + esc(l.head) + '</h1>';
-  const code = l.code ? '<div class="ink" style="margin:4px 0 20px;font:500 34px/40px ' + mono + ';letter-spacing:0.18em;color:' + c.ink + '">' + esc(l.code) + '</div>' : '';
+  /* the stub: the event's name, then the details on a line of their own, so a phone never breaks it at a stray dot */
+  const stubStyle = 'font:500 11px/18px ' + mono + ';letter-spacing:0.06em;text-transform:uppercase;color:' + c.ink2;
+  const stubLine = '<div class="ink3" style="' + stubStyle + '"><span style="color:' + c.green + '">[+]</span>&nbsp;' + esc(l.stub[0] || '') + '</div>'
+    + (l.stub.length > 1 ? '<div class="ink3" style="' + stubStyle + ';color:' + c.ink3 + '">' + l.stub.slice(1).map((x) => esc(x).replace(/ /g, '&nbsp;')).join('&nbsp;&nbsp;·&nbsp; ') + '</div>' : '');
+  const p = (s: string) => '<p class="ink2" style="margin:0 0 16px;font:400 16px/26px ' + sans + ';text-wrap:pretty;color:' + c.ink2 + '">' + esc(s) + '</p>';
+  /* with a code, the code is the headline: the words above it shrink to a label and the digits take the size */
+  const head = l.code
+    ? '<h1 class="ink2" style="margin:0 0 8px;font:500 15px/22px ' + sans + ';color:' + c.ink2 + '">' + esc(l.head) + '</h1>'
+    : '<h1 class="ink" style="margin:0 0 16px;font:500 26px/32px ' + sans + ';letter-spacing:-0.015em;text-wrap:balance;color:' + c.ink + '">' + esc(l.head) + '</h1>';
+  const code = l.code ? '<div class="ink" style="margin:0 0 20px;font:500 40px/48px ' + mono + ';letter-spacing:0.16em;font-variant-numeric:tabular-nums;color:' + c.ink + '">' + esc(l.code) + '</div>' : '';
   const button = l.link ? (() => {
     const h = esc(l.link.href), t = esc(l.link.label);
     if (look.button === 'bracket') return '<p style="margin:22px 0 10px"><a href="' + h + '" style="font:500 15px/22px ' + mono + ';color:' + c.green + ';text-decoration:none;letter-spacing:0.02em">[&nbsp;' + t + '&nbsp;&rarr;&nbsp;]</a></p>';
-    const solid = look.button === 'solid';
-    return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 10px"><tr><td style="' + (solid ? fill(c.fill) + ';' : 'border:1px solid ' + c.ink + ';') + 'border-radius:0"><a href="' + h + '" style="display:inline-block;padding:13px 20px;font:500 15px/20px ' + sans + ';color:' + (solid ? c.onFill : c.ink) + ';text-decoration:none">' + t + '&nbsp;&nbsp;&rarr;</a></td></tr></table>';
+    const solid = look.button === 'solid' && !l.code;
+    return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 12px"><tr><td style="' + (solid ? fill(c.fill) + ';' : 'border:1px solid ' + c.ink3 + ';') + 'border-radius:0"><a href="' + h + '" style="display:inline-block;padding:14px 20px;font:500 16px/20px ' + sans + ';color:' + (solid ? c.onFill : c.ink) + ';text-decoration:none">' + t + '&nbsp;&nbsp;&rarr;</a></td></tr></table>';
   })() : '';
-  const address = l.link ? '<p style="margin:0 0 18px;font:400 12px/18px ' + mono + ';color:' + c.ink3 + ';word-break:break-all">Or open: <a href="' + esc(l.link.href) + '" style="color:' + c.ink2 + ';text-decoration:underline">' + esc(l.link.href) + '</a></p>' : '';
+  const address = l.link ? '<p style="margin:0 0 16px;font:400 12px/18px ' + mono + ';color:' + c.ink3 + ';word-break:break-word;overflow-wrap:anywhere">Or open: <a href="' + esc(l.link.href) + '" style="color:' + c.ink2 + ';text-decoration:underline">' + esc(l.link.href) + '</a></p>' : '';
   const after = (l.after || []).map(p).join('');
   const body = head + code + l.lines.map(p).join('') + button + address + after;
 
@@ -96,21 +102,25 @@ export function layout(l: Letter, look: EmailLook, city: string | null): { html:
   })() : '';
 
   /* the perforation: a dashed line with a notch cut at each end, the ground showing through */
-  const perf = look.perf ? '<tr><td style="padding:0"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>'
-    + '<td width="12" style="width:12px;height:24px;' + fill(bare ? '#ffffff' : c.ground) + ';border-radius:0 12px 12px 0;font-size:0;line-height:0">&nbsp;</td>'
+  const perf = look.perf && bare ? '<tr><td class="pad" style="padding:6px 20px"><div style="border-top:1px dashed ' + c.line + ';height:0;font-size:0;line-height:0">&nbsp;</div></td></tr>'
+    : look.perf ? '<tr><td style="padding:0"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>'
+    + '<td width="12" style="width:12px;height:24px;' + fill(c.ground) + ';border-radius:0 12px 12px 0;font-size:0;line-height:0">&nbsp;</td>'
     + '<td style="padding:0 10px"><div style="border-top:1px dashed ' + c.line + ';height:0;font-size:0;line-height:0">&nbsp;</div></td>'
-    + '<td width="12" style="width:12px;height:24px;' + fill(bare ? '#ffffff' : c.ground) + ';border-radius:12px 0 0 12px;font-size:0;line-height:0">&nbsp;</td>'
+    + '<td width="12" style="width:12px;height:24px;' + fill(c.ground) + ';border-radius:12px 0 0 12px;font-size:0;line-height:0">&nbsp;</td>'
     + '</tr></table></td></tr>' : '<tr><td style="padding:0 28px"><div style="border-top:1px solid ' + c.line + ';height:0;font-size:0;line-height:0">&nbsp;</div></td></tr>';
 
-  const pad = 'padding:0 16px';
+  const pad = 'padding:0 20px';
+  const fk = bare ? c : out;
+  const foot = '<div style="font:400 13px/20px ' + sans + ';color:' + fk.ink3 + ';text-wrap:pretty">' + esc(l.why).replace(/(\d+) (\w+) (\d{4})/, '$1&nbsp;$2&nbsp;$3') + '</div>';
+  const footIn = '<tr><td class="pad" style="padding:0 20px"><div style="border-top:1px solid ' + c.line + ';height:0;font-size:0;line-height:0">&nbsp;</div></td></tr><tr><td class="pad" style="padding:18px 20px 22px">' + foot + '</td></tr>';
   let inner = '';
   if (look.mode === 'pass') {
     /* on no ground the ticket has no border: a black one ran past the notches and drew a ring round each hole */
     inner = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="tk" style="' + fill(card) + (bare ? '' : ';border:1px solid ' + c.line) + '">'
-      + '<tr><td class="pad" style="padding:18px 16px 6px">' + stubLine + '</td></tr>'
+      + '<tr><td class="pad" style="padding:22px 20px 8px">' + stubLine + '</td></tr>'
       + (art ? '<tr><td class="pad" style="' + pad + ';padding-bottom:10px">' + artHtml(art, look, inks, false) + '</td></tr>' : '')
       + perf
-      + '<tr><td class="pad" style="padding:22px 16px 14px">' + body + '</td></tr></table>';
+      + '<tr><td class="pad" style="padding:26px 20px 12px">' + body + '</td></tr>' + (bare ? footIn : '') + '</table>';
   } else if (look.mode === 'board') {
     inner = '<div style="padding:6px 0 10px">' + stubLine + '</div>'
       + (art ? '<div style="padding:4px 0 14px">' + artHtml(art, look, inks, false) + '</div>' : '')
@@ -124,10 +134,8 @@ export function layout(l: Letter, look: EmailLook, city: string | null): { html:
   }
 
   /* ground none: the other layouts get the black ticket too, without the stub's perforation */
-  if (bare && look.mode !== 'pass') inner = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="tk" style="' + fill(c.ground) + '"><tr><td class="pad" style="padding:20px 16px 18px">' + inner + '</td></tr></table>';
+  if (bare && look.mode !== 'pass') inner = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="tk" style="' + fill(c.ground) + '"><tr><td class="pad" style="padding:22px 20px 12px">' + inner + '</td></tr>' + footIn + '</table>';
 
-  const foot = '<div style="padding:22px 4px 0;font:500 11px/17px ' + mono + ';letter-spacing:0.04em;color:' + out.ink3 + '"><span style="color:' + out.green + '">[+]</span>&nbsp;' + esc(l.stub[0] || '') + '</div>'
-    + '<div style="padding:6px 4px 0;font:400 12px/18px ' + sans + ';color:' + out.ink3 + '">' + esc(l.why) + '</div>';
 
   const scheme = night ? 'dark' : 'light';
   const html = '<!doctype html><html lang="en" xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -140,8 +148,8 @@ export function layout(l: Letter, look: EmailLook, city: string | null): { html:
     + '[data-ogsc] .ink{color:' + c.ink + '!important}[data-ogsc] .ink2{color:' + c.ink2 + '!important}[data-ogsb] .tk{background-color:' + card + '!important}' + (bare ? '' : '[data-ogsb] .bg{background-color:' + c.ground + '!important}') + '</style></head>'
     + '<body class="bg" style="margin:0;padding:0;' + bg(c.ground) + '">'
     + '<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">' + esc(l.pre) + '&#8199;&#65279;&#847;'.repeat(20) + '</div>'
-    + '<table role="presentation" class="bg" cellpadding="0" cellspacing="0" border="0" width="100%" style="' + bg(c.ground) + '"><tr><td align="center" style="padding:28px 10px 40px">'
-    + '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:600px"><tr><td style="text-align:left">' + inner + foot + '</td></tr></table>'
+    + '<table role="presentation" class="bg" cellpadding="0" cellspacing="0" border="0" width="100%" style="' + bg(c.ground) + '"><tr><td align="center" style="padding:24px 12px 32px">'
+    + '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:600px"><tr><td style="text-align:left">' + inner + (bare ? '' : '<div style="padding:22px 4px 0">' + foot + '</div>') + '</td></tr></table>'
     + '</td></tr></table></body></html>';
 
   const text = [l.stub.join(' · '), '', l.head, ...(l.code ? ['', l.code] : []), '', ...l.lines.flatMap((s) => [s, '']),

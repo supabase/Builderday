@@ -37,8 +37,12 @@
 .ac-ed { margin-top: var(--s-6, 32px); display: grid; gap: 12px; padding-top: var(--s-5, 24px); border-top: 1px solid var(--c-line, #2b2c2c); }
 .ac-k { margin: 0; color: var(--c-ink-2, #a3a39f); }
 .ac-ed .gr-pick { display: grid; gap: 10px; }
-/* the nine editors as five and four, not six and a lone three */
-@media (min-width: 641px) { .ac-ed .gr-eds { display: grid; grid-template-columns: repeat(5, max-content); } .ac-ed .gr-ed span { width: 100%; box-sizing: border-box; } }
+/* the nine editors as three rows of three: every name on one line, no empty cell */
+@media (min-width: 641px) { .ac-ed .gr-eds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .ac-ed .gr-ed span { width: 100%; box-sizing: border-box; } }
+/* in the sheet the chosen editor is marked by its frame and a light wash, not a solid fill: the heading stays the
+   brightest thing on the sheet */
+.ac-ed .gr-ed input:checked + span { color: var(--c-ink, #f4f4f2); }
+.ac-ed .gr-ed input:checked + span::before { background: var(--c-tint-2, rgb(244 244 242 / 0.12)); }
 /* the section's heading names the picker already: its legend stays for screen readers only */
 .ac-ed .gr-eds > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ac-st { display: block; margin: 0; font-size: 14px; line-height: 1.45; color: var(--c-ink-2, #a3a39f); }

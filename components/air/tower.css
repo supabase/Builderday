@@ -73,7 +73,9 @@
 @media (min-width: 641px) { .oa-air:is([data-hero='ledger'], [data-hero='float']) { --oa-card-w: clamp(128px, 19svh, 260px); } }
 @media (max-width: 640px) { .oa-air { --oa-card-w: 112px; } }
 .oa-card-slot { min-height: calc(var(--oa-card-w) * 10 / 16 + 2px); display: flex; align-items: center; }
-.oa-card { display: grid; grid-template-columns: var(--oa-card-w) minmax(0, 1fr); align-items: center; gap: 16px; max-width: 34em; color: inherit; text-decoration: none; }
+.oa-card { display: grid; grid-template-columns: minmax(96px, var(--oa-card-w)) minmax(min(160px, 50%), 1fr); align-items: center; gap: 16px; max-width: 34em; color: inherit; text-decoration: none; }
+/* wide (the wheel beside the words): the card ends short of the wheel's names */
+@media (min-width: 1001px) { .oa-card { max-width: min(34em, calc(var(--wh-names-x, 100vw) - var(--wh-gutter, 20px) - 32px)); } }
 .oa-card-pic { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--wh-rule, #6b6c6b); background: #000; }
 .oa-card-pic .oa-card-img, .oa-card-pic video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .oa-card-t { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -131,7 +133,7 @@
    fading off the right edge; the line scrolls sideways, so every link it holds can be reached */
 /* no edge of its own: the row itself fades from clear at its top to the page's ground at its foot, so the band and the
    page below are one */
-.oa-rail { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 20px; box-sizing: border-box; height: calc(var(--oa-rail-h, 44px) + 16px); padding: 16px var(--pf-edge, 20px) 0; background: linear-gradient(to bottom, transparent, var(--pf-paper, #0c0d0d)); color: var(--wh-ink, #f4f4f2); }
+.oa-rail { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 20px; box-sizing: border-box; height: calc(var(--oa-rail-h, 44px) + 24px); padding: 24px var(--pf-edge, 20px) 0; background: linear-gradient(to bottom, transparent, var(--pf-paper, #0c0d0d) 24px); /* solid behind its line, so the wheel's names never show through */ color: var(--wh-ink, #f4f4f2); }
 .oa-rail-k { flex: none; margin: 0; font: 500 12px/1 var(--oa-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--wh-ink, #f4f4f2); }
 /* both ends fade: the new line comes out of the left one, the old ones go into the right one */
 .oa-rail ol { flex: 1; min-width: 0; display: flex; gap: 28px; list-style: none; margin: 0 0 0 -16px; padding: 0 0 0 18px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, transparent, #000 18px, #000 85%, transparent); mask-image: linear-gradient(to right, transparent, #000 18px, #000 85%, transparent); }
@@ -159,7 +161,9 @@
 .oa-tw[data-float] .oa-tw-onair { font-size: 0; gap: 0; }
 @media (min-width: 1001px) { .oa-air[data-hero='float'] .oa-tw { padding-bottom: 24px; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); } }
 /* the program's words stay one line each, so the card is never taller than its picture's slot */
-.oa-card-n, .oa-card-m { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oa-card-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the maker, city, place and votes: up to two lines, so the votes are never the part cut off */
+.oa-card-m { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; text-wrap: pretty; }
 .oa-card-n { display: block; }
 .oa-card-n .oa-fav { display: inline-block; vertical-align: -2px; margin-right: 8px; }
 

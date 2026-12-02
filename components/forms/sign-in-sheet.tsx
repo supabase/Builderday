@@ -138,8 +138,10 @@ function SignInBody({ o, firstRef, onSignedIn }: { o: SignInOpts; firstRef?: Rea
         ) : (
           <>
             <button ref={setFirst} className="fm-b g w-full" type="button" disabled={acct === undefined || busy || leaving} aria-busy={busy || leaving || undefined} onClick={() => go('in')}>{busy ? 'Signing in…' : leaving ? 'Going to supabase.com…' : SIGNIN_WITH}</button>
-            <div className={FM_ACT}><button className={FM_T} type="button" disabled={leaving} onClick={() => go('up')}>No account? Create one on supabase.com</button></div>
-            {SIGNIN_RETURN ? <p className={FM_NOTE}>{SIGNIN_BACK}</p> : null}
+            <div className="-mt-3">
+              <div className={FM_ACT}><button className={FM_T} type="button" disabled={leaving} onClick={() => go('up')}>No account? Create one on supabase.com</button></div>
+              {SIGNIN_RETURN ? <p className={FM_NOTE}>{SIGNIN_BACK}</p> : null}
+            </div>
           </>
         )}
         <ErrBox id={id + '-se'} msg={m === 'fake' ? '' : err} live />

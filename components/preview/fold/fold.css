@@ -810,7 +810,10 @@ button.pf-go { padding: 0; border: 0; background: none; font: inherit; cursor: p
 .sw-tab { display: flex; align-items: center; gap: 8px; min-width: 0; margin-bottom: -1px; padding: 0 14px; border-right: 1px solid var(--how-line); background: var(--how-ink); font: 500 12px/1 var(--wh-mono); white-space: nowrap; animation: sw-in var(--sw-swap) var(--ease-out) both; }
 .sw-lock { flex: none; width: 7px; height: 8px; box-sizing: border-box; border: 1px solid var(--pf-muted); border-top-width: 3px; }
 .sw-dot { flex: none; width: 6px; height: 6px; background: var(--how-1); }
-.sw-clk { display: flex; align-items: center; padding: 0 12px; font: 500 11px/1 var(--wh-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--pf-muted); white-space: pre; }
+.sw-clk { display: flex; flex: none; align-items: center; padding: 0 12px; font: 500 11px/1 var(--wh-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--pf-muted); white-space: pre; }
+/* a narrow card: the tab gives way (clipped at its own edge) before it ever runs into the minute box */
+.sw-tab { overflow: hidden; }
+@media (max-width: 400px) { .sw-tab { padding: 0 10px; gap: 6px; font-size: 11px; } .sw-clk { padding: 0 10px; } }
 .sw-clk b { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--pf-ink); }
 .sw-clk[data-s='submitted'] b { color: var(--how-1); }
 .sw-prog { position: absolute; left: 0; top: -1px; height: 2px; background: var(--pf-ink); }

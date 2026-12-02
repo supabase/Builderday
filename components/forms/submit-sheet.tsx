@@ -31,7 +31,7 @@ export function SubmitSheet({ o, who, done, again, share }: { o: SubmitOpts; who
   /* signed in but on no city's list: they can vote, and the sheet says how to get on a list rather than show a form */
   const [unlisted] = useState(() => store.isLive() && !mine && !meNow()?.pass);
   return (
-    <Sheet wide label={doneEntry ? (edit ? 'Saved' : 'Submitted') : cityName ? 'Entry · ' + cityName : 'Entry'} focusRef={needRoom ? roomRef : demoRef} onDone={() => done(saved.current)}>
+    <Sheet wide label={doneEntry ? (edit ? 'Saved' : 'Submitted') : cityName ? 'Entry · ' + cityName : 'Entry'} focusRef={needRoom ? roomRef : edit ? undefined : demoRef} onDone={() => done(saved.current)}>
       {unlisted ? <NotListedView />
         : gone ? <GoneView cityName={cityName} />
         : doneEntry
@@ -53,7 +53,9 @@ function SubmitForm({ o, who, mine, cityName, nameRef, demoRef, roomRef, needRoo
   /* live: the public name is asked for once, when Luma gave none; never taken from the email */
   const live = store.isLive(), askName = live && !who.handle;
   const [by, setBy] = useState(''), [byErr, setByErr] = useState(''), [formErr, setFormErr] = useState('');
-  const [del, setDel] = useState<'' | 'ask' | 'busy'>('');
+  const [del, setDel] = useState<'' | 'ask' | 'busy'>(''), delRef = useRef<HTMLDivElement>(null);
+  /* once asked, the whole confirmation (what it does, and the way back) comes into view, clear of the sheet's fade */
+  useEffect(() => { if (del === 'ask') delRef.current?.scrollIntoView({ block: 'nearest' }); }, [del]);
   const byRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null), headRef = useRef<HTMLHeadingElement>(null);
   /* "Read the page again": the same save, with the name and pitch taken from the page once more */
@@ -160,12 +162,12 @@ function SubmitForm({ o, who, mine, cityName, nameRef, demoRef, roomRef, needRoo
   return (
     <>
       {room ? (
-        <div className={FM_FORM} data-step="room">
+        <div data-step="room">
           <h2 className={FM_H} id={id + '-h'} tabIndex={-1}>Get checked in at the door</h2>
           <p className={FM_P} id={id + '-rp'}>{why ? <><b className="font-medium text-ink">{why}</b> </> : null}{checkInStep(roomCity)}</p>
-          <p className={FM_NOTE}>Show the host the email you signed in with: <b className="font-medium text-ink">{who.email}</b>.</p>
-          <div className={FM_ACT}><button ref={roomRef} className="fm-b g" type="button" disabled={looking} aria-busy={looking || undefined} onClick={hostChecked}>{looking ? 'Looking…' : 'The host checked me in'}</button></div>
-          <p className={FM_NOTE + (hostSaid ? '' : ' sr-only')} role="status">{hostSaid}</p>
+          <p className={FM_NOTE + ' mt-4'}>Show the host the email you signed in with: <b className="font-medium text-ink">{who.email}</b>.</p>
+          <div className={FM_ACT + ' mt-6'}><button ref={roomRef} className="fm-b g" type="button" disabled={looking} aria-busy={looking || undefined} onClick={hostChecked}>{looking ? 'Looking…' : 'The host checked me in'}</button></div>
+          <p className={FM_NOTE + (hostSaid ? ' mt-3' : ' sr-only')} role="status">{hostSaid}</p>
         </div>
       ) : null}
       <p className="sr-only" role="status">{room ? '' : inNote}</p>
@@ -207,7 +209,7 @@ function SubmitForm({ o, who, mine, cityName, nameRef, demoRef, roomRef, needRoo
           {field('pitch', 'One-line pitch', <input {...attrs('pitch')} {...text('pitch')} type="text" maxLength={100} autoComplete="off" spellCheck enterKeyHint="next" />,
             <span className={clsx('tabular-nums', f.pitch.length >= 100 ? 'text-ink' : 'text-ink-3')} id={id + '-ct'} aria-hidden="true">{f.pitch.length}/100</span>)}
           {defaultTitle(f.name) ? <p className={FM_NOTE}>Your page still has its starter title. Give it a real title and description, deploy, then press Read the page again.</p> : null}
-        </> : <p className={FM_NOTE}>{live ? 'Your project’s name and pitch come from your page’s title and description, and its picture and clip from the page itself. You can change the name and pitch until building closes.' : ''}</p>}
+        </> : <p className={FM_NOTE}>{live ? 'We take your project’s name and pitch from your page’s title and description, and its picture from the page. You can change the name and pitch until building closes.' : ''}</p>}
         <div className={FM_F}>
           <label className="fm-chk"><input type="checkbox" name="rules" aria-describedby={id + '-e-rules'} aria-invalid={err.rules ? true : undefined} checked={f.rules}
             onChange={(e) => { setF((x) => ({ ...x, rules: e.target.checked })); if (err.rules) check('rules', e.target.checked); }} />
@@ -217,14 +219,19 @@ function SubmitForm({ o, who, mine, cityName, nameRef, demoRef, roomRef, needRoo
         <ErrBox id={id + '-e-form'} msg={closed ? '' : formErr} />
         <div className={FM_ACT}><button className="fm-b g" type="submit" disabled={busy || closed} aria-busy={busy || undefined}>{busy ? (edit ? 'Saving changes…' : 'Submitting project…') : (edit ? 'Save changes' : 'Submit project')}</button>
           {edit && live && !closed ? <button className={FM_T} type="button" disabled={busy} onClick={() => { fromPage.current = true; formRef.current?.requestSubmit(); }}>Read the page again</button> : null}
-          {edit && live && !closed ? (
-            <button className={FM_T} type="button" disabled={busy || del === 'busy'} aria-live="polite" onClick={async () => {
+        </div>
+        {/* delete stands apart from saving, under a rule; once asked, it becomes a framed button with a way back */}
+        {edit && live && !closed ? (
+          <div ref={delRef} className="-mt-2 flex scroll-mb-10 flex-wrap items-center gap-x-4 gap-y-1 pt-4 rule-t" data-del={del || undefined}>
+            {del === 'ask' ? <p className={FM_NOTE + ' basis-full pb-2'}>This takes your project off the {cityName || 'city'} list. You can submit again while building runs.</p> : null}
+            <button className={del ? 'fm-b' : FM_T} type="button" disabled={busy || del === 'busy'} aria-live="polite" aria-busy={del === 'busy' || undefined} onClick={async () => {
               if (del !== 'ask') { setDel('ask'); return; }
               setDel('busy'); const r = await store.deleteEntry();
               if (r.ok) { if (openRef.current) onDeleted(); } else if (r.field === 'room') { setDel(''); toRoom('Your entry is not deleted. Check in first, then delete it.'); } else { setDel(''); setFormErr(r.error); }
-            }}>{del === 'ask' ? 'Press again to delete your entry' : del === 'busy' ? 'Deleting…' : 'Delete entry'}</button>
-          ) : null}
-        </div>
+            }}>{del === 'ask' ? 'Delete my entry' : del === 'busy' ? 'Deleting…' : 'Delete entry'}</button>
+            {del === 'ask' ? <button className={FM_T} type="button" onClick={() => setDel('')}>Keep it</button> : null}
+          </div>
+        ) : null}
       </form>
       {edit || closed || !SERVER.live ? null : <div className="gr-two gr-after">
         <h3 className="gr-in">Or from your editor</h3>
@@ -258,9 +265,9 @@ function CheckBox({ c }: { c: EntryCheck }) {
       <p className={FM_P}>Our checks found something a host needs to see in the room. Your entry stays in the list and can get votes meanwhile.</p>
       {c.reasons.length ? <ul className="fm-reasons">{c.reasons.map((r) => <li key={r}>{r}</li>)}</ul> : null}
       <p className={FM_NOTE}>{c.ready}</p>
-      <div className={FM_F}>
+      <div className={FM_F + ' mt-2'}>
         <label className={FM_L} htmlFor={id + '-note'}><span>Anything the host should know?</span><small>Optional</small></label>
-        <textarea className="fm-i" id={id + '-note'} rows={2} maxLength={500} value={note} placeholder="I started from the Supabase Next.js template" onChange={(e) => setNote(e.target.value)} />
+        <textarea className="fm-i" id={id + '-note'} rows={2} maxLength={500} value={note} placeholder="For example: I started from the Supabase Next.js template" onChange={(e) => setNote(e.target.value)} />
       </div>
       <div className={FM_ACT}><button className="fm-b" type="button" disabled={busy || note.trim() === c.note} aria-busy={busy || undefined} onClick={save}>{busy ? 'Sending…' : 'Send to the hosts'}</button></div>
       <p className={FM_NOTE + (said ? '' : ' sr-only')} role="status">{said}</p>
@@ -303,7 +310,7 @@ function DoneView({ edit, entry, cityName, until: untilT, again, share }: { edit
       <div className={FM_DONE}><div className={FM_ACT}>
         <button className="fm-b g" type="button" data-share onClick={() => share(entry)}>Share entry</button>
         <button className="fm-b" type="button" data-again onClick={() => { close(); again(); }}>Edit entry</button>
-        <button className="fm-b" type="button" data-close>Done</button>
+        <button className={FM_T + ' px-2'} type="button" data-close>Done</button>
       </div></div>
     </>
   );

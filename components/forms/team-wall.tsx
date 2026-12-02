@@ -9,6 +9,8 @@ import { EMAIL_FALLBACK, STAFF_DOMAINS, STAFF_ONLY, isStaff } from '@/lib/signin
 import { EVENT } from '@/lib/day-data';
 import { at } from '@/lib/routes';
 import * as supa from './supabase';
+import { InCard } from './in-card';
+import { ErrBox, FM_F, FM_L, FM_NOTE, FM_T } from './sheet';
 
 const never = () => () => {};
 const TEAM = '@' + (STAFF_DOMAINS[0] || 'supabase.io');
@@ -80,45 +82,44 @@ export function TeamWall() {
       <button className="fm-b g w-full" type="button" disabled={busy} aria-busy={busy || undefined} onClick={() => finish(acct)}>{busy ? 'Signing in…' : 'Continue as ' + acct.email}</button>
     ) : (
       <>
-        {acct ? <p className="m-0 text-sm text-ink-2">You are signed in on supabase.com as <b>{acct.email}</b>, which is not a Supabase team account. Sign out there, then sign in with your {TEAM} account.</p> : null}
+        {acct ? <p className={FM_NOTE}>You are signed in on supabase.com as <b>{acct.email}</b>, which is not a Supabase team account. Sign out there, then sign in with your {TEAM} account.</p> : null}
         <button className="fm-b g w-full" type="button" disabled={acct === undefined || busy} onClick={() => { setErr(''); supa.openSupabase('in'); setWaiting(true); waitRef.current = true; }}>{busy ? 'Signing in…' : 'Sign in with Supabase'}</button>
-        <p className="m-0 min-h-5 text-sm text-ink-2" role="status">{waiting && !acct ? 'Finish on supabase.com in the new tab. This page carries on by itself.' : ''}</p>
+        <p className={FM_NOTE + (waiting && !acct ? '' : ' sr-only')} role="status">{waiting && !acct ? 'Finish on supabase.com in the new tab. This page carries on by itself.' : ''}</p>
       </>
     );
   } else if (m === 'fake') {
     body = (
-      <form className="flex flex-col gap-3" noValidate onSubmit={stand}>
-        <label className="text-sm" htmlFor="team-fe">Stand-in Supabase email (dev server)</label>
-        <input className="fm-i" id="team-fe" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder={'you' + TEAM} value={email} onChange={(e) => { setEmail(e.target.value); setErr(''); }} />
+      <form className="grid gap-y-4" noValidate onSubmit={stand}>
+        <div className={FM_F}><label className={FM_L} htmlFor="team-fe">Stand-in Supabase email <small>Dev server</small></label>
+        <input className="fm-i" id="team-fe" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder={'you' + TEAM} value={email} aria-invalid={err ? true : undefined} aria-describedby="team-err" onChange={(e) => { setEmail(e.target.value); setErr(''); }} /></div>
         <button className="fm-b g w-full" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in with Supabase'}</button>
       </form>
     );
   } else if (m === 'away' && EMAIL_FALLBACK) {
     body = !sent ? (
-      <form className="flex flex-col gap-3" noValidate onSubmit={sendCode}>
-        <label className="text-sm" htmlFor="team-em">Your {TEAM} email</label>
-        <input className="fm-i" id="team-em" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder={'you' + TEAM} value={email} onChange={(e) => { setEmail(e.target.value); setErr(''); }} />
+      <form className="grid gap-y-4" noValidate onSubmit={sendCode}>
+        <div className={FM_F}><label className={FM_L} htmlFor="team-em">Your {TEAM} email</label>
+        <input className="fm-i" id="team-em" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder={'you' + TEAM} value={email} aria-invalid={err ? true : undefined} aria-describedby="team-err" onChange={(e) => { setEmail(e.target.value); setErr(''); }} /></div>
         <button className="fm-b g w-full" type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? 'Sending…' : 'Email me a code'}</button>
       </form>
     ) : (
-      <form className="flex flex-col gap-3" noValidate onSubmit={checkCode}>
-        <label className="text-sm" htmlFor="team-code">The six digits we sent to {email.trim().toLowerCase()}</label>
-        <input className="fm-i" id="team-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => { setCode(e.target.value); setErr(''); }} />
+      <form className="grid gap-y-4" noValidate onSubmit={checkCode}>
+        <div className={FM_F}><label className={FM_L} htmlFor="team-code">The six digits we sent to {email.trim().toLowerCase()}</label>
+        <input className="fm-i tracking-[0.3em] tabular-nums" id="team-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} aria-invalid={err ? true : undefined} aria-describedby="team-err" onChange={(e) => { setCode(e.target.value); setErr(''); }} /></div>
         <button className="fm-b g w-full" type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? 'Checking…' : 'Sign in'}</button>
-        <button className="text-sm underline" type="button" onClick={() => { setSent(false); setCode(''); setErr(''); }}>Use another email</button>
+        <button className={FM_T + ' justify-self-start'} type="button" onClick={() => { setSent(false); setCode(''); setErr(''); }}>Use another email</button>
       </form>
     );
   } else if (m === 'away') {
-    body = <p className="m-0 text-sm">Open this page on supabase.com to sign in with your Supabase account.</p>;
+    body = <p className={FM_NOTE}>Open this page on supabase.com to sign in with your Supabase account.</p>;
   }
 
+  /* the same ticket as the sign-in pages (/in): the mark, the card, the foot */
   return (
-    <main className="mx-auto flex min-h-dvh max-w-[440px] flex-col justify-center gap-5 px-4 py-10">
-      <p className="m-0 text-sm text-ink-2">{EVENT.name}</p>
-      <h1 className="m-0 text-2xl">Supabase team only</h1>
-      <p className="m-0">This run-through is for Supabase staff. Sign in with your Supabase account on your {TEAM} email to go in.</p>
+    <InCard word="Team" title="Supabase team only" text={'This run-through of ' + EVENT.short + ' is for Supabase staff. Sign in with your Supabase account on your ' + TEAM + ' email to go in.'}>
       {body}
-      <p className="m-0 min-h-5 text-sm" role="alert">{err}</p>
-    </main>
+      {/* the paragraph above already says a non-team login cannot go in: the error line does not say it again */}
+      <ErrBox id="team-err" msg={acct && !isStaff(acct.email) && err === STAFF_ONLY ? '' : err} live />
+    </InCard>
   );
 }
