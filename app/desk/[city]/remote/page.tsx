@@ -10,7 +10,6 @@ import { RemoteLive } from '@/components/stage/stage-live';
 import '@/components/stage/stage.css';
 
 export const dynamic = 'force-dynamic';
-export const preferredRegion = 'hnd1';
 export const viewport: Viewport = { themeColor: '#0c0d0d', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 type P = { params: Promise<{ city: string }> };
 
