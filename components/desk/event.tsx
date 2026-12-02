@@ -1,19 +1,52 @@
 'use client';
 /* An event's own screens on the desk:
-   - Overview: every place at a glance (when it starts, where it stands, how many are listed and in the room, entries,
-     who leads), and a row opens the place.
+   - Overview: what needs a look first (places that are late, places live now, places with no Luma event), then every
+     place by its local start, and a row opens the place.
    - Places: add a place by picking its Luma event from the calendar (or by hand), and remove an empty one.
    - Format: the name and day, and the seven rules (block, voting, counts, judges, finalists), locked once a place starts.
    - Final: each place's finalists, the global 1st to 3rd entered as they are said, and Publish. */
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
+import { NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup, NumberInputIncrement } from '@ui-sdk/react/number-input';
 import { clockText, type DeskAct, type DeskState } from '@/lib/event/desk';
 import { formatLine, formatProblem, rankUnit, type Format } from '@/lib/event/format';
 import { EVENT } from '@/lib/day-data';
-import { Sec, Status, usePress, useUnsaved, IconGo, type Ask } from './parts';
+import { Sec, Status, usePress, useUnsaved, IconGo, More, type Ask } from './parts';
 import { dayText } from './events';
+import './event.css';
 
-const phaseOf = (c: DeskState['cities'][number], now: number) => c.buildStart == null ? 'Starts ' + clockText(c.planned, c.offset) : now < (c.buildEnd ?? 0) ? 'Building' : now < (c.voteEnd ?? 0) ? 'Voting' : 'Closed';
+type City = DeskState['cities'][number];
 const evOf = (s: DeskState) => s.events.find((e) => e.id === s.event)!;
+const byStart = (s: DeskState) => s.cities.slice().sort((a, b) => a.planned - b.planned);
+
+/* a span of time in plain words: "40 min", "3 h", "2 d" */
+function span(ms: number): string {
+  const m = Math.max(1, Math.round(Math.abs(ms) / 60000));
+  if (m < 60) return m + ' min';
+  if (m < 36 * 60) return Math.round(m / 60) + ' h';
+  return Math.round(m / 1440) + ' d';
+}
+/* an instant at a place, spelled out: "Thu 10 Dec, 18:00" */
+function when(ms: number, offset: number): string {
+  const d = new Date(ms + offset * 60000);
+  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) + ', ' + clockText(ms, offset);
+}
+const zoneCity = (z: string) => (z.split('/').pop() || z).replace(/_/g, ' ');
+
+/* where a place stands now, in two to four words */
+type Phase = { key: 'next' | 'late' | 'build' | 'vote' | 'done'; word: string };
+function phaseOf(c: City, now: number): Phase {
+  if (c.buildStart == null) return now >= c.planned ? { key: 'late', word: 'Late by ' + span(now - c.planned) } : { key: 'next', word: 'In ' + span(c.planned - now) };
+  if (now < (c.buildEnd ?? 0)) return { key: 'build', word: 'Building, ' + span(c.buildEnd! - now) + ' left' };
+  if (now < (c.voteEnd ?? 0)) return { key: 'vote', word: 'Voting, ' + span(c.voteEnd! - now) + ' left' };
+  return { key: 'done', word: 'Ended' };
+}
+const isLive = (p: Phase) => p.key === 'build' || p.key === 'vote';
+
+/* a list of names as a sentence: "Manta, Seoul and Lima" */
+function names(nodes: ReactNode[]): ReactNode[] {
+  return nodes.flatMap((n, i) => (i === 0 ? [n] : [i === nodes.length - 1 ? ' and ' : ', ', n]));
+}
 
 /* ---------------------------------------------------------------- Overview */
 export function Overview({ s, now, act, ask, open }: { s: DeskState; now: number; act: DeskAct; ask: (a: Ask) => void; open: (id: string) => void }) {
@@ -21,10 +54,17 @@ export function Overview({ s, now, act, ask, open }: { s: DeskState; now: number
   const { busy, said, run } = usePress(act);
   const sum = s.overview.reduce((a, p) => ({ listed: a.listed + p.listed, inRoom: a.inRoom + p.inRoom, entries: a.entries + (p.entries ?? 0) }), { listed: 0, inRoom: 0, entries: 0 });
   const known = s.has.indexOf('standings') >= 0 || s.overview.some((p) => p.entries != null);
-  const num = (v: number | null | undefined) => (v == null ? <span className="dk-dim">…</span> : v);
+  const cities = byStart(s);
+  const phase = new Map(cities.map((c) => [c.id, phaseOf(c, now)] as const));
+  const late = cities.filter((c) => phase.get(c.id)!.key === 'late');
+  const live = cities.filter((c) => isLive(phase.get(c.id)!));
+  const noLuma = s.luma ? cities.filter((c) => !c.lumaEvent && c.buildStart == null) : [];
+  const next = cities.find((c) => phase.get(c.id)!.key === 'next');
   /* an admin starts a place whose host has not: building starts at once there */
-  const start = (c: DeskState['cities'][number]) => ask({ title: 'Start building in ' + c.name + '?', text: 'Its host has not started yet. The ' + c.buildMin + ' minutes start now and Submit appears on every phone there. This cannot be undone.', yes: 'Start building', danger: true,
+  const start = (c: City) => ask({ title: 'Start building in ' + c.name + '?', text: 'Its host has not started yet. The ' + c.buildMin + ' minutes start now and Submit appears on every phone there. This cannot be undone.', yes: 'Start building', danger: true,
     run: () => run('st:' + c.id, 'clock.start', { city: c.id }, () => 'Building has started in ' + c.name + '.') });
+  const go = (c: City) => <button key={c.id} type="button" className="de-link" onClick={() => open(c.id)}>{c.name}</button>;
+  const calm = !late.length && !live.length && !noLuma.length;
   return (
     <>
       <div className="dk-top">
@@ -33,38 +73,71 @@ export function Overview({ s, now, act, ask, open }: { s: DeskState; now: number
           <p className="dk-p">{dayText(ev.day)} · {formatLine(ev.f, ev.places)}</p>
         </div>
       </div>
+
+      {cities.length ? (
+        <section className={'de-attn' + (calm ? ' is-calm' : '')} aria-label="Needs a look">
+          {late.map((c) => (
+            <div key={c.id} className="de-attn-row is-late">
+              <span className="de-dot" aria-hidden="true" />
+              <div className="de-attn-txt">
+                <p><b>{c.name} has not started.</b> It was planned for {clockText(c.planned, c.offset)} {zoneCity(c.zone)} time, {span(now - c.planned)} ago.</p>
+                <Status said={said} k={'st:' + c.id} />
+              </div>
+              {s.can.admin ? <button type="button" className="fm-b de-attn-b" disabled={busy === 'st:' + c.id} aria-busy={busy === 'st:' + c.id} onClick={() => start(c)}>{busy === 'st:' + c.id ? 'Starting…' : 'Start ' + c.name}</button> : null}
+            </div>
+          ))}
+          {live.length ? (
+            <div className="de-attn-row is-live">
+              <span className="de-dot" aria-hidden="true" />
+              <div className="de-attn-txt"><p><b>Live now:</b> {names(live.map((c) => <span key={c.id}>{go(c)} <span className="dk-dim">({phase.get(c.id)!.word.toLowerCase()})</span></span>))}.</p></div>
+            </div>
+          ) : null}
+          {noLuma.length ? (
+            <div className="de-attn-row is-warn">
+              <span className="de-dot" aria-hidden="true" />
+              <div className="de-attn-txt"><p><b>No Luma event:</b> {names(noLuma.map(go))}. Guests there are added by hand until one is linked in the place’s settings.</p></div>
+            </div>
+          ) : null}
+          {calm ? (
+            <div className="de-attn-row">
+              <span className="de-dot" aria-hidden="true" />
+              <div className="de-attn-txt"><p><b>Nothing needs a look.</b> {next ? <>Next to start: {go(next)} at {clockText(next.planned, next.offset)} {zoneCity(next.zone)} time, in {span(next.planned - now)}.</> : 'Every place has ended.'}</p></div>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
       <dl className="dk-stats">
         <div><dt>Places</dt><dd>{s.cities.length}</dd></div>
         <div><dt>On the lists</dt><dd>{sum.listed}</dd></div>
         <div><dt>In the room</dt><dd>{sum.inRoom}</dd></div>
         <div><dt>Entries</dt><dd>{known ? sum.entries : <span className="dk-dim">…</span>}</dd></div>
       </dl>
-      <Sec title="Places" id="dk-ov" aside={'By start time'}>
-        {s.cities.length ? (
-          <table className="dk-tbl dk-ov">
-            <thead><tr><th>Place</th><th>Now</th><th className="dk-r">Listed</th><th className="dk-r">In the room</th><th className="dk-r">Entries</th><th>Leading</th><th><span className="sr-only">Actions</span></th></tr></thead>
+      <Sec title="Places" id="dk-ov" aside="By start time">
+        {cities.length ? (
+          <table className="dk-tbl dk-ov de-ov">
+            <thead><tr><th>Place</th><th>Local start</th><th>Now</th><th className="dk-r">Listed</th><th className="dk-r">In the room</th><th className="dk-r">Entries</th><th>Leading</th><th><span className="sr-only">Open</span></th></tr></thead>
             <tbody>
-              {s.cities.slice().sort((a, b) => a.planned - b.planned).map((c) => {
-                const p = s.overview.find((x) => x.id === c.id), late = s.can.admin && c.buildStart == null && now >= c.planned;
+              {cities.map((c) => {
+                const p = s.overview.find((x) => x.id === c.id), ph = phase.get(c.id)!, started = c.buildStart != null;
+                const lead = !started ? <span className="dk-dim">Not started</span> : p?.leader === undefined ? <span className="dk-dim">…</span> : p.leader || <span className="dk-dim">None yet</span>;
                 return (
                   <tr key={c.id} className="dk-tr-go" onClick={() => open(c.id)}>
                     <td className="dk-lead"><button type="button" className="dk-rowgo" onClick={(e) => { e.stopPropagation(); open(c.id); }}>{c.name}</button>
-                      <span className="dk-oneline">{[phaseOf(c, now), (p?.listed ?? 0) + ' listed', p?.entries != null ? p.entries + ' entries' : '', p?.leader ? 'Leading: ' + p.leader : ''].filter(Boolean).join(' · ')}</span>
-                      <Status said={said} k={'st:' + c.id} /></td>
-                    <td className="dk-mid">{phaseOf(c, now)}</td>
+                      <span className="dk-oneline"><span className="de-tnum">{clockText(c.planned, c.offset)}</span> · <span className={'de-ph is-' + ph.key}>{ph.word}</span>{' · ' + (p?.listed ?? 0) + ' listed'}{p?.entries ? ' · ' + p.entries + ' entries' : ''}{p?.leader ? ' · Leading: ' + p.leader : ''}</span></td>
+                    <td className="dk-mid de-tnum">{clockText(c.planned, c.offset)}<span className="dk-dim"> {zoneCity(c.zone)}</span></td>
+                    <td className="dk-mid"><span className={'de-ph is-' + ph.key}>{isLive(ph) ? <span className="de-live" aria-hidden="true" /> : null}{ph.word}</span></td>
                     <td className="dk-mid dk-r dk-tnum">{p?.listed ?? 0}</td>
                     <td className="dk-mid dk-r dk-tnum">{p?.inRoom ?? 0}</td>
-                    <td className="dk-mid dk-r dk-tnum">{num(p?.entries)}</td>
-                    <td className="dk-mid">{p?.leader === undefined ? <span className="dk-dim">…</span> : p.leader || <span className="dk-dim">None yet</span>}</td>
-                    <td className="dk-go-cell">{s.can.admin && c.buildStart == null
-                      ? <button type="button" className={'dk-t' + (late ? ' is-late' : '')} disabled={busy === 'st:' + c.id} onClick={(e) => { e.stopPropagation(); start(c); }} aria-label={'Start building in ' + c.name}>Start</button>
-                      : <span aria-hidden="true"><IconGo /></span>}</td>
+                    <td className="dk-mid dk-r dk-tnum">{p?.entries == null ? <span className="dk-dim">…</span> : p.entries}</td>
+                    <td className="dk-mid">{lead}</td>
+                    <td className="dk-go-cell"><span aria-hidden="true"><IconGo /></span></td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-        ) : <p className="dk-note">No places yet. Add them on Places.</p>}
+        ) : <div className="dk-empty"><b>No places yet</b>Add each room on Places: pick its Luma event, or fill it in by hand.</div>}
       </Sec>
     </>
   );
@@ -106,6 +179,7 @@ export function Places({ s, now, act, ask, open }: { s: DeskState; now: number; 
     return luma.filter((e) => !w || (e.name + ' ' + (e.city || '') + ' ' + (e.address || '')).toLowerCase().indexOf(w) >= 0)
       .sort((a, b) => Number(localDay(b.start, b.zone) === day) - Number(localDay(a.start, a.zone) === day) || Date.parse(a.start) - Date.parse(b.start)).slice(0, 60);
   }, [luma, q, ev.day]);
+  const close = () => { setAdding(false); setLuma(null); setF(blank); setQ(''); };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     /* a start picked from Luma is kept as Luma has it; a time typed by hand is on the event's day in the place's zone */
@@ -114,88 +188,92 @@ export function Places({ s, now, act, ask, open }: { s: DeskState; now: number; 
     if (!start) return say('add', 'Check the start time and the time zone.', true);
     run('add', 'place.add', { event: ev.id, name: f.name, zone: f.zone, start, lumaEvent: f.lumaEvent || null, luma: f.luma || null, venue: f.venue || null }, () => { const n = f.name; setF(blank); return n + ' is added, with its own stage and the usual deck.'; });
   };
+  const timeDay = f.lumaEvent && f.start ? localDay(f.start, f.zone) : ev.day;
   return (
-    <>
-      <Sec title={'Places in ' + ev.short} id="dk-pl" aside={s.cities.length === 1 ? 'One place' : s.cities.length + ' places'}>
-        {s.cities.length ? (
-          <ul className="dk-list">
-            {s.cities.slice().sort((a, b) => a.planned - b.planned).map((c) => {
-              const p = s.overview.find((x) => x.id === c.id), k = 'rm:' + c.id, empty = !p || (p.listed === 0 && !p.entries);
-              return (
-                <li key={c.id} className="dk-row">
-                  <div className="dk-who">
-                    <b>{c.name}</b>
-                    <span>{phaseOf(c, now)} · {c.zone.replace(/_/g, ' ')} time{c.venue ? ' · ' + c.venue : ''}</span>
-                    <div className="dk-marks">
-                      <span className={c.lumaEvent ? 'is-on' : ''}>{c.lumaEvent ? 'Linked to Luma' : 'No Luma event'}</span>
-                      <span>{p?.listed ?? 0} listed</span>
-                      {c.prize ? <span>Prize: {c.prize}</span> : null}
-                    </div>
-                    <Status said={said} k={k} />
+    <Sec title={'Places in ' + ev.short} id="dk-pl" aside={s.cities.length === 1 ? 'One place' : s.cities.length + ' places'}>
+      <Collapsible open={adding} onOpenChange={(o) => (o ? setAdding(true) : close())} className="de-add">
+        <div className="de-add-bar">
+          <p className="dk-note">Each place is one room with its own list, stage and clock.</p>
+          <CollapsibleTrigger className={'fm-b' + (adding ? ' is-quiet' : '')}>{adding ? 'Close' : 'Add a place'}</CollapsibleTrigger>
+        </div>
+        <CollapsiblePanel className="de-add-p">
+          <div className="de-add-card">
+            {s.luma ? (
+              <div className="dk-luma">
+                {luma == null ? (
+                  <div className="de-add-luma">
+                    <p className="dk-note">Pick the place’s Luma event: its name, time zone, start and address fill in, and its guests come onto the list as Luma approves them.</p>
+                    <button type="button" className="fm-b" disabled={busy === 'luma'} aria-busy={busy === 'luma'} onClick={load}>{busy === 'luma' ? 'Reading Luma…' : 'Choose from Luma'}</button>
+                    <Status said={said} k="luma" />
                   </div>
-                  <div className="dk-acts">
-                    <button type="button" className="dk-t" aria-label={'Settings for ' + c.name} onClick={() => open(c.id)}>Settings</button>
-                    {empty ? <button type="button" className="dk-t" disabled={busy === 'gone'} onClick={() => ask({ title: 'Remove ' + c.name + ' from ' + ev.short + '?', text: 'Its stage and deck go with it. Nobody is on its list yet.', yes: 'Remove', danger: true, run: () => run('gone', 'place.remove', { event: ev.id, place: c.id }, () => c.name + ' is removed.') })} aria-label={'Remove ' + c.name}>Remove</button> : null}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        ) : <p className="dk-note" style={{ marginTop: 0 }}>No places yet. Each place is one room with its own list, stage and clock.</p>}
-        <Status said={said} k="gone" />
-        {!adding ? <div className="dk-acts-row"><button type="button" className="fm-b" onClick={() => setAdding(true)}>Add a place</button></div> : null}
-      </Sec>
-      {adding ? (
-        <Sec title="Add a place" id="dk-pl-add">
-          {s.luma ? (
-            <div className="dk-luma">
-              {luma == null ? (
-                <>
-                  <p className="dk-note" style={{ marginTop: 0 }}>Pick the place’s Luma event: its name, time zone, start and address fill in, and its guests come onto the list as Luma approves them.</p>
-                  <div className="dk-acts-row"><button type="button" className="fm-b" disabled={busy === 'luma'} aria-busy={busy === 'luma'} onClick={load}>{busy === 'luma' ? 'Reading Luma…' : 'Choose from Luma'}</button></div>
-                  <Status said={said} k="luma" />
-                </>
-              ) : (
-                <>
-                  <div className="dk-f"><label className="dk-l" htmlFor="dk-pl-q">Find the Luma event{' '}<small>{luma.length} on the calendar; the event’s day first</small></label>
-                    <input id="dk-pl-q" className="fm-i" type="search" autoComplete="off" spellCheck={false} placeholder="City or name" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-                  <ul className="dk-pickl" aria-label="Luma events">
-                    {shown.map((e) => {
-                      const on = f.lumaEvent === e.id;
-                      return (
-                        <li key={e.id}>
-                          <button type="button" className="dk-pickr" aria-pressed={on} disabled={!!e.taken} onClick={() => pickLuma(e)}>
-                            <b>{e.name}</b>
-                            <span>{new Date(e.start).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: e.zone })} {e.zone.replace(/_/g, ' ')}{e.address ? ' · ' + e.address : ''}</span>
-                            {e.taken ? <span className="dk-dim">Already a place: {e.taken}</span> : e.visibility === 'private' ? <span className="dk-dim">Private on Luma</span> : null}
-                          </button>
-                        </li>
-                      );
-                    })}
-                    {!shown.length ? <li className="dk-note">Nothing on the calendar matches.</li> : null}
-                  </ul>
-                </>
-              )}
-            </div>
-          ) : <p className="dk-note" style={{ marginTop: 0 }}>Luma is not connected on this server, so fill the place in by hand. Its guests are added one by one on Guests.</p>}
-          <form className="dk-form" onSubmit={submit} style={{ marginTop: 'var(--s-5)' }}>
-            <div className="dk-two">
-              <div className="dk-f"><label className="dk-l" htmlFor="dk-pl-name">Name{' '}<small>Usually the city</small></label><input id="dk-pl-name" className="fm-i" required minLength={2} maxLength={60} autoComplete="off" data-1p-ignore value={f.name} onChange={(e) => setF((o) => ({ ...o, name: e.target.value }))} /></div>
-              <div className="dk-f"><label className="dk-l" htmlFor="dk-pl-zone">Time zone</label><input id="dk-pl-zone" className="fm-i" required list="dk-zones" autoComplete="off" spellCheck={false} value={f.zone} onChange={(e) => setF((o) => ({ ...o, zone: e.target.value }))} /></div>
-              <div className="dk-f"><label className="dk-l" htmlFor="dk-pl-time">Building starts{' '}<small>Local time, {dayText(f.lumaEvent && f.start ? localDay(f.start, f.zone) : ev.day)}</small></label><input id="dk-pl-time" className="fm-i" type="time" required value={f.time} onChange={(e) => setF((o) => ({ ...o, time: e.target.value }))} /></div>
-              <div className="dk-f"><label className="dk-l" htmlFor="dk-pl-venue">Venue{' '}<small>Optional</small></label><input id="dk-pl-venue" className="fm-i" maxLength={120} autoComplete="off" value={f.venue} onChange={(e) => setF((o) => ({ ...o, venue: e.target.value }))} /></div>
-            </div>
-            <datalist id="dk-zones">{ZONES.map((z) => <option key={z} value={z} />)}</datalist>
-            {f.lumaEvent ? <p className="dk-note" style={{ margin: 0 }}>Linked to Luma event <b>{f.lumaEvent}</b>. <button type="button" className="dk-t" onClick={() => setF((o) => ({ ...o, lumaEvent: '', luma: '', start: '' }))}>Unlink</button></p> : null}
-            <div className="dk-acts-row">
-              <button type="submit" className="fm-b" disabled={busy === 'add'} aria-busy={busy === 'add'}>{busy === 'add' ? 'Adding…' : f.name ? 'Add ' + f.name : 'Add the place'}</button>
-              {s.cities.length ? <button type="button" className="fm-b" onClick={() => { setAdding(false); setLuma(null); setF(blank); }}>Done</button> : null}
-            </div>
-            <Status said={said} k="add" />
-          </form>
-        </Sec>
-      ) : null}
-    </>
+                ) : (
+                  <>
+                    <div className="dk-f"><label className="dk-l" htmlFor="dk-pl-q">Find the Luma event</label>
+                      <input id="dk-pl-q" className="fm-i" type="search" autoComplete="off" spellCheck={false} placeholder="City or name" aria-describedby="dk-pl-q-h" value={q} onChange={(e) => setQ(e.target.value)} />
+                      <p className="dk-hint" id="dk-pl-q-h">{luma.length} on the calendar; the event’s day first.</p></div>
+                    <ul className="dk-pickl" aria-label="Luma events">
+                      {shown.map((e) => {
+                        const on = f.lumaEvent === e.id;
+                        return (
+                          <li key={e.id}>
+                            <button type="button" className="dk-pickr" aria-pressed={on} disabled={!!e.taken} onClick={() => pickLuma(e)}>
+                              <b>{e.name}</b>
+                              <span>{new Date(e.start).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: e.zone })} {zoneCity(e.zone)} time{e.address ? ' · ' + e.address : ''}</span>
+                              {e.taken ? <span className="dk-dim">Already a place: {e.taken}</span> : e.visibility === 'private' ? <span className="dk-dim">Private on Luma</span> : null}
+                            </button>
+                          </li>
+                        );
+                      })}
+                      {!shown.length ? <li className="dk-note de-pad">Nothing on the calendar matches “{q}”.</li> : null}
+                    </ul>
+                  </>
+                )}
+              </div>
+            ) : <p className="dk-note">Luma is not connected on this server, so fill the place in by hand. Its guests are added one by one on Guests.</p>}
+            <form className="dk-form" onSubmit={submit}>
+              <div className="dk-two">
+                <div className="dk-f"><label className="dk-l" htmlFor="dk-pl-name">Name</label><input id="dk-pl-name" className="fm-i" required minLength={2} maxLength={60} autoComplete="off" data-1p-ignore aria-describedby="dk-pl-name-h" value={f.name} onChange={(e) => setF((o) => ({ ...o, name: e.target.value }))} /><p className="dk-hint" id="dk-pl-name-h">Usually the city.</p></div>
+                <div className="dk-f"><label className="dk-l" htmlFor="dk-pl-zone">Time zone</label><input id="dk-pl-zone" className="fm-i" required list="dk-zones" autoComplete="off" spellCheck={false} value={f.zone} onChange={(e) => setF((o) => ({ ...o, zone: e.target.value }))} /></div>
+                <div className="dk-f"><label className="dk-l" htmlFor="dk-pl-time">Building starts</label><input id="dk-pl-time" className="fm-i" type="time" required aria-describedby="dk-pl-time-h" value={f.time} onChange={(e) => setF((o) => ({ ...o, time: e.target.value }))} /><p className="dk-hint" id="dk-pl-time-h">Local time, {dayText(timeDay)}.</p></div>
+                <div className="dk-f"><label className="dk-l" htmlFor="dk-pl-venue">Venue <small>Optional</small></label><input id="dk-pl-venue" className="fm-i" maxLength={120} autoComplete="off" value={f.venue} onChange={(e) => setF((o) => ({ ...o, venue: e.target.value }))} /></div>
+              </div>
+              <datalist id="dk-zones">{ZONES.map((z) => <option key={z} value={z} />)}</datalist>
+              {f.lumaEvent ? <p className="dk-note">Linked to Luma event <b>{f.lumaEvent}</b>. <button type="button" className="dk-t" onClick={() => setF((o) => ({ ...o, lumaEvent: '', luma: '', start: '' }))}>Unlink</button></p> : null}
+              <div className="dk-acts-row">
+                <button type="submit" className="fm-b is-go" disabled={busy === 'add'} aria-busy={busy === 'add'}>{busy === 'add' ? 'Adding…' : f.name ? 'Add ' + f.name : 'Add the place'}</button>
+              </div>
+              <Status said={said} k="add" />
+            </form>
+          </div>
+        </CollapsiblePanel>
+      </Collapsible>
+
+      {s.cities.length ? (
+        <ul className="dk-list de-pl">
+          {byStart(s).map((c) => {
+            const p = s.overview.find((x) => x.id === c.id), k = 'rm:' + c.id, empty = !p || (p.listed === 0 && !p.entries);
+            const ph = phaseOf(c, now);
+            return (
+              <li key={c.id} className="dk-row">
+                <div className="dk-who">
+                  <b>{c.name}</b>
+                  <span className="de-bits"><span className="de-tnum">{when(c.planned, c.offset)} {zoneCity(c.zone)} time</span> <span><span className={'de-ph is-' + ph.key}>{ph.word}</span></span> <span>{(p?.listed ?? 0) + ' listed'}</span>{c.venue ? <> <span>{c.venue}</span></> : null}</span>
+                  {!c.lumaEvent ? <span className="de-warn">No Luma event linked: guests are added by hand.</span> : null}
+                  <Status said={said} k={k} />
+                </div>
+                <div className="dk-acts">
+                  <More label={'More for ' + c.name} items={[
+                    { label: 'Settings', run: () => open(c.id) },
+                    empty && { label: 'Remove ' + c.name, danger: true, off: busy === 'gone', run: () => ask({ title: 'Remove ' + c.name + ' from ' + ev.short + '?', text: 'Its stage and deck go with it. Nobody is on its list yet.', yes: 'Remove', danger: true, run: () => run('gone', 'place.remove', { event: ev.id, place: c.id }, () => c.name + ' is removed.') }) },
+                  ]} />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : !adding ? <div className="dk-empty"><b>No places yet</b>Add one for each room: pick its Luma event, or fill it in by hand.</div> : null}
+      <Status said={said} k="gone" />
+    </Sec>
   );
 }
 
@@ -203,6 +281,7 @@ export function Places({ s, now, act, ask, open }: { s: DeskState; now: number; 
 /* the seven rules the desk keeps (owner, 2026-12-01), each in minutes or a count; locked once any place has started */
 type Rules = Pick<Format, 'buildMin' | 'publicAt' | 'showAt' | 'judgeAt' | 'judgeBudget' | 'judgeWeight' | 'finalists'>;
 const rulesOf = (f: Format): Rules => ({ buildMin: f.buildMin, publicAt: f.publicAt ?? 0, showAt: f.showAt ?? 0, judgeAt: f.judgeAt ?? f.publicAt ?? 0, judgeBudget: f.judgeBudget, judgeWeight: f.judgeWeight, finalists: f.finalists });
+const RULE_KEYS: (keyof Rules)[] = ['buildMin', 'publicAt', 'showAt', 'judgeAt', 'judgeBudget', 'judgeWeight', 'finalists'];
 
 export function FormatTab({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a: Ask) => void }) {
   const ev = evOf(s);
@@ -213,48 +292,107 @@ export function FormatTab({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a
   const [was, setWas] = useState(ev.id);
   if (was !== ev.id) { setWas(ev.id); setF(rulesOf(ev.f)); setHead({ name: ev.name, short: ev.short, day: ev.day }); }
   const set = <K extends keyof Rules>(k: K, v: Rules[K]) => setF((o) => ({ ...o, [k]: v }));
-  const locked = s.cities.some((c) => c.buildStart != null);
-  const rulesChanged = JSON.stringify(f) !== JSON.stringify(rulesOf(ev.f));
+  const first = s.cities.filter((c) => c.buildStart != null).sort((a, b) => a.buildStart! - b.buildStart!)[0];
+  const locked = !!first;
+  const base = rulesOf(ev.f);
+  const ruleDiffs = RULE_KEYS.filter((k) => f[k] !== base[k]).length;
+  const rulesChanged = ruleDiffs > 0;
+  const headDiffs = Number(head.name !== ev.name) + Number(head.short !== ev.short) + Number(head.day !== ev.day);
+  const n = headDiffs + (locked ? 0 : ruleDiffs);
   const problem = formatProblem({ ...ev.f, ...f });
-  const changed = rulesChanged || head.name !== ev.name || head.short !== ev.short || head.day !== ev.day;
+  const changed = n > 0;
   useUnsaved('Format', changed);
+  const reset = () => { setF(rulesOf(ev.f)); setHead({ name: ev.name, short: ev.short, day: ev.day }); };
   const save = (e: FormEvent) => { e.preventDefault(); run('fmt', 'event.update', { event: ev.id, ...head, ...(rulesChanged && !locked ? { f } : {}) }, () => 'Saved.'); };
   const end = f.buildMin;
+  const bad = rulesChanged && !locked && !!problem;
   return (
-    <form className="dk-fmt" onSubmit={save}>
-      <Sec title="The event" id="dk-f-ev">
+    <form className="dk-fmt de-fmt" onSubmit={save}>
+      {locked ? (
+        <p className="de-lock">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg>
+          <span><b>The rules are locked.</b> {first.name} started building {when(first.buildStart!, first.offset)} {zoneCity(first.zone)} time, so they stay as they are until the event is over. The name and day can still change.</span>
+        </p>
+      ) : null}
+
+      <fieldset className="de-grp">
+        <legend>The event</legend>
         <div className="dk-two">
-          <div className="dk-f"><label className="dk-l" htmlFor="dk-f-name">Name</label><input id="dk-f-name" className="fm-i" required minLength={2} maxLength={60} value={head.name} onChange={(e) => setHead((o) => ({ ...o, name: e.target.value }))} /></div>
-          <div className="dk-f"><label className="dk-l" htmlFor="dk-f-short">Short name</label><input id="dk-f-short" className="fm-i" required minLength={2} maxLength={30} value={head.short} onChange={(e) => setHead((o) => ({ ...o, short: e.target.value }))} /></div>
-          <div className="dk-f"><label className="dk-l" htmlFor="dk-f-day">Day{' '}<small>Each place keeps its own start</small></label><input id="dk-f-day" className="fm-i" type="date" required value={head.day} onChange={(e) => setHead((o) => ({ ...o, day: e.target.value }))} /></div>
+          <div className="dk-f"><label className="dk-l" htmlFor="dk-f-name">Name</label><input id="dk-f-name" className="fm-i" required minLength={2} maxLength={60} autoComplete="off" value={head.name} onChange={(e) => setHead((o) => ({ ...o, name: e.target.value }))} /></div>
+          <div className="dk-f"><label className="dk-l" htmlFor="dk-f-short">Short name</label><input id="dk-f-short" className="fm-i" required minLength={2} maxLength={30} autoComplete="off" aria-describedby="dk-f-short-h" value={head.short} onChange={(e) => setHead((o) => ({ ...o, short: e.target.value }))} /><p className="dk-hint" id="dk-f-short-h">For the desk and emails.</p></div>
+          <div className="dk-f"><label className="dk-l" htmlFor="dk-f-day">Day</label><input id="dk-f-day" className="fm-i" type="date" required aria-describedby="dk-f-day-h" value={head.day} onChange={(e) => setHead((o) => ({ ...o, day: e.target.value }))} /><p className="dk-hint" id="dk-f-day-h">{head.day ? longDay(head.day) + '. ' : ''}Each place keeps its own start time.</p></div>
         </div>
-      </Sec>
-      <Sec title="The rules" id="dk-f-rules" aside={locked ? 'Locked: a place has started' : 'Minutes from when a host starts building'}>
-        {locked ? <p className="dk-note" style={{ marginTop: 0 }}>A place has started, so these stay as they are until the event is over.</p> : null}
-        <fieldset className="dk-two dk-fs" disabled={locked}>
-          <legend className="sr-only">The rules, for every place</legend>
-          <div className="dk-f"><label className="dk-l" htmlFor="dk-f-b">The block lasts{' '}<small>Minutes; building, submitting and voting all close at the end</small></label><NumIn id="dk-f-b" min={15} max={600} value={f.buildMin} onNum={(v) => set('buildMin', v)} /></div>
-          <div className="dk-f"><label className="dk-l" htmlFor="dk-f-po">Voting opens{' '}<small>Minute, for everyone</small></label><NumIn id="dk-f-po" min={0} max={end - 1} value={f.publicAt ?? 0} onNum={(v) => set('publicAt', v)} /></div>
-          <div className="dk-f"><label className="dk-l" htmlFor="dk-f-sh">Counts shown from{' '}<small>Minute; hidden before</small></label><NumIn id="dk-f-sh" min={0} max={end - 1} value={f.showAt ?? 0} onNum={(v) => set('showAt', v)} /></div>
-          <div className="dk-f"><label className="dk-l" htmlFor="dk-f-ja">Judges vote from{' '}<small>Minute</small></label><NumIn id="dk-f-ja" min={0} max={end - 1} value={f.judgeAt ?? 0} onNum={(v) => set('judgeAt', v)} /></div>
-          <div className="dk-f"><label className="dk-l" htmlFor="dk-f-bud">Votes per judge{' '}<small>Several can go on one project</small></label><NumIn id="dk-f-bud" min={1} max={1000} value={f.judgeBudget} onNum={(v) => set('judgeBudget', v)} /></div>
-          <div className="dk-f"><label className="dk-l" htmlFor="dk-f-w">A judge’s vote counts as{' '}<small>Votes</small></label><NumIn id="dk-f-w" min={1} max={20} value={f.judgeWeight} onNum={(v) => set('judgeWeight', v)} /></div>
-          {ev.places > 1 ? <div className="dk-f"><label className="dk-l" htmlFor="dk-f-n">To the final from each place{' '}<small>{f.finalists * ev.places} finalists in all</small></label><NumIn id="dk-f-n" min={1} max={20} value={f.finalists} onNum={(v) => set('finalists', v)} /></div> : null}
+      </fieldset>
+
+      <p className="de-fmt-lede">Every minute counts from when a place’s host starts building.</p>
+      <div className="de-pair">
+      <fieldset className="de-grp" disabled={locked}>
+        <legend>Timing</legend>
+        <div className="dk-two">
+          <Num id="dk-f-b" label="The block lasts" unit="min" hint="Building, submitting and voting all close at the end." min={15} max={600} value={f.buildMin} onNum={(v) => set('buildMin', v)} />
+        </div>
+      </fieldset>
+      {ev.places > 1 ? (
+        <fieldset className="de-grp" disabled={locked}>
+          <legend>Final</legend>
+          <div className="dk-two">
+            <Num id="dk-f-n" label="To the final from each place" hint={f.finalists * ev.places + ' finalists in all, from ' + ev.places + ' places.'} min={1} max={20} value={f.finalists} onNum={(v) => set('finalists', v)} />
+          </div>
         </fieldset>
-        {ev.id === EVENT.id ? <p className="dk-note">The public pages describe Builder Day’s rules in their own words. If you change a minute here, tell whoever edits the pages.</p> : null}
-      </Sec>
-      <div className="dk-savebar">
-        <p className={'dk-status' + (problem && rulesChanged ? ' is-error' : '')}>{(rulesChanged && problem) || (changed ? 'Not saved yet.' : said?.key === 'fmt' ? said.text : 'Saved.')}</p>
-        <button type="submit" className="fm-b" disabled={!changed || (rulesChanged && !!problem) || busy === 'fmt'} aria-busy={busy === 'fmt'}>{busy === 'fmt' ? 'Saving…' : 'Save'}</button>
+      ) : null}
       </div>
+      <fieldset className="de-grp" disabled={locked}>
+        <legend>Voting</legend>
+        <div className="dk-two">
+          <Num id="dk-f-po" label="Voting opens at minute" hint="For everyone signed in." min={0} max={end - 1} value={f.publicAt ?? 0} onNum={(v) => set('publicAt', v)} />
+          <Num id="dk-f-sh" label="Counts shown from minute" hint="Before this, the ranking is in arrival order." min={0} max={end - 1} value={f.showAt ?? 0} onNum={(v) => set('showAt', v)} />
+        </div>
+      </fieldset>
+      <fieldset className="de-grp" disabled={locked}>
+        <legend>Judges</legend>
+        <div className="dk-two">
+          <Num id="dk-f-ja" label="Judges vote from minute" min={0} max={end - 1} value={f.judgeAt ?? 0} onNum={(v) => set('judgeAt', v)} />
+          <Num id="dk-f-bud" label="Votes per judge" hint="Several can go on one project." min={1} max={1000} value={f.judgeBudget} onNum={(v) => set('judgeBudget', v)} />
+          <Num id="dk-f-w" label="A judge’s vote counts as" unit="votes" hint={'A judge’s ' + f.judgeBudget + ' votes add up to ' + f.judgeBudget * f.judgeWeight + '.'} min={1} max={20} value={f.judgeWeight} onNum={(v) => set('judgeWeight', v)} />
+        </div>
+      </fieldset>
+      {ev.id === EVENT.id ? <p className="dk-note">The public pages describe Builder Day’s rules in their own words. If you change a minute here, tell whoever edits the pages.</p> : null}
+
+      <div className={'dk-savebar de-save' + (changed ? ' is-dirty' : '')}>
+        <p className={'dk-status' + (bad || (said?.key === 'fmt' && said.error) ? ' is-error' : '')}>{bad ? problem : changed ? (n === 1 ? 'One change' : n + ' changes') + ' not saved.' : said?.key === 'fmt' ? said.text : 'Everything is saved.'}</p>
+        <div className="de-save-b">
+          {changed ? <button type="button" className="fm-b is-quiet" onClick={reset} disabled={busy === 'fmt'}>Reset</button> : null}
+          <button type="submit" className="fm-b is-go" disabled={!changed || bad || busy === 'fmt'} aria-busy={busy === 'fmt'}>{busy === 'fmt' ? 'Saving…' : 'Save changes'}</button>
+        </div>
+      </div>
+
       {s.me.super ? (
         <Sec title={ev.archived ? 'Archived' : 'Archive'} id="dk-f-arch">
-          <p className="dk-note" style={{ marginTop: 0 }}>{ev.archived ? 'This event is in the archive: it is kept, and off the list of events.' : 'When it is over, archive it: everything is kept, and it moves to the bottom of Events.'}</p>
+          <p className="dk-note">{ev.archived ? 'This event is in the archive: it is kept, and off the list of events.' : 'When it is over, archive it: everything is kept, and it moves to the bottom of Events.'}</p>
           <div className="dk-acts-row"><button type="button" className="fm-b" disabled={busy === 'arch'} onClick={() => ev.archived ? run('arch', 'event.archive', { event: ev.id, archived: false }, () => 'Back on the list.') : ask({ title: 'Archive ' + ev.short + '?', text: 'Nothing is deleted. It moves to the archive, and can be brought back.', yes: 'Archive', run: () => run('arch', 'event.archive', { event: ev.id }, () => 'Archived.') })}>{ev.archived ? 'Bring it back' : 'Archive the event'}</button></div>
           <Status said={said} k="arch" />
         </Sec>
       ) : null}
     </form>
+  );
+}
+const longDay = (day: string) => new Date(day + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/* a whole number with steps either side; it passes on a number only when there is one, and a fieldset can disable it */
+function Num({ id, label, hint, unit, min, max, value, onNum }: { id: string; label: string; hint?: string; unit?: string; min: number; max: number; value: number; onNum: (v: number) => void }) {
+  return (
+    <div className="dk-f">
+      <label className="dk-l" htmlFor={id}>{label}</label>
+      <NumberInput value={value} min={min} max={Math.max(min, max)} step={1} required onValueChange={(v) => { if (v != null && !isNaN(v)) onNum(Math.trunc(v)); }}>
+        <NumberInputGroup className="de-num">
+          <NumberInputDecrement className="de-num-b" aria-label={'One less: ' + label}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8" /></svg></NumberInputDecrement>
+          <NumberInputControl id={id} className="de-num-i" aria-describedby={hint ? id + '-h' : undefined} />
+          {unit ? <span className="de-num-u" aria-hidden="true">{unit}</span> : null}
+          <NumberInputIncrement className="de-num-b" aria-label={'One more: ' + label}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8M8 4v8" /></svg></NumberInputIncrement>
+        </NumberInputGroup>
+      </NumberInput>
+      {hint ? <p className="dk-hint" id={id + '-h'}>{hint}</p> : null}
+    </div>
   );
 }
 
@@ -269,72 +407,67 @@ export function Final({ s, now, act, ask }: { s: DeskState; now: number; act: De
   const placeOf = (city: string, no: number) => s.picks.find((p) => p.city === city && p.no === no)?.place;
   const shown = s.picksShown != null;
   const loading = s.has.indexOf('standings') < 0 && !s.finalists.length;
+  const cities = byStart(s);
+  const withList = cities.filter((c) => s.finalists.some((x) => x.city === c.id));
+  const without = cities.filter((c) => !s.finalists.some((x) => x.city === c.id));
   return (
     <>
       <Sec title="Global winners" id="dk-fin-w" aside={shown ? 'On the site' : s.picks.length ? 'Not on the site yet' : 'Not entered'}>
-        <p className="dk-note" style={{ marginTop: 0 }}>{cap(ev.f.pickers || 'the pickers')} choose the global 1st, 2nd and 3rd from the {ev.f.finalists * s.cities.length} finalists. Enter them below as they are decided; the site shows them only once you publish.</p>
-        <ol className="dk-list">
+        <p className="dk-note">{cap(ev.f.pickers || 'the pickers')} choose the global 1st, 2nd and 3rd from the {ev.f.finalists * s.cities.length} finalists. Enter them below as they are decided; the site shows them only once you publish.</p>
+        <ol className="dk-list de-wins">
           {[1, 2, 3].map((n) => {
             const p = at(n);
             return (
               <li key={n} className="dk-row">
-                <div className="dk-who"><b>{PLACE_WORD[n - 1]}{p ? ': ' + p.name : ''}</b><span>{p ? 'From ' + cityName(p.city) : 'Not entered yet'}</span></div>
-                {p ? <div className="dk-acts"><button type="button" className="dk-t" disabled={busy === 'clr' + n} onClick={() => ask({ title: 'Clear ' + PLACE_WORD[n - 1] + '?', text: p.name + ' is no longer ' + PLACE_WORD[n - 1] + (shown ? ', on the desk and on the site.' : '.'), yes: 'Clear', danger: true, run: () => run('clr' + n, 'pick.clear', { event: ev.id, place: n }, () => PLACE_WORD[n - 1] + ' is cleared.') })}>Clear</button></div> : null}
+                <div className="dk-who de-win"><span className="de-place">{PLACE_WORD[n - 1]}</span><span><b>{p ? p.name : <span className="dk-dim">Not entered yet</span>}</b>{p ? <span className="de-sub">From {cityName(p.city)}</span> : null}</span>
+                  <Status said={said} k={'clr' + n} /></div>
+                {p ? <div className="dk-acts"><More label={'More for ' + PLACE_WORD[n - 1]} items={[{ label: 'Clear ' + PLACE_WORD[n - 1], danger: true, off: busy === 'clr' + n, run: () => ask({ title: 'Clear ' + PLACE_WORD[n - 1] + '?', text: p.name + ' is no longer ' + PLACE_WORD[n - 1] + (shown ? ', on the desk and on the site.' : '.'), yes: 'Clear', danger: true, run: () => run('clr' + n, 'pick.clear', { event: ev.id, place: n }, () => PLACE_WORD[n - 1] + ' is cleared.') }) }]} /></div> : null}
               </li>
             );
           })}
         </ol>
-        <div className="dk-acts-row">
+        <div className="dk-acts-row de-pub">
           {shown
             ? <button type="button" className="fm-b" disabled={busy === 'pub'} onClick={() => ask({ title: 'Take the winners off the site?', text: 'The site goes back to saying the winners are being picked.', yes: 'Take them off', danger: true, run: () => run('pub', 'picks.show', { event: ev.id, on: false }, () => 'The winners are off the site.') })}>Take off the site</button>
-            : <button type="button" className="fm-b g" disabled={busy === 'pub' || !s.picks.length} onClick={() => ask({ title: 'Publish the winners?', text: s.picks.slice().sort((a, b) => a.place - b.place).map((p) => PLACE_WORD[p.place - 1] + ': ' + p.name).join(', ') + '. They show on the site for everyone from this moment.', yes: 'Publish', run: () => run('pub', 'picks.show', { event: ev.id, on: true }, () => 'The winners are on the site.') })}>Publish on the site</button>}
+            : <button type="button" className="fm-b is-go" disabled={busy === 'pub' || !s.picks.length} aria-describedby={!s.picks.length ? 'de-pub-why' : undefined} onClick={() => ask({ title: 'Publish the winners?', text: s.picks.slice().sort((a, b) => a.place - b.place).map((p) => PLACE_WORD[p.place - 1] + ': ' + p.name).join(', ') + '. They show on the site for everyone from this moment.', yes: 'Publish', run: () => run('pub', 'picks.show', { event: ev.id, on: true }, () => 'The winners are on the site.') })}>Publish on the site</button>}
+          {!shown && !s.picks.length ? <p className="dk-hint" id="de-pub-why">Enter at least one winner first.</p> : null}
         </div>
         <Status said={said} k="pub" />
-        {[1, 2, 3].map((n) => <Status key={n} said={said} k={'clr' + n} />)}
       </Sec>
-      {loading ? <p className="dk-note" aria-busy="true">Reading the finalists…</p> : s.cities.slice().sort((a, b) => a.planned - b.planned).map((c) => {
-        const list = s.finalists.filter((x) => x.city === c.id), closed = c.voteEnd != null && now >= c.voteEnd;
-        return (
-          <Sec key={c.id} title={c.name} id={'dk-fin-' + c.id} aside={closed ? 'Final' : c.voteEnd ? 'Final at ' + clockText(c.voteEnd, c.offset) : 'Not started'}>
-            {list.length && !closed ? <p className="dk-note" style={{ marginTop: 0 }}>{c.voteEnd ? 'These can be entered once voting here closes, at ' + clockText(c.voteEnd, c.offset) + '.' : 'These can be entered once this place has closed.'}</p> : null}
-            {list.length ? (
-              <ol className="dk-list">
-                {list.map((e) => {
-                  const k = 'p:' + c.id + ':' + e.no, has = placeOf(c.id, e.no);
-                  return (
-                    <li key={e.no} className="dk-row">
-                      <div className="dk-who"><b>{e.name}</b><span>{['First', 'Second', 'Third'][e.place - 1] || e.place + 'th'} in {c.name} · {e.by || 'No name'} · {e.value} {unit}</span>
-                        {has ? <div className="dk-marks"><span className="is-on">Global {PLACE_WORD[has - 1]}</span></div> : null}
-                        <Status said={said} k={k} /></div>
-                      <div className="dk-acts dk-podium" role="group" aria-label={'Enter ' + e.name + ' as'}>
-                        {[1, 2, 3].map((n) => {
-                          const taken = at(n);
-                          return <button key={n} type="button" className="dk-t" aria-pressed={has === n} disabled={busy === k || !closed || has === n}
-                            onClick={() => ask({ title: 'Enter ' + e.name + ' as global ' + PLACE_WORD[n - 1] + '?', text: (taken ? 'It replaces ' + taken.name + '. ' : '') + (has ? 'It moves from ' + PLACE_WORD[has - 1] + '. ' : '') + (shown ? 'The site shows it at once.' : 'The site shows it once you publish.'), yes: 'Enter as ' + PLACE_WORD[n - 1],
-                              run: () => run(k, 'pick.set', { city: c.id, no: e.no, place: n }, () => e.name + ' is global ' + PLACE_WORD[n - 1] + '.') })}>{PLACE_WORD[n - 1]}</button>;
-                        })}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            ) : <p className="dk-note" style={{ marginTop: 0 }}>No entries yet.</p>}
-          </Sec>
-        );
-      })}
+      {loading ? <p className="dk-note" aria-busy="true">Reading the finalists…</p> : (
+        <>
+          {withList.map((c) => {
+            const list = s.finalists.filter((x) => x.city === c.id), closed = c.voteEnd != null && now >= c.voteEnd;
+            const why = 'dk-fin-why-' + c.id;
+            return (
+              <Sec key={c.id} title={c.name} id={'dk-fin-' + c.id} aside={<span id={why}>{closed ? 'Voting closed' : c.voteEnd ? 'Picks open when voting closes, ' + clockText(c.voteEnd, c.offset) + ' ' + zoneCity(c.zone) + ' time' : 'Not started'}</span>}>
+                <ol className="dk-list">
+                  {list.map((e) => {
+                    const k = 'p:' + c.id + ':' + e.no, has = placeOf(c.id, e.no);
+                    return (
+                      <li key={e.no} className="dk-row">
+                        <div className="dk-who"><b>{e.name}</b><span>{['First', 'Second', 'Third'][e.place - 1] || e.place + 'th'} in {c.name} · {e.by || 'No name'} · <span className="de-tnum">{e.value}</span> {e.value === 1 ? unit.replace(/s$/, '') : unit}</span>
+                          {has ? <div className="dk-marks"><span className="is-on">Global {PLACE_WORD[has - 1]}</span></div> : null}
+                          <Status said={said} k={k} /></div>
+                        <div className={'dk-acts dk-podium de-podium' + (closed ? '' : ' is-wait')} role="group" aria-label={'Enter ' + e.name + ' as'} aria-describedby={closed ? undefined : why}>
+                          {[1, 2, 3].map((n) => {
+                            const taken = at(n);
+                            return <button key={n} type="button" className="dk-t" aria-pressed={has === n} disabled={busy === k || !closed || has === n}
+                              onClick={() => ask({ title: 'Enter ' + e.name + ' as global ' + PLACE_WORD[n - 1] + '?', text: (taken ? 'It replaces ' + taken.name + '. ' : '') + (has ? 'It moves from ' + PLACE_WORD[has - 1] + '. ' : '') + (shown ? 'The site shows it at once.' : 'The site shows it once you publish.'), yes: 'Enter as ' + PLACE_WORD[n - 1],
+                                run: () => run(k, 'pick.set', { city: c.id, no: e.no, place: n }, () => e.name + ' is global ' + PLACE_WORD[n - 1] + '.') })}>{PLACE_WORD[n - 1]}</button>;
+                          })}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </Sec>
+            );
+          })}
+          {without.length ? <p className="de-none"><b>No finalists yet:</b> {without.map((c) => c.name).join(', ')}.</p> : null}
+        </>
+      )}
     </>
   );
 }
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-
-/* a whole number field that can be cleared and retyped: it keeps what is typed, passes on a number only when there is
-   one, and shows the last good number again if it is left empty */
-function NumIn({ id, min, max, value, onNum }: { id: string; min: number; max: number; value: number; onNum: (v: number) => void }) {
-  const [text, setText] = useState(String(value)), [was, setWas] = useState(value);
-  if (was !== value) { setWas(value); if (Number(text) !== value) setText(String(value)); }
-  return (
-    <input id={id} className="fm-i" type="number" inputMode="numeric" min={min} max={max} step={1} required value={text}
-      onChange={(e) => { const t = e.target.value; setText(t); if (t.trim() !== '' && !isNaN(Number(t))) onNum(Math.trunc(Number(t))); }}
-      onBlur={() => { if (text.trim() === '' || isNaN(Number(text))) setText(String(value)); }} />
-  );
-}

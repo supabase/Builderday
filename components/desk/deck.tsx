@@ -1,12 +1,16 @@
 'use client';
-/* Stage: the city's deck as a list. Add a slide (a speaker, words, a link, or a product), move one up or down, hide or show it,
-   delete one of your own. The event's own scenes can be hidden, never deleted. */
+/* Stage: the city's deck as a list. Add a slide (a speaker, words, a link, or a product; folded away at the top), move one
+   up or down or to a position, hide or show it, delete one of your own. The event's own scenes can be hidden, never deleted. */
 import { useState, type FormEvent } from 'react';
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
 import type { DeskAct, DeskCity, DeskScene, DeskState } from '@/lib/event/desk';
-import { Sec, Status, usePress, type Ask } from './parts';
+import { IconOut, More, Pick, Seg, Status, usePress, type Ask } from './parts';
+import './lists.css';
 import { at } from '@/lib/routes';
 
-const KIND: Record<string, string> = { speaker: 'Speaker', words: 'Words', link: 'Link', product: 'Product' };
+const KIND: Record<string, string> = { speaker: 'Speaker', words: 'Words', link: 'Link', product: 'Product', doors: 'Doors', welcome: 'Welcome', question: 'Question', needs: 'What you need',
+  tour: 'Tour', say: 'Say', line: 'Line', deadline: 'Deadline', rules: 'Rules', prizes: 'Prizes', submit: 'Submit', questions: 'Questions', building: 'Building', voting: 'Voting',
+  showcase: 'Showcase', top3: 'Top 3', tombola: 'Tombola', final: 'Final' };
 type Kind = 'speaker' | 'words' | 'link' | 'product';
 const KINDS: Kind[] = ['speaker', 'words', 'link', 'product'];
 function sub(sc: DeskScene): string {
@@ -23,7 +27,17 @@ export function Deck({ s, c, act, ask }: { s: DeskState; c: DeskCity; act: DeskA
   const [kind, setKind] = useState<Kind>('speaker');
   const [f, setF] = useState<Record<string, string>>({});
   const set = (k: string) => (e: { target: { value: string } }) => setF((o) => ({ ...o, [k]: e.target.value }));
+  const [moving, setMoving] = useState<string | null>(null);
   const order = s.scenes.map((x) => x.id);
+  /* "Move to…": the slide goes to the picked position and the rest close up behind it; focus returns to its More key */
+  const moveTo = (id: string, to: number) => {
+    const from = order.indexOf(id); setMoving(null);
+    if (from < 0 || to === from) return;
+    const next = order.filter((x) => x !== id); next.splice(to, 0, id);
+    run('s:' + id, 'scene.move', { city: c.id, order: next }).then(() => requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('[data-mv="' + id + ':-1"]')?.closest('.dl-sl')?.querySelector<HTMLElement>('.dk-more-t')?.focus();
+    }));
+  };
   const move = (id: string, by: -1 | 1) => {
     const i = order.indexOf(id), j = i + by; if (j < 0 || j >= order.length) return;
     const next = order.slice(); next[i] = order[j]; next[j] = id;
@@ -44,71 +58,94 @@ export function Deck({ s, c, act, ask }: { s: DeskState; c: DeskCity; act: DeskA
     if (kind === 'product' && f.url && !/^https?:\/\//.test(f.url)) return say('add', 'Use the full address for the link, starting https://.', true);
     run('add', 'scene.add', { city: c.id, kind, title, data }, () => { setF({}); return 'Added at the end of the deck. Move it where it goes.'; });
   };
+  const stage = at('/city/' + c.id + '/stage');
   return (
-    <>
-      <Sec title={c.name + '’s deck'} id="dk-deck" aside={s.scenes.length + (s.scenes.length === 1 ? ' slide' : ' slides')}>
-        <p className="dk-note">The stage shows these in order. Drive it from <a className="dk-t" href={at('/desk/' + c.id + '/remote')}>the remote</a>.</p>
-        <ol className="dk-list">
+    <section className="dk-sec" aria-labelledby="dk-deck">
+      <div className="dl-head">
+        <h2 className="dk-h2" id="dk-deck">{c.name + '’s deck'}<small>{s.scenes.length + (s.scenes.length === 1 ? ' slide' : ' slides')}</small></h2>
+        <div className="dl-head-acts">
+          <a className="fm-b is-quiet dl-quiet" href={stage} target="_blank" rel="noreferrer">Open the stage<IconOut /></a>
+        </div>
+      </div>
+      <p className="dk-hint dl-sub">The stage shows these in order. Drive it from <a className="dk-t" href={at('/desk/' + c.id + '/remote')}>the remote</a>.</p>
+
+      <Collapsible className="dl-fold">
+        <CollapsibleTrigger className="dl-fold-t"><span>Add a slide</span><small>A speaker, words, a link or a product</small><i aria-hidden="true" /></CollapsibleTrigger>
+        <CollapsiblePanel className="dl-fold-b" keepMounted>
+          <form className="dk-form" onSubmit={add}>
+            <Seg label="Kind of slide" value={kind} items={KINDS.map((k) => ({ value: k, label: KIND[k] }))} onPick={(v) => setKind(v as Kind)} />
+            {kind === 'speaker' ? (
+              <>
+                <div className="dk-two">
+                  <div className="dk-f"><label className="dk-l" htmlFor="dk-sp-n">Name</label><input id="dk-sp-n" className="fm-i" required maxLength={80} autoComplete="off" value={f.name || ''} onChange={set('name')} /></div>
+                  <div className="dk-f"><label className="dk-l" htmlFor="dk-sp-r">Title{' '}<small>Optional</small></label><input id="dk-sp-r" className="fm-i" maxLength={120} autoComplete="off" value={f.role || ''} onChange={set('role')} /></div>
+                </div>
+                <div className="dk-f"><label className="dk-l" htmlFor="dk-sp-l">One line{' '}<small>Optional</small></label><input id="dk-sp-l" className="fm-i" maxLength={120} autoComplete="off" value={f.line || ''} onChange={set('line')} /></div>
+                <div className="dk-f"><label className="dk-l" htmlFor="dk-sp-p">Picture address{' '}<small>Optional</small></label><input id="dk-sp-p" className="fm-i" type="url" placeholder="https://" autoComplete="off" spellCheck={false} value={f.picture || ''} onChange={set('picture')} /></div>
+              </>
+            ) : kind === 'product' ? (
+              <>
+                <div className="dk-f"><label className="dk-l" htmlFor="dk-pr-h">Product</label><input id="dk-pr-h" className="fm-i" required maxLength={80} autoComplete="off" placeholder="Edge Functions" value={f.heading || ''} onChange={set('heading')} /></div>
+                <div className="dk-f"><label className="dk-l" htmlFor="dk-pr-l">One line{' '}<small>Optional</small></label><input id="dk-pr-l" className="fm-i" maxLength={120} autoComplete="off" value={f.line || ''} onChange={set('line')} /></div>
+                <div className="dk-f"><label className="dk-l" htmlFor="dk-pr-p">Picture address{' '}<small>Optional</small></label><input id="dk-pr-p" className="fm-i" type="url" placeholder="https://" autoComplete="off" spellCheck={false} value={f.picture || ''} onChange={set('picture')} /></div>
+                <div className="dk-f"><label className="dk-l" htmlFor="dk-pr-u">Link{' '}<small>Optional</small></label><input id="dk-pr-u" className="fm-i" aria-describedby="dk-pr-u-h" type="url" placeholder="https://" autoComplete="off" spellCheck={false} value={f.url || ''} onChange={set('url')} /></div>
+                <p className="dk-hint" id="dk-pr-u-h">The stage shows the link as a QR code the room can scan.</p>
+              </>
+            ) : kind === 'words' ? (
+              <>
+                <div className="dk-f"><label className="dk-l" htmlFor="dk-w-h">Heading</label><input id="dk-w-h" className="fm-i" required maxLength={80} autoComplete="off" value={f.heading || ''} onChange={set('heading')} /></div>
+                {(['l1', 'l2', 'l3'] as const).map((k, n) => <div key={k} className="dk-f"><label className="dk-l" htmlFor={'dk-w-' + k}>Line {n + 1}{' '}<small>Optional</small></label><input id={'dk-w-' + k} className="fm-i" maxLength={120} autoComplete="off" value={f[k] || ''} onChange={set(k)} /></div>)}
+              </>
+            ) : (
+              <>
+                <div className="dk-f"><label className="dk-l" htmlFor="dk-ln-u">Address</label><input id="dk-ln-u" className="fm-i" aria-describedby="dk-ln-u-h" type="url" required placeholder="https://" autoComplete="off" spellCheck={false} value={f.url || ''} onChange={set('url')} /></div>
+                <div className="dk-f"><label className="dk-l" htmlFor="dk-ln-l">What it is</label><input id="dk-ln-l" className="fm-i" required maxLength={80} autoComplete="off" value={f.label || ''} onChange={set('label')} /></div>
+                <p className="dk-hint" id="dk-ln-u-h">It opens in a new tab on the stage laptop while the stage holds a card with its name.</p>
+              </>
+            )}
+            <div className="dk-acts-row"><button type="submit" className="fm-b" disabled={busy === 'add'} aria-busy={busy === 'add'}>{busy === 'add' ? 'Adding…' : 'Add the slide'}</button></div>
+            <Status said={said} k="add" />
+          </form>
+        </CollapsiblePanel>
+      </Collapsible>
+
+      {s.scenes.length ? (
+        <ol className="dk-list dl-list dl-deck">
           {s.scenes.map((sc, i) => {
-            const k = 's:' + sc.id;
+            const k = 's:' + sc.id, kind = KIND[sc.kind] || sc.kind, line = sub(sc);
             return (
-              <li key={sc.id} className={'dk-row' + (sc.hidden ? ' is-off' : '')}>
-                <div className="dk-who">
-                  <b><span className="dk-deck-no">{String(i + 1).padStart(2, '0')}</span>{sc.title}</b>
-                  {sc.event ? null : <span>{KIND[sc.kind] || sc.kind}{sub(sc) ? ' · ' + sub(sc) : ''}</span>}
-                  {sc.hidden ? <div className="dk-marks"><span className="dk-mark-box">Hidden</span></div> : null}
+              <li key={sc.id} className={'dl-sl' + (sc.hidden ? ' is-off' : '')}>
+                <span className="dl-sl-no" aria-hidden="true">{i + 1}</span>
+                <div className="dl-sl-who">
+                  <b><span className="sr-only">{'Slide ' + (i + 1) + ': '}</span>{sc.title}</b>
+                  <p className="dl-words">
+                    <span>{sc.event ? 'Event slide · ' + kind : kind}</span>
+                    {line && !sc.event ? <span className="dl-sl-sub">{line}</span> : null}
+                    {sc.hidden ? <span className="dk-mark-box">Hidden</span> : null}
+                  </p>
+                  {moving === sc.id ? (
+                    <div className="dl-move">
+                      <span className="dk-l" id={'dl-mv-l-' + sc.id}>Move to position</span>
+                      <Pick id={'dl-mv-' + sc.id} label={'Move ' + sc.title + ' to position'} labelledBy={'dl-mv-l-' + sc.id} value={String(i + 1)} items={s.scenes.map((_, n) => ({ value: String(n + 1), label: (n + 1) + (n === i ? ' (now)' : '') }))} onPick={(v) => moveTo(sc.id, Number(v) - 1)} />
+                      <button type="button" className="dk-t" onClick={() => setMoving(null)}>Cancel</button>
+                    </div>
+                  ) : null}
                   <Status said={said} k={k} />
                 </div>
-                <div className="dk-acts">
-                  <button type="button" className="dk-t" disabled={busy === k || i === 0} data-mv={sc.id + ':-1'} onClick={() => move(sc.id, -1)} aria-label={'Move ' + sc.title + ' up'}>Up</button>
-                  <button type="button" className="dk-t" disabled={busy === k || i === s.scenes.length - 1} data-mv={sc.id + ':1'} onClick={() => move(sc.id, 1)} aria-label={'Move ' + sc.title + ' down'}>Down</button>
-                  <button type="button" className="dk-t" disabled={busy === k} aria-label={(sc.hidden ? 'Show ' : 'Hide ') + sc.title} onClick={() => run(k, 'scene.update', { city: c.id, id: sc.id, hidden: !sc.hidden })}>{sc.hidden ? 'Show' : 'Hide'}</button>
-                  {!sc.event ? <button type="button" className="dk-t" disabled={busy === k} aria-label={'Delete ' + sc.title} onClick={() => ask({ title: 'Delete “' + sc.title + '”?', text: 'It comes off the deck for good.', yes: 'Delete', danger: true, run: () => run(k, 'scene.remove', { city: c.id, id: sc.id }) })}>Delete</button> : null}
+                <div className="dl-sl-acts">
+                  <button type="button" className="dl-step" disabled={busy === k || i === 0} data-mv={sc.id + ':-1'} onClick={() => move(sc.id, -1)} aria-label={'Move ' + sc.title + ' up'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4" /></svg></button>
+                  <button type="button" className="dl-step" disabled={busy === k || i === s.scenes.length - 1} data-mv={sc.id + ':1'} onClick={() => move(sc.id, 1)} aria-label={'Move ' + sc.title + ' down'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg></button>
+                  <More label={'More for ' + sc.title} items={[
+                    s.scenes.length > 1 ? { label: 'Move to…', off: busy === k, run: () => { setMoving(sc.id); requestAnimationFrame(() => document.getElementById('dl-mv-' + sc.id)?.focus()); } } : null,
+                    { label: sc.hidden ? 'Show on the stage' : 'Hide from the stage', off: busy === k, run: () => run(k, 'scene.update', { city: c.id, id: sc.id, hidden: !sc.hidden }) },
+                    !sc.event ? { label: 'Delete slide…', danger: true, off: busy === k, run: () => ask({ title: 'Delete “' + sc.title + '”?', text: 'It comes off the deck for good.', yes: 'Delete', danger: true, run: () => run(k, 'scene.remove', { city: c.id, id: sc.id }) }) } : null,
+                  ]} />
                 </div>
               </li>
             );
           })}
         </ol>
-      </Sec>
-      <Sec title="Add a slide" id="dk-add-slide">
-        <form className="dk-form" onSubmit={add}>
-          <fieldset className="dk-seg">
-            <legend className="sr-only">Kind of slide</legend>
-            {KINDS.map((k) => <label key={k}><input type="radio" name="dk-kind" value={k} checked={kind === k} onChange={() => setKind(k)} />{KIND[k]}</label>)}
-          </fieldset>
-          {kind === 'speaker' ? (
-            <>
-              <div className="dk-two">
-                <div className="dk-f"><label className="dk-l" htmlFor="dk-sp-n">Name</label><input id="dk-sp-n" className="fm-i" required maxLength={80} autoComplete="off" value={f.name || ''} onChange={set('name')} /></div>
-                <div className="dk-f"><label className="dk-l" htmlFor="dk-sp-r">Title{' '}<small>Optional</small></label><input id="dk-sp-r" className="fm-i" maxLength={120} autoComplete="off" value={f.role || ''} onChange={set('role')} /></div>
-              </div>
-              <div className="dk-f"><label className="dk-l" htmlFor="dk-sp-l">One line{' '}<small>Optional</small></label><input id="dk-sp-l" className="fm-i" maxLength={120} autoComplete="off" value={f.line || ''} onChange={set('line')} /></div>
-              <div className="dk-f"><label className="dk-l" htmlFor="dk-sp-p">Picture address{' '}<small>Optional</small></label><input id="dk-sp-p" className="fm-i" type="url" placeholder="https://" autoComplete="off" spellCheck={false} value={f.picture || ''} onChange={set('picture')} /></div>
-            </>
-          ) : kind === 'product' ? (
-            <>
-              <div className="dk-f"><label className="dk-l" htmlFor="dk-pr-h">Product</label><input id="dk-pr-h" className="fm-i" required maxLength={80} autoComplete="off" placeholder="Edge Functions" value={f.heading || ''} onChange={set('heading')} /></div>
-              <div className="dk-f"><label className="dk-l" htmlFor="dk-pr-l">One line{' '}<small>Optional</small></label><input id="dk-pr-l" className="fm-i" maxLength={120} autoComplete="off" value={f.line || ''} onChange={set('line')} /></div>
-              <div className="dk-f"><label className="dk-l" htmlFor="dk-pr-p">Picture address{' '}<small>Optional</small></label><input id="dk-pr-p" className="fm-i" type="url" placeholder="https://" autoComplete="off" spellCheck={false} value={f.picture || ''} onChange={set('picture')} /></div>
-              <div className="dk-f"><label className="dk-l" htmlFor="dk-pr-u">Link{' '}<small>Optional</small></label><input id="dk-pr-u" className="fm-i" type="url" placeholder="https://" autoComplete="off" spellCheck={false} value={f.url || ''} onChange={set('url')} /></div>
-              <p className="dk-note" style={{ margin: 0 }}>The stage shows the link as a QR code the room can scan.</p>
-            </>
-          ) : kind === 'words' ? (
-            <>
-              <div className="dk-f"><label className="dk-l" htmlFor="dk-w-h">Heading</label><input id="dk-w-h" className="fm-i" required maxLength={80} autoComplete="off" value={f.heading || ''} onChange={set('heading')} /></div>
-              {(['l1', 'l2', 'l3'] as const).map((k, n) => <div key={k} className="dk-f"><label className="dk-l" htmlFor={'dk-w-' + k}>Line {n + 1}{' '}<small>Optional</small></label><input id={'dk-w-' + k} className="fm-i" maxLength={120} autoComplete="off" value={f[k] || ''} onChange={set(k)} /></div>)}
-            </>
-          ) : (
-            <>
-              <div className="dk-f"><label className="dk-l" htmlFor="dk-ln-u">Address</label><input id="dk-ln-u" className="fm-i" type="url" required placeholder="https://" autoComplete="off" spellCheck={false} value={f.url || ''} onChange={set('url')} /></div>
-              <div className="dk-f"><label className="dk-l" htmlFor="dk-ln-l">What it is</label><input id="dk-ln-l" className="fm-i" required maxLength={80} autoComplete="off" value={f.label || ''} onChange={set('label')} /></div>
-              <p className="dk-note" style={{ margin: 0 }}>It opens in a new tab on the stage laptop while the stage holds a card with its name.</p>
-            </>
-          )}
-          <div className="dk-acts-row"><button type="submit" className="fm-b" disabled={busy === 'add'} aria-busy={busy === 'add'}>{busy === 'add' ? 'Adding…' : 'Add the slide'}</button></div>
-          <Status said={said} k="add" />
-        </form>
-      </Sec>
-    </>
+      ) : <div className="dk-empty"><b>The deck is empty</b>Add a slide above; the stage shows them in order.</div>}
+    </section>
   );
 }

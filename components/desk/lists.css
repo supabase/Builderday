@@ -1,0 +1,176 @@
+/* lists.css: the host's lists on the desk (Guests, Entries and their checks, the Stage's deck). Rows inside one card for
+   guests and slides, a card per entry; folds on UI SDK's Collapsible; the rare actions in each row's More menu. Prefix dl-. */
+@layer components {
+
+/* a screen's head line: the title on the left, one quiet key (and More) on the right */
+.dl-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.dl-head > .dk-h2 { flex: 1; min-width: 0; justify-content: flex-start; gap: var(--s-3); flex-wrap: wrap; }
+.dl-head-acts { display: flex; align-items: center; gap: var(--s-1); flex: none; }
+.dk-sec > .dl-head + * { margin-top: var(--s-1); }
+.dk .fm-b.dl-quiet { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 var(--s-3); color: var(--c-ink); text-decoration: none; font-size: var(--t-sm);
+  transition: background-color var(--dur-hover) var(--ease-out); }
+.dl-quiet svg, .dl-link svg, .dl-look svg { width: 12px; height: 12px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; opacity: 0.7; }
+@media (hover: hover) and (pointer: fine) { .dk .fm-b.dl-quiet:not(:disabled):hover { background: var(--dk-surf-2); } }
+@media (pointer: coarse) { .dk .fm-b.dl-quiet { min-height: 44px; } }
+.dl-sub { max-width: 60ch; }
+.dk-sec > .dk-status:empty { display: none; }
+.dl-preview { display: grid; gap: var(--s-3); margin-top: var(--s-4); }
+.dl-preview > div:first-child { display: grid; gap: var(--s-1); }
+.dl-gap { margin-top: var(--s-4); }
+.dk-hint.dl-err { color: #ff8a8d; }
+.dk-hint.dl-err::before { content: '! '; font-weight: var(--w-semibold); }
+.dk [aria-invalid="true"].fm-i { box-shadow: inset 0 0 0 1px color-mix(in oklch, #e5484d 70%, transparent); }
+.dl-n { font-weight: var(--w-semibold); font-variant-numeric: tabular-nums; color: var(--c-ink); }
+
+/* a fold ("Add a guest", "Add a slide"): one card, the trigger as its title line, a plus that turns to a minus */
+.dl-fold { margin-top: var(--s-4); border-radius: var(--dk-r); background: var(--dk-surf); box-shadow: inset 0 0 0 1px var(--c-line); }
+.dl-fold-t { box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr) 12px; align-items: baseline; gap: var(--s-3); width: 100%; min-height: 52px; padding: var(--s-3) var(--s-4);
+  border: 0; border-radius: var(--dk-r); background: none; color: var(--c-ink); font: var(--w-medium) var(--t-md)/1.3 var(--font-sans); text-align: left; cursor: pointer; }
+.dl-fold-t small { min-width: 0; font: var(--w-regular) var(--t-sm)/1.3 var(--font-sans); color: var(--c-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-fold-t i, .dl-chev { position: relative; align-self: center; width: 12px; height: 12px; color: var(--c-ink-2); }
+.dl-fold-t i::before, .dl-fold-t i::after { content: ''; position: absolute; left: 0; top: 50%; width: 12px; height: 1.5px; margin-top: -0.75px; border-radius: 1px; background: currentColor; }
+.dl-fold-t i::after { rotate: 90deg; transition: rotate var(--dur-hover) var(--ease-out); }
+.dl-fold-t[data-open] i::after { rotate: 0deg; }
+.dl-fold-t:focus-visible { outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { .dl-fold-t:hover i { color: var(--c-ink); } }
+@media (max-width: 559px) { .dl-fold-t { grid-template-columns: minmax(0, 1fr) 12px; } .dl-fold-t small { display: none; } }
+.dl-fold-b, .dl-ck-b { overflow: clip; overflow-clip-margin: 4px; height: var(--collapsible-panel-height); transition: height 240ms var(--ease-out); }
+.dl-fold-b[data-starting-style], .dl-fold-b[data-ending-style], .dl-ck-b[data-starting-style], .dl-ck-b[data-ending-style] { height: 0; }
+.dl-fold-b[data-ending-style], .dl-ck-b[data-ending-style] { transition-duration: 180ms; transition-timing-function: var(--ease-exit, ease-in); }
+.dl-fold-b > .dk-form { padding: 0 var(--s-4) var(--s-4); }
+.dl-fold-b .dk-status:empty { display: none; }
+
+/* the filter beside the search: hugs its words, scrolls sideways on a narrow phone instead of squeezing */
+.dl-seg { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.dl-seg::-webkit-scrollbar { display: none; }
+.dl-seg .dk-segc { display: inline-flex; }
+.dl-seg .dk-segc-o { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* state words under a name: plain, separated by a dot, the live ones in full ink */
+.dl-words { display: flex; flex-wrap: wrap; gap: 0 var(--s-2); margin: 2px 0 0; font-size: var(--t-sm); color: var(--c-ink-2); }
+.dl-words > span + span::before { content: '·'; margin-right: var(--s-2); color: var(--c-ink-3); }
+.dl-words > .dk-mark-box::before { content: none; }
+.dl-words .is-on { color: var(--c-ink); }
+
+/* ---------- guests: one compact row each, check-in on the right ---------- */
+.dk-list.dl-list { margin-top: var(--s-3); }
+.dl-g { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); padding: var(--s-3) 0; box-shadow: inset 0 -1px 0 var(--c-line);
+  content-visibility: auto; contain-intrinsic-size: auto 76px; }
+.dl-g:last-child { box-shadow: none; }
+.dl-g-who { min-width: 0; }
+.dl-g-who > b { display: block; font-weight: var(--w-medium); overflow-wrap: anywhere; }
+.dl-g-mail { display: block; font-size: var(--t-sm); color: var(--c-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-g-who .dk-status:empty { display: none; }
+.dl-g-acts { display: flex; align-items: center; gap: var(--s-1); }
+.dk .fm-b.dl-in { min-height: 36px; padding: 0 var(--s-3); font-size: var(--t-sm); }
+@media (pointer: coarse) { .dk .fm-b.dl-in { min-height: 44px; } }
+
+/* ---------- entries: a card each ---------- */
+.dl-ents { display: grid; gap: var(--s-3); margin: var(--s-3) 0 0; padding: 0; list-style: none; }
+.dk-listhead + .dl-ents { margin-top: var(--s-1); }
+.dl-ent { display: grid; gap: var(--s-3); padding: var(--s-4); border-radius: var(--dk-r); background: var(--dk-surf); box-shadow: inset 0 0 0 1px var(--c-line);
+  content-visibility: auto; contain-intrinsic-size: auto 160px; }
+.dl-ent.is-off > :not(.dl-links):not(.dk-status) { opacity: 0.7; }
+.dl-ent > .dk-status:empty { display: none; }
+.dl-ent > .dk-status { margin: 0; }
+.dl-ent-top { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto auto; align-items: start; gap: var(--s-4); }
+.dl-pic { display: block; width: 96px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: var(--dk-surf-2); box-shadow: inset 0 0 0 1px var(--c-line); }
+.dl-pic.is-empty { display: grid; place-items: center; color: var(--c-ink-2); font: var(--w-semibold) var(--t-lg)/1 var(--font-sans); }
+.dl-ent-who { min-width: 0; }
+.dl-ent-who > b { display: block; font-weight: var(--w-medium); overflow-wrap: anywhere; }
+.dl-ent-who > span { display: block; font-size: var(--t-sm); color: var(--c-ink-2); overflow-wrap: anywhere; }
+.dl-num { margin: 0; text-align: right; font: var(--w-semibold) var(--t-xl)/1 var(--font-sans); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dl-num small { display: block; margin-top: var(--s-1); font: var(--w-regular) var(--t-xs)/1.2 var(--font-sans); letter-spacing: 0; color: var(--c-ink-2); white-space: normal; }
+.dl-ent-more { margin: -6px -8px 0 calc(-1 * var(--s-2)); }
+.dl-flags { margin: 0; }
+@media (max-width: 559px) {
+  .dl-ent { padding: var(--s-3); }
+  .dl-ent-top { grid-template-columns: 64px minmax(0, 1fr) auto; gap: var(--s-2) var(--s-3); }
+  .dl-pic { width: 64px; }
+  .dl-num { grid-column: 2; grid-row: 2; text-align: left; font-size: var(--t-lg); }
+  .dl-num small { display: inline; margin: 0 0 0 var(--s-1); }
+  .dl-ent-more { grid-column: 3; grid-row: 1; }
+}
+
+/* a judge's votes: the count, then one group of keys */
+.dl-judge { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); padding-top: var(--s-3); box-shadow: inset 0 1px 0 var(--c-line); }
+.dl-judge-n { font-size: var(--t-sm); color: var(--c-ink-2); }
+.dl-judge-n b { margin-right: var(--s-1); font-size: var(--t-md); }
+.dl-judge-k { display: inline-flex; gap: var(--s-1); }
+.dl-judge-k .fm-b { min-width: 48px; min-height: 40px; padding: 0 var(--s-2); font-variant-numeric: tabular-nums; transition: transform var(--dur-press) var(--ease-out); }
+.dl-judge-k .fm-b:active:not(:disabled) { transform: scale(var(--press)); }
+@media (pointer: coarse) { .dl-judge-k .fm-b { min-height: 44px; } }
+.dl-scores { padding-top: var(--s-3); box-shadow: inset 0 1px 0 var(--c-line); }
+
+/* the entry's links: one group of quiet keys, each opening a new tab */
+.dl-links { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.dl-link { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 var(--s-3); border-radius: var(--dk-r-s); background: var(--dk-surf-2); box-shadow: inset 0 0 0 1px var(--c-line);
+  color: var(--c-ink); font: var(--w-medium) var(--t-sm)/1 var(--font-sans); text-decoration: none; transition: box-shadow var(--dur-hover) var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .dl-link:hover { box-shadow: inset 0 0 0 1px var(--dk-edge); } }
+@media (pointer: coarse) { .dl-link { min-height: 44px; } }
+
+/* ---------- an entry's checks: a band across the card ---------- */
+.dl-ck { border-radius: var(--dk-r-s); background: var(--c-ground); box-shadow: inset 0 0 0 1px var(--c-line); }
+.dl-ck.is-check, .dl-ck.is-likely { box-shadow: inset 0 0 0 1px var(--dk-edge), inset 3px 0 0 var(--c-ink); }
+.dl-ck-head { display: flex; align-items: center; gap: var(--s-2); padding-right: var(--s-2); }
+.dl-ck-t { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s-3); min-height: 48px; padding: var(--s-2) var(--s-3); border: 0; border-radius: var(--dk-r-s);
+  background: none; color: var(--c-ink-2); font: var(--w-regular) var(--t-sm)/1.3 var(--font-sans); text-align: left; cursor: pointer; align-content: center; }
+.dl-ck-t:focus-visible { outline-offset: -2px; }
+.dl-ck-tier { font-weight: var(--w-semibold); color: var(--c-ink); }
+.dl-ck-pct { font-variant-numeric: tabular-nums; color: var(--c-ink); }
+.dl-ck-at { color: var(--c-ink-2); }
+.dl-chev { margin-left: auto; align-self: center; }
+.dl-chev::before { content: ''; position: absolute; left: 2px; top: 1px; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; transition: rotate var(--dur-hover) var(--ease-out), translate var(--dur-hover) var(--ease-out); }
+.dl-ck-t[data-open] .dl-chev::before { rotate: 225deg; translate: 0 3px; }
+@media (hover: hover) and (pointer: fine) { .dl-ck-t:hover .dl-chev { color: var(--c-ink); } }
+.dl-ck > .dk-status { margin: 0 var(--s-3) var(--s-2); }
+.dl-ck > .dk-status:empty { display: none; }
+.dl-ck-body { display: grid; gap: var(--s-3); padding: var(--s-1) var(--s-3) var(--s-3); }
+.dl-ck-body > .dk-status:empty { display: none; }
+.dl-ck-body .dk-ck-why li, .dl-ck-body .dk-ck-notes li { display: flex; align-items: baseline; gap: var(--s-3); }
+.dl-ck-body .dk-ck-notes li::before { content: none; }
+.dl-ck-body .dk-ck-why li > span, .dl-ck-body .dk-ck-notes li > span { flex: 1; min-width: 0; text-wrap: pretty; }
+.dk-t.dl-look { flex: none; gap: 4px; min-height: 0; }
+@media (pointer: coarse) { .dk-t.dl-look { position: relative; } .dk-t.dl-look::before { content: ''; position: absolute; inset: -12px -8px; } }
+.dl-ck-room { display: grid; gap: var(--s-2); }
+.dl-ck-body .dk-ck-steps { list-style: decimal; }
+.dl-ck-body .dk-ck-steps li::marker { color: var(--c-ink-2); font-variant-numeric: tabular-nums; }
+.dl-ck-done { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); }
+.dl-ck-done .dk-hint b { color: var(--c-ink); font-weight: var(--w-medium); }
+.dl-ck-decide { display: grid; gap: var(--s-2); max-width: 40rem; padding-top: var(--s-3); box-shadow: inset 0 1px 0 var(--c-line); }
+.dl-ck-decide .dk-acts-row { margin-top: var(--s-1); }
+
+/* the timeline: full width of the band; on a phone the key stacks and the caption keeps to its four slots */
+.dl-tl { max-width: none; }
+.dl-tl figcaption { font-size: var(--t-xs); grid-template-columns: 48px 1fr 1fr 48px; }
+.dl-tl-key { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); margin: var(--s-1) 0 0; padding: 0; list-style: none; font-size: var(--t-xs); color: var(--c-ink-2); }
+.dl-tl-key li { display: flex; align-items: center; gap: var(--s-2); }
+.dl-tl-key i { flex: none; display: block; background: var(--c-ink); }
+.dl-tl-key i.is-push { width: 3px; height: 12px; }
+.dl-tl-key i.is-commit { width: 6px; height: 6px; border-radius: 50%; }
+@media (max-width: 559px) { .dl-tl svg { height: 64px; } .dl-tl-key { flex-direction: column; } }
+
+/* ---------- the deck: a slide a row, its number in the margin, its keys on the title line ---------- */
+.dl-sl { display: grid; grid-template-columns: 2ch minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); padding: var(--s-2) 0; min-height: 56px; box-shadow: inset 0 -1px 0 var(--c-line); }
+.dl-sl:last-child { box-shadow: none; }
+.dl-sl.is-off .dl-sl-who > b, .dl-sl.is-off .dl-sl-no { color: var(--c-ink-3); }
+.dl-sl-no { align-self: start; padding-top: 2px; text-align: right; font: var(--w-medium) var(--t-sm)/1.45 var(--font-sans); font-variant-numeric: tabular-nums; color: var(--c-ink-3); }
+.dl-sl-who { min-width: 0; }
+.dl-sl-who > b { display: block; font-weight: var(--w-medium); overflow-wrap: anywhere; }
+.dl-sl-who .dk-status:empty { display: none; }
+.dl-sl-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 36ch; }
+.dl-sl-acts { align-self: start; display: flex; align-items: center; gap: 2px; margin-top: -4px; }
+.dl-step { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--dk-r-s); background: none; color: var(--c-ink-3); cursor: pointer;
+  transition: background-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out); }
+.dl-step svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.dl-step:disabled { opacity: 0.35; cursor: default; }
+@media (hover: hover) and (pointer: fine) { .dl-step:not(:disabled):hover { background: var(--dk-surf-2); color: var(--c-ink); } }
+.dl-move { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); margin-top: var(--s-2); }
+@media (pointer: coarse) { .dl-step { width: 44px; height: 44px; } }
+/* on a phone the up and down keys give way to More's "Move to…", so the title keeps the width */
+@media (max-width: 559px) { .dl-step { display: none; } .dl-sl { gap: var(--s-2); } .dl-sl-sub { max-width: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .dl-fold-b, .dl-ck-b, .dl-fold-t i::after, .dl-chev::before, .dl-step, .dl-link, .dl-judge-k .fm-b, .dk .fm-b.dl-quiet { transition: none; }
+}
+}

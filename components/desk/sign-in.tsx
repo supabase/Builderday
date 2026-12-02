@@ -16,6 +16,8 @@ const post = async (url: string, b: object) => {
 };
 
 const never = () => () => {};
+/* where signing in to the desk works (SIGNIN_ELSEWHERE) */
+const DESK_HOME = 'https://supabase.com/builderday/desk';
 export function DeskSignIn({ onIn, why, mail }: { onIn: () => void; why?: string; mail: 'resend' | 'outbox' }) {
   /* where the page is can only be known in the browser: the server's first paint draws nothing, so the two agree */
   const m = useSyncExternalStore(never, supa.mode, () => null);
@@ -65,7 +67,15 @@ function DeskSupabase({ m, onIn, why }: { m: supa.Mode; onIn: () => void; why?: 
             {waiting ? <p className="dk-note">Finish on supabase.com in the new tab. The desk opens by itself once you are signed in.</p> : null}
           </div>
         ) : acct && said?.error ? (
-          <div className="dk-form"><button type="button" className="fm-b" disabled={busy} aria-busy={busy} onClick={() => go(acct)}>{busy ? 'Signing in…' : 'Try again'}</button></div>
+          <div className="dk-form"><button type="button" className="fm-b" disabled={busy} aria-busy={busy} onClick={() => go(acct)}>{busy ? 'Checking…' : 'Try again'}</button></div>
+        ) : acct && busy ? (
+          <div className="dk-form"><button type="button" className="fm-b" disabled aria-busy="true">Checking…</button></div>
+        ) : m === 'away' ? (
+          /* nothing to press here: the way out is the desk where signing in works, or back to the site */
+          <div className="dk-form">
+            <a className="fm-b is-go" href={DESK_HOME}>Open the desk on supabase.com</a>
+            <a className="dk-t" href={at('/')}>Back to the site</a>
+          </div>
         ) : null}
         <Status said={said} k="in" />
       </div>

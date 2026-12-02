@@ -3,7 +3,10 @@ import Link from 'next/link';
 /* /desk on the backend. The page renders with the first state already read on the server, so nothing waits for a
    second round trip. After that it reads /api/desk/state for the place and tab showing, every 10 seconds while the
    tab is visible; an answer that has not changed comes back as 304 and redraws nothing. A press updates the screen at
-   once where the outcome is known (check in, undo) and reads again in the background. Heavy parts (the vote flags, the
+   once where the outcome is known (check in, undo) and reads again in the background. On top of that the desk listens on
+   Realtime: a change to a place's guests, entries, votes, checks or clock sends a short message (desk_pulse in the
+   database) and the desk reads again at once, so nobody reloads. While those messages arrive, the timed read slows to
+   once every 30 seconds, as a net. Heavy parts (the vote flags, the
    log, the standings) come only with the tab that shows them; the last of each is kept while another tab is open. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DeskAct, DeskState } from '@/lib/event/desk';
@@ -109,9 +112,38 @@ export function DeskLive({ event: event0, city: city0, mail, tab, initial }: { e
     if (city) u.searchParams.set('city', city); else u.searchParams.delete('city');
     if (u.href !== location.href) history.replaceState(history.state, '', u);
   }, [at]);
+  /* Realtime: one channel per place showing (one place, or every place of the event on its overview). A burst of
+     changes (a room voting) is read once: the first message waits 400 ms for the rest, then one read. */
+  const [live, setLive] = useState({ on: false, blip: 0 });
+  const liveOn = useRef(false);
+  const places = load.kind === 'ok' ? (load.s.city ? [load.s.city] : load.s.event ? load.s.cities.map((x) => x.id) : []).join(',') : '';
+  useEffect(() => {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL, anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!places || !url || !anon) return;
+    let gone = false, timer = 0;
+    let stop = () => {};
+    const heard = () => {
+      if (timer) return;
+      timer = window.setTimeout(() => { timer = 0; setLive((l) => ({ on: true, blip: l.blip + 1 })); etag.current = undefined; void read(); }, 400);
+    };
+    void import('@supabase/supabase-js').then(({ createClient }) => {
+      if (gone) return;
+      const sb = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+      const joined = new Set<string>();
+      const chans = places.split(',').map((id) => sb.channel('desk:' + id).on('broadcast', { event: 'change' }, heard).subscribe((st) => {
+        if (st === 'SUBSCRIBED') joined.add(id); else joined.delete(id);
+        const on = joined.size > 0; liveOn.current = on; setLive((l) => (l.on === on ? l : { ...l, on }));
+      }));
+      stop = () => { chans.forEach((ch) => void sb.removeChannel(ch)); };
+    }).catch(() => {});
+    return () => { gone = true; if (timer) clearTimeout(timer); stop(); liveOn.current = false; setLive((l) => ({ ...l, on: false })); };
+  }, [places, read]);
+
   useEffect(() => {
     const tick = () => { if (document.visibilityState === 'visible') setNow(Date.now()); };
-    const poll = () => { if (document.visibilityState === 'visible') read(); };
+    /* every 10 seconds without Realtime, every 30 with it */
+    let quiet = 0;
+    const poll = () => { if (document.visibilityState !== 'visible') return; if (liveOn.current && ++quiet < 3) return; quiet = 0; read(); };
     const a = setInterval(tick, 1000 * 15), b = setInterval(poll, 10000);
     const vis = () => { if (document.visibilityState === 'visible') read(); };
     document.addEventListener('visibilitychange', vis);
@@ -159,5 +191,5 @@ export function DeskLive({ event: event0, city: city0, mail, tab, initial }: { e
       <div className="dk-acts-row"><button type="button" className="fm-b" onClick={signOut}>Sign in with another email</button><Link className="dk-t" href="/">Go to the site</Link></div>
     </div></main></div>
   );
-  return <Desk s={load.s} act={act} now={now} onGo={onGo} onTab={onTab} onSignOut={signOut} tab={tab} />;
+  return <Desk s={load.s} act={act} now={now} onGo={onGo} onTab={onTab} onSignOut={signOut} tab={tab} live={live} />;
 }

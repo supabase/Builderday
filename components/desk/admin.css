@@ -1,0 +1,84 @@
+/* admin.css: the event admin's screens (admin.tsx): Place, People, Switches, Log and Emails. Prefix da-. */
+@layer components {
+
+/* Place: the form in groups, each a card with its name on top */
+.da-form { gap: var(--s-3); }
+.da-fs { margin: 0; padding: var(--s-4); border: 0; border-radius: var(--dk-r); background: var(--dk-surf); box-shadow: inset 0 0 0 1px var(--c-line); min-width: 0; }
+.da-fs legend { float: left; width: 100%; margin: 0 0 var(--s-3); padding: 0; font: var(--w-medium) var(--t-sm)/1.3 var(--font-sans); color: var(--c-ink); }
+.da-fs legend + * { clear: both; }
+.da-fs .dk-f { align-content: start; }
+.da-fs .fm-i:disabled { color: var(--c-ink-2); cursor: not-allowed; }
+.da-savebar { margin-top: var(--s-2); }
+.da-savebar-k { display: flex; gap: var(--s-2); }
+@media (max-width: 559px) { .da-savebar { flex-wrap: wrap; } .da-savebar-k { flex: 1 1 100%; } .da-savebar-k .fm-b { flex: 1 1 0; } }
+.da-form > .dk-status:empty { min-height: 0; margin: 0; }
+
+/* the clock: Add first, End apart and red */
+.da-clock > .dk-note:first-child { margin-top: 0; }
+.da-clock > .dk-status:empty { min-height: 0; margin: 0; }
+.da-clock .dk-note + .dk-acts-row { margin-top: var(--s-3); }
+.da-clock-keys { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-4); border-radius: var(--dk-r); background: var(--dk-surf); box-shadow: inset 0 0 0 1px var(--c-line); }
+@media (max-width: 559px) { .da-clock-keys { flex-direction: column; align-items: stretch; } .da-clock-keys .fm-b.is-danger { margin-top: var(--s-4); } }
+
+/* People: the add form folds under one key; lists come first */
+.da-addhead { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); }
+.da-addhead .dk-note { margin: 0; max-width: 46ch; }
+.da-addt { flex: none; }
+.da-addp { overflow: clip; overflow-clip-margin: 4px; height: var(--collapsible-panel-height); transition: height 200ms var(--ease-out); }
+.da-addp[data-ending-style] { transition-timing-function: var(--ease-exit, ease-in); transition-duration: 150ms; }
+.da-addform { margin-top: var(--s-4); padding: var(--s-4); border-radius: var(--dk-r); background: var(--dk-surf); box-shadow: inset 0 0 0 1px var(--c-line); }
+.da-add + .dk-sec { margin-top: var(--s-6); }
+.da-addform > .dk-status:empty { display: none; }
+@media (max-width: 559px) { .da-addhead { flex-direction: column; align-items: stretch; } }
+@media (prefers-reduced-motion: reduce) { .da-addp { transition: none; } }
+
+/* a Seg that hugs its words and never wraps; on a narrow screen it scrolls sideways */
+.da-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.da-seg .dk-segc { display: inline-flex; }
+.da-seg .dk-segc-o { flex: none; white-space: nowrap; }
+.da-view + .dk-sec { margin-top: var(--s-5); }
+
+.da-prow { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.da-more { grid-column: 2; grid-row: 1; display: flex; align-items: center; justify-content: flex-end; }
+.da-prow .dk-acts, .da-nohost .dk-acts { display: none; }
+
+/* hosts by place: a place's name, then its hosts or "No host yet" */
+.da-groups > li.da-gh { padding: var(--s-3) 0 0; font-size: var(--t-xs); font-weight: var(--w-medium); color: var(--c-ink-2); }
+.da-groups > li.da-gh:first-child { padding-top: var(--s-4); }
+.da-groups .da-gh + .dk-row { padding-top: var(--s-2); }
+.da-nohost { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.da-nohost .dk-who { display: flex; align-items: baseline; gap: var(--s-3); }
+.da-nohost .dk-who > b { display: inline; }
+.da-nohost .dk-who > span { color: var(--c-ink-3); }
+.da-nohost { padding-block: var(--s-3); }
+.da-nohost .dk-t { position: relative; }
+.da-nohost .dk-t::before { content: ''; position: absolute; inset: -8px calc(-1 * var(--s-2)); }
+
+/* Switches: rows in one card, a word beside each switch */
+.da-swcard { padding: 0 var(--s-4); }
+.da-swcard > .dk-sw:last-child { box-shadow: none; }
+.da-swk { display: inline-flex; align-items: center; gap: var(--s-3); }
+.da-state { min-width: 3.6em; text-align: right; font-size: var(--t-sm); color: var(--c-ink-2); }
+.da-state.is-paused { color: #e5a54b; }
+.da-swlist { margin-top: var(--s-4); }
+.da-swrow .dk-who .da-live { color: var(--c-ink); }
+.da-swrow label { gap: var(--s-3); }
+.da-swl { color: var(--c-ink-2); }
+@media (max-width: 559px) {
+  .da-swrow { grid-template-columns: 1fr; gap: 0; }
+  .da-swrow > label { display: flex; justify-content: space-between; padding-top: var(--s-2); }
+  .da-swrow > label .da-swl { flex: 1; }
+}
+.da-after { margin-top: var(--s-3); }
+
+/* Log and Emails */
+.da-lh { margin-bottom: var(--s-3); }
+.da-lh .fm-i { width: 100%; }
+.da-sub { display: block; font-size: var(--t-xs); color: var(--c-ink-2); }
+@media (max-width: 719px) {
+  .da-log .dk-tbl tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s-3); padding: var(--s-3) var(--s-4); }
+  .da-log .dk-tbl td.dk-lead .dk-status:empty { display: none; }
+  .da-log .dk-tbl td, .da-log .dk-tbl td:first-child, .da-log .dk-tbl td:last-child { padding: 2px 0; }
+  .da-log .dk-tbl td:has(> .dk-cell-acts:empty) { display: none; }
+}
+}
