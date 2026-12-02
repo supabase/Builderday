@@ -6,8 +6,8 @@
    unchanged cells do not move; heavier weight means live; green only for now, the leader or winner, you, the main
    action; a city announces only its top result; ten become one through joining lines; dashed means not yet, hatched
    means closed; every picture is a project picture. */
-import { EVENT, cityState, nowOf, sched, seedFor, tOf, type CityState, type Sched, type Top } from './day-data';
-import { dur, hhmm, plural } from './format';
+import { cityState, nowOf, sched, seedFor, tOf, type CityState, type Sched, type Top } from './day-data';
+import { hhmm } from './format';
 
 export type HomeCfg = {
   seed: number; mode: string; t: number;
@@ -56,7 +56,6 @@ export function moments(c: HomeCfg): Moment[] {
 }
 /* the minute on screen: the clock's, or (in the lab) the config's t */
 function minuteOf(c: HomeCfg, S: Sched): number { return c.now != null ? c.now : nowOf(c.t, S); }
-export function dayOf(m: number): string { return 'Dec ' + (EVENT.day + Math.floor(Math.round(m) / 1440)); }
 
 /* ---------------- the seeded world ---------------- */
 export type HomeCity = CityState & { win?: { p: CityState['list'][number]['p']; v: number } };
@@ -98,27 +97,8 @@ export function cityHref(x: { id: string; start: number }, c: HomeCfg, W: HomeWo
 }
 
 /* ---------------- copy ---------------- */
-export function slotText(x: HomeCity, W: HomeWorld): { k: string; a: string; b: string } {
-  if (x.state === 'next') return { k: 'Starts in', a: dur(x.wait!, true), b: 'Entries open then' };
-  if (!x.lead) return x.state === 'done' ? { k: 'Closed', a: 'No entries', b: '' } : { k: 'Building', a: 'No entries yet', b: '' };
-  /* while the counts are hidden there is no leader to name: the count of projects in, and when the counts appear */
-  if (x.hidden && (x.state === 'build' || x.state === 'vote')) return { k: 'Votes hidden', a: plural(x.n!, 'project'), b: 'Counts at ' + hhmm(x.showAt! + x.city.offset) + ' · ' + dur(x.left!, true) + ' left' };
-  if (x.state === 'build') return { k: 'Leading', a: x.lead!.p.name, b: plural(x.lead!.v, 'vote') + ' · ' + plural(x.n!, 'project') };
-  if (x.state === 'vote') return { k: 'Leading', a: x.lead!.p.name, b: plural(x.lead!.v, 'vote') + ' · ' + dur(x.left!, true) + ' left' };
-  const pk = W.picked && W.pick === x;
-  return { k: (pk ? 'Picked' : 'Winner') + ' of ' + x.n, a: x.lead!.p.name, b: plural(x.lead!.v, 'vote') };
-}
 export function localSpan(x: HomeCity): string { const o = x.city.offset; return hhmm(x.start + o) + '–' + hhmm(x.end + o); }
-export function showNow(W: HomeWorld): boolean { return !W.archived && !W.early; }
 
-/* ---------------- geometry of the strip ---------------- */
-export type View = { v0: number; v1: number; x: (m: number) => number; nx: number; span: number };
-export function view(c: HomeCfg, W: HomeWorld): View {
-  const S = W.S, span = S.winEnd - S.winStart, now = Math.min(W.now, S.winEnd);
-  /* the tuning page's "what moves: day" keeps now fixed and slides the day under it */
-  const v0 = c.moves === 'day' ? now - span * 0.35 : S.winStart, v1 = v0 + span;
-  return { v0, v1, x: (m) => (m - v0) / (v1 - v0) * 100, nx: (now - v0) / (v1 - v0) * 100, span };
-}
 /* the page's look, as unitless custom properties on .dl-page */
 export function pageVars(c: HomeCfg): Record<string, string | number> {
   const fact = Math.round(c.display / (c.ratio * c.ratio) / 4) * 4;

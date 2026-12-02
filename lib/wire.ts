@@ -9,7 +9,7 @@
    does not show. A lead change is said once the new leader has held it for LEAD_HOLD minutes, the way a live page
    would have to wait to be sure; nothing leads before LEAD_MIN votes. Pure, and memoised per city and schedule. */
 import { EVENT, hiddenAt, inAt, leader, top3, votesAtMin, all, type CitySched, type SeedCity } from './day-data';
-import { dur, fmtN, hhmm } from './format';
+import { dur, fmtN, hhmm, ord } from './format';
 import type { HomeCity, HomeWorld } from './home';
 
 export type WireKind = 'open' | 'entries' | 'lead' | 'votes' | 'close' | 'final' | 'pick';
@@ -69,8 +69,6 @@ export function wire(W: HomeWorld, n: number, city?: number): WireEvent[] {
 }
 /* at the same minute, the bigger news goes first */
 function kindOrder(k: WireKind): number { return ['votes', 'entries', 'lead', 'open', 'close', 'final', 'pick'].indexOf(k); }
-function ord(n: number): string { return n + (['th', 'st', 'nd', 'rd'][n] || 'th'); }
-export function wireTime(e: WireEvent): string { return hhmm(e.m); }
 
 /* the live sentence: what is happening now, in one sentence (two short ones at most) */
 export function sentence(W: HomeWorld): string {

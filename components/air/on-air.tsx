@@ -30,7 +30,11 @@ const STATUS: Record<HomeCity['state'], WheelStatus> = { next: 'soon', build: 'o
 const RESUME_MS = 20000;
 /* when the visitor last touched the hero (read only in handlers and timers) */
 const stamp = () => Date.now();
-const hms = (s: number) => { const t = Math.max(0, Math.floor(s)); return [Math.floor(t / 3600), Math.floor(t / 60) % 60, t % 60].map((n) => String(n).padStart(2, '0')).join(':'); };
+/* hh:mm:ss; a wait over a day (only an admin sees the day pages that early) leads with its days */
+const hms = (s: number) => {
+  const t = Math.max(0, Math.floor(s)), d = Math.floor(t / 86400);
+  return (d ? d + 'd ' : '') + [Math.floor(t / 3600) % 24, Math.floor(t / 60) % 60, t % 60].map((n) => String(n).padStart(2, '0')).join(':');
+};
 
 export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, onEvent, pin, tower, hold = false }: {
   W: HomeWorld; clock: DayClock; first: number; href: (id: string) => string; wheel: WheelCfg; director: DirectorCfg; mine?: string | null;

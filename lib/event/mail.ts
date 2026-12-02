@@ -39,13 +39,11 @@ function letter(t: Template, d: MailData): Letter {
   const time = d.when ? d.when.split(' on ')[0] : '';
   const stub = (k: string) => [EVENT.name, ...(d.city ? [d.city] : []), DAY + (time ? ' ' + time : ''), k].filter(Boolean);
   const board = (status: string) => (d.city ? { city: d.city, code: code3 || '—', starts: time ? time + ' local' : DAY, status } : undefined);
-  /* the judges' votes open judgeAt minutes after the start: said as the city's clock time when the start is known */
+  /* the judges' votes open judgeAt minutes after building starts. The host starts building in the room, often after
+     the doors open, so the time is said in minutes, never as a clock time */
   const opens = () => {
-    const at = EVENT.judgeAt ?? EVENT.publicAt, m = /^(\d{1,2}):(\d{2})$/.exec(time);
-    if (!at) return '';
-    if (!m) return ' ' + at + ' minutes after the start';
-    const t = (+m[1] * 60 + +m[2] + at) % 1440;
-    return ' at ' + String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0') + ' local time';
+    const at = EVENT.judgeAt ?? EVENT.publicAt;
+    return at ? ' ' + at + ' minutes after your host starts building' : '';
   };
   const why = (s: string) => s + ' ' + EVENT.name + ', ' + EVENT.day + ' December ' + EVENT.year + '.';
   switch (t) {

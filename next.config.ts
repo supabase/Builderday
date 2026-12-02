@@ -10,6 +10,10 @@ const RUN_SITE = 'https://supabase.com/builderday/internal';
 const RUN_ORIGIN = process.env.RUN_ORIGIN || 'https://builderday-internal.vercel.app';
 const BASE = (process.env.NEXT_PUBLIC_BASE_PATH || (RUN && process.env.VERCEL ? new URL(RUN_SITE).pathname : '')).replace(/\/+$/, '');
 
+/* a production build of Builder Day itself must know its base path and address, or its assets, links and cron 404 or point
+   at the wrong host with nothing to say so: the build stops and the live site stays as it was */
+if (process.env.VERCEL_ENV === 'production' && !RUN && (!BASE || !process.env.SITE_URL)) throw new Error('Set NEXT_PUBLIC_BASE_PATH (/builderday) and SITE_URL on the Production environment before building.');
+
 /* The old static URLs keep working: /index.html is the home.
    /city.html?city=<id> is handled in proxy.ts, because a redirect here would keep ?city= in the new address. */
 const nextConfig: NextConfig = {
@@ -58,6 +62,17 @@ const nextConfig: NextConfig = {
       { source: from + '\\.rsc', destination: to, basePath: false as const },
       { source: from, destination: to, basePath: false as const },
       { source: from + '/:path*', destination: to + '/:path*', basePath: false as const },
+    ];
+  },
+  async headers() {
+    const base = [{ key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }];
+    /* the sign-in approval and the desk are never shown inside another site's frame (a click laid over "Allow") */
+    const noFrame = [{ key: 'Content-Security-Policy', value: "frame-ancestors 'none'" }, { key: 'X-Frame-Options', value: 'DENY' }];
+    return [
+      { source: '/:path*', headers: base },
+      { source: '/oauth/:path*', headers: noFrame },
+      { source: '/desk/:path*', headers: noFrame },
+      { source: '/desk', headers: noFrame },
     ];
   },
   async redirects() {

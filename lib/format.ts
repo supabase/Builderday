@@ -3,7 +3,6 @@
 /* a non-breaking space between a number and its unit */
 export const NB = ' ';
 
-export const r2 = (n: number): number => Math.round(n * 100) / 100;
 export const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
 
 /* 24-hour, zero-padded, wrapped to the day */

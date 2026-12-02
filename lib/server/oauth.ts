@@ -13,6 +13,7 @@
 
    The editor's host must be one whose root we serve (builderday.vercel.app): editors look for the two .well-known
    documents at the root, and supabase.com's root is not ours. */
+import { guarded } from './entries';
 import { createHash } from 'node:crypto';
 import { BASE } from '@/lib/routes';
 import { siteUrl } from './env';
@@ -100,14 +101,16 @@ async function fromDocument(url: string): Promise<Client | null> {
   let c: Client | null = null;
   try {
     const u = new URL(url);
-    if (u.protocol !== 'https:' || u.hash || u.username || u.password || /^(?:localhost|127\.|10\.|192\.168\.|169\.254\.|\[)/.test(u.hostname)) throw new Error('address');
-    const r = await fetch(url, { headers: { accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(4000) });
-    const text = r.ok ? await r.text() : '';
-    if (text.length > 20000) throw new Error('size');
+    if (u.protocol !== 'https:' || u.hash || u.username || u.password) throw new Error('address');
+    /* through the same guard as a project's page: public addresses only, checked at connection time */
+    const r = await guarded(url, 'application/json', 20001);
+    if (!r || r.body.length > 20000) throw new Error('size');
+    const text = new TextDecoder().decode(r.body);
     const doc = JSON.parse(text) as Record<string, unknown>;
     const redirects = Array.isArray(doc.redirect_uris) ? doc.redirect_uris.filter((x): x is string => typeof x === 'string' && redirectOk(x)) : [];
     if (doc.client_id === url && redirects.length) c = { id: url, name: typeof doc.client_name === 'string' ? doc.client_name.slice(0, 60) : u.hostname, redirects, uri: typeof doc.client_uri === 'string' ? doc.client_uri : undefined };
   } catch { c = null; }
+  if (DOCS.size > 500) DOCS.clear();
   DOCS.set(url, { at: Date.now(), c });
   return c;
 }

@@ -94,15 +94,18 @@ export function DeskLive({ event: event0, city: city0, mail, tab, initial }: { e
   useEffect(() => {
     if (load.kind !== 'ok' || warm.current || !(load.s.can.admin || load.s.can.host)) return;
     warm.current = true;
-    const id = setTimeout(() => {
+    const id = window.setTimeout(() => {
       const my = seq.current;
       fetch(stateUrl(event.current, city.current, 'all'), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
         if (!j || my !== seq.current) return;
         const s = merge(last.current, j as DeskState); last.current = s; setLoad({ kind: 'ok', s });
       }).catch(() => {});
     }, 1200);
-    void id;
+    warmT.current = id;
   }, [load]);
+  /* a later state must not cancel the one background read; only leaving the desk does */
+  const warmT = useRef(0);
+  useEffect(() => () => clearTimeout(warmT.current), []);
   /* the address says where the desk is, so a reload or a shared link opens the same place */
   const at = load.kind === 'ok' ? (load.s.event || '') + '|' + (load.s.city || '') : null;
   useEffect(() => {
@@ -120,11 +123,14 @@ export function DeskLive({ event: event0, city: city0, mail, tab, initial }: { e
   useEffect(() => {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL, anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (!places || !url || !anon) return;
-    let gone = false, timer = 0;
+    let gone = false, timer = 0, lastAt = 0;
     let stop = () => {};
+    /* at most one read every three seconds however busy the room (a vote is a change from minute 60); a hidden tab
+       reads when it shows again */
     const heard = () => {
-      if (timer) return;
-      timer = window.setTimeout(() => { timer = 0; setLive((l) => ({ on: true, blip: l.blip + 1 })); etag.current = undefined; void read(); }, 400);
+      if (timer || document.visibilityState !== 'visible') return;
+      const wait = Math.max(400, lastAt + 3000 - Date.now());
+      timer = window.setTimeout(() => { timer = 0; lastAt = Date.now(); setLive((l) => ({ on: true, blip: l.blip + 1 })); etag.current = undefined; void read(); }, wait);
     };
     void import('@supabase/supabase-js').then(({ createClient }) => {
       if (gone) return;

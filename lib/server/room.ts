@@ -13,7 +13,8 @@ export async function checkIn(pass: Pass, by: string): Promise<Pass> {
   const db = admin();
   const { data } = await db.from('passes').update({ checked_in_at: new Date().toISOString(), checked_in_how: 'host', checked_in_by: by })
     .eq('id', pass.id).is('checked_in_at', null).select(PASS_COLS).maybeSingle();
-  await db.from('log').insert({ who: by, what: 'marked in the room', city: pass.city, target: pass.person });
+  /* logged once: a second press (another host, a double tap) changed nothing */
+  if (data) await db.from('log').insert({ who: by, what: 'marked in the room', city: pass.city, target: pass.person });
   return (data as Pass | null) || pass;
 }
 

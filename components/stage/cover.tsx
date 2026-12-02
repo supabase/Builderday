@@ -126,7 +126,7 @@ export function CoverDeadline({ step, city }: SceneProps) {
     <div className="stc-sc stc-deadline">
       <h1 className="stc-big"><span className="stc-g stc-huge">{city.build_min}</span><span className="stc-d2">minutes <span className="stc-2">to build</span></span></h1>
       <div className="stc-time" aria-hidden="true">
-        <p className="stc-time-k"><span style={{ left: 0 }}>Build · {city.build_min} minutes</span><span style={{ left: at(end) }}>Vote · {city.vote_after} more</span></p>
+        <p className="stc-time-k"><span style={{ left: 0 }}>Build · {city.build_min} minutes</span>{city.vote_after > 0 ? <span style={{ left: at(end) }}>Vote · {city.vote_after} more</span> : null}</p>
         <div className="stc-time-l"><span className="stc-time-b" style={{ width: at(end) }} />{step >= 1 ? <span className={'stc-time-d' + (fresh(1) ? ' st-in' : '')} style={{ left: at(end) }} /> : null}</div>
         <p className="stc-time-t">{ticks.map((t) => <span key={t} style={{ left: at(t) }}>{placeTime(city, t)}</span>)}</p>
       </div>

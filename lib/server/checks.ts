@@ -7,8 +7,9 @@
    nothing new came in), once after the close, and when a host presses Check again. Never refuses or hides anything:
    a host decides. */
 import { admin } from './supabase';
-import { gh, ghRaw, repoName } from './github';
-import { forget } from './snapshot';
+import { allRows } from './all-rows';
+import { captureEntry } from './capture';
+import { gh, ghRaw, repoName, githubLimited } from './github';
 import { WEIGHT, scoreOf, type Push, type CommitMark, type Signal, type SignalId } from '@/lib/event/checks';
 import { clockText } from '@/lib/event/desk';
 import { at } from '@/lib/routes';
@@ -85,21 +86,23 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
   let repoUses: boolean | null = null, ghRead = false;
   if (rn) {
     const base = '/repos/' + rn.owner + '/' + rn.name;
-    const R = await gh<Gh>(base);
-    if (!R) add('unchecked', 'GitHub could not be read at ' + hhmm(now) + '; the reasons below are from the run before.');
+    /* the push log first: when nothing is new since the last run, GitHub's reasons stand and the rest is not asked (a
+       routine run costs one call, not two) */
+    const A = await gh<Act[]>(base + '/activity?per_page=100&direction=asc');
+    const acts = (A?.json || []).filter((a) => /^(push|force_push|branch_creation)$/.test(a.activity_type));
+    const newest = acts.length ? String(acts[acts.length - 1].id) : null;
+    const same = !o.force && !o.sweep && !!A?.json && newest === head && !!prev.checked_at;
+    const R = same ? null : await gh<Gh>(base);
+    if (same) {
+      prevSignals.filter((s) => GH.indexOf(s.id) >= 0).forEach((s) => out.push(s));
+      repoUses = !out.some((s) => s.id === 'no-supabase' || s.id === 'no-supabase-repo') ? true : false;
+      ghRead = true;
+    } else if (!R) add('unchecked', 'GitHub could not be read at ' + hhmm(now) + '; the reasons below are from the run before.');
     else if (!R.json || R.json.private) {
       add('gone', 'The repository is private or gone (' + hhmm(now) + ').', e.repo as string);
     } else {
       const g = R.json, me = new Set([(g.owner?.login || '').toLowerCase()]);
-      const A = await gh<Act[]>(base + '/activity?per_page=100&direction=asc');
-      const acts = (A?.json || []).filter((a) => /^(push|force_push|branch_creation)$/.test(a.activity_type));
-      const newest = acts.length ? String(acts[acts.length - 1].id) : null;
-      /* nothing new since the last run: GitHub's reasons stand as they were */
-      if (!o.force && !o.sweep && A && newest === head && prev.checked_at) {
-        prevSignals.filter((s) => GH.indexOf(s.id) >= 0).forEach((s) => out.push(s));
-        repoUses = !out.some((s) => s.id === 'no-supabase' || s.id === 'no-supabase-repo') ? true : false;
-        ghRead = true;
-      } else if (A) {
+      if (A) {
         ghRead = true; head = newest;
         acts.forEach((a) => { if (a.actor?.login) me.add(a.actor.login.toLowerCase()); });
         pushes = acts.map((a) => ({ at: ms(a.timestamp), kind: a.activity_type === 'force_push' ? 'force' : a.activity_type === 'branch_creation' ? 'new' : 'push' }));
@@ -161,7 +164,7 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
         if (D && !deps.length && e.url !== e.repo) add('no-deploys', 'The repository records no deploys (deployed from a laptop, or not on Vercel or Netlify).');
         if (deps.length && platform) {
           const hosts = new Set<string>();
-          for (const d of deps.slice(0, 6)) {
+          for (const d of deps.slice(0, 3)) {
             const S = await gh<{ environment_url?: string; target_url?: string }[]>(base + '/deployments/' + d.id + '/statuses?per_page=5');
             (S?.json || []).forEach((s) => [s.environment_url, s.target_url].forEach((u) => { try { if (u) { const h = new URL(u).hostname.toLowerCase(); if (/\.(vercel|netlify)\.app$/.test(h)) hosts.add(h); } } catch {} }));
           }
@@ -169,7 +172,8 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
         }
 
         /* Supabase in the repository: its folder, or a package in any manifest */
-        const L = await gh<{ tree?: { path: string; type: string }[] }>(base + '/git/trees/' + encodeURIComponent(g.default_branch || 'main') + '?recursive=1');
+        /* the folder tree only answers whether the repository uses Supabase, which the page already said if it called it */
+        const L = (e.products as string[] | null)?.length ? null : await gh<{ tree?: { path: string; type: string }[] }>(base + '/git/trees/' + encodeURIComponent(g.default_branch || 'main') + '?recursive=1');
         const paths = (L?.json?.tree || []).map((f) => f.path).filter((p) => !/(^|\/)node_modules\//.test(p));
         if (L?.json) {
           repoUses = paths.some((p) => /(^|\/)supabase\/(config\.toml|migrations\/|functions\/)/.test(p));
@@ -204,7 +208,7 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
   if (flags.indexOf('demo') >= 0) add('demo', 'The preview link did not answer at submit.');
 
   /* ---- other entries with the same repository or preview ---- */
-  const { data: rest } = await db.from('entries').select('id, no, name, slug, city, repo, url, cities(name)').eq('event', e.event as string).neq('id', id).is('hidden_at', null);
+  const rest = await allRows<Row>((a, b) => db.from('entries').select('id, no, name, slug, city, repo, url, cities(name)').eq('event', e.event as string).neq('id', id).is('hidden_at', null).order('id').range(a, b));
   const r0 = normRepo((e.repo as string) || ''), u0 = e.url && e.url !== e.repo ? normUrl(e.url as string) : '';
   const twins = (rest || []).filter((x) => (r0 && normRepo((x.repo as string) || '') === r0) || (u0 && x.url !== x.repo && normUrl((x.url as string) || '') === u0));
   twins.slice(0, 3).forEach((x) => add('same', 'Same ' + (r0 && normRepo((x.repo as string) || '') === r0 ? 'repository' : 'preview link') + ' as #' + x.no + ' ' + x.name + ' (' + ((x.cities as unknown as Row)?.name || x.city) + ').', at('/city/' + x.city + '/p/' + x.slug)));
@@ -221,31 +225,40 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
   }
   const w = await db.from('entry_checks').upsert(row, { onConflict: 'entry' });
   if (w.error) return { ok: false, why: w.error.message };
-  forget(e.city as string);
   if (o.cascade !== false) for (const x of twins.slice(0, 3)) await checkEntry(x.id as string, { cascade: false });
   return { ok: true, score };
 }
 
-/* The run every few minutes (the cron): entries in places that are building and not read for 10 minutes, and once
+/* The run every few minutes (the cron): entries in places that are building and not read for 20 minutes, and once
    each, every entry of a place that has closed. Bounded per run so it never outlasts the function. */
 export async function sweep(budgetMs = 50_000): Promise<{ checked: number; swept: number }> {
   const db = admin(), t0 = Date.now(), now = new Date().toISOString();
   const { data: live } = await db.from('cities').select('id, build_start, build_end').not('build_start', 'is', null).lte('build_start', now);
   const ids = (live || []).map((c) => c.id as string);
   if (!ids.length) return { checked: 0, swept: 0 };
-  const { data: ents } = await db.from('entries').select('id, city, entry_checks(checked_at, swept_at)').in('city', ids);
+  /* a capture that was started and never finished (the function was cut off): read the page again, a few per run */
+  const { data: stuck } = await db.from('entries').select('id').in('capture', ['queued', 'running']).lt('updated_at', new Date(Date.now() - 6 * MIN).toISOString()).limit(3);
+  await Promise.all((stuck || []).map((x) => captureEntry(x.id as string).catch(() => null)));
+  const ents = await allRows<Row>((x, y) => db.from('entries').select('id, city, entry_checks(checked_at, swept_at)').in('city', ids).order('id').range(x, y));
   const byCity = new Map((live || []).map((c) => [c.id as string, c]));
-  let checked = 0, swept = 0;
-  for (const x of ents || []) {
-    if (Date.now() - t0 > budgetMs) break;
+  /* what is due, the oldest read first (never read before everything else), then a few at a time: a run is short, and a
+     few thousand entries take many runs */
+  const due: { id: string; closed: boolean; at: number }[] = [];
+  for (const x of ents) {
     const c = byCity.get(x.city as string)!, ck = (Array.isArray(x.entry_checks) ? x.entry_checks[0] : x.entry_checks) as Row | null;
-    const closed = c.build_end && Date.now() > ms(c.build_end) + 2 * MIN;
-    if (closed) {
-      if (ck?.swept_at) continue;
-      await checkEntry(x.id as string, { sweep: true, cascade: false }); swept++;
-    } else if (!ck?.checked_at || Date.now() - ms(ck.checked_at) > 10 * MIN) {
-      await checkEntry(x.id as string, { cascade: false }); checked++;
-    }
+    const closed = !!c.build_end && Date.now() > ms(c.build_end) + 2 * MIN;
+    if (closed) { if (!ck?.swept_at) due.push({ id: x.id as string, closed: true, at: ck?.checked_at ? ms(ck.checked_at) : 0 }); }
+    else if (!ck?.checked_at || Date.now() - ms(ck.checked_at) > 20 * MIN) due.push({ id: x.id as string, closed: false, at: ck?.checked_at ? ms(ck.checked_at) : 0 });
   }
+  due.sort((p, q) => p.at - q.at);
+  let checked = 0, swept = 0, next = 0;
+  const worker = async () => {
+    while (next < due.length && Date.now() - t0 < budgetMs && !githubLimited()) {
+      const j = due[next++];
+      await checkEntry(j.id, j.closed ? { sweep: true, cascade: false } : { cascade: false });
+      if (j.closed) swept++; else checked++;
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
   return { checked, swept };
 }

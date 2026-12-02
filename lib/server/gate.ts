@@ -23,8 +23,9 @@ export async function dayGate(now = Date.now()): Promise<Gate> {
       const starts = (cities || []).map((c) => Date.parse(c.planned_start as string)).filter((n) => !isNaN(n));
       kept = { at: now, opensAt: ev?.opens_at ? Date.parse(ev.opens_at as string) : defaultOpensAt(starts), override: ((ev?.open as Override) || 'auto') };
     } catch {
-      /* the database does not answer: the config's sum, so the pages still draw */
-      return gateAt(now, defaultOpensAt());
+      /* the database does not answer: the last answer it gave, or the config's sum, kept for a while so every request
+         does not wait on it again */
+      kept = kept ? { ...kept, at: now } : { at: now, opensAt: defaultOpensAt(), override: 'auto' };
     }
   }
   return gateAt(now, kept.opensAt, kept.override);
@@ -41,8 +42,9 @@ export async function landing(city: string | null, now = Date.now()): Promise<st
 
 /* may this signed-in person see the day pages before they open? A host, a judge or a super admin may. */
 export async function seesEarly(authId: string, email: string): Promise<boolean> {
-  if (superAdmins().indexOf(email.toLowerCase()) >= 0) return true;
+  /* a linked person only: the email alone could be anyone's Auth sign-up */
   const p = await personByAuth(authId);
   if (!p) return false;
+  if (superAdmins().indexOf(email.toLowerCase()) >= 0) return true;
   return (await rolesOf(p.id)).length > 0;
 }

@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef } from 'react
 import { NEEDS, ONE, RULES, TO_SUBMIT, editorOf } from '@/lib/stage/deck';
 import { placeTime } from '@/lib/stage/rows';
 import { CITIES, EVENT } from '@/lib/day-data';
-import { PRIZES } from '@/lib/prizes';
+import { PRIZES, PRIZE_SHEET, credits } from '@/lib/prizes';
 import { sayIt } from '@/lib/hackday-server';
 import { CODE } from '@/lib/places';
 import type { CityLive, SceneRow } from '@/lib/stage/types';
@@ -305,7 +305,8 @@ function BuilderPrizes({ step }: SceneProps) {
       <div className="st-prize">
         {cfg.dir === 'tube' ? <div className="st-prize-d st-glass"><NeoPrize cfg={NEO} cities={CITIES.map((c) => CODE[c.id])} /></div> : null}
         <p className="st-d3"><Num v={item} /></p>
-        <p className="st-b st-2">For 1st place in each city</p>
+        <p className="st-b st-2">For 1st place in each city, with {credits(PRIZE_SHEET.city.winner)}</p>
+        <p className="st-b st-2">2nd and 3rd: {credits(PRIZE_SHEET.city.finalist)} and a swag box</p>
       </div>
       {step >= 1 ? (
         <In i={1} className="st-prize">
@@ -314,6 +315,7 @@ function BuilderPrizes({ step }: SceneProps) {
             : <p className="st-d3"><Num v={amount} /></p>}
           {cfg.dir === 'tube' ? <p className="sr-only">{amount}</p> : null}
           <p className="st-b st-2">For the global 1st, picked from the {n} finalists</p>
+          <p className="st-b st-2">2nd: a {PRIZE_SHEET.global[1].thing} · 3rd: a {PRIZE_SHEET.global[2].thing}</p>
         </In>
       ) : null}
       {step >= 1 ? <In i={1} as="p" className="st-h st-prizes-cut"><span className="st-g" data-g="">The top {EVENT.finalists}</span> in each city go to the final.</In> : null}

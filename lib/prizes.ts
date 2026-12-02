@@ -63,7 +63,3 @@ export function globalPrize(done?: boolean): string {
   const g = PRIZE_SHEET.global;
   return done ? 'The global 1st won ' + PRIZES.global.what + '.' : 'The global 1st, 2nd and 3rd win a ' + g[0].thing + ', a ' + g[1].thing + ' and a ' + g[2].thing + '.';
 }
-/* short forms for a fact cell: a label and a value */
-export function prizeFacts(): [string, string][] {
-  return [['City winner', PRIZE_SHEET.city.winner.thing!], ['Global 1st', PRIZE_SHEET.global[0].thing!]];
-}

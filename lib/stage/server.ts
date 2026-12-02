@@ -22,7 +22,7 @@ import { act } from './act';
 import { topWaiting } from '@/lib/server/desk';
 import { BD_WALL, wallEvent, type WallEvent } from './event';
 import { CITY_COLS, cityFrom, deckFrom, stageFrom, stageTo } from './rows';
-import type { CityLive, SceneRow, StageAction, StageRow } from './types';
+import type { CityLive, SceneRow, Seen, StageAction, StageRow } from './types';
 
 export type StageStart = { deck: SceneRow[]; row: StageRow; city: CityLive };
 export type DriveOut = { ok: true; row: StageRow; city: CityLive } | { ok: false; why: string };
@@ -63,17 +63,19 @@ export async function wallEventFor(id: string): Promise<WallEvent> {
 
 /* the place's deck, row and times, or null when the backend is off, unreachable, or has no stage for the place yet.
    Any place in the table has a stage (Builder Day's cities and the desk's own places alike). */
-export async function loadStage(id: string, o: { hidden: boolean }): Promise<StageStart | null> {
+export async function loadStage(id: string, o: { hidden: boolean; notes?: boolean }): Promise<StageStart | null> {
   if (!backendOn() || !/^[a-z0-9-]{1,80}$/.test(id)) return null;
   try {
     const sb = admin();
-    let q = sb.from('scenes').select('id, city, position, kind, title, data, notes, hidden').eq('city', id).order('position');
+    /* the host's notes go only to the remote (the wall's page is public) */
+    const cols: string = o.notes ? 'id, city, position, kind, title, data, hidden, notes' : 'id, city, position, kind, title, data, hidden';
+    let q = sb.from('scenes').select(cols).eq('city', id).order('position');
     if (!o.hidden) q = q.eq('hidden', false);
     const [scenes, stage, city, f] = await Promise.all([
       q, sb.from('stage').select('*').eq('city', id).maybeSingle(), sb.from('cities').select(CITY_COLS).eq('id', id).maybeSingle(), facts(id),
     ]);
     if (scenes.error || stage.error || city.error || !stage.data || !city.data) return null;
-    return { deck: deckFrom(scenes.data), row: stageFrom(stage.data), city: cityFrom(city.data, f) };
+    return { deck: deckFrom(scenes.data as unknown as Record<string, unknown>[]), row: stageFrom(stage.data), city: cityFrom(city.data, f) };
   } catch { return null; }
 }
 
@@ -90,12 +92,16 @@ export async function stageRights(id: string): Promise<{ drive: boolean; super: 
 
 const minutes = (msv: number) => Math.round(msv / 60000);
 
-export async function drive(id: string, a: StageAction, talkMin: number): Promise<DriveOut> {
+export async function drive(id: string, a: StageAction, talkMin: number, seen?: Seen): Promise<DriveOut> {
   const who = await stageRights(id);
   if (!who.drive) return { ok: false, why: who.why };
   if (a.t === 'close' && !who.super) return { ok: false, why: 'Only a super admin can close voting early.' };
   const s = await loadStage(id, { hidden: true });
   if (!s) return { ok: false, why: 'The stage cannot be read right now. Try again.' };
+  /* a press that moves on from where the wall is (Next, Back, one project on): refused when the wall has moved since the
+     remote showed it, so two remotes or a double tap never move it twice */
+  if (seen && (a.t === 'next' || a.t === 'back' || a.t === 'show') && (s.row.scene !== seen.scene || s.row.step !== seen.step))
+    return { ok: false, why: 'The wall moved on before this press. Look, then press again.' };
   const now = Date.now(), r = act(s.deck, s.row, s.city, a, now, who.person, talkMin);
   if (!r) return { ok: false, why: 'Nothing to do here.' };
   /* the hold: the top 3 are not called up while one of them waits on a host's check (lib/server/checks.ts) */

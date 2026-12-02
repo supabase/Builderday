@@ -5,19 +5,20 @@
 import saved from '@/saved/stage.config.json';
 import { clampStage, type StageCfg } from '@/lib/stage/config';
 import { drive, loadStage, type DriveOut } from '@/lib/stage/server';
-import { BOARD_VIEWS, type CityLive, type StageAction } from '@/lib/stage/types';
+import { BOARD_VIEWS, type CityLive, type Seen, type StageAction } from '@/lib/stage/types';
 
 const KINDS = new Set(['next', 'back', 'jump', 'blank', 'qr', 'chart', 'start', 'add', 'close', 'talk', 'spin', 'view', 'show']);
 const VIEWS = new Set(BOARD_VIEWS.map(([v]) => v));
 const talkMin = clampStage(saved as Partial<StageCfg>).talkMin;
 
-export async function stageDrive(city: string, a: StageAction): Promise<DriveOut> {
+export async function stageDrive(city: string, a: StageAction, seen?: Seen): Promise<DriveOut> {
   if (!a || typeof a !== 'object' || !KINDS.has(a.t)) return { ok: false, why: 'That key does nothing.' };
   if (a.t === 'jump' && !Number.isInteger(a.i)) return { ok: false, why: 'That scene is not in the deck.' };
   if (a.t === 'add' && ![1, 5].includes(a.min)) return { ok: false, why: 'Add one or five minutes.' };
   if (a.t === 'view' && a.v !== null && !VIEWS.has(a.v)) return { ok: false, why: 'That view is not on the board.' };
   if (a.t === 'show' && ![-1, 0, 1].includes(a.d)) return { ok: false, why: 'One project on or back.' };
-  return drive(String(city), a, talkMin);
+  const at = seen && typeof seen === 'object' && Number.isInteger(seen.step) ? { scene: typeof seen.scene === 'string' ? seen.scene : null, step: seen.step } : undefined;
+  return drive(String(city), a, talkMin, at);
 }
 
 /* the city's times and door counts again (the clock is not carried by Realtime) */

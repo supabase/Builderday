@@ -33,6 +33,7 @@ import { HOW_TO_SUBMIT } from '@/lib/event/rule';
 import { dayGate } from './gate';
 import { guardKey } from './repo-key';
 import { whenLocal } from './time';
+import { hit } from './limit';
 
 const MODERN = '2026-07-28';
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
@@ -135,6 +136,10 @@ async function call(w: Who, name: string, a: Record<string, unknown>, req: Reque
       + (who.person.name ? '' : ' Your city’s list has no name for you: pass by with your name when you submit.'),
     false, { city: who.pass.city, cityName: city, name: who.person.name, checkedIn: inRoom, entry: e ? { name: e.name, url: site + '/city/' + e.city + '/p/' + e.slug } : null });
   }
+  /* each practice and submit reads GitHub (one shared allowance for the whole site) and a submit may start a capture:
+     the same allowance per person as the web form, shared by every server instance */
+  if ((name === 'practice' || name === 'submit') && !(await hit('mcp-' + name, who.person.id, name === 'submit' ? 25 : 30, 600)))
+    return text('That is a lot of tries. Wait a few minutes and try again.', true);
   if (name === 'practice') return practice(who, s('repo'));
   if (name === 'submit' && isDay && !(await dayGate()).open) {
     const c = await cityRow(who.pass.city);
@@ -209,9 +214,8 @@ const noPlace = (p: Person, site: string) => 'You are signed in as ' + p.email +
   + 'Register for a city on Luma from ' + site + '. Registered with another email? Add it in your account on ' + site + ', then ask again.';
 
 async function eventInfo(site: string) {
-  const { data } = await admin().from('cities').select('id, name, planned_start, offset_min').eq('event', EVENT.id).order('planned_start');
+  const [{ data }, ev] = await Promise.all([admin().from('cities').select('id, name, planned_start, offset_min').eq('event', EVENT.id).order('planned_start'), eventById(EVENT.id)]);
   const cities = (data || []) as { id: string; name: string; planned_start: string; offset_min: number }[];
-  const ev = await eventById(EVENT.id);
   const f = ev?.f;
   return text([
     EVENT_NAME + ', ' + EVENT.date + ', in ' + cities.length + (cities.length === 1 ? ' place' : ' cities') + ', in person.',
@@ -296,9 +300,10 @@ function keyOf(req: Request, fromPath?: string): string {
 
 /* a small brake on one caller: 120 messages a minute per token (or address), per server instance */
 const SEEN = new Map<string, number[]>();
-function tooMany(id: string): boolean {
+function tooMany(id: string, n = 1): boolean {
   const now = Date.now(), list = (SEEN.get(id) || []).filter((t) => now - t < 60000);
-  list.push(now); SEEN.set(id, list);
+  for (let i = 0; i < n; i++) list.push(now);
+  SEEN.set(id, list);
   if (SEEN.size > 5000) SEEN.clear();
   return list.length > 120;
 }
@@ -328,7 +333,10 @@ export async function handleMcp(req: Request, fromPath?: string, root = false): 
     opened = await openToken(key);
     if (!opened) return auth401('invalid_token');
   }
-  if (tooMany(key.slice(-24))) return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32000, message: 'Too many calls in a minute. Wait a moment and try again.' } }, { status: 429, headers: { 'retry-after': '30' } });
+  const list = Array.isArray(msg) ? (msg as Rpc[]) : [msg as Rpc];
+  if (list.length > 10) return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Send at most ten messages at once.' } }, { status: 400 });
+  /* every message counts, a batch as many */
+  if (tooMany(key.slice(-24), list.length)) return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32000, message: 'Too many calls in a minute. Wait a moment and try again.' } }, { status: 429, headers: { 'retry-after': '30' } });
   let cached: Promise<Who | { error: string }> | null = null;
   const who = () => (cached ||= (async () => {
     const w: Who | { error: string } = opened || await openKey('mcp', key).then((r) => ('error' in r ? r : { ...r, account: false }));
@@ -336,7 +344,6 @@ export async function handleMcp(req: Request, fromPath?: string, root = false): 
     if (!('error' in w) && w.pass) await admin().from('passes').update({ editor_seen_at: new Date().toISOString() }).eq('id', w.pass.id);
     return w;
   })());
-  const list = Array.isArray(msg) ? (msg as Rpc[]) : [msg as Rpc];
   const answers = await Promise.all(list.map((m) => one(m || {}, req, who)));
   const outs = answers.map((a) => a.out).filter((o): o is NonNullable<Out> => !!o);
   if (!outs.length) return new Response(null, { status: 202 });

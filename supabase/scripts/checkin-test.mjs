@@ -33,7 +33,7 @@ async function bySupabase(email) {
 }
 /* a submit through the web form's route (multipart, as the page sends it) */
 function formSubmit(j, name) {
-  const f = new FormData(); f.set('name', name); f.set('pitch', 'A test entry'); f.set('repo', 'https://github.com/checkin-test/' + name.toLowerCase().replace(/\W+/g, '-')); f.set('by', 'Tester');
+  const f = new FormData(); f.set('name', name); f.set('pitch', 'A test entry'); f.set('repo', 'https://github.com/checkin-test/' + name.toLowerCase().replace(/\W+/g, '-')); f.set('demo', 'https://example.com/'); f.set('by', 'Tester');
   return j.form('/api/entry', f);
 }
 let bad = 0; const check = (t, ok, extra = '') => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + t + (extra && !ok ? '  · ' + String(extra).slice(0, 200) : '')); };
@@ -58,7 +58,7 @@ const clean = async () => {
 
 const [cityA] = await rest(e, 'cities?id=eq.' + A + '&select=event,build_start,build_end,vote_end,build_min,vote_after,submissions_paused,voting_paused');
 const was = { build_start: cityA.build_start, build_end: cityA.build_end, vote_end: cityA.vote_end, submissions_paused: cityA.submissions_paused, voting_paused: cityA.voting_paused };
-/* 50 minutes into building: voting is open (from minute 45), submitting still is */
+/* 50 minutes into building: voting is open (from the start), submitting still is */
 const t0 = Date.now() - 50 * min;
 /* the editor's submit waits for the day pages to open: open them for this run, put them back after */
 const [ev0] = await rest(e, 'events?id=eq.' + cityA.event + '&select=id,open');
@@ -70,9 +70,9 @@ try {
   const ppl = await rest(e, 'people', { method: 'POST', body: JSON.stringify(['l1', 'l2', 'l3', 'l4', 'luma5'].map((n) => ({ email: em(n), name: 'Listed ' + n }))) });
   await rest(e, 'passes', { method: 'POST', body: JSON.stringify(ppl.map((p) => ({ person: p.id, city: A, source: 'luma' }))) });
 
-  // 1. the old ways in are closed
+  // 1. the room code is gone; the email code stays beside the Supabase sign-in (on unless EMAIL_SIGNIN=off)
   const code0 = await jar().go('/api/auth/code', { email: em('l1') });
-  check('the email sign-in is off: refused, says to use a Supabase account', code0.status === 403 && /Supabase account/.test(code0.body?.error || ''), JSON.stringify(code0));
+  check('the email code goes out beside the Supabase sign-in', code0.status === 200 && code0.body?.sent === true, JSON.stringify(code0));
   const room0 = await jar().go('/api/auth/room', { email: em('l1'), code: 'ABCD', city: A });
   check('the room code route is gone', room0.status === 404 || room0.status === 405, JSON.stringify(room0.status));
   const ci0 = await jar().go('/api/checkin', { code: 'ABCD' });
@@ -120,21 +120,21 @@ try {
   const meW = await w.go('/api/me');
   check('adding the Luma email by its code moves the place to the Supabase account', cl1.status === 200 && cl2.status === 200 && meW.body?.pass?.city === A && (await passOf(em('work5')))?.passes?.list_email === em('luma5'), JSON.stringify(cl2) + JSON.stringify(meW.body?.pass));
   const sentOnHook = await rest(e, 'outbox?to_email=like.*%40' + D + '&template=neq.claim&select=template');
-  check('no other email went to anyone in this run (no place links, no codes)', sentOnHook.length === 0, JSON.stringify(sentOnHook));
+  check('no place link went to anyone in this run (the one code asked for above is the only email)', sentOnHook.filter((m) => m.template !== 'code').length === 0, JSON.stringify(sentOnHook));
 
   // 6. the editor server
   const l4 = await passOf(em('l4')), key = keyFor(l4.passes);
   const tl = await rpc(key, 'tools/list', {});
   const names = (tl.result?.tools || []).map((t) => t.name).sort().join(',');
-  check('editor: the tools are practice, status, submit and whoami (no check_in)', names === 'practice,status,submit,whoami', names);
+  check('editor: the tools are event, practice, ranking, sign_out, status, submit and whoami (no check_in)', names === 'event,practice,ranking,sign_out,status,submit,whoami', names);
   const m1 = await tool(key, 'whoami');
   check('editor: whoami says not checked in and to ask a host', !m1.error && /Not checked in yet: a host checks you in at the door/.test(m1.text), m1.text);
-  const m2 = await tool(key, 'submit', { name: 'From The Editor', pitch: 'Sent by the editor', repo: 'https://github.com/checkin-test/from-the-editor' });
+  const m2 = await tool(key, 'submit', { name: 'From The Editor', pitch: 'Sent by the editor', repo: 'https://github.com/checkin-test/from-the-editor', link: 'https://example.com/' });
   check('editor: submit before check-in is refused, with how to fix it', m2.error && /host at the door/.test(m2.text), m2.text);
   await host.go('/api/desk', { action: 'guest.in', city: A, person: l4.id });
   const m5 = await tool(key, 'whoami');
   check('editor: whoami says checked in by a host', /Checked in by a host/.test(m5.text), m5.text);
-  const m6 = await tool(key, 'submit', { name: 'From The Editor', pitch: 'Sent by the editor', repo: 'https://github.com/checkin-test/from-the-editor' });
+  const m6 = await tool(key, 'submit', { name: 'From The Editor', pitch: 'Sent by the editor', repo: 'https://github.com/checkin-test/from-the-editor', link: 'https://example.com/' });
   check('editor: submit after check-in goes through', !m6.error && /You are in/.test(m6.text), m6.text);
   const m7 = await tool(key, 'status');
   check('editor: status answers, with no check-in note once checked in', !m7.error && !/Not checked in/.test(m7.text), m7.text);

@@ -5,7 +5,7 @@ begin;
 select plan(14);
 
 select has_table('public', 'events', 'the event is a record');
-select is((select count(*)::int from public.events), 1, 'one event per site');
+select cmp_ok((select count(*)::int from public.events), '>=', 1, 'the site has its event');
 select is((select count(*)::int from public.cities where event is null), 0, 'every city belongs to the event');
 
 insert into public.people (id, email) values

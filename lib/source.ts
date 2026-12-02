@@ -55,11 +55,22 @@ function liveSched(base: Sched, cities: SnapCity[], nowMin: number, pickAfter = 
 function projectOf(e: SnapEntry): Project {
   return { id: e.no, name: e.name, pitch: e.pitch, handle: e.by || '', repo: (e.repo || '').replace(/^https?:\/\//, ''), demo: e.url.replace(/^https?:\/\//, ''), image: e.picture || undefined, slug: e.slug, favicon: e.favicon || undefined, clip: e.clip || undefined, products: e.products?.length ? e.products : undefined, reacts: e.reacts };
 }
+/* a snapshot's steps grouped by entry, in their own order, once per steps array (a snapshot is never changed once read) */
+const NO_STEPS: SnapStep[] = [];
+const byEntry = new WeakMap<SnapStep[], Map<number, SnapStep[]>>();
+function stepsOf(steps: SnapStep[], no: number): SnapStep[] {
+  let m = byEntry.get(steps);
+  if (!m) {
+    m = new Map();
+    for (const s of steps) { const a = m.get(s[0]); if (a) a.push(s); else m.set(s[0], [s]); }
+    byEntry.set(steps, m);
+  }
+  return m.get(no) ?? NO_STEPS;
+}
 /* the count after each of an entry's steps, oldest first, and its judges' presses as day-data's JudgeVote */
 function history(no: number, steps: SnapStep[]): { at: number[]; n: number[]; jv: JudgeVote[] } {
   const at: number[] = [], n: number[] = [], jv: JudgeVote[] = []; let cum = 0;
-  steps.forEach(([k, ms, d, judge]) => {
-    if (k !== no) return;
+  stepsOf(steps, no).forEach(([, ms, d, judge]) => {
     cum += d; at.push(minOf(ms)); n.push(cum);
     if (judge && d > 0) jv.push({ n: cum, c: d });
   });
@@ -152,7 +163,7 @@ export function liveCityWorld(base: CityWorld, snap: CitySnap, H: HomeWorld, now
   const hidden = !!st.hidden;
   /* an earlier minute (the pylon's ten minutes ago) is read from the steps; now is the tally itself */
   const past = nowMin < minOf(snap.at) - 0.05;
-  const count = (no: number) => { let n = 0, j = 0; for (const [k, ms, d, judge] of snap.steps) { if (k !== no) continue; if (minOf(ms) > nowMin) break; n += d; if (judge) j += d; } return { n, j }; };
+  const count = (no: number) => { let n = 0, j = 0; for (const [, ms, d, judge] of stepsOf(snap.steps, no)) { if (minOf(ms) > nowMin) break; n += d; if (judge) j += d; } return { n, j }; };
   const rows: Row[] = l.ranked.filter((e) => !past || minOf(e.created) <= nowMin).map((e) => {
     const r = l.byNo.get(e.no)!, id = String(e.no), c = past ? count(e.no) : { n: e.votes, j: e.judge };
     /* a press of yours the snapshot does not show yet (adj: +1 or -1 until the next snapshot) */
@@ -189,9 +200,10 @@ function order(l: LiveCity, o: Row): number { return l.ranked.findIndex((e) => e
 
 /* ---------------- reading the snapshots in the browser ---------------- */
 /* Polls the snapshots every few seconds while the tab is showing; never while hidden. On a failed read the last good
-   snapshot stays (the server marks a stale one). city: also the city's own snapshot, with its vote steps. */
+   snapshot stays (the server marks a stale one). city: also the city's own snapshot, with its vote steps.
+   primed: the server already handed the page its first snapshots, so the first read waits for the interval. */
 const EVERY = 4000;
-export function useSnapshots(on: boolean, city: string | null): { day: DaySnap | null; city: CitySnap | null } {
+export function useSnapshots(on: boolean, city: string | null, primed = false): { day: DaySnap | null; city: CitySnap | null } {
   const [s, setS] = useState<{ day: DaySnap | null; city: CitySnap | null }>({ day: null, city: null });
   const busy = useRef(false);
   useEffect(() => {
@@ -208,11 +220,11 @@ export function useSnapshots(on: boolean, city: string | null): { day: DaySnap |
         if (!dead) setS((o) => ({ day: d || o.day, city: c || o.city }));
       } finally { busy.current = false; }
     };
-    read();
+    if (!primed) read();
     const t = setInterval(read, EVERY);
     const vis = () => { if (document.visibilityState === 'visible') read(); };
     document.addEventListener('visibilitychange', vis);
     return () => { dead = true; clearInterval(t); document.removeEventListener('visibilitychange', vis); };
-  }, [on, city]);
+  }, [on, city, primed]);
   return s;
 }

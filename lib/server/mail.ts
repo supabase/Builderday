@@ -44,6 +44,8 @@ export async function send(to: string, template: Template, data: MailData, city?
   }
 
   try {
+    /* Resend's sandbox sender delivers only to the account's owner: in production a missing MAIL_FROM is an error, not a silent drop */
+    if (!process.env.MAIL_FROM && process.env.NODE_ENV === 'production') throw new Error('MAIL_FROM is not set');
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json', 'Idempotency-Key': row.id },

@@ -7,11 +7,14 @@ import { passOf } from '@/lib/server/people';
 import { landing } from '@/lib/server/gate';
 import { unbase } from '@/lib/routes';
 import { STAFF_ONLY } from '@/lib/signin';
+import { crossSite } from '@/lib/server/http';
 
 export async function POST(req: Request) {
   const base = siteUrl(req);
   if (!backendOn()) return NextResponse.redirect(base + '/in?e=offline', 303);
   if (!emailSignIn()) return NextResponse.redirect(base + '/in?e=supabase', 303);
+  /* only the button on our own page: another site cannot sign a visitor in as someone else */
+  if (crossSite(req)) return NextResponse.redirect(base + '/in?e=failed', 303);
   const f = await req.formData().catch(() => null);
   const th = String(f?.get('th') || ''), next = unbase(String(f?.get('next') || ''));
   const r = await confirmToken(th);
