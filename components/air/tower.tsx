@@ -100,7 +100,7 @@ export function Tower({ worlds, on, W10, feed, lit, cfg, clock, first, link, ope
           {cfg.chart ? (
             <div className="oa-tw-chart">
               {W.state === 'next' || !W.arrived.length ? <p className="oa-tw-empty">No entries yet</p>
-                : W.hidden ? <VoteTape W={W} clock={clock} first={first} lines={4} cell={11} />
+                : W.hidden ? <VoteTape W={W} clock={clock} first={first} cfg={{ ...CHART, n: cfg.rows, nPhone: cfg.rows, chips: 'off', podium: 'off', label: 'code', cell: 10, strip: 1, tapeLines: 4 }} />
                   : <VoteChart W={W} W10={W10 ?? W} cfg={{ ...CHART, n: cfg.rows, nPhone: cfg.rows, chips: 'off', podium: 'off', label: 'code', cell: 10, strip: 1 }} show={go} />}
             </div>
           ) : null}

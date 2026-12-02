@@ -182,8 +182,16 @@ function Mix(c: Ctx & { hidden: boolean; action: Act; gate: ReturnType<typeof us
     : null;
   const charted = !!c.chart && c.chart.mode !== 'globe' && !(W.state === 'next' && c.chart.pre === 'globe');
   const taped = charted && hidden && W.state !== 'next' && c.chart!.tape === 'on';
-  const globe = taped ? <VoteTape W={W} clock={clock} first={first} lines={c.chart!.tapeLines} cell={c.chart!.cell} />
-    : charted ? <VoteChart W={W} W10={c.W10} cfg={c.chart!} show={c.show} /> : <FacingGlobe wheel={wheel} cities={cities} active={W.i} minute={s} print={0} label={`The world in characters, turned to face ${name}, marked in green.`} />;
+  /* the hand-over at the minute counts show: the tape steps out (a short fade up) over the chart, which prints in from
+     the left with the ranking's reveal, so the hidden hour reads as uncovered rather than swapped */
+  const reduced = useReduced();
+  const [wasTaped, setWasTaped] = useState(taped), [reveal, setReveal] = useState(0), [leaving, setLeaving] = useState(false);
+  if (wasTaped !== taped) { setWasTaped(taped); if (wasTaped && !taped && charted && !reduced) { setReveal((n) => n + 1); setLeaving(true); } else setLeaving(false); }
+  useEffect(() => { if (!leaving) return; const t = setTimeout(() => setLeaving(false), (tokMs('--dur-panel-exit') || 200) + 50); return () => clearTimeout(t); }, [leaving]);
+  /* one tape element in one slot for both states, so the one on screen is the one that fades (no fresh mount) */
+  const tape = taped || leaving ? <div className={taped ? 'oa-tape-slot' : 'oa-tape-slot oa-tape-out'} aria-hidden={taped ? undefined : true} inert={!taped}><VoteTape W={W} clock={clock} first={first} cfg={c.chart!} /></div> : null;
+  const globe = taped ? null
+    : charted ? <VoteChart W={W} W10={c.W10} cfg={c.chart!} show={c.show} reveal={reveal} /> : <FacingGlobe wheel={wheel} cities={cities} active={W.i} minute={s} print={0} label={`The world in characters, turned to face ${name}, marked in green.`} />;
   const votes = lead && !hidden && lead.votes != null ? lead.votes : null;
   const second = gate.can && action.href !== '#ranking' ? <Key kind="second" href="#ranking">Vote in {name}</Key> : null;
   return (
@@ -213,7 +221,7 @@ function Mix(c: Ctx & { hidden: boolean; action: Act; gate: ReturnType<typeof us
         {note ? <Notice>{note}</Notice> : null}
       </div>
       <div className="oa-mix-r k-frame-g">
-        <div className="oa-mix-world">{globe}</div>
+        <div className="oa-mix-world">{globe}{tape}</div>
       </div>
     </section>
   );

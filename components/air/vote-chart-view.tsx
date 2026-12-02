@@ -6,6 +6,7 @@ import { hhmm, ord, plural } from '@/lib/format';
 import { votesAtMin } from '@/lib/day-data';
 import { Peek } from './peek';
 import { Picture } from '@/components/pictures/picture';
+import { tokMs } from '@/components/shared/motion';
 import { dotsOf, isDots, layoutChart, stepCells, type Arr, type Chart, type ChartCfg, type Ink, type Trace } from './vote-chart';
 
 /* The vote chart on a canvas, in the globe's place: the grid from vote-chart.ts, painted when the city's world, the
@@ -20,10 +21,13 @@ const RM = '(prefers-reduced-motion: reduce)';
 const useReduced = () => useSyncExternalStore((f) => { const m = window.matchMedia(RM); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, () => window.matchMedia(RM).matches, () => false);
 const PHONE = 640;
 
-export function VoteChart({ W, W10, cfg, show }: { W: CityWorld; W10: CityWorld; cfg: ChartCfg; show: (r: Row) => void }) {
+/* reveal: a number that goes up when the city's counts have just shown (the tape handed over to this chart); each new
+   value prints the chart again from the left, slower than the first print, with the ranking's reveal, and the top three
+   cards come in once the lines reach them */
+export function VoteChart({ W, W10, cfg, show, reveal = 0 }: { W: CityWorld; W10: CityWorld; cfg: ChartCfg; show: (r: Row) => void; reveal?: number }) {
   const cv = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), reduced = useReduced();
   const [size, setSize] = useState({ w: 0, h: 0 }), [hot, setHot] = useState<number | null>(null), [col, setCol] = useState<number | null>(null), [tip, setTip] = useState<Arr | null>(null);
-  const prog = useRef(1);
+  const prog = useRef(1), frame = useRef(false), played = useRef(0), [sweep, setSweep] = useState(reveal > 0 && !reduced);
   useEffect(() => {
     const el = box.current; if (!el) return;
     const ro = new ResizeObserver(([e]) => setSize({ w: Math.round(e.contentRect.width), h: Math.round(e.contentRect.height) })); ro.observe(el);
@@ -73,7 +77,7 @@ export function VoteChart({ W, W10, cfg, show }: { W: CityWorld; W10: CityWorld;
     const tr = spot ? pick : null, own: { x: number; y: number; ch: string; g?: boolean }[] = tr ? tr.own ?? stepCells(chart.c0!, tr.ys) : [], under = new Set(own.map((q) => q.y * chart.cols + q.x));
     const j = tr ? jAt(tr) : -1, cx = tr && cross ? chart.c0! + j : -1;
     for (let y = 0; y < chart.rows; y++) for (let x = 0; x < chart.cols; x++) {
-      const i = y * chart.cols + x, c = chart.cells[i]; if (!c || x > upto || under.has(i)) continue;
+      const i = y * chart.cols + x, c = chart.cells[i]; if (!c || (x > upto && !(frame.current && x <= chart.plotX1 + 1 && (y < (chart.top ?? 0) || y > (chart.plotY1 ?? chart.rows) || x < chart.plotX0))) || under.has(i)) continue;
       if (x === cx && y >= chart.top! && y <= chart.plotY1! && c.id !== hot) continue;
       /* other entries' dots in a crossing, under this cell's own */
       for (const u of c.under ?? []) {
@@ -101,6 +105,8 @@ export function VoteChart({ W, W10, cfg, show }: { W: CityWorld; W10: CityWorld;
         ctx.globalAlpha = base * 0.75; stroke(pts, 0, gi);
         ctx.globalAlpha = base; stroke(pts, gi, pts.length - 1);
       }
+      /* the frame (the ruler, the Live line) stands whole while a reveal prints the lines in; the tape drew it the same */
+      if (frame.current) { ctx.restore(); ctx.save(); }
       /* the ruler: a hairline with short ticks every 15 minutes */
       if (D.ruler) {
         const r = D.ruler, y = hair(r.y * rh - rh / 2 + 2); ctx.globalAlpha = 1; ctx.strokeStyle = '#3a3b3b'; ctx.lineWidth = 1 / ratio;
@@ -129,17 +135,23 @@ export function VoteChart({ W, W10, cfg, show }: { W: CityWorld; W10: CityWorld;
   }; });
   useEffect(() => { paint.current(); }, [chart, hot, col]);
 
-  /* the print, once per visit per city */
+  /* the print, once per visit per city; and again, slower, each time the counts are uncovered (reveal) */
   useEffect(() => {
-    if (!chart || !cfg.print || reduced) return;
-    const key = 'hackday-vote-chart-' + W.city.id;
-    try { if (sessionStorage.getItem(key) === '1') return; sessionStorage.setItem(key, '1'); } catch { return; }
-    let raf = 0, t0 = 0;
-    const tick = (now: number) => { t0 ||= now; const p = Math.min(1, (now - t0) / cfg.print); prog.current = 1 - Math.pow(1 - p, 2); paint.current(); if (p < 1) raf = requestAnimationFrame(tick); };
-    prog.current = 0; paint.current(); raf = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(raf); prog.current = 1; };
+    if (!chart || reduced) return;
+    /* forced only for a reveal not yet played: a later run of this effect (a knob, the city) prints as usual */
+    const key = 'hackday-vote-chart-' + W.city.id, forced = reveal > played.current, before = played.current;
+    played.current = reveal;
+    const dur = forced ? Math.round((tokMs('--dur-air-reveal') || 1600) * 0.6) : cfg.print;
+    if (!dur) return;
+    try { if (!forced && sessionStorage.getItem(key) === '1') return; sessionStorage.setItem(key, '1'); } catch { if (!forced) return; }
+    let raf = 0, t0 = 0, off: ReturnType<typeof setTimeout> | undefined;
+    /* the cards' entrance is keyed to data-sweep: on from the first frame until the last card has landed */
+    const tick = (now: number) => { if (!t0 && forced) { setSweep(true); off = setTimeout(() => setSweep(false), dur + 700); } t0 ||= now; const p = Math.min(1, (now - t0) / dur); prog.current = 1 - Math.pow(1 - p, 2); paint.current(); if (p < 1) raf = requestAnimationFrame(tick); };
+    frame.current = forced; prog.current = 0; paint.current(); raf = requestAnimationFrame(tick);
+    /* cut short (a re-run before it ends): the reveal stays owed, so the next run plays it */
+    return () => { cancelAnimationFrame(raf); clearTimeout(off); setSweep(false); if (forced && prog.current < 1) played.current = before; frame.current = false; prog.current = 1; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [!!chart, W.city.id, cfg.print, reduced]);
+  }, [!!chart, W.city.id, cfg.print, reduced, reveal]);
 
   /* what the pointer picks: in the plot (spot) the line nearest it at its minute, within `snap` rows (ties to the higher
      place); on the labels, that row; else the entry of the cell under it */
@@ -180,7 +192,7 @@ export function VoteChart({ W, W10, cfg, show }: { W: CityWorld; W10: CityWorld;
   const list = (W.hidden ? W.arrived.slice().sort((p, q) => q.arrive - p.arrive) : W.ranked).slice(0, phone ? cfg.nPhone : cfg.n);
   return (
     <div className="oa-chart-panel" data-look={cfg.look}>
-    <div className="oa-chart" ref={box} data-look={cfg.look} data-hot={hot == null ? undefined : ''}
+    <div className="oa-chart" ref={box} data-look={cfg.look} data-hot={hot == null ? undefined : ''} data-sweep={sweep ? '' : undefined}
       onPointerMove={(e) => { if (e.pointerType === 'touch') return; const q = at(e); setHot(q.id); setCol(q.col); setTip(q.arr ?? null); }} onPointerLeave={() => { setHot(null); setCol(null); setTip(null); }}
       onClick={(e) => { const o = rowOf(at(e).id); if (o) show(o); }} style={{ cursor: hot != null ? 'pointer' : undefined }}>
       <canvas ref={cv} role="img" aria-label={chart?.label ?? 'Votes over time in ' + W.city.name} />
@@ -206,7 +218,7 @@ export function VoteChart({ W, W10, cfg, show }: { W: CityWorld; W10: CityWorld;
         const was = W10.ranked.find((r) => r.p.id === q.id)?.v, d = W.voting && was != null && o.v > was ? o.v - was : 0;
         return (
           <button key={q.id} type="button" className="oa-chip" data-k={q.k} data-dim={hot != null && hot !== q.id ? '' : undefined} tabIndex={-1} aria-hidden="true"
-            style={{ top: (q.y - 0.85) * ch * 1.15, left: (chart.plotX1 + 2) * cw, height: 2.7 * ch * 1.15 }} onClick={(e) => { e.stopPropagation(); show(o); }}>
+            style={{ top: (q.y - 0.85) * ch * 1.15, left: (chart.plotX1 + 2) * cw, height: 2.7 * ch * 1.15, ['--k-i' as string]: q.k }} onClick={(e) => { e.stopPropagation(); show(o); }}>
             <Picture p={o.p} cls="oa-chip-pic" />
             <span className="oa-chip-k">{q.k + 1}</span>
             <span className="oa-chip-n">{o.p.name}</span>
