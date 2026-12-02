@@ -17,7 +17,7 @@
 import { publicCity } from './snapshot';
 import { EVENT_ID, openKey, passOf, type Pass, type Person } from './people';
 import { isEditorToken, readEditorToken } from './keys';
-import { challenge, endEditorTokens } from './oauth';
+import { challenge, endEditorTokens, type Door } from './oauth';
 import { entryOf } from './me';
 import { repoFacts, submitEntry } from './entries';
 import { admin } from './supabase';
@@ -319,13 +319,13 @@ async function openToken(t: string): Promise<Who | null> {
 }
 
 /* One POST: a message, or (older revisions) a batch. Notifications and responses get 202 with no body.
-   root: the call came to /mcp at the host's root (the one install line), which says where the sign-in lives. */
-export async function handleMcp(req: Request, fromPath?: string, root = false): Promise<Response> {
+   door: which address the call came to (oauth.ts Door), which says where the sign-in lives. */
+export async function handleMcp(req: Request, fromPath?: string, door: Door = 'api'): Promise<Response> {
   let msg: unknown;
   try { msg = await req.json(); } catch { return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'The body is not JSON.' } }, { status: 400 }); }
   const key = keyOf(req, fromPath);
   const auth401 = (error?: string) => new Response(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Sign in to ' + EVENT_NAME + ' first: your editor opens the sign-in page in your browser.' } }),
-    { status: 401, headers: { 'content-type': 'application/json', 'www-authenticate': challenge(req, root, error), 'cache-control': 'no-store', 'access-control-expose-headers': 'www-authenticate' } });
+    { status: 401, headers: { 'content-type': 'application/json', 'www-authenticate': challenge(req, door, error), 'cache-control': 'no-store', 'access-control-expose-headers': 'www-authenticate' } });
   /* no token: the editor is asked to sign in (the one address everyone installs) */
   if (!key) return auth401();
   let opened: Who | { error: string } | null = null;

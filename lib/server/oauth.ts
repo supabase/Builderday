@@ -11,8 +11,15 @@
    stored: a registered client and a code are signed notes (keys.ts seal). A code is good for five minutes, and once
    per server instance (USED); PKCE means a stolen code is useless without the editor's verifier.
 
-   The editor's host must be one whose root we serve (builderday.vercel.app): editors look for the two .well-known
-   documents at the root, and supabase.com's root is not ours. */
+   Three doors to the same server (Door):
+   - root: /mcp at the root of a host we serve whole (builderday.vercel.app, a dev server). Editors find both documents
+     at that root.
+   - site: /mcp under the base (supabase.com/builderday/mcp), the address the install line gives. supabase.com's root
+     is not ours, so the 401 points at the resource document under the base, and that names the host we serve whole as
+     the authorization server (HACKDAY_MCP_ROOT, from next.config), whose document editors find at its root. The
+     sign-in page is still supabase.com/builderday/oauth/authorize. An editor that ignores the 401's pointer and looks
+     only at supabase.com's root cannot sign in here; it can use the root door.
+   - api: /api/mcp under the base, the older address, with the base as the issuer. */
 import { guarded } from './entries';
 import { createHash } from 'node:crypto';
 import { BASE } from '@/lib/routes';
@@ -30,24 +37,27 @@ export function originOf(req: Request): string {
   const proto = (h.get('x-forwarded-proto') || new URL(req.url).protocol.replace(':', '')).split(',')[0].trim();
   return proto + '://' + host;
 }
-/* the server's address: /mcp at the host's root (the one every install line uses), else the API path under the base */
-export const resourceOf = (req: Request, root: boolean) => originOf(req) + (root ? '/mcp' : BASE + '/api/mcp');
-/* the authorization server is this host: at its root for /mcp, under the base otherwise */
-export const issuerOf = (req: Request, root: boolean) => originOf(req) + (root ? '' : BASE);
+export type Door = 'root' | 'site' | 'api';
+/* the host we serve whole, where the site door's editors sign in; empty on a dev server (no base: every door is root) */
+const MCP_ROOT = (process.env.HACKDAY_MCP_ROOT || '').replace(/\/+$/, '');
+/* the server's address as the editor called it */
+export const resourceOf = (req: Request, door: Door) => originOf(req) + (door === 'root' ? '/mcp' : door === 'site' ? BASE + '/mcp' : BASE + '/api/mcp');
+/* the authorization server: this host's root for root, the host we serve whole for site, the base for api */
+export const issuerOf = (req: Request, door: Door) => (door === 'root' ? originOf(req) : door === 'site' && MCP_ROOT ? MCP_ROOT : originOf(req) + BASE);
 
-export function resourceMeta(req: Request, root: boolean) {
+export function resourceMeta(req: Request, door: Door) {
   return {
-    resource: resourceOf(req, root),
-    authorization_servers: [issuerOf(req, root)],
+    resource: resourceOf(req, door),
+    authorization_servers: [issuerOf(req, door)],
     scopes_supported: [SCOPE],
     bearer_methods_supported: ['header'],
     resource_name: 'Builder Day',
   };
 }
-export function serverMeta(req: Request, root: boolean) {
+export function serverMeta(req: Request, door: Door) {
   const api = originOf(req) + BASE + '/api/oauth';
   return {
-    issuer: issuerOf(req, root),
+    issuer: issuerOf(req, door),
     authorization_endpoint: siteUrl(req) + '/oauth/authorize',
     token_endpoint: api + '/token',
     registration_endpoint: api + '/register',
@@ -60,8 +70,8 @@ export function serverMeta(req: Request, root: boolean) {
   };
 }
 /* the 401's pointer to the resource document (root: the address the spec asks editors to try first) */
-export function challenge(req: Request, root: boolean, error?: string): string {
-  const meta = originOf(req) + (root ? '/.well-known/oauth-protected-resource/mcp' : BASE + '/api/oauth/resource');
+export function challenge(req: Request, door: Door, error?: string): string {
+  const meta = originOf(req) + (door === 'root' ? '/.well-known/oauth-protected-resource/mcp' : BASE + (door === 'site' ? '/api/oauth/resource/site' : '/api/oauth/resource'));
   return 'Bearer resource_metadata="' + meta + '", scope="' + SCOPE + '"' + (error ? ', error="' + error + '"' : '');
 }
 

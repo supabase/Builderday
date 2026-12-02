@@ -3,5 +3,5 @@
 import { CORS, resourceMeta } from '@/lib/server/oauth';
 
 export const dynamic = 'force-dynamic';
-export function GET(req: Request) { return Response.json(resourceMeta(req, false), { headers: CORS }); }
+export function GET(req: Request) { return Response.json(resourceMeta(req, 'api'), { headers: CORS }); }
 export function OPTIONS() { return new Response(null, { status: 204, headers: CORS }); }
