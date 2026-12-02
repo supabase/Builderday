@@ -47,7 +47,7 @@ import { usePref } from '@/components/board/prefs';
 import { tokEase, useReduced } from '@/components/shared/motion';
 import { SupabaseLockup } from '@/components/shared/supabase-mark';
 import { useForms } from '@/components/forms/forms-provider';
-import { meNow, useFormsState } from '@/components/forms/store';
+import { useFormsState, useMe } from '@/components/forms/store';
 import { cellState, openAccount } from '@/components/account/account';
 import { CODE } from '@/lib/places';
 import type { Acct } from './header';
@@ -106,7 +106,7 @@ export function FoldPage({ cfg, wheel, ours, forced, here = null, noGl, nowMs, e
   const choose = useCallback((i: number) => { setPick(i); eng.current?.go(i, true); }, []);
 
   /* the person, drawn after /api/me answers, so the first paint is the signed-out page */
-  const forms = useForms(), fs = useFormsState(), me = meNow(), signin = useSigninOn(cfg.signin);
+  const forms = useForms(), fs = useFormsState(), me = useMe(), signin = useSigninOn(cfg.signin);
   /* with signing in off, the page is the signed-out page for everyone */
   const pass = signin ? me?.pass ?? null : null, mine = pass ? cities.findIndex((c) => c.id === pass.city) : -1;
   /* the header's register cell is the person's own (a button, not the link): the dock is measured again when it changes */

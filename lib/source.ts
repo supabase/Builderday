@@ -161,8 +161,9 @@ export function liveCityWorld(base: CityWorld, snap: CitySnap, H: HomeWorld, now
   /* hidden: no count shows (liveCity cut the snapshot at the start), your presses move nothing, and the order is the
      order entries came in */
   const hidden = !!st.hidden;
-  /* an earlier minute (the pylon's ten minutes ago) is read from the steps; now is the tally itself */
-  const past = nowMin < minOf(snap.at) - 0.05;
+  /* an earlier minute (the pylon's ten minutes ago) is read from the steps; now is the tally itself. The day's snapshot
+     has no steps (the home's tower): there the tally stands for a minute a few seconds behind it, never zeros */
+  const past = snap.steps.length > 0 && nowMin < minOf(snap.at) - 0.05;
   const count = (no: number) => { let n = 0, j = 0; for (const [, ms, d, judge] of stepsOf(snap.steps, no)) { if (minOf(ms) > nowMin) break; n += d; if (judge) j += d; } return { n, j }; };
   const rows: Row[] = l.ranked.filter((e) => !past || minOf(e.created) <= nowMin).map((e) => {
     const r = l.byNo.get(e.no)!, id = String(e.no), c = past ? count(e.no) : { n: e.votes, j: e.judge };
@@ -191,7 +192,7 @@ export function liveCityWorld(base: CityWorld, snap: CitySnap, H: HomeWorld, now
     last: voting && st.left! <= Math.max(3, Math.round((x.end - x.start) * 0.05)) + 0.01,
     inDay: nowMin >= S.winStart && nowMin <= S.winEnd,
     day: H.cs,
-    hidden, showAt: showMin(x),
+    hidden, showAt: showMin(x), cast: hidden ? (l.snap.cast || []).map(minOf).filter((t) => t <= nowMin) : null,
     publicAt: publicMin(x), publicOpen: voting && nowMin >= publicMin(x), judgeAt: judgeMin(x), judgeOpen: voting && nowMin >= judgeMin(x), judgeWeight: snap.city.judgeWeight ?? EVENT.judgeWeight,
   };
 }

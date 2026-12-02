@@ -1,5 +1,5 @@
 'use client';
-import { meNow, useFormsState } from './store';
+import { useFormsState, useMe } from './store';
 import { IN_ROOM_NEXT, notListedAnywhere } from '@/lib/event/rule';
 import { at } from '@/lib/routes';
 
@@ -8,7 +8,7 @@ import { at } from '@/lib/routes';
    building starts; in another city's page it points to their own. Nothing for anyone not signed in, and nothing on a
    site without the backend (the stand-in has no lists). */
 export function YouLine({ city, cityName, date, start, state }: { city: string; cityName: string; date: string; start: string; state: 'next' | 'build' | 'vote' | 'done' }) {
-  const s = useFormsState(), me = meNow();
+  const s = useFormsState(), me = useMe();
   if (!s.signedIn || !me) return null;
   const pass = me.pass, here = !!pass && pass.city === city;
   let text: React.ReactNode;

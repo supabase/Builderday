@@ -35,7 +35,9 @@ export type SnapStep = [no: number, at: number, n: number, judge: 0 | 1];
 /* hidden: set while the city's counts are hidden (public answers only): from the start of building (`from`) no count
    leaves the server, so every entry's votes and judge are 0 and the order is the order entries came in; until: when
    the counts are shown */
-export type CitySnap = { at: number; stale?: boolean; city: SnapCity; entries: SnapEntry[]; steps: SnapStep[]; hidden?: { from: number; until: number } | null };
+/* cast: while hidden, when each vote so far landed (ms), for no entry in particular: the tape shows votes coming in
+   without a count for any entry */
+export type CitySnap = { at: number; stale?: boolean; city: SnapCity; entries: SnapEntry[]; steps: SnapStep[]; hidden?: { from: number; until: number } | null; cast?: number[] };
 /* the pick, once a super admin has entered the Supabase team's choice */
 /* picks: the global 1st to 3rd once published (pick is the 1st, which the home has always drawn) */
 export type DaySnap = { at: number; stale?: boolean; cities: CitySnap[]; pick: { city: string; no: number } | null; picks?: { place: number; city: string; no: number }[] };
@@ -75,5 +77,6 @@ export function publicSnap(s: CitySnap, ms: number): CitySnap {
     const x = at.get(e.no);
     return { ...e, votes: x ? x.v : 0, judge: x ? x.j : 0, reached: x && x.reached ? x.reached : e.created, reacts: {} };
   });
-  return { ...s, entries, steps, hidden: span };
+  const cast = s.steps.filter((x) => x[1] >= from && x[1] <= ms && x[2] > 0 && !x[3]).map((x) => x[1]);
+  return { ...s, entries, steps, hidden: span, cast };
 }

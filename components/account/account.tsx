@@ -7,7 +7,7 @@ import { LUMA_LIVE, lumaHref } from '@/lib/luma';
 import { checkIt } from '@/lib/hackday-server';
 import { Say } from '@/components/day/get-ready';
 import { EditorFold } from '@/components/forms/editor-fold';
-import { meKnown, meLoaded, meNow, store, useFormsState, type Me } from '@/components/forms/store';
+import { meKnown, meLoaded, meNow, store, useFormsState, type Me, useMe } from '@/components/forms/store';
 import { useForms } from '@/components/forms/forms-provider';
 import { token, ErrBox, FM_ACT, FM_F, FM_FORM, FM_H, FM_L, FM_NOTE, FM_P, FM_T, Sheet, useSheet, useSheetId } from '@/components/forms/sheet';
 import '@/components/forms/forms.css';
@@ -47,7 +47,7 @@ export const cellState = (signedIn: boolean, me: Me | null): CellState => (!sign
 
 /* the header cell. `look` lets the lab show a state without a session. */
 export function AccountCell({ here, look, onOpen }: { here?: string; look?: { state: CellState; city?: string }; onOpen?: () => void }) {
-  const s = useFormsState(), forms = useForms(), me = meNow(), btn = useRef<HTMLButtonElement>(null);
+  const s = useFormsState(), forms = useForms(), me = useMe(), btn = useRef<HTMLButtonElement>(null);
   const state = look ? look.state : cellState(s.signedIn, me);
   const city = look ? look.city : me?.pass?.city;
   /* once the person is known, a later change fades the new label in. data-ready is set once, outside React, and the

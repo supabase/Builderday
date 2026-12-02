@@ -2,7 +2,7 @@
    All through the service role; callers have already checked who may do what. */
 import { admin } from './supabase';
 import { makeKey, readKey } from './keys';
-import { superAdmins } from './env';
+import { isSuperAdmin } from './env';
 import { EVENT } from '@/lib/day-data';
 import { eventOfCity } from './events';
 
@@ -99,13 +99,13 @@ export async function rolesOf(person: string): Promise<Role[]> {
   return (data || []) as Role[];
 }
 
-/* the first super admins come from SUPER_ADMINS; they get the role the first time they sign in */
+/* super admins come from SUPER_ADMINS and SUPER_ADMIN_DOMAINS; they get the role the first time they sign in */
 export async function bootstrapSuper(p: Person, known?: Role[]): Promise<boolean> {
-  if (superAdmins().indexOf(norm(p.email)) < 0) return false;
+  if (!isSuperAdmin(norm(p.email))) return false;
   const roles = known || await rolesOf(p.id);
   if (roles.some((r) => r.role === 'super')) return false;
   await admin().from('roles').insert({ person: p.id, role: 'super', city: null });
-  await admin().from('log').insert({ who: p.id, what: 'super admin from SUPER_ADMINS' });
+  await admin().from('log').insert({ who: p.id, what: 'super admin from SUPER_ADMINS or SUPER_ADMIN_DOMAINS' });
   return true;
 }
 

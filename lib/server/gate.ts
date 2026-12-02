@@ -1,7 +1,7 @@
 /* gate.ts (server): the gate from the event's row (lib/gate.ts has the sum). Read often (every gated page), so the row is
    kept for a few seconds; a press at the desk forgets it at once on this server. */
 import { admin } from './supabase';
-import { backendOn, superAdmins } from './env';
+import { backendOn, isSuperAdmin } from './env';
 import { EVENT_ID, personByAuth, rolesOf } from './people';
 import { CITY_IDS } from '@/lib/day-data';
 import { defaultOpensAt, gateAt, type Gate, type Override } from '@/lib/gate';
@@ -63,7 +63,7 @@ export async function seesEarly(authId: string, email: string): Promise<boolean>
     /* a linked person only: the email alone could be anyone's Auth sign-up */
     const p = await personByAuth(authId);
     if (!p) return false;
-    if (superAdmins().indexOf(email.toLowerCase()) >= 0) return true;
+    if (isSuperAdmin(email)) return true;
     return (await rolesOf(p.id)).length > 0;
   })();
   if (early.size > 5000) early.clear();

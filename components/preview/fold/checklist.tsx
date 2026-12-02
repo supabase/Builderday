@@ -7,7 +7,7 @@ import { LUMA_LIVE, lumaHref } from '@/lib/luma';
 import { EVENT } from '@/lib/day-data';
 import { SupabaseMark } from '@/components/shared/supabase-mark';
 import { useForms } from '@/components/forms/forms-provider';
-import { meNow, useFormsState } from '@/components/forms/store';
+import { useFormsState, useMe } from '@/components/forms/store';
 import { useWrite } from './motion';
 import { BRING, TOOLS } from './prep';
 import './checklist.css';
@@ -33,7 +33,7 @@ const TOP = ['claude', 'claude-app', 'cursor', 'vscode', 'codex'];
 const lastCall = (iso: string) => { const t = Date.parse(iso); return isNaN(t) ? '' : new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
 
 export function FoldList({ city, cityId, auto, step }: { city: string; cityId: string; auto: boolean; step: number }) {
-  const forms = useForms(), fs = useFormsState(), pass = meNow()?.pass ?? null;
+  const forms = useForms(), fs = useFormsState(), me = useMe(), pass = me?.pass ?? null;
   const root = useRef<HTMLElement>(null);
   useWrite(root, auto ? step : 0, 0.15, auto);
   /* the editor line was copied: the page waits for the editor's call (the store asks again when the window is back) */
