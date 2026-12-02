@@ -16,13 +16,6 @@
   --fm-ring: 2px;           /* the focus outline, as on city.css */
   --fm-bad: 2px;            /* an invalid field's frame: twice the resting hairline */
   --fm-lift: 0 24px 64px -24px var(--c-shade);   /* the sheet's drop, the same as the project sheet in city.css */
-  /* the share card is always drawn on the night ground, whatever ground the page is on. These repeat the night values
-     of lib/palette.ts so the card file can carry literal colours (an SVG file cannot read the page's custom properties). */
-  --fm-card-ground: oklch(0.19 0.0025 157.5);
-  --fm-card-ink: oklch(0.95 0.003 157.5);
-  --fm-card-ink-2: oklch(0.79 0.003 157.5);
-  --fm-card-line: oklch(0.95 0.003 157.5 / 0.16);
-  --fm-card-green: oklch(0.762 0.154 159.4);
 }
 @media (pointer: coarse) { :root { --fm-field: 48px; } }
 
