@@ -1,3 +1,7 @@
+// NOTE (2026-12-02): the multi-event desk is switched off for Builder Day (ONE_EVENT in lib/server/desk.ts), and the format was
+// trimmed on 2026-12-01 (fixed criteria, no free-form criteria names). Run it on a site with ONE_EVENT off; 8 of its 46
+// checks (scores with no judges, criteria ids, three saves at once, votes-and-judges settings) describe the older format
+// and are left to be rewritten when the desk goes general after the event.
 // events-test.mjs: many events on one desk, against the real routes on the local stack. A super admin makes an event
 // and a place; an event admin runs that event and nothing else; a judge of the whole event and a judge of one place
 // score entries by the event's criteria; the format's rules hold (scores or votes, the criteria, 1 to 5); a place with

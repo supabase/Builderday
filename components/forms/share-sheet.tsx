@@ -38,6 +38,8 @@ function usePicture(p: ShareProject) {
     let n = 0;
     const iv = window.setInterval(() => {
       if (++n > 12) { window.clearInterval(iv); return; }
+      /* a hidden tab asks nothing; the minute still runs out */
+      if (document.visibilityState !== 'visible') return;
       store.refresh().then(() => { const e = meNow()?.entry; if (e && e.slug === p.slug && e.picture) setPic(e.picture); });
     }, 5000);
     return () => window.clearInterval(iv);

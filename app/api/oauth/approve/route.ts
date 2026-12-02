@@ -3,7 +3,7 @@
    redirect, with the code or the refusal. */
 import { body, no, offline, ok, str } from '@/lib/server/http';
 import { authUser } from '@/lib/server/supabase';
-import { ensurePerson, personByAuth } from '@/lib/server/people';
+import { personByAuth } from '@/lib/server/people';
 import { answerAsk } from '@/lib/server/oauth';
 import { RUN } from '@/lib/day-data';
 import { STAFF_ONLY, isStaff } from '@/lib/signin';
@@ -18,7 +18,9 @@ export async function POST(req: Request) {
     const u = await authUser();
     if (!u) return no('Sign in first, then press Allow.', 401);
     if (RUN && !isStaff(u.email)) return no(STAFF_ONLY, 403);
-    person = ((await personByAuth(u.id)) || (await ensurePerson(u.email))).id;
+    const p = await personByAuth(u.id);
+    if (!p) return no('Sign in first, then press Allow.', 401);
+    person = p.id;
   }
   const r = answerAsk(sealed, person);
   return r.ok ? ok({ to: r.to }) : no(r.error);

@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useReduced } from '@/components/shared/motion';
 import { MONO, type WheelCfg } from '@/components/wheel/config';
 import { globeLook } from '@/components/wheel/globe-look';
 import { drawTextGlobe, layoutOf, loadFrames, loadLand, markAt, subsolar, type Frames, type LandMap, type TextGlobeDraw } from '@/components/wheel/text-globe';
@@ -24,8 +25,6 @@ export type SpinCfg = { mode: 'tour' | 'spin' | 'face'; speed: number; dwell: nu
 const NIGHT = 2;
 const cssVar = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const monoFont = () => MONO.geist.replace(/var\((--[\w-]+)\)/g, (_m, v: string) => cssVar(v) || 'monospace');
-const RM = '(prefers-reduced-motion: reduce)';
-const useReduced = () => useSyncExternalStore((f) => { const m = window.matchMedia(RM); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, () => window.matchMedia(RM).matches, () => false);
 const wrap = (a: number) => ((a + 540) % 360) - 180;
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 

@@ -22,7 +22,7 @@ export type WallStart = { city: string; name: string; url: string; cfg: StageCfg
 
 const realtime = (id: string, l: Live): StageDriver => createRealtimeDriver({
   url: l.url, anon: l.anon, start: l.stage, can: l.can, talkMin: l.talkMin,
-  send: (a) => stageDrive(id, a), refresh: () => stageCity(id),
+  send: (a, seen) => stageDrive(id, a, seen), refresh: () => stageCity(id),
 });
 
 /* the city's numbers for the wall: its snapshot every few seconds, the other nine every half minute */
@@ -35,7 +35,9 @@ function useNumbers(id: string, on: boolean) {
     const get = async <T,>(u: string, f: (v: T) => void) => { try { const r = await fetch(at(u), { cache: 'no-store' }); if (r.ok && !stop) f(await r.json() as T); } catch { /* the next read tries again */ } };
     const city = () => get<CitySnap>('/api/city/' + id + '/snapshot', setSnap), all = () => get<DaySnap>('/api/day/snapshot', setDay);
     void city(); void all();
-    const a = window.setInterval(city, 5000), b = window.setInterval(all, 30000);
+    /* a hidden page asks nothing; it reads both again when it is back (below) */
+    const seen = () => document.visibilityState === 'visible';
+    const a = window.setInterval(() => { if (seen()) void city(); }, 5000), b = window.setInterval(() => { if (seen()) void all(); }, 30000);
     /* a page that was hidden, frozen or offline reads both again as soon as it is back */
     const back = () => { if (document.visibilityState === 'visible') { void city(); void all(); } };
     document.addEventListener('visibilitychange', back); document.addEventListener('resume', back);

@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { useCallback, useMemo, useState, type CSSProperties } from 'react';
 import dynamic from 'next/dynamic';
 import { nowOf, sched } from '@/lib/day-data';
 import { moments as homeMoments, pageVars, DEF as HOME_DEF, type HomeCfg } from '@/lib/home';
@@ -15,11 +15,8 @@ import { useTick } from '@/components/board/clock';
 import { dayWord, homeAt, wireItems } from '@/components/board/day-model';
 import { DayProvider } from '@/components/home/day-context';
 import { Diagram } from '@/components/home/final';
-import { LabPanel, LayoutPicker, togglePanel, useLabSave, type Group } from '@/components/admin/kit';
-import { measure, type Contrast } from '@/components/admin/contrast';
+import type { Group } from '@/components/admin/kit';
 import lookCfg from '@/saved/lab-home.config.json';
-import screenCfg from '@/saved/screen.config.json';
-import { clampScreen } from '@/components/screen/config';
 import { DayScreen, dayOf, useLabClock } from './shared';
 import { dayFinalOf, Board, Fastext, Hero, Prizes, Thirty, Wall, homeKeys, type Href, type Look } from './home-parts';
 import { DayFooter } from './footer';
@@ -38,7 +35,7 @@ import { EVENT } from '@/lib/day-data';
 import { DEMO } from '@/lib/demo';
 import { HomeHero } from '@/components/air/home-hero';
 import { OnAir } from '@/components/air/on-air';
-import { Scenes, type Pin } from '@/components/air/scenes';
+import type { Pin } from '@/components/air/scenes';
 import type { AirEvent } from '@/components/air/director';
 import { DIRECTOR_BOUNDS, DIRECTOR_DEF } from '@/components/air/director';
 import { AirHome, AIR_HOME_CHOICES, AIR_HOME_DEF, type AirHomeCfg, type BoardMix } from '@/components/air/home';
@@ -48,7 +45,7 @@ import { clampTower, TOWER_BOUNDS, TOWER_DEF } from '@/components/air/tower';
 import { sampleFirst } from './day-city';
 import { routes } from '@/lib/routes';
 import { slugOf } from '@/lib/city';
-import { meNow, store, useVotes } from '@/components/forms/store';
+import { meNow, store, useFormsState, useVotes } from '@/components/forms/store';
 import { useForms } from '@/components/forms/forms-provider';
 import { HomePass } from '@/components/air/city';
 import { useReacts } from '@/components/air/reacts';
@@ -63,6 +60,9 @@ import partsSaved from '@/saved/parts.config.json';
    show them, not the saved one, so their code loads only when one of those is drawn */
 const HowItWorks = dynamic(() => import('./explain').then((m) => m.HowItWorks));
 const PrizeBlock = dynamic(() => import('./explain').then((m) => m.PrizeBlock));
+/* the ?admin and ?demo panel, its keys, Save and the meter, and the scenes in it: loaded only when asked for */
+const DayAdmin = dynamic(() => import('@/components/shared/day-admin'), { ssr: false });
+const Scenes = dynamic(() => import('@/components/air/scenes').then((m) => m.Scenes), { ssr: false });
 
 const WHEEL = clampWheel(wheelSaved);
 const AIR = clampAir((partsSaved as { air?: Partial<AirParts> }).air);
@@ -135,14 +135,14 @@ export function DayHome({ saved, parts, q, page, live }: {
   });
   const bare = !admin;
   const set = useCallback((k: string, v: unknown) => setCfg((c) => ({ ...c, [k]: v })), []);
-  const day = dayOf(cfg.worst), S = sched(day);
+  const day = useMemo(() => dayOf(cfg.worst), [cfg.worst]), S = sched(day);
   const ms = homeMoments({ ...HOME_DEF, ...day } as HomeCfg).map(([id, label, t]) => [id, label, nowOf(t, S)] as [string, string, number]);
-  const clock = useLabClock(cfg.t, !!cfg.live, cfg.speed), bm = useTick(clock, cfg.t, P.tick), W0 = homeAt(day, bm), snaps = useSnapshots(!!live, null), dSnap = snaps.day || live?.day || null;
-  const W = live && dSnap ? liveHome(W0, dSnap, bm) : W0, dayFinal = dayFinalOf(W);
+  const clock = useLabClock(cfg.t, !!cfg.live, cfg.speed), bm = useTick(clock, cfg.t, P.tick), snaps = useSnapshots(!!live, null, !!live?.day), dSnap = snaps.day || live?.day || null;
+  /* the home's world at the board's minute: the seeded one, or the live snapshot over it; built once a tick, so the
+     parts that memoise on it (the map, the globe, the wire) keep their work between ticks */
+  const W = useMemo(() => { const W0 = homeAt(day, bm); return live && dSnap ? liveHome(W0, dSnap, bm) : W0; }, [day, bm, live, dSnap]), dayFinal = dayFinalOf(W);
   const moved = useRealClock(clock, !demo, q);
-  const { save, msg, rail } = useLabSave('day-home', 'lab-day-home-saved');
-  const doSave = useCallback(() => save({ dir: cfg.dir, hero: cfg.hero, lRows: cfg.lRows, hold: cfg.hold, recent: cfg.recent, dwell: cfg.dwell, quiet: cfg.quiet, tRows: cfg.tRows, tFeed: cfg.tFeed, tChart: cfg.tChart, tClip: cfg.tClip, mix: cfg.mix, list: cfg.list, gMode: cfg.gMode, gSpeed: cfg.gSpeed, gDwell: cfg.gDwell, gTurn: cfg.gTurn, gWake: cfg.gWake, gSize: cfg.gSize, gBleed: cfg.gBleed, final: cfg.final, fastext: cfg.fastext, leaderPic: cfg.leaderPic, how: cfg.how, order: cfg.order, marks: cfg.marks, startLine: cfg.startLine, wire: cfg.wire, night: cfg.night, howFeed: cfg.howFeed, finWait: cfg.finWait }), [cfg, save]);
-  const [res, setRes] = useState<Contrast | null>(null);
+  const saveOut = useCallback(() => ({ dir: cfg.dir, hero: cfg.hero, lRows: cfg.lRows, hold: cfg.hold, recent: cfg.recent, dwell: cfg.dwell, quiet: cfg.quiet, tRows: cfg.tRows, tFeed: cfg.tFeed, tChart: cfg.tChart, tClip: cfg.tClip, mix: cfg.mix, list: cfg.list, gMode: cfg.gMode, gSpeed: cfg.gSpeed, gDwell: cfg.gDwell, gTurn: cfg.gTurn, gWake: cfg.gWake, gSize: cfg.gSize, gBleed: cfg.gBleed, final: cfg.final, fastext: cfg.fastext, leaderPic: cfg.leaderPic, how: cfg.how, order: cfg.order, marks: cfg.marks, startLine: cfg.startLine, wire: cfg.wire, night: cfg.night, howFeed: cfg.howFeed, finWait: cfg.finWait }), [cfg]);
   /* the city the wheel on air shows; the header's action follows it */
   const [shown, setShown] = useState<number | null>(null);
   /* the admin's scenes: an event held on air, and what the director has on air now */
@@ -150,41 +150,33 @@ export function DayHome({ saved, parts, q, page, live }: {
   /* the tower: every city's world at this minute (seeded, or the live snapshot over it), for Just in and the city on air;
      on the sample day the city's 1st carries the sample capture, as on its own page */
   const tower = cfg.dir === 'mix' && (cfg.hero === 'tower' || cfg.hero === 'ledger' || cfg.hero === 'float');
-  const cityW = (id: string, m: number, v: Readonly<Record<string, 1>> = {}) => {
+  const cityW = useCallback((id: string, m: number, v: Readonly<Record<string, 1>> = {}) => {
     const W0 = cityAt(day, id, m, v), cs = live && dSnap ? dSnap.cities.find((c) => c.city.id === id) : null;
-    return cs ? liveCityWorld(W0, cs, liveHome(homeAt(day, m), dSnap!, m), m, v) : sampleFirst(W0, true);
-  };
+    /* at the board's minute the home's live world is W itself */
+    return cs ? liveCityWorld(W0, cs, m === bm ? W : liveHome(homeAt(day, m), dSnap!, m), m, v) : sampleFirst(W0, true);
+  }, [day, live, dSnap, bm, W]);
   /* a project pressed in the hero opens over the home, as on its city's page */
   const [openP, setOpenP] = useState<{ city: string; id: number } | null>(null);
-  const worlds = tower ? W.cs.map((x) => cityW(x.id, bm)) : [];
+  const worlds = useMemo(() => (tower ? W.cs.map((x) => cityW(x.id, bm)) : []), [tower, W, cityW, bm]);
   /* with no city live the column would only say nothing is happening (before the first opens, or in a gap between
      cities): the wheel keeps the whole screen, and the column comes in when a city opens. The ledger is the exception:
      it always has something true to say (when the next city opens, the day's order, the last close) */
   const towerOn = tower && worlds.some((w) => w.state === 'build' || w.state === 'vote');
-  const ago10 = tower && shown != null && W.cs[shown] ? cityW(W.cs[shown].id, bm - 10) : null;
-
-  useEffect(() => {
-    if (bare) return;
-    const on = (e: KeyboardEvent) => { const t = e.target as HTMLElement | null; if (e.metaKey || e.ctrlKey || e.altKey || (t && /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(t.tagName))) return; if (e.key === '\\') togglePanel(); else if (e.key === 's' || e.key === 'S') doSave(); };
-    document.addEventListener('keydown', on); return () => document.removeEventListener('keydown', on);
-  }, [doSave, bare]);
-  /* the meter: small text against the ground with the lines on, as the admin panel's meter measures it */
-  useEffect(() => {
-    if (bare) return;
-    const id = window.setTimeout(() => setRes(measure(document, clampScreen(screenCfg))), 700);
-    return () => window.clearTimeout(id);
-  }, [cfg.dir, cfg.hero, cfg.worst, cfg.final, cfg.fastext, bare]);
+  const shownId = tower && shown != null && W.cs[shown] ? W.cs[shown].id : null;
+  const ago10 = useMemo(() => (shownId ? cityW(shownId, bm - 10) : null), [shownId, cityW, bm]);
 
   /* links carry the moment only when the clock was moved, and the panel only when it is open */
   const carry = (m: number) => pageQuery({ m: moved || admin || !cfg.live ? m.toFixed(2) : null, still: cfg.live ? null : '1', worst: cfg.worst ? '1' : null, admin: admin && !demo ? '' : null, [DEMO]: demo ? '' : null });
-  const href: Href = (id) => '/city/' + id + carry(bm);
+  const carried = carry(bm);
+  const href: Href = useCallback((id) => '/city/' + id + carried, [carried]);
   const flap = { flipMs: P.flipMs, flaps: P.flaps, stagger: P.stagger, mode: P.flap, onStep: () => step(P.sound === 'steps') };
   const look: Look = { mark: P.mark, cardBars: P.cardBars, cardPalette: P.cardPalette, cards: P.cards, segSecs: P.segSecs, bugCorner: P.bugCorner, flap };
+  /* subscribed, so the header's city follows the sign-in once /api/me answers */
+  useFormsState();
   const mine = meNow()?.pass?.city ?? null;
   let cur = -1; ms.forEach((m, i) => { if (Math.abs(cfg.t - m[2]) < 0.6) cur = i; });
   const out = (k: string) => k === 't' ? hhmm(cfg.t) + ' UTC' + (cfg.t > S.winEnd ? ' (+7 d)' : '') : k === 'speed' ? cfg.speed + '×' : String((cfg as Record<string, unknown>)[k]);
   const bounds = { t: [Math.min(S.winStart, Math.floor(cfg.t)), Math.max(S.winEnd + 7 * 1440, Math.ceil(cfg.t)), 1] as [number, number, number], speed: [1, 120, 1] as [number, number, number], gSpeed: [1, 30, 1] as [number, number, number], gTurn: [400, 4000, 100] as [number, number, number], gDwell: [1, 12, 0.5] as [number, number, number], gWake: [0, 8, 1] as [number, number, number], gSize: [0.5, 1.6, 0.05] as [number, number, number], gBleed: [0, 0.45, 0.01] as [number, number, number], hold: DIRECTOR_BOUNDS.hold, recent: DIRECTOR_BOUNDS.recent, dwell: DIRECTOR_BOUNDS.dwell, quiet: DIRECTOR_BOUNDS.quiet, tRows: TOWER_BOUNDS.rows, tFeed: TOWER_BOUNDS.feed, lRows: [2, 5, 1] as [number, number, number] };
-  const meter = res ? { text: `Small text: ${res.n} pieces, lowest ${res.min.toFixed(1)}:1, ${res.under} under 7:1 with the lines on${res.under ? ': ' + res.worst.filter((w) => w.ratio < 7).slice(0, 4).map((w) => '“' + w.text.slice(0, 24) + '” ' + w.ratio.toFixed(1)).join(', ') : ''}.`, bad: res.under > 0 } : { text: 'Measuring…', bad: false };
 
   const final = cfg.final === 'diagram'
     ? <div className={'dl-diagram ' + FRAME} data-mode="sheet"><div className="dl-page" style={pageVars({ ...HOME_DEF, ...day } as HomeCfg) as CSSProperties}><DayProvider cfg={{ ...HOME_DEF, ...day, now: bm } as HomeCfg} clock={{ at: bm, preview: true, still: true }} carry={{ preview: true, still: true }} live={false}><Diagram finRh={L.finRh} curve={L.curve} /></DayProvider></div></div>
@@ -224,14 +216,13 @@ export function DayHome({ saved, parts, q, page, live }: {
         </>
       )}
       {bare ? null : (
-        <>
-          <LabPanel closed={demo} tab={demo ? 'Sample day' : 'Admin'} title={demo ? 'Home: sample day' : 'Home: admin'} cfg={{ ...cfg, seed: day.seed }} bounds={bounds} choices={CHOICES} groups={GROUPS} set={set} moments={ms} momentIdx={cur} out={out}
-            optionLabel={(k, v) => (k === 'mix' ? MIXL[v] : k === 'gMode' ? GML[v] : k === 'list' ? LISTL[v] : LABELS[v]) || v} meter={meter} msg={msg} rail={rail} railLabel={(s) => LABELS[String(s.dir)] + ', ' + String(s.final)}
-            apply={(s) => setCfg((c) => ({ ...c, ...(s as Partial<DayHomeCfg>) }))} buttons={demo ? [] : [['Now', () => { setPin(null); set('t', realMinute(Date.now())); }], ['Save', doSave, true]]}>
-            {cfg.dir === 'mix' && cfg.hero !== 'news' ? <Scenes day={day} now={bm} pin={pin} onAir={onAirE} go={(m, p) => { setPin(p); set('t', m); }} /> : null}
-          </LabPanel>
-          {demo ? null : <LayoutPicker modes={DIRS} mode={cfg.dir} setMode={(m) => set('dir', m)} replay={() => clock.set(cfg.t)} />}
-        </>
+        <DayAdmin name="day-home" storeKey="lab-day-home-saved" saveOut={saveOut} measureKey={[cfg.dir, cfg.hero, cfg.worst, cfg.final, cfg.fastext].join('|')}
+          closed={demo} tab={demo ? 'Sample day' : 'Admin'} title={demo ? 'Home: sample day' : 'Home: admin'} cfg={{ ...cfg, seed: day.seed }} bounds={bounds} choices={CHOICES} groups={GROUPS} set={set} moments={ms} momentIdx={cur} out={out}
+          optionLabel={(k, v) => (k === 'mix' ? MIXL[v] : k === 'gMode' ? GML[v] : k === 'list' ? LISTL[v] : LABELS[v]) || v} railLabel={(s) => LABELS[String(s.dir)] + ', ' + String(s.final)}
+          apply={(s) => setCfg((c) => ({ ...c, ...(s as Partial<DayHomeCfg>) }))} now={demo ? undefined : () => { setPin(null); set('t', realMinute(Date.now())); }}
+          layout={demo ? null : { modes: DIRS, mode: cfg.dir, setMode: (m) => set('dir', m), replay: () => clock.set(cfg.t) }}>
+          {cfg.dir === 'mix' && cfg.hero !== 'news' ? <Scenes day={day} now={bm} pin={pin} onAir={onAirE} go={(m, p) => { setPin(p); set('t', m); }} /> : null}
+        </DayAdmin>
       )}
     </>
   );

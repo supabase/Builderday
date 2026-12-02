@@ -39,7 +39,8 @@ async function signedIn(req: NextRequest): Promise<Read> {
       },
     });
     const { data } = await sb.auth.getUser();
-    if (data.user?.email) r.user = { id: data.user.id, email: data.user.email.toLowerCase() };
+    /* only a user this site signed in (lib/server/auth.ts marks them); Auth's own sign-up is open to anyone */
+    if (data.user?.email && data.user.app_metadata?.hd) r.user = { id: data.user.id, email: data.user.email.toLowerCase() };
   } catch { /* the Auth server does not answer: treat as signed out */ }
   return r;
 }
@@ -48,6 +49,9 @@ const carry = (from: NextResponse, to: NextResponse) => { from.cookies.getAll().
 const OPEN_IN_RUN = /^\/(?:team|dev\/sign-in|in\/confirm)(?:\/|$)/;
 
 export async function proxy(req: NextRequest) {
+  /* production with a missing Supabase setting would draw the seeded sample day as if it were real (votes kept in the
+     browser, nothing saved): say so plainly instead */
+  if (process.env.VERCEL_ENV === 'production' && !backendOn() && !RUN) return new NextResponse('Builder Day is not available right now.', { status: 503, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } });
   const url = req.nextUrl.clone();
   if (url.pathname === '/city.html') {
     const id = url.searchParams.get('city') || 'berlin';
@@ -78,7 +82,7 @@ export async function proxy(req: NextRequest) {
   /* the sample day: seeded numbers only, so it passes on any host; never indexed */
   if (!old && url.searchParams.has(DEMO)) { const r = NextResponse.next(); r.headers.set('X-Robots-Tag', 'noindex, nofollow'); return r; }
   const on = backendOn();
-  if (!old && url.searchParams.has('admin') && (!on || process.env.NODE_ENV !== 'production')) return read ? read.res : NextResponse.next();
+  if (!old && url.searchParams.has('admin') && (!on && process.env.VERCEL_ENV !== 'production' || process.env.NODE_ENV !== 'production')) return read ? read.res : NextResponse.next();
   if ((await dayGate()).open) return read ? read.res : NextResponse.next();
 
   read = read || await signedIn(req);

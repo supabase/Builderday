@@ -1,6 +1,7 @@
 /* desk.ts: what the desk reads and does. Every action names what it needs (roles.ts) and is written to the log.
    The guest list holds emails, so it is only ever read here, by the server, after the role check. */
 import { admin, asUser } from './supabase';
+import { allRows } from './all-rows';
 import { allowed, type Desk, type Need } from './roles';
 import { EVENT_ID, ensurePass, ensurePerson, norm, passOf } from './people';
 import { checkIn, uncheck } from './room';
@@ -27,6 +28,8 @@ import { formatProblem, formatRow, publicVotes, rankValue, ranked, PRESETS, type
 import { EVENT } from '@/lib/day-data';
 const EVENT_DAY = EVENT.year + '-12-' + String(EVENT.day).padStart(2, '0');
 
+/* a list read in pages (the API answers 1000 rows at most), shaped like one answer */
+const paged = (page: (a: number, b: number) => PromiseLike<{ data: Row[] | null; error: { message: string } | null }>) => allRows<Row>(page).then((data) => ({ data, count: null as number | null }));
 type Row = Record<string, unknown>;
 const ms = (v: unknown) => (v ? new Date(v as string).getTime() : null);
 
@@ -81,6 +84,19 @@ function slicesFor(tab: string | null): Slice[] {
    state costs the slowest query, not the sum of them. */
 export const ONE_EVENT = true;
 
+/* the outbox the desk shows: role and claim emails apart from sign-in codes, so a busy hour of codes never pushes a
+   failed role email off its person's row */
+const OUT_COLS = 'id, to_email, template, city, data, status, error, created_at';
+async function outboxRows(n: number): Promise<{ data: Row[] | null }> {
+  const db = admin();
+  const [a, b] = await Promise.all([
+    db.from('outbox').select(OUT_COLS).in('template', ['role', 'claim']).order('created_at', { ascending: false }).limit(n),
+    db.from('outbox').select(OUT_COLS).eq('template', 'code').order('created_at', { ascending: false }).limit(n),
+  ]);
+  const all = [...((a.data || []) as Row[]), ...((b.data || []) as Row[])].sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)));
+  return { data: all };
+}
+
 export async function deskState(d: Desk, want: { event?: string | null; city?: string | null; tab?: string | null }): Promise<DeskState> {
   const db = admin(), now = Date.now(), slices = slicesFor(want.tab ?? null);
   /* Builder Day only until after the day (owner, 2026-12-01: "only see builderday not a select"); ONE_EVENT off
@@ -108,20 +124,20 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
     d.super && evId === EVENT.id ? dayGate() : Promise.resolve(null),
     d.super ? db.from('roles').select('id, role, event, city, budget, people!roles_person_fkey(id, email, name, auth_user)').eq('role', 'super').order('created_at') : none,
     evId && (seesAll || cur) ? db.rpc('desk_counts', { ev: evId }) : none,
-    ev && seesAll && slices.indexOf('standings') >= 0 ? db.from('entries').select(ENTRY_COLS).eq('event', ev.id).is('hidden_at', null).limit(5000) : none,
+    ev && seesAll && slices.indexOf('standings') >= 0 ? paged((a, b) => db.from('entries').select(ENTRY_COLS).eq('event', ev.id).is('hidden_at', null).order('id').range(a, b)) : none,
     isAdmin ? db.from('roles').select('id, role, event, city, budget, created_at, people!roles_person_fkey(id, email, name, auth_user)').eq('event', evId!).order('created_at', { ascending: false }) : none,
-    isAdmin ? db.from('outbox').select('id, to_email, template, city, data, status, error, created_at').in('template', ['role', 'claim', 'code']).order('created_at', { ascending: false }).limit(slices.indexOf('log') >= 0 ? 200 : 60) : none,
+    isAdmin ? outboxRows(slices.indexOf('log') >= 0 ? 200 : 60) : none,
     isAdmin && slices.indexOf('log') >= 0 ? db.from('log').select('id, what, city, target, data, at, people(name, email)').eq('event', evId!).order('at', { ascending: false }).limit(200) : none,
     isAdmin ? db.from('pick').select('place, at, entries(no, name, city)').eq('event', evId!).order('place') : none,
     isAdmin ? db.from('votes').select('person, n, entries!inner(event)').eq('kind', 'judge').eq('entries.event', evId!) : none,
     isAdmin && ev?.f.judging === 'scores' ? db.from('scores').select('judge, entry, entries!inner(event)').eq('entries.event', evId!) : none,
     cur && (host || judge) ? db.from('entries').select(ENTRY_COLS).eq('city', cur).order('created_at', { ascending: false }) : none,
-    cur && (host || judge) && slices.indexOf('votes') >= 0 ? db.from('votes').select(VOTE_COLS).eq('entries.city', cur).eq('kind', 'public').limit(20000) : none,
+    cur && (host || judge) && slices.indexOf('votes') >= 0 ? paged((a, b) => db.from('votes').select(VOTE_COLS).eq('entries.city', cur).eq('kind', 'public').order('id').range(a, b)) : none,
     cur && judge && ev?.f.judging === 'scores' ? db.from('scores').select('criterion, score, entries!inner(no, city)').eq('judge', d.person.id).eq('entries.city', cur) : none,
     cur && judge && ev?.f.judging !== 'scores' ? asUser().then((sb) => sb.rpc('my_judging', { c: cur })) : none,
     cur && host ? db.from('passes').select('id, source, created_at, checked_in_at, checked_in_how, list_email, editor_seen_at, people!passes_person_fkey(id, email, name, auth_user, entries!entries_owner_fkey(no, event))').eq('city', cur).order('created_at', { ascending: false }).limit(5000) : none,
     cur && host ? db.from('scenes').select('id, position, kind, title, data, notes, hidden, event').eq('city', cur).order('position') : none,
-    d.super && all.length > 1 ? db.from('passes').select('event') : none,
+    d.super && all.length > 1 ? paged((a, b) => db.from('passes').select('event').order('id').range(a, b)) : none,
   ]);
 
   const allCities = (cityRes.data || []) as Row[];
@@ -213,7 +229,7 @@ function personOf(r: Row, used: Map<string, number>, scored?: Map<string, Set<st
   return { role: r.id as string, kind: r.role as DeskPerson['kind'], event: (r.event as string) || null, city: (r.city as string) || null, budget: r.budget as number, person: p.id as string, email: p.email as string, name: (p.name as string) || '', signedIn: !!p.auth_user, used: used.get(p.id as string) || 0, scored: scored?.get(p.id as string)?.size || 0 };
 }
 const outOf = (codes: boolean) => (o: Row): DeskOutbox => ({ id: o.id as string, to: o.to_email as string, template: o.template as string, city: (o.city as string) || null, status: o.status as string, error: (o.error as string) || '', at: ms(o.created_at)!,
-  link: ((o.data as Row)?.link as string) || '', code: codes ? (((o.data as Row)?.code as string) || '') : '' });
+  link: o.template === 'code' ? '' : ((o.data as Row)?.link as string) || '', code: codes ? (((o.data as Row)?.code as string) || '') : '' });
 
 /* ---------------- actions ---------------- */
 type Act = { action: string; city?: string | null; [k: string]: unknown };
@@ -224,7 +240,7 @@ const NEEDS: Record<string, Need> = {
   'entry.hide': 'host', 'entry.show': 'host', 'entry.check': 'host', 'entry.clear': 'host', 'entry.remove': 'host', 'entry.reopen': 'super', 'tie.settle': 'host', 'tie.clear': 'host', 'entry.picture': 'host', 'clock.add': 'host', 'clock.start': 'host',
   'scene.add': 'host', 'scene.update': 'host', 'scene.move': 'host', 'scene.remove': 'host',
   'judge.vote': 'judge-or-host', 'judge.score': 'judge-or-host',
-  'import.all': 'admin', 'clock.end': 'admin', 'city.update': 'admin', 'role.add': 'admin', 'role.remove': 'admin', 'role.again': 'admin', 'switch': 'admin',
+  'import.all': 'admin', 'clock.end': 'super', 'city.update': 'admin', 'role.add': 'admin', 'role.remove': 'admin', 'role.again': 'admin', 'switch': 'admin',
   'pick.set': 'admin', 'pick.clear': 'admin', 'picks.show': 'admin', 'outbox.retry': 'admin', 'event.update': 'admin', 'place.add': 'admin', 'place.remove': 'admin', 'luma.events': 'admin',
   'gate.set': 'super', 'event.create': 'super', 'event.archive': 'super',
 };
@@ -538,8 +554,8 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       if (!(place >= 1 && place <= 3)) return { ok: false, error: 'Choose 1st, 2nd or 3rd.' };
       const { data: cv } = await db.from('cities').select('vote_end').eq('id', city!).maybeSingle();
       if (!cv?.vote_end || Date.parse(cv.vote_end as string) > Date.now()) return { ok: false, error: 'Voting is still open in this place, so its finalists are not final yet.', status: 409 };
-      const { data: e } = await db.from('entries').select('id, name').eq('city', city!).eq('no', Number(a.no)).maybeSingle();
-      if (!e) return { ok: false, error: 'That entry is not in this place.', status: 404 };
+      const { data: e } = await db.from('entries').select('id, name').eq('city', city!).eq('no', Number(a.no)).is('hidden_at', null).maybeSingle();
+      if (!e) return { ok: false, error: 'That entry is not in this place, or it is hidden.', status: 404 };
       /* a project holds one place; moving it frees the one it had */
       await db.from('pick').delete().eq('event', event!).eq('entry', e.id);
       const { error } = await db.from('pick').upsert({ event, place, entry: e.id, set_by: d.person.id, at: new Date().toISOString() }, { onConflict: 'event,place' });
@@ -668,7 +684,8 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       return { ok: true };
     }
     case 'outbox.retry': {
-      const { data: o } = await db.from('outbox').select('to_email, template, city, data').eq('id', String(a.id)).maybeSingle();
+      /* only role and claim emails are sent again: a sign-in email carries a one-time link that no desk may read or reuse */
+      const { data: o } = await db.from('outbox').select('to_email, template, city, data').eq('id', String(a.id)).in('template', ['role', 'claim']).maybeSingle();
       if (!o) return { ok: false, error: 'That email is gone.', status: 404 };
       const s = await send(o.to_email as string, o.template as 'code', o.data as Record<string, string>, o.city as string | null);
       return { ok: true, status: s.status };

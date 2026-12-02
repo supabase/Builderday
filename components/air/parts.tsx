@@ -1,13 +1,14 @@
 'use client';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useReduced } from '@/components/shared/motion';
+import { useTabHidden } from '@/components/shared/visible';
 import type { Item } from '@/components/board/announce';
 import { Flash } from '@/components/screen/flash';
 import { bar, change, hiddenCell, MARK, MARK_WORD, pad, typedAt, type BarMode, type MarkState } from './devices';
 
 /* The live devices as pieces of a page. Each draws text in a fixed column (D2): the page reflows on no tick. */
 
-const RM = '(prefers-reduced-motion: reduce)';
-export const useReduced = () => useSyncExternalStore((f) => { const m = window.matchMedia(RM); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, () => window.matchMedia(RM).matches, () => false);
+export { useReduced };
 
 /* D6: the votes as a hatch bar; dim: hidden, the last length in : and . */
 export function Bar({ v, scale, cells, mode, dim = false }: { v: number; scale: number; cells: number; mode: BarMode; dim?: boolean }) {
@@ -39,19 +40,24 @@ export function StateCell({ s, word }: { s: MarkState; word?: string }) {
    it is never late). Pause, previous, next, and the log of the lines. Under reduced motion each line is simply set. */
 /* compact: the header's version, the line and a Log key only (hover still holds it), the log dropping under it */
 export function Wire({ items, rate, hold, label, empty, paused: startPaused = false, compact = false }: { items: Item[]; rate: number; hold: number; label: string; empty: string; paused?: boolean; compact?: boolean }) {
-  const reduced = useReduced();
+  const reduced = useReduced(), away = useTabHidden();
   const [i, setI] = useState(0), [paused, setPaused] = useState(startPaused), [log, setLog] = useState(false), [n, setN] = useState(0);
   const newest = items[0]?.id ?? '', seen = useRef(newest), [over, setOver] = useState(false), held = paused || over;
   /* a newer line jumps the queue */
   useEffect(() => { if (newest !== seen.current) { seen.current = newest; setI(0); setN(0); } }, [newest]);
-  const it = items[Math.min(i, items.length - 1)], text = it ? it.text : '';
-  /* a character a step (only the line's own cell changes), then the hold, then the next line */
+  const it = items[Math.min(i, items.length - 1)], text = it ? it.text : '', itId = it ? it.id : null, typed = n >= text.length, len = text.length;
+  /* a character a step (only the line's own cell changes), then the hold, then the next line. The timers follow the
+     line's id, not the item object (the parent hands in a new list each render), and rest while the tab is hidden */
   useEffect(() => {
-    if (!it || held) return;
-    if (reduced || n >= text.length) { const t = window.setTimeout(() => { setN(0); setI((k) => (items.length ? (k + 1) % items.length : 0)); }, hold * 1000); return () => window.clearTimeout(t); }
-    const t = window.setInterval(() => setN((k) => Math.min(text.length, k + 1)), 1000 / rate);
+    if (itId == null || held || away || reduced || typed) return;
+    const t = window.setInterval(() => setN((k) => Math.min(len, k + 1)), 1000 / rate);
     return () => window.clearInterval(t);
-  }, [it, held, reduced, rate, hold, items.length, n, text.length]);
+  }, [itId, held, away, reduced, typed, rate, len]);
+  useEffect(() => {
+    if (itId == null || held || away || !(reduced || typed)) return;
+    const t = window.setTimeout(() => { setN(0); setI((k) => (items.length ? (k + 1) % items.length : 0)); }, hold * 1000);
+    return () => window.clearTimeout(t);
+  }, [itId, held, away, reduced, typed, hold, items.length]);
   const shown = reduced || held ? text : typedAt(text, (n / rate) * 1000 + 1, rate), typing = !reduced && !held && shown.length < text.length;
   /* the header's log closes on Escape or a press outside it */
   const root = useRef<HTMLElement>(null);

@@ -8,7 +8,7 @@
 import { cookies } from 'next/headers';
 import { admin, asUser } from './supabase';
 import { DESK_COOKIE, deskMarkOk } from './keys';
-import { bootstrapSuper, ensurePerson, rolesOf, type Person, type Role } from './people';
+import { bootstrapSuper, rolesOf, type Person, type Role } from './people';
 import { events, placeEvents } from './events';
 
 export type Desk = {
@@ -32,9 +32,10 @@ export async function deskUser(): Promise<Desk | { error: string; status: number
   if (!u || !u.email) return { error: 'Sign in to the desk with your email.', status: 401 };
   if (!deskMarkOk(u.id, jar.get(DESK_COOKIE)?.value)) return { error: 'The desk needs a code from your email, even if you are signed in on this device.', status: 401 };
   const { data: row } = await admin().from('people').select('id, email, name, auth_user, roles!roles_person_fkey(id, role, event, city, budget)').eq('auth_user', u.id).maybeSingle();
-  const p = row ? ({ id: row.id, email: row.email, name: row.name, auth_user: row.auth_user } as Person) : await ensurePerson(u.email);
-  let roles = (row?.roles || []) as Role[];
-  if (!row) roles = await rolesOf(p.id);
+  /* only a sign-in this server checked links an Auth user to a person (auth.ts) */
+  if (!row) return { error: 'Sign in to the desk with your email.', status: 401 };
+  const p = { id: row.id, email: row.email, name: row.name, auth_user: row.auth_user } as Person;
+  let roles = (row.roles || []) as Role[];
   if (await bootstrapSuper(p, roles)) roles = await rolesOf(p.id);
   if (!roles.length) return { error: 'This email has no role on the desk. Ask a super admin to add you.', status: 403 };
   return deskOf(p, roles, places);

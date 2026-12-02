@@ -3,7 +3,7 @@ import type { DayClock } from '@/components/board/clock';
 import type { CityWorld, Row } from '@/lib/city';
 import { CODE } from '@/lib/places';
 import { hhmm, ord, plural } from '@/lib/format';
-import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { ago, type JustIn } from '@/lib/broadcast';
 import { Picture } from '@/components/pictures/picture';
 import { clampChart } from './vote-chart';
@@ -11,7 +11,7 @@ import { VoteChart } from './vote-chart-view';
 import { VoteTape } from './vote-tape';
 import { Fav, Thumb } from './city';
 import { Peek } from './peek';
-import { useReduced } from './parts';
+import { useReduced } from '@/components/shared/motion';
 import dayCitySaved from '@/saved/day-city.config.json';
 import './tower.css';
 
@@ -136,6 +136,7 @@ export function JustInRail({ feed, worlds, now, link, open, on }: { feed: JustIn
      pointer crossing the band shows nothing; once one is up the next shows at once, and leaving waits a moment too, so
      moving along the line never blinks */
   const [peek, setPeek] = useState<{ key: string; x: number } | null>(null), timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   const point = (key: string, li: HTMLElement) => {
     const b = box.current; if (!b) return;
     const r = li.getBoundingClientRect(), br = b.getBoundingClientRect();

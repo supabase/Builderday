@@ -9,12 +9,13 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { need } from './env';
 import { BASE } from '@/lib/routes';
 import { RUN } from '@/lib/day-data';
+import { isStaff } from '@/lib/signin';
 
 /* our cookies stay under our own path: on supabase.com/builderday they must not reach the rest of supabase.com */
 export const COOKIE_PATH = BASE || '/';
 /* a run-through lives under Builder Day's path (supabase.com/builderday/internal), so Builder Day's cookies reach it too:
    its own session cookie has its own name, so the two never read each other's */
-export const COOKIE_OPTS = { path: COOKIE_PATH, ...(RUN ? { name: 'sb-' + RUN + '-auth-token' } : {}) };
+export const COOKIE_OPTS = { path: COOKIE_PATH, sameSite: 'lax' as const, secure: process.env.NODE_ENV === 'production', ...(RUN ? { name: 'sb-' + RUN + '-auth-token' } : {}) };
 
 let adminClient: SupabaseClient | null = null;
 export function admin(): SupabaseClient {
@@ -36,9 +37,31 @@ export async function asUser(): Promise<SupabaseClient> {
   });
 }
 
+/* the same for the busy routes (a reaction a press, a thousand people at once): the token's signature is checked here against
+   the project's published keys (no trip to the Auth server), and only a token that cannot be checked that way (a project
+   still on a shared secret) is asked of the Auth server. A session ended on the site stays good here until its token
+   runs out (an hour); use authUser where that matters. */
+export async function authUserFast(): Promise<{ id: string; email: string } | null> {
+  try {
+    const { data } = await (await asUser()).auth.getClaims();
+    const c = data?.claims;
+    /* a token from before the user was marked falls through to the Auth server, which knows the mark */
+    if (c?.sub && typeof c.email === 'string' && c.email && (c.app_metadata as { hd?: boolean } | undefined)?.hd) {
+      if (RUN && !isStaff(c.email)) return null;
+      return { id: c.sub, email: c.email.toLowerCase() };
+    }
+  } catch { /* asked of the Auth server below */ }
+  return authUser();
+}
+
 /* the Auth user behind the cookies, checked with the Auth server (never trusted from the cookie alone) */
 export async function authUser(): Promise<{ id: string; email: string } | null> {
   const sb = await asUser();
   const { data } = await sb.auth.getUser();
-  return data.user && data.user.email ? { id: data.user.id, email: data.user.email.toLowerCase() } : null;
+  if (!data.user || !data.user.email) return null;
+  /* only a user this site signed in (auth.ts marks them): Auth's own sign-up is open to the anon key and confirms by itself */
+  if (!data.user.app_metadata?.hd) return null;
+  /* a run-through is for the Supabase team: a session for anyone else (Auth's own sign-up is open to the anon key) counts for nothing */
+  if (RUN && !isStaff(data.user.email)) return null;
+  return { id: data.user.id, email: data.user.email.toLowerCase() };
 }

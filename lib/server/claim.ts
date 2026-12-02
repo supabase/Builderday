@@ -51,10 +51,13 @@ export async function claimVerify(p: Person, email: string, code: string): Promi
   const c = rows?.[0];
   if (!c) return { ok: false, status: 410, field: 'code', error: 'That code has run out. Send a new one.' };
   if (c.tries >= TRIES) return { ok: false, status: 429, field: 'code', error: 'Five wrong codes. Send a new one.' };
+  /* the try is counted before the code is read, and only if nobody else counted one since this read: guesses sent at the
+     same moment cannot all be tried against the same count */
+  const counted = await db.from('claims').update({ tries: c.tries + 1 }).eq('id', c.id).eq('tries', c.tries).select('id');
+  if (!counted.data?.length) return { ok: false, status: 429, field: 'code', error: 'One try at a time. Try again.' };
   const want = Buffer.from(hash(c.id, String(code))), got = Buffer.from(c.code_hash);
   const right = !!c.pass && want.length === got.length && timingSafeEqual(want, got);
   if (!right) {
-    await db.from('claims').update({ tries: c.tries + 1 }).eq('id', c.id);
     return { ok: false, status: 400, field: 'code', error: c.tries + 1 >= TRIES ? 'That code does not match, and that was the fifth try. Send a new one.' : 'That code does not match. Check the email and try again.' };
   }
 

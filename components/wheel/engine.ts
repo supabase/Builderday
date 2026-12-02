@@ -128,6 +128,8 @@ export function createWheel(els: Els, first: { cfg: WheelCfg; cities: WheelCity[
   /* hand: the last turn came from the visitor (a drag, the mouse wheel, a key, a press on a name), not from go or jump;
      wheelAt: the last wheel event, so a sum left from an earlier gesture never tips a later nudge into a turn */
   let hand = false, wheelAt = -1e9;
+  /* pageAt: the last vertical wheel event left to the page, so the rest of that scroll stays the page's */
+  let pageAt = -1e9;
   let wheelSum = 0, drag: { x: number; y: number; from: number; moved: boolean; axis: 'x' | 'y' | null; touch: boolean; grip: boolean; t: number; at: number; v: number } | null = null;
   let hush = false; /* a city picked from the page (the board, the map) makes its own sound, so the wheel stays quiet on the way */
   let shown = -1, settledOn = idx(first.start), ems: number[] = [];
@@ -794,9 +796,12 @@ export function createWheel(els: Els, first: { cfg: WheelCfg; cities: WheelCity[
     if (flow) {
       /* in a page a sideways move (a trackpad, a tilt wheel) turns the wheel. Over a name (or over the globe, if asked)
          the vertical wheel turns it too and the page holds still; elsewhere the vertical wheel scrolls the page */
+      /* a vertical scroll that is moving the page goes on moving it when a name comes under the mouse (the names pass
+         under a still mouse as the page scrolls, and a trackpad's glide keeps sending events), and the wheel turns
+         by the vertical wheel only while the page sits at its top */
       if (Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) { ev.preventDefault(); wheelSum += ev.deltaX * line; }
-      else if (slotAt(ev.clientX, ev.clientY) !== null || (flow.wheelOverGlobe && overGlobe(ev.clientX, ev.clientY))) { ev.preventDefault(); wheelSum += ev.deltaY * line; }
-      else return;
+      else if (ev.timeStamp - pageAt > 400 && window.scrollY < 2 && (slotAt(ev.clientX, ev.clientY) !== null || (flow.wheelOverGlobe && overGlobe(ev.clientX, ev.clientY)))) { ev.preventDefault(); wheelSum += ev.deltaY * line; }
+      else { pageAt = ev.timeStamp; return; }
       take();
       const steps = Math.trunc(wheelSum / cfg.wheelPx); wheelSum -= steps * cfg.wheelPx; target += steps;
       if (steps) { hand = true; start(true); }

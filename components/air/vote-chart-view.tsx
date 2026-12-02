@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useReduced } from '@/components/shared/motion';
 import { MONO } from '@/components/wheel/config';
 import type { CityWorld, Row } from '@/lib/city';
 import { hhmm, ord, plural } from '@/lib/format';
@@ -17,8 +18,6 @@ import { dotsOf, isDots, layoutChart, stepCells, type Arr, type Chart, type Char
 
 const cssVar = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const monoFont = () => MONO.geist.replace(/var\((--[\w-]+)\)/g, (_m, v: string) => cssVar(v) || 'monospace');
-const RM = '(prefers-reduced-motion: reduce)';
-const useReduced = () => useSyncExternalStore((f) => { const m = window.matchMedia(RM); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, () => window.matchMedia(RM).matches, () => false);
 const PHONE = 640;
 
 /* reveal: a number that goes up when the city's counts have just shown (the tape handed over to this chart); each new

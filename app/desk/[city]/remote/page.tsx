@@ -27,7 +27,7 @@ export default async function Page({ params }: P) {
   if (!name) notFound();
   const who = await stageRights(city);
   /* a host's stage and event are read together; wallEventFor always gives an event, so event is there whenever stage is */
-  const [stage, event] = who.drive ? await Promise.all([loadStage(city, { hidden: true }), wallEventFor(city)]) : [null, null];
+  const [stage, event] = who.drive ? await Promise.all([loadStage(city, { hidden: true, notes: true }), wallEventFor(city)]) : [null, null];
   if (!who.drive || !stage || !event) {
     const why = !who.drive ? who.why : 'The stage cannot be read right now. Reload in a moment.';
     return (

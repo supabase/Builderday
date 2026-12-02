@@ -63,7 +63,7 @@ export function Place({ s, c, now, act, ask }: { s: DeskState; c: DeskCity; now:
         ) : building ? (
           <div className="da-clock-keys">
             <button type="button" className="fm-b" disabled={busy === 'clk'} onClick={() => ask({ title: 'Add 5 minutes to building in ' + c.name + '?', text: 'Building and voting both close 5 minutes later. The minutes cannot be taken back.', yes: 'Add 5 minutes', run: () => run('clk', 'clock.add', { city: c.id, what: 'build', mins: 5 }, () => 'Five minutes added.') })}>Add 5 minutes</button>
-            <button type="button" className="fm-b is-danger" disabled={busy === 'clk'} onClick={() => ask({ title: 'End building in ' + c.name + ' now?', text: 'Submit closes on every phone in the room. This cannot be undone.', yes: 'End building', danger: true, run: () => run('clk', 'clock.end', { city: c.id, what: 'build' }, () => 'Building has ended.') })}>End building now</button>
+            <button type="button" className="fm-b is-danger" disabled={busy === 'clk'} onClick={() => ask({ title: 'End building in ' + c.name + ' now?', text: 'Building and voting close now, on every screen in the room. This cannot be undone.', yes: 'End building', danger: true, run: () => run('clk', 'clock.end', { city: c.id, what: 'build' }, () => 'Building has ended.') })}>End building now</button>
           </div>
         ) : <p className="dk-note">Building and voting have closed in {c.name}.</p>}
         <Status said={said} k="clk" />
@@ -416,7 +416,7 @@ function Emails({ s, now, act }: { s: DeskState; now: number; act: DeskAct }) {
                     <td className="dk-tnum dk-mid">{ago(o.at, now)}</td>
                     <td><div className="dk-cell-acts">
                       {o.link ? <button type="button" className="dk-t" aria-label={'Copy the link sent to ' + o.to} onClick={async () => { if (await copyText(o.link)) say('o:' + o.id, 'Link copied.'); else { setShown({ id: o.id, link: o.link }); say('o:' + o.id, 'Copy the link above.'); } }}>Copy link</button> : null}
-                      {o.status === 'failed' ? <button type="button" className="dk-t" disabled={busy === 'o:' + o.id} aria-label={'Retry the email to ' + o.to} onClick={() => run('o:' + o.id, 'outbox.retry', { id: o.id }, () => 'Sent again.')}>Retry</button> : null}
+                      {o.status === 'failed' ? <button type="button" className="dk-t" disabled={busy === 'o:' + o.id} aria-label={'Retry the email to ' + o.to} onClick={() => run('o:' + o.id, 'outbox.retry', { id: o.id, event: s.event }, () => 'Sent again.')}>Retry</button> : null}
                     </div></td>
                   </tr>
                 ))}

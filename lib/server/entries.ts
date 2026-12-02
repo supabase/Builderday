@@ -9,6 +9,8 @@
    The picture: the person's upload first; with no upload, the demo page's own share image, copied into our bucket, until
    the capture (capture.ts, after the answer) puts a screenshot, a scroll clip and the page's icon in. */
 import { lookup } from 'node:dns/promises';
+import { lookup as dnsLookup } from 'node:dns';
+import { Agent, fetch as ufetch } from 'undici';
 import { isIP } from 'node:net';
 import { verify, type Draft, type RepoFacts, type Verdict } from '@/lib/submit';
 import { githubOK, slugOf, urlOK, withScheme, entryName, PIC_TYPES, MAX_PIC } from '@/lib/forms';
@@ -34,14 +36,39 @@ type Row = Record<string, unknown>;
 
 const T = 5000;
 /* a fetch that only goes to public addresses, with a time limit and a size cap */
-export async function guarded(url: string, accept: string, cap: number): Promise<{ type: string; body: Uint8Array; final: string } | null> {
-  try {
-    const u = new URL(url);
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+/* every hop of a redirect is checked before it is followed: a public address that answers 302 to an inside one gets nowhere */
+/* the address a connection really uses is checked at the moment it is made, so a name that answered with a public
+   address a moment ago and an inside one now (rebinding) gets nowhere */
+const publicOnly = new Agent({
+  connect: {
+    lookup: (host, opts, cb) => {
+      dnsLookup(host, { all: true }, (err, addrs) => {
+        if (err) return cb(err, '', 4);
+        if (!addrs.length || addrs.some((a) => privateIp(a.address))) return cb(Object.assign(new Error('private'), { code: 'PRIVATE' }) as NodeJS.ErrnoException, '', 4);
+        return opts?.all ? cb(null, addrs as never, 4) : cb(null, addrs[0].address, addrs[0].family);
+      });
+    },
+  },
+});
+async function publicFetch(first: URL, init: RequestInit): Promise<Response> {
+  let u = first;
+  for (let hop = 0; hop < 5; hop++) {
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') throw Object.assign(new Error('scheme'), { code: 'PRIVATE' });
     const host = u.hostname.replace(/^\[|\]$/g, '');
     const ips = isIP(host) ? [host] : (await lookup(host, { all: true })).map((a) => a.address);
-    if (!ips.length || ips.some(privateIp)) return null;
-    const r = await fetch(u, { headers: { accept, 'user-agent': 'SupabaseBuilderDay/1 (entry check)' }, redirect: 'follow', signal: AbortSignal.timeout(T) });
+    if (!ips.length || ips.some(privateIp)) throw Object.assign(new Error('private'), { code: 'PRIVATE' });
+    const r = await ufetch(u, { ...(init as object), redirect: 'manual', dispatcher: publicOnly } as never) as unknown as Response;
+    const to = r.status >= 300 && r.status < 400 ? r.headers.get('location') : null;
+    if (!to) return r;
+    await r.body?.cancel();
+    u = new URL(to, u);
+  }
+  throw Object.assign(new Error('redirects'), { code: 'REDIRECTS' });
+}
+/* a fetch that only goes to public addresses, with a time limit and a size cap */
+export async function guarded(url: string, accept: string, cap: number): Promise<{ type: string; body: Uint8Array; final: string } | null> {
+  try {
+    const r = await publicFetch(new URL(url), { headers: { accept, 'user-agent': 'SupabaseBuilderDay/1 (entry check)' }, signal: AbortSignal.timeout(T) });
     if (!r.ok || !r.body) return null;
     const reader = r.body.getReader(), parts: Uint8Array[] = []; let n = 0;
     for (;;) { const { done, value } = await reader.read(); if (done) break; n += value.length; if (n > cap) { await reader.cancel(); break; } parts.push(value); }
@@ -50,10 +77,14 @@ export async function guarded(url: string, accept: string, cap: number): Promise
   } catch { return null; }
 }
 function privateIp(ip: string): boolean {
-  if (ip === '::1' || ip.startsWith('fe80:') || ip.startsWith('fc') || ip.startsWith('fd')) return true;
-  const m = ip.replace(/^::ffff:/, '').split('.').map(Number);
+  const low = ip.toLowerCase();
+  if (low === '::1' || low === '::' || low.startsWith('fe80:') || low.startsWith('fc') || low.startsWith('fd')) return true;
+  /* an IPv4 address inside IPv6 (::ffff:7f00:1 or ::ffff:127.0.0.1) is read as the IPv4 one */
+  const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(low);
+  const v4 = hex ? [parseInt(hex[1], 16) >> 8, parseInt(hex[1], 16) & 255, parseInt(hex[2], 16) >> 8, parseInt(hex[2], 16) & 255].join('.') : low.replace(/^::ffff:/, '');
+  const m = v4.split('.').map(Number);
   if (m.length !== 4) return false;
-  return m[0] === 10 || m[0] === 127 || m[0] === 0 || (m[0] === 169 && m[1] === 254) || (m[0] === 172 && m[1] >= 16 && m[1] <= 31) || (m[0] === 192 && m[1] === 168) || (m[0] === 100 && m[1] >= 64 && m[1] <= 127);
+  return m[0] >= 224 || (m[0] === 192 && m[1] === 0 && m[2] === 0) || (m[0] === 198 && (m[1] === 18 || m[1] === 19)) || m[0] === 10 || m[0] === 127 || m[0] === 0 || (m[0] === 169 && m[1] === 254) || (m[0] === 172 && m[1] >= 16 && m[1] <= 31) || (m[0] === 192 && m[1] === 168) || (m[0] === 100 && m[1] >= 64 && m[1] <= 127);
 }
 
 /* what GitHub says about a repository; null when GitHub could not be asked (then the age check waits, never passes) */
@@ -103,7 +134,8 @@ async function shareImage(demo: string): Promise<Upload | null> {
      phishing, `family.` also blocks adult sites; a blocked name resolves to 0.0.0.0. They are asked for the host the
      link starts on and the one it ends on after redirects. A resolver that does not answer lets the link through
      (the hosts can still hide an entry at the desk); a block refuses it. */
-export type LinkVerdict = { ok: true; final: string } | { ok: false; error: string };
+/* soft: the page could not be reached just now (slow, down for a moment, a bot challenge): the submit goes through with a flag for the hosts, never a block at minute 89 */
+export type LinkVerdict = { ok: true; final: string } | { ok: false; error: string; soft?: boolean };
 async function blocked(host: string): Promise<'harm' | 'adult' | null> {
   if (isIP(host)) return null;
   const ask = async (resolver: string) => {
@@ -125,20 +157,21 @@ export async function checkLink(url: string): Promise<LinkVerdict> {
     : b === 'adult' ? { ok: false, error: 'That site is flagged as adult content, so it can’t be an entry.' } : null;
   /* the host is asked about before anything is fetched from it */
   const first = say(await blocked(host)); if (first) return first;
-  let status = 0, final = url;
+  let status = 0, final = url, challenged = false;
   try {
-    const ips = isIP(host) ? [host] : (await lookup(host, { all: true })).map((a) => a.address);
-    if (!ips.length || ips.some(privateIp)) return { ok: false, error: 'That address is not on the public internet. Use the link people can open.' };
-    const r = await fetch(u, { headers: { accept: 'text/html,*/*', 'user-agent': 'SupabaseBuilderDay/1 (entry check)' }, redirect: 'follow', signal: AbortSignal.timeout(T) });
-    status = r.status; final = r.url || url; await r.body?.cancel();
+    const r = await publicFetch(u, { headers: { accept: 'text/html,*/*', 'user-agent': 'SupabaseBuilderDay/1 (entry check)' }, signal: AbortSignal.timeout(T) });
+    status = r.status; final = r.url || url; challenged = !!r.headers.get('cf-mitigated') || /cloudflare/i.test(r.headers.get('server') || ''); await r.body?.cancel();
   } catch (e) {
     const code = (e as { code?: string; cause?: { code?: string } }).code || (e as { cause?: { code?: string } }).cause?.code || '';
-    return { ok: false, error: /ENOTFOUND|EAI_AGAIN/.test(code) ? 'That address does not exist. Check the spelling.' : 'The preview link did not open within 5 seconds. Check it loads, then try again.' };
+    if (code === 'PRIVATE') return { ok: false, error: 'That address is not on the public internet. Use the link people can open.' };
+    const gone = /ENOTFOUND/.test(code);
+    return { ok: false, soft: !gone, error: gone ? 'That address does not exist. Check the spelling.' : 'The preview link did not open within 5 seconds. Check it loads, then try again.' };
   }
   let end = host; try { end = new URL(final).hostname; } catch { /* kept */ }
   const after = end !== host ? say(await blocked(end)) : null; if (after) return after;
   /* a protected preview sends people to a login on another host (Vercel's answers 200 at vercel.com/login) */
   let wall = false; try { const f = new URL(final); wall = end !== host && /(^|\/)(login|sign-?in|sso[-\w]*|auth)(\/|$)/i.test(f.pathname); } catch { /* kept */ }
+  if (status === 429 || status >= 500 || (challenged && (status === 403 || status === 503))) return { ok: false, soft: true, error: 'The preview link is not answering right now (' + status + '). Check it loads, then try again.' };
   if (wall || status === 401 || status === 403) return { ok: false, error: 'The preview link asks for a login. Make the deployment public so people can try it.' };
   if (status >= 400) return { ok: false, error: 'The preview link answers with an error (' + status + '). Check the page loads.' };
   return { ok: true, final };
@@ -209,8 +242,9 @@ export async function submitEntry(p: Person, input: SubmitInput, o: { via: 'web'
   }
 
   const [facts, link] = await Promise.all([d.repo ? repoFacts(d.repo, c.build_start as string) : Promise.resolve({ readable: true } as RepoFacts), d.demo ? checkLink(d.demo) : Promise.resolve({ ok: true, final: '' } as LinkVerdict)]);
-  if (!link.ok) return { ok: false, error: link.error, field: 'demo' };
+  if (!link.ok && !link.soft) return { ok: false, error: link.error, field: 'demo' };
   const verdict = verify(d, { now: new Date(now), hasEntry: !!old, off: c.offset_min as number, repo: facts || undefined, noRepo: !d.repo });
+  if (!link.ok) verdict.flags.push('demo');
   if (!facts) verdict.later = ['age', 'fork', 'push', 'dates', 'supabase'];
   /* an event that allows older repositories: made before the day is a flag for the hosts, not a block */
   if (rules && !rules.repoNew && verdict.refused.some((r) => r.check === 'age')) { verdict.refused = verdict.refused.filter((r) => r.check !== 'age'); verdict.flags.push('age'); verdict.ok = verdict.refused.length === 0; }
@@ -230,9 +264,12 @@ export async function submitEntry(p: Person, input: SubmitInput, o: { via: 'web'
   }
   const row = { city: cityId, slug, name: d.name, pitch: d.pitch, url: d.demo || d.repo, repo: d.repo || null, video: d.video || null, via: o.via, flags: verdict.flags, updated_at: new Date().toISOString() };
   /* a first entry is the submitter's; an edit keeps its owner */
-  const w = old
-    ? await db.from('entries').update(row).eq('id', old.id as string).select('id').single()
-    : await db.from('entries').insert({ ...row, owner: p.id }).select('id').single();
+  /* two entries with one name at the same moment can pick the same slug: on that clash, the next free one is tried */
+  const save = (r: typeof row) => old
+    ? db.from('entries').update(r).eq('id', old.id as string).select('id').single()
+    : db.from('entries').insert({ ...r, owner: p.id }).select('id').single();
+  let w = await save(row);
+  for (let k = 2; w.error?.code === '23505' && /slug/.test(w.error.message || '') && k < 8; k++) w = await save({ ...row, slug: slug + '-' + (Math.floor(Math.random() * 900) + 100) });
   if (w.error || !w.data) return { ok: false, error: w.error?.code === '23505' ? 'You already have an entry. Reload the page to edit it.' : 'Your entry was not saved. Try again.' };
   const id = w.data.id as string;
 
@@ -264,7 +301,8 @@ export async function deleteEntry(p: Person, event: string = EVENT_ID): Promise<
   if (!gate.ok && gate.field === 'list') return { ok: false, status: gate.status, error: gate.error, field: 'list' };
   if (c.build_end && Date.now() >= new Date(c.build_end as string).getTime()) return { ok: false, status: 409, error: closedSay(c.name as string, c.build_end as string, c.offset_min as number) };
   if (!gate.ok) return { ok: false, status: gate.status, error: gate.error, field: 'room' };
-  await db.from('entries').delete().eq('id', e.id as string);
+  const { error } = await db.from('entries').delete().eq('id', e.id as string);
+  if (error) { console.error('entry delete failed:', error.message); return { ok: false, status: 500, error: 'Your entry could not be deleted. Try again in a minute.' }; }
   forget(e.city as string);
   return { ok: true };
 }

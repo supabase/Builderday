@@ -168,7 +168,7 @@ try {
   const w3 = await tool(key.slice(0, -4) + 'AAAA', 'whoami');
   check('editor: a wrong key is refused in words', w3.error && /no longer works|not one of ours/.test(w3.text), w3.text);
   const w4 = await tool('', 'whoami', {}, { header: false });
-  check('editor: no key at all is refused in words', w4.error && /has no key/.test(w4.text), w4.text);
+  check('editor: no key at all is refused in words', /Sign in to Supabase Builder Day first/.test(w4.text), w4.text);
   const entries0 = (await rest(e, 'entries?select=id&city=eq.tokyo')).length;
   const pr = await tool(key, 'practice', { repo: 'https://github.com/door-test/practice-app' });
   check('editor: practice enters nothing and says what the day holds', !pr.error && /nothing is entered/i.test(pr.text) && /Tokyo/.test(pr.text) && (await rest(e, 'entries?select=id&city=eq.tokyo')).length === entries0, pr.text);
@@ -186,7 +186,7 @@ try {
   const wi = await tool(key, 'whoami');
   check('editor: on the day, a host checks the person in and whoami says so', ci.status === 200 && /Checked in by a host/.test(wi.text), JSON.stringify(ci.body) + ' | ' + wi.text);
   const before = await placeOf(em('jo'));
-  const lk = await tool(key, 'submit', { name: 'Leaky App', pitch: 'Carries its key', repo: 'https://github.com/door-test/leak-app', by: 'Jo' });
+  const lk = await tool(key, 'submit', { name: 'Leaky App', pitch: 'Carries its key', repo: 'https://github.com/door-test/leak-app', link: 'https://example.com/', by: 'Jo' });
   const afterLeak = await placeOf(em('jo')), ent = (await rest(e, 'entries?owner=eq.' + before.person + '&select=flags'))[0];
   check('editor: the key found in the repository is replaced, the entry kept, the hosts flagged, the builder told', !lk.error && /You are in/.test(lk.text) && /we replaced it/i.test(lk.text) && afterLeak.editor_version === before.editor_version + 1 && afterLeak.key_version === before.key_version && (ent?.flags || []).includes('key'), lk.text + JSON.stringify(ent));
   const old = await tool(key, 'whoami');
@@ -236,7 +236,7 @@ try {
   const disc = await mcp(key, 'server/discover', { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {} } }, { version: '2026-07-28' });
   check('protocol: server/discover names both eras and the server', disc.status === 200 && disc.j?.result?.supportedVersions?.[0] === '2026-07-28' && disc.j?.result?.supportedVersions?.includes('2025-06-18') && disc.j?.result?.resultType === 'complete' && !!disc.j?.result?._meta?.['io.modelcontextprotocol/serverInfo'], JSON.stringify(disc.j));
   const tl = await mcp(key, 'tools/list', { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' } }, { version: '2026-07-28' });
-  check('protocol: tools/list in the newer revision has four tools and its cache fields', tl.j?.result?.tools?.length === 4 && tl.j?.result?.ttlMs > 0 && !!tl.j?.result?.cacheScope, JSON.stringify(tl.j?.result && { n: tl.j.result.tools?.length, ttl: tl.j.result.ttlMs }));
+  check('protocol: tools/list in the newer revision has seven tools and its cache fields', tl.j?.result?.tools?.length === 7 && tl.j?.result?.ttlMs > 0 && !!tl.j?.result?.cacheScope, JSON.stringify(tl.j?.result && { n: tl.j.result.tools?.length, ttl: tl.j.result.ttlMs }));
   const un = await mcp(key, 'tools/list', { _meta: { 'io.modelcontextprotocol/protocolVersion': '1900-01-01' } });
   check('protocol: a version we do not speak: 400 with the supported list', un.status === 400 && un.j?.error?.code === -32022 && Array.isArray(un.j?.error?.data?.supported), JSON.stringify(un.j));
   const init = await mcp(key, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } });

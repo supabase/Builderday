@@ -3,6 +3,7 @@
    more), or one address that brought eight or more new voters in a minute. An entry with 10 votes or more gets the
    "votes" reason when 30% of them are flagged, or when 80% of 20 or more come from people who voted for nothing else
    in the city. Never a block: the desk shows the count without the flagged votes beside the real one. */
+import { allRows } from './all-rows';
 import { admin } from './supabase';
 
 type Row = Record<string, unknown>;
@@ -45,6 +46,6 @@ export function stuffing(votes: Row[]): Map<string, Stuffed> {
 
 /* one place's votes, read for the stage's hold */
 export async function placeStuffing(city: string): Promise<Map<string, Stuffed>> {
-  const { data } = await admin().from('votes').select(VOTE_COLS).eq('entries.city', city).eq('kind', 'public').limit(20000);
-  return stuffing((data || []) as Row[]);
+  const data = await allRows<Row>((a, b) => admin().from('votes').select(VOTE_COLS).eq('entries.city', city).eq('kind', 'public').order('id').range(a, b));
+  return stuffing(data);
 }

@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useReduced } from '@/components/shared/motion';
 import { MONO, type WheelCfg } from '@/components/wheel/config';
 import { globeLook } from '@/components/wheel/globe-look';
 import { drawTextGlobe, loadFrames, loadLand, subsolar, type Frames, type GlobeCity, type LandMap } from '@/components/wheel/text-globe';
@@ -14,8 +15,6 @@ import { EPOCH } from '@/lib/day-data';
 const NIGHT = 2;
 const cssVar = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const monoFont = () => MONO.geist.replace(/var\((--[\w-]+)\)/g, (_m, v: string) => cssVar(v) || 'monospace');
-const RM = '(prefers-reduced-motion: reduce)';
-const useReduced = () => useSyncExternalStore((f) => { const m = window.matchMedia(RM); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, () => window.matchMedia(RM).matches, () => false);
 
 export function FacingGlobe({ wheel, cities, active, minute, label, print = 0 }: {
   wheel: WheelCfg; cities: GlobeCity[]; active: number; minute: number; label: string;

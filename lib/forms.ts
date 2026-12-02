@@ -2,7 +2,8 @@
 import { EVENT } from '@/lib/day-data';
 import { at } from '@/lib/routes';
 
-export const MAX_PIC = 5 * 1024 * 1024;
+/* under the 4.5 MB a serverless request body may carry, with the form's other fields */
+export const MAX_PIC = 4 * 1024 * 1024;
 export const PIC_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const RESEND_S = 30;
 
