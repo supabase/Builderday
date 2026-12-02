@@ -1,5 +1,5 @@
 import { PLACE } from '@/lib/places';
-import { cellOf, genFrame, gridOf, hash3, type Frames, type LandMap } from '@/components/wheel/text-globe';
+import { cellOf, genFrame, gridOf, hash3, landAt, type Frames, type LandMap } from '@/components/wheel/text-globe';
 import type { ArtLook, ArtSubject } from './art-config';
 
 /* The sheets' drawing: a word printed in the text globe's characters, on the dotted grid, with the print's offset
@@ -34,11 +34,22 @@ function placeOf(look: ArtLook, box: ArtBox) {
     const gr = Math.min(w - 32, h * 0.5) * look.globeSize * 0.58;
     return { word: { x: pad, y: h - pad - h * 0.2, w: w - 2 * pad, h: Math.min(h * 0.2, (w - 2 * pad) * 0.5) }, globe: { x: w / 2, y: h * 0.38, r: gr }, pad };
   }
+  if (look.face === 'horizon') {
+    /* the globe stands on the perforation: arc sets its width, rise how much of it is above the band's bottom edge */
+    const r = (w * look.arc) / 2, up = Math.min(look.rise * 2 * r, h - 6);
+    return { word: { x: pad, y: 0, w: 0, h: 0 }, globe: { x: pad + (w - 2 * pad) * look.globeX, y: h - up + r, r }, pad };
+  }
+  const stubTop = look.mode === 'pass' && look.stubText;
   const gr = (h * look.globeSize) / 2, room = look.globe ? w - 2 * pad - gr * 2 - pad - 28 : w - 2 * pad;
+  if (look.face !== 'word') {
+    /* field: the globe at the side, clear of the close key, as large as the band allows */
+    const top = stubTop ? 30 : 8, pr = Math.min(gr, (h - top - 8) / 2);
+    return { word: { x: pad, y: 0, w: 0, h: 0 }, globe: { x: pad + pr + 4, y: top + (h - top) / 2, r: pr }, pad };
+  }
   /* pass: the stub's line runs along the top, the code sits under it */
   /* the word's baseline keeps clear of the band's bottom edge (the perforation) by the shadow and some air, the same
      for every word, so a short code and a long word that had to shrink both stand at the same height */
-  const top = look.mode === 'pass' ? 46 : 12, foot = 30, wh = Math.min(h * look.word, h - top - foot);
+  const top = stubTop ? 46 : 12, foot = 30, wh = Math.min(h * look.word, h - top - foot);
   /* pass: the globe sits under the stub's line too, as large as the room left there */
   const pr = top ? Math.min(gr, (h - top - 12) / 2) : gr, py = top ? top + (h - top) / 2 - 2 : h / 2;
   return { word: { x: pad, y: h - foot - wh, w: room, h: wh }, globe: { x: w - pad - 28 - pr, y: py, r: pr }, pad };
@@ -75,13 +86,51 @@ function wordCells(word: string, look: ArtLook, box: ArtBox, a: ArtAssets, colW:
 type Op = { x: number; y: number; w: number; f: 0 | 1; ch: string; fill: string; ink: boolean; o: number };
 export type ArtPlan = { W: number; H: number; lineH: number; fonts: string[]; ground: Op[]; ops: Op[]; stub: { text: string; font: string; x: number; y: number; ls: string; fill: string } | null };
 
+/* horizon: the globe's top rising from the perforation, drawn on the stub's own grid. The globe is turned (lat and
+   lon) so the person's city stands near the crest, under the sheet's middle: every city shows, Rosario and Manta as
+   well as London. Land is the hatch, a cell only partly land is a '.', the limb a dotted arc. Never a word. */
+type OpFn = (x: number, y: number, w: number, f: 0 | 1, ch: string, fill: string, ink: boolean) => Op;
+function horizon(look: ArtLook, sub: ArtSubject, place: ReturnType<typeof placeOf>, d: { W: number; H: number; colW: number; lineH: number; dpr: number }, a: ArtAssets, ops: Op[], last: Op[], op: OpFn) {
+  const { W, H, colW, lineH, dpr } = d, R = place.globe.r * dpr, cx = place.globe.x * dpr, cy = place.globe.y * dpr;
+  const capTop = Math.max(0, cy - R), ll = sub.city ? PLACE[sub.city] : null;
+  /* the city at 45% down the visible cap; with no city, the globe faces the Atlantic at 30° N */
+  const ty = capTop + (H - capTop) * 0.45, bt = Math.asin(Math.max(-1, Math.min(1, (cy - ty) / R)));
+  const [lat0, lon0] = ll ?? [30, -30], dl = (lat0 * Math.PI) / 180 - bt, cs = Math.cos(dl), sn = Math.sin(dl);
+  const subs = [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]], rows = Math.ceil(H / lineH), cols = Math.ceil(W / colW);
+  const mc = Math.round((cx - colW / 2) / colW), mr = Math.floor(ty / lineH);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    if (ll && r === mr && c >= mc - 2 && c <= mc + 2) continue;   /* the mark's cells, and one either side, stay clear */
+    let share = 0, n = 0;
+    for (const [sx, sy] of subs) {
+      const x = (c * colW + sx * colW - cx) / R, y = (cy - (r * lineH + sy * lineH)) / R, z2 = 1 - x * x - y * y;
+      if (z2 <= 0) continue; n++;
+      const z = Math.sqrt(z2), y2 = y * cs + z * sn, z3 = -y * sn + z * cs;
+      share += landAt(a.land!, (Math.asin(Math.max(-1, Math.min(1, y2))) * 180) / Math.PI, lon0 + (Math.atan2(x, z3) * 180) / Math.PI) / 4;
+    }
+    if (!n) continue;
+    const X = c * colW, Y = r * lineH + lineH / 2;
+    if (share >= look.solid) ops.push(op(X, Y, colW, 0, hatchAt(look.hatch, r, c), grey(look.ink, 1), true));
+    else if (share >= look.edge) ops.push(op(X, Y, colW, 0, '.', grey(look.ink, 0.9), true));
+  }
+  /* the limb: a dot every other column along the arc, in the grid's ink a little lighter */
+  for (let c = 0; c < cols; c += 2) {
+    const x = (c * colW + colW / 2 - cx) / R; if (Math.abs(x) >= 1) continue;
+    const Y = cy - Math.sqrt(1 - x * x) * R - lineH * 0.6; if (Y < 0 || Y > H) continue;
+    ops.push(op(c * colW, Y, colW, 0, '.', grey(look.ink, look.gridInk + 0.3), false));
+  }
+  if (ll) {
+    const my = mr * lineH + lineH / 2;
+    '[+]'.split('').forEach((ch, k) => last.push(op((mc - 1 + k) * colW, my, colW, 0, ch, a.green, false)));
+  }
+}
+
 /* A cell is never under 7 device px (the canvas is drawn at 2x, so this only guards a tiny cell knob). */
 export function planArt(ctx: CanvasRenderingContext2D, look: ArtLook, sub: ArtSubject, box: ArtBox, a: ArtAssets): ArtPlan {
   const dpr = box.dpr, W = Math.round(box.w * dpr), H = Math.round(box.h * dpr);
   const colW = Math.max(7, Math.round(look.cell * dpr)), lineH = Math.max(5, Math.round(colW * look.aspect));
   const cols = Math.ceil(W / colW), rows = Math.ceil(H / lineH), place = placeOf(look, box);
-  const word = (sub.word || '').toUpperCase();
-  const { cov, right, baseRow } = wordCells(word, look, box, a, colW, lineH, cols, rows, place);
+  const word = look.face === 'word' ? (sub.word || '').toUpperCase() : '';
+  const { cov, right, baseRow } = word ? wordCells(word, look, box, a, colW, lineH, cols, rows, place) : { cov: new Float32Array(cols * rows), right: 0, baseRow: 0 };
   const solid = (r: number, c: number) => r >= 0 && c >= 0 && r < rows && c < cols && cov[r * cols + c] >= look.solid;
 
   /* what to draw: every glyph with its place (device px), so the word, its shadow, the globe and its limb share one
@@ -104,21 +153,24 @@ export function planArt(ctx: CanvasRenderingContext2D, look: ArtLook, sub: ArtSu
   /* the globe, facing the city, on the word's own rows: the text globe's frame generated at this many rows (its
      columns are narrower than the word's, as the globe's are, so it stays round) */
   let gw = colW;
-  if (look.globe && a.land) {
+  if (look.globe && a.land && look.face === 'horizon') horizon(look, sub, place, { W, H, colW, lineH, dpr }, a, ops, last, op);
+  else if (look.globe && a.land && look.face !== 'strip') {
     const ll = sub.city ? PLACE[sub.city] : null, facing = ll ? ll[1] - 12 : -100;
     let gr = Math.floor((place.globe.r * 2 * dpr) / lineH); gr -= gr % 2 === 0 ? 1 : 0; gr = Math.max(9, gr);
     const g = gridOf(gr), lines = genFrame(a.land, facing, gr); gw = (lineH * g.ry) / g.rx;
-    const x0 = place.globe.x * dpr - g.cx * gw - gw / 2, y0 = place.globe.y * dpr - g.cy * lineH - lineH / 2;
     const mark = ll ? cellOf(g, facing, ll[0], ll[1]) : null;
+    const cyD = place.globe.y * dpr;
+    const x0 = place.globe.x * dpr - g.cx * gw - gw / 2, y0 = cyD - g.cy * lineH - lineH / 2;
     for (let r = 0; r < lines.length; r++) for (let c = 0; c < lines[r].length; c++) {
       const ch = lines[r][c]; if (ch === ' ') continue;
       const x = x0 + c * gw, y = y0 + r * lineH + lineH / 2;
+      if (y > H + lineH || y < -lineH) continue;   /* horizon: the part under the perforation is never drawn */
       if (mark && mark[0] === r && mark[1] === c) { last.push(op(x - gw, y, gw, 1, '[', a.green, false), op(x, y, gw, 1, '+', a.green, false), op(x + gw, y, gw, 1, ']', a.green, false)); continue; }
       ops.push(ch === '.' ? op(x, y, gw, 1, '.', grey(look.ink, look.gridInk + 0.25), false) : op(x, y, gw, 1, ch === 'o' ? '.' : ch, grey(look.ink, 1), true));
     }
     /* the limb: a dotted ring just outside the land, as on the shirt */
-    const R = g.rx * gw + gw * 0.6, Ry = g.ry * lineH + lineH * 0.5, cx = place.globe.x * dpr, cy = place.globe.y * dpr, n = Math.round((2 * Math.PI * R) / (gw * 2.2));
-    for (let k = 0; k < n; k++) { const t = (k / n) * Math.PI * 2; ops.push(op(cx + Math.cos(t) * R - gw / 2, cy + Math.sin(t) * Ry, gw, 1, '.', grey(look.ink, look.gridInk + 0.3), false)); }
+    const R = g.rx * gw + gw * 0.6, Ry = g.ry * lineH + lineH * 0.5, cx = place.globe.x * dpr, cy = cyD, n = Math.round((2 * Math.PI * R) / (gw * 2.2));
+    for (let k = 0; k < n; k++) { const t = (k / n) * Math.PI * 2; if (cy + Math.sin(t) * Ry > H) continue; ops.push(op(cx + Math.cos(t) * R - gw / 2, cy + Math.sin(t) * Ry, gw, 1, '.', grey(look.ink, look.gridInk + 0.3), false)); }
   }
 
   /* the print order: by rank among the glyphs that draw, so the print starts at once and ends evenly. print: rows
@@ -133,7 +185,7 @@ export function planArt(ctx: CanvasRenderingContext2D, look: ArtLook, sub: ArtSu
   /* the stub's line (pass): small mono along the top, in ink 2, parts joined by a dot; parts drop from the end until
      the line clears the close key */
   let stub: ArtPlan['stub'] = null;
-  if (look.mode === 'pass' && sub.lines?.length) {
+  if (look.mode === 'pass' && look.stubText && sub.lines?.length) {
     const fs = Math.round(11 * dpr), font = `500 ${fs}px ${a.mono}`, ls = (0.06 * fs) + 'px';
     ctx.font = font; ctx.letterSpacing = ls;
     const parts = sub.lines.slice(), room = W - place.pad * dpr - 64 * dpr;

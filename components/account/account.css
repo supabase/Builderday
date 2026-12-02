@@ -49,3 +49,16 @@
 .ac-st[data-on] { color: var(--c-ink, #f4f4f2); }
 .ac-code { letter-spacing: 0.3em; font-variant-numeric: tabular-nums; }
 .ac-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin-top: var(--s-6, 32px); padding-top: var(--s-4, 16px); border-top: 1px solid var(--c-line, #2b2c2c); }
+
+/* the editor fold's own bottom rule already closes the section above the footer */
+.fm-fold + .ac-foot { border-top: 0; margin-top: 0; }
+
+/* the place's day, as rows: the label quiet on the left, the fact on the right */
+.ac-facts { margin: var(--s-5, 20px) 0 0; display: grid; border-top: var(--line-thin, 1px) solid var(--c-line); }
+.ac-facts > div { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: var(--line-thin, 1px) solid var(--c-line); }
+.ac-facts dt { color: var(--c-ink-3); font-size: var(--t-sm, 14px); line-height: 1.5; }
+.ac-facts dd { margin: 0; color: var(--c-ink); font-size: var(--t-sm, 14px); line-height: 1.5; overflow-wrap: anywhere; }
+.ac-facts dd[data-on] { color: var(--c-accent); }
+@media (max-width: 420px) { .ac-facts > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+.ac-facts + .fm-fold { border-top: 0; margin-top: 0; }

@@ -1,0 +1,15 @@
+{
+  "mode": "ticket",
+  "ground": "night",
+  "seed": 7,
+  "globeRows": 15,
+  "glyph": 13,
+  "dotW": 2,
+  "shadow": 1,
+  "hatch": "globe",
+  "grid": 4,
+  "globeInk": 0.7,
+  "shot": true,
+  "stats": true,
+  "by": true
+}

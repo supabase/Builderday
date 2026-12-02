@@ -1,7 +1,6 @@
 'use client';
 import { away } from '@/lib/routes';
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
-import { EDITOR_ROOM } from '@/lib/event/rule';
 import { EDITORS, RULES, SERVER, SUPABASE_MCP, checkIt, lineFor, sayIt } from '@/lib/hackday-server';
 import { LUMA_LIVE, lumaHref } from '@/lib/luma';
 import { meNow, useFormsState } from '@/components/forms/store';
@@ -79,12 +78,12 @@ export function Picker({ live, url, name: server = SERVER.name, choice, chooser 
   );
   return (
     <div className="gr-pick">
-      {chooser ? <fieldset className="gr-eds">
-        <legend className="ex-k">Your editor</legend>
-        {[...EDITORS.map((e) => [e.id, e.name] as const), ['other', 'Other'] as const].map(([id, nm]) => (
-          <label key={id} className="gr-ed"><input type="radio" name={name} value={id} checked={pick === id} onChange={() => setPick(id)} /><span>{nm}</span></label>
-        ))}
-      </fieldset> : null}
+      {chooser ? <div className="gr-eds">
+        <label className="ex-k" htmlFor={name}>Your editor</label>
+        <span className="gr-sel"><select id={name} value={pick} onChange={(e) => setPick(e.target.value)}>
+          {[...EDITORS.map((e) => [e.id, e.name] as const), ['other', 'Another editor'] as const].map(([id, nm]) => <option key={id} value={id}>{nm}</option>)}
+        </select></span>
+      </div> : null}
       <div className="gr-cmd" data-kind={ed?.kind}><pre ref={pre} tabIndex={ed?.kind === 'file' ? 0 : undefined} role={ed?.kind === 'file' ? 'region' : undefined} aria-label={ed?.kind === 'file' ? 'The lines for ' + ed.name : undefined}><code>{ed?.kind === 'command' ? words(line) : line}</code></pre><CopyKey text={line} label={ed ? 'Copy the line for ' + ed.name : 'Copy the address'} from={pre} /></div>
       <p className="gr-note">
         {ed ? <>{ed.kind === 'command' ? 'Run it in a terminal.' : <>Add it to <code>{ed.where}</code> and save. If your editor asks to allow or start the server, say yes.</>} <a href={docs || ed.docs} target="_blank" rel="noreferrer">{docs ? 'Supabase’s guide' : ed.name + '’s guide'}</a></> : 'Give this address to any editor that can add a remote MCP server.'}
@@ -122,7 +121,7 @@ export function GetReady({ state = 'before', city, cityId, live = SERVER.live, u
         {reg ? (
           <li className="gr-step"><span className="gr-n" aria-hidden="true">1</span>
             {pass
-              ? <div className="gr-body"><p className="ex-t">You’re on the list for {pass.cityName}</p><p className="gr-note">On the day, type the code shown in the room to submit.</p></div>
+              ? <div className="gr-body"><p className="ex-t">You’re on the list for {pass.cityName}</p><p className="gr-note">On the day, a host checks you in at the door. Then you can submit.</p></div>
               : <div className="gr-body"><p className="ex-t">Register for {city ?? 'your city'} on Luma</p>
                   {LUMA_LIVE ? <a className="gr-a" href={lumaHref(cityId)} {...away(lumaHref(cityId))}>Register</a> : <p className="gr-cmd" data-off="">The Luma pages are not open yet.</p>}
                   <p className="gr-note">Only people on the list can submit.</p></div>}
@@ -163,18 +162,3 @@ export function GetReady({ state = 'before', city, cityId, live = SERVER.live, u
   );
 }
 
-/* The submit sheet's second part, under the browser form: from your editor. */
-export function FromEditor({ city, live = SERVER.live, rules = true, label = 'From your editor' }: { city?: string; live?: boolean; rules?: boolean; label?: string | null }) {
-  const say = sayIt(city), mine = useFormsState().editor;
-  return (
-    <div className="ex gr gr-door">
-      {label ? <p className="ex-k">{label}</p> : null}
-      {live
-        ? <><Say say={say} />
-            <p className="gr-note">Say it in your editor with the Builder Day server added. {EDITOR_ROOM} It checks your repository against the rules and sends your entry, then answers with your project’s link, where you add a picture.</p>
-            {mine ? <details className="gr-add"><summary>Not added yet? Your line</summary><Picker live url={mine} /></details> : null}</>
-        : <p className="gr-cmd" data-off="">The server is not open yet. Submit in the browser below.</p>}
-      {rules ? <p className="gr-note">The rules, for both ways in: {RULES.join(' ')}</p> : null}
-    </div>
-  );
-}

@@ -16,4 +16,4 @@
 .in-ticket .fm-xr { display: none; }
 .in-foot { margin: 0 0 28px; font: 500 11px/17px var(--font-mono); letter-spacing: 0.04em; color: var(--c-ink-3); text-align: center; }
 .in-foot span { color: #56bd88; }
-@media (max-width: 480px) { .in-mark { margin-top: 22px; } .in-ticket { padding: 24px 0; } }
+@media (max-width: 480px) { .in-mark { margin-top: 22px; } .in-ticket { padding: 24px 0; align-items: start; } }

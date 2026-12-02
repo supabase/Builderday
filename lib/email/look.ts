@@ -40,7 +40,7 @@ const EMAIL_MODES: EmailMode[] = ['pass', 'board', 'globe', 'plain'];
 const EMAIL_GROUNDS: EmailGround[] = ['clear', 'none', 'night', 'paper'];
 const EMAIL_HATCHES: EmailHatch[] = ['globe', 'dense', 'dots'];
 const EMAIL_BUTTONS: EmailButton[] = ['solid', 'bracket', 'outline'];
-const EMAIL_DEF: EmailLook = {
+export const EMAIL_DEF: EmailLook = {
   mode: 'pass', ground: 'none', seed: 7, picture: false,
   cols: 72, size: 11, sizePhone: 7, leading: 1.15,
   dotW: 2, dotH: 1, hatch: 'globe',

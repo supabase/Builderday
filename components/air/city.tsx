@@ -18,6 +18,9 @@ import { clampEnd, type EndCfg } from '@/components/day/ending-config';
 import { lastLine } from '@/components/day/footer';
 import { dayFinalOf } from '@/components/day/home-parts';
 import { Sheet, FM_H, FM_P, useSheetId } from '@/components/forms/sheet';
+import { fallbackCopy } from '@/components/forms/share-sheet';
+import { useArtLook } from '@/components/forms/sheet-art';
+import type { ArtSubject, ProjectLook } from '@/components/forms/art-config';
 import { meNow } from '@/components/forms/store';
 import { tokMs } from '@/components/shared/motion';
 import '@/components/day/rank-view.css';
@@ -31,7 +34,7 @@ import { modelHidden } from './hidden';
 import { VoteChart } from './vote-chart-view';
 import { VoteTape } from './vote-tape';
 import type { ChartCfg } from './vote-chart';
-import { ReactPicker, RowReacts, type Reacts } from './reacts';
+import { RowReacts, type Reacts } from './reacts';
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from '@ui-sdk/react/segmented-control';
 import { Input, InputClear, InputGroup } from '@ui-sdk/react/input';
 import { Toggle } from '@ui-sdk/react/toggle';
@@ -126,7 +129,7 @@ function Facing({ W, H, clock, first, wheel, pick, elsewhere, hidden, action, on
   const s = useSecond(clock, first) / 60;
   const code = CODE[W.city.id], lead = W.lead && !(hidden && W.lead.late) ? W.lead : null;
   const left = W.state === 'build' ? W.x.buildEnd - s : W.state === 'vote' ? W.x.end - s : 0;
-  const time = W.state === 'next' ? (W.x.held ? 'Building starts soon' : `Doors open at ${hhmm(W.x.start + W.off)} local`) : W.state === 'build' ? `${mmss(left)} left to build` : W.state === 'vote' ? `${mmss(left)} of votes left` : `Closed at ${hhmm(W.x.end + W.off)} local`;
+  const time = W.state === 'next' ? `Opens at ${hhmm(W.x.start + W.off)} local` : W.state === 'build' ? `${mmss(left)} left to build` : W.state === 'vote' ? `${mmss(left)} of votes left` : `Closed at ${hhmm(W.x.end + W.off)} local`;
   const mk: MarkState = markOf(W.state, W.sd.entries, hidden);
   const word = hidden ? 'Hidden' : MARK_WORD[mk];
   const cities = useMemo(() => H.cs.map((x) => ({ lat: PLACE[x.id][0], lon: PLACE[x.id][1], code: CODE[x.id] })), [H]);
@@ -170,8 +173,8 @@ function Mix(c: Ctx & { hidden: boolean; action: Act; gate: ReturnType<typeof us
   const cities = useMemo(() => H.cs.map((x) => ({ lat: PLACE[x.id][0], lon: PLACE[x.id][1], code: CODE[x.id] })), [H]);
   const n = W.arrived.length, name = W.city.name;
   const at = (m: number) => bothTimes(hhmm(m + W.off), name, yours ? yours(m) : null);
-  /* no notice before it opens, while building or once closed: the countdown and the state already say it; held at the doors, the host starts the clock */
-  const note: ReactNode = W.state === 'next' ? (W.x.held ? <>Building starts soon: your host starts the {W.x.buildEnd - W.x.start}-minute clock in the room.</> : null)
+  /* no notice before it opens, while building or once closed: the countdown and the state already say it */
+  const note: ReactNode = W.state === 'next' ? null
     : gate.early ? <>Building until {hhmm(W.x.buildEnd + W.off)}. Voting opens at <b>{at(W.publicAt)}</b>, for everyone.</>
     : hidden && W.showAt != null ? <>Voting is open. The counts are hidden until <b>{at(W.showAt)}</b>.</>
     : W.state === 'build' ? null
@@ -345,7 +348,7 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
     <section id="ranking" className="pf-part oa-part" data-part="ranking" data-pylon={pylon ? '' : undefined} aria-labelledby="ranking-h">
       <div className="oa-rank-main">
         <h2 id="ranking-h" className="pf-h">{W.state === 'done' ? 'The results' : 'The ranking'}</h2>
-        <p className="pf-lede">{W.state === 'next' ? 'Entries show up here once your host starts building.' : W.state === 'done' ? `The top ${EVENT.finalists} by votes went to the final. Judges’ votes counted ${W.judgeWeight} each.`
+        <p className="pf-lede">{W.state === 'next' ? (W.publicAt <= W.x.start ? `Entries and votes open at ${hhmm(W.x.start + W.off)} local.` : `Entries show up here from ${hhmm(W.x.start + W.off)} local. Voting opens at ${hhmm(W.publicAt + W.off)}.`) : W.state === 'done' ? `The top ${EVENT.finalists} by votes went to the final. Judges’ votes counted ${W.judgeWeight} each.`
           : `The top ${EVENT.finalists} by votes go to the final. From ${hhmm(W.judgeAt + W.off)} judges vote too, with ${EVENT.judgeVotes} votes each worth ${W.judgeWeight}. Voting closes at ${hhmm(W.x.end + W.off)} local.`}</p>
         {rank}
       </div>
@@ -417,47 +420,84 @@ function RowLi({ li, o, k, up, tr, isPick, isNew, came, hidden, v10, scale, air,
 }
 
 /* ---------- the project sheet: the sheet art's pass (place and city code), its own address ---------- */
+/* The project sheet. Rules, in every look: the name once, then one line of who, where and when; the pitch once; the vote
+   and its count as one key with the place beside it (or when counts show, or when voting opens); the demo and the code
+   as links; reactions as the kinds given so far and a key to add one; the Supabase parts it uses as one quiet line.
+   Nothing is said twice. The look (saved/sheet.config.json, project): poster (its picture is the stub), ticket (the
+   globe stub, the place large in the body) or compact (no stub, a small picture beside the name). */
+export function passFrame(look: ProjectLook, o: Row, W: CityWorld): { art?: ArtSubject; cover?: ReactNode } {
+  if (look === 'poster') return { cover: <Clip o={o} fill /> };
+  if (look === 'ticket') return { art: { city: W.city.id } };
+  return {};
+}
 function ProjectPass({ W, open, close, vote, hidden, reacts }: Ctx & { hidden: boolean }) {
+  const look = useArtLook().project;
   if (!open) return null;
   const o = W.ranked.find((r) => r.p.id === open.p.id) ?? open;
-  const place = hidden ? hhmm(o.arrive + W.off) : o.rank > 0 ? ord(o.rank).toUpperCase() : '–';
   return (
-    <Sheet label={W.city.name} art={{ word: place, city: CODE[W.city.id], lines: [o.p.name, '@' + o.p.handle, 'Entered ' + hhmm(o.arrive + W.off), hidden || o.votes == null ? 'Votes hidden' : plural(o.votes, 'vote')] }} onDone={close}>
-      <PassBody o={o} W={W} vote={vote} hidden={hidden} reacts={reacts} />
+    <Sheet wide label={W.city.name} {...passFrame(look, o, W)} onDone={close}>
+      <PassBody o={o} W={W} vote={vote} hidden={hidden} reacts={reacts} look={look} />
     </Sheet>
   );
 }
 /* the same sheet over the home: a project pressed in the hero opens here, with a way on to its city's ranking */
 export function HomePass({ W, o, close, vote, reacts, cityHref }: { W: CityWorld; o: Row; close: () => void; vote: (id: number) => void; reacts?: Reacts; cityHref: string }) {
-  const hidden = modelHidden(W).hidden, live = W.ranked.find((r) => r.p.id === o.p.id) ?? o;
-  const place = hidden ? hhmm(live.arrive + W.off) : live.rank > 0 ? ord(live.rank).toUpperCase() : '–';
+  const look = useArtLook().project, hidden = modelHidden(W).hidden, live = W.ranked.find((r) => r.p.id === o.p.id) ?? o;
   return (
-    <Sheet label={W.city.name} art={{ word: place, city: CODE[W.city.id], lines: [live.p.name, '@' + live.p.handle, 'Entered ' + hhmm(live.arrive + W.off), hidden || live.votes == null ? 'Votes hidden' : plural(live.votes, 'vote')] }} onDone={close}>
-      <PassBody o={live} W={W} vote={vote} hidden={hidden} reacts={reacts} more={{ href: cityHref, words: 'All of ' + W.city.name }} />
+    <Sheet wide label={W.city.name} {...passFrame(look, live, W)} onDone={close}>
+      <PassBody o={live} W={W} vote={vote} hidden={hidden} reacts={reacts} look={look} more={{ href: cityHref, words: 'All of ' + W.city.name }} />
     </Sheet>
   );
 }
-function PassBody({ o, W, vote, hidden, reacts, more }: { o: Row; W: CityWorld; vote: (id: number) => void; hidden: boolean; reacts?: Reacts; more?: { href: string; words: string } }) {
-  const id = useSheetId(), [copied, setCopied] = useState(false), gate = useGate(W), products = productsOf(o, reacts);
+export function PassBody({ o, W, vote, hidden, reacts, more, look = 'poster' }: { o: Row; W: CityWorld; vote: (id: number) => void; hidden: boolean; reacts?: Reacts; more?: { href: string; words: string }; look?: ProjectLook }) {
+  const id = useSheetId(), [copied, setCopied] = useState<null | boolean>(null), tm = useRef(0), products = productsOf(o, reacts);
+  useEffect(() => () => window.clearTimeout(tm.current), []);
+  const copy = () => {
+    const after = (ok: boolean) => { setCopied(ok); window.clearTimeout(tm.current); tm.current = window.setTimeout(() => setCopied(null), 1600); };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(link).then(() => after(true), () => after(fallbackCopy(link)));
+    else after(fallbackCopy(link));
+  };
   const link = typeof location !== 'undefined' ? location.origin + routes.project(W.city.id, slugOf(o.p)) : '';
+  const head = <>
+    <h2 id={id ? id + '-h' : undefined} className={FM_H + ' oa-pass-h'} tabIndex={-1}><Fav p={o.p} />{o.p.name}</h2>
+    <p className="oa-by">by @{o.p.handle}{look === 'compact' ? '' : ' · ' + W.city.name} · in at <span className="oa-tab">{hhmm(o.arrive + W.off)}</span></p>
+  </>;
   return (
-    <div className="oa-pass">
-      <h2 id={id ? id + '-h' : undefined} className={FM_H + ' oa-pass-h'} tabIndex={-1}><Fav p={o.p} />{o.p.name}</h2>
-      <p className={FM_P}>{o.p.pitch}</p>
-      <Clip o={o} />
-      {reacts ? <ReactPicker o={o} r={reacts} label={o.p.name} /> : null}
-      <dl className="oa-cells" style={{ marginTop: 16 }}>
-        <div><dt>{hidden && W.showAt != null ? 'Place shows' : 'Place'}</dt><dd className="oa-tab">{hidden ? (W.showAt != null ? hhmm(W.showAt + W.off) : 'Hidden') : o.rank > 0 ? ord(o.rank) : '–'}</dd></div>
-        <div><dt>Votes</dt><dd className="oa-tab">{hidden || o.votes == null ? 'Hidden' : o.votes}</dd></div>
-        <div><dt>Maker</dt><dd>@{o.p.handle}</dd></div>
-        <div><dt>Entered</dt><dd className="oa-tab">{hhmm(o.arrive + W.off)}</dd></div>
-        {products.length ? <div className="oa-cell-wide"><dt>Supabase</dt><dd className="oa-cell-wrap">{tagLine(products)}</dd></div> : null}
-      </dl>
-      <div className="oa-face-acts" style={{ marginTop: 20 }}>
-        {gate.can ? <Toggle className="oa-vote oa-vote-main" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{o.mine ? 'Voted · take it back' : 'Vote'}</Toggle> : gate.early ? <span className="oa-from">Everyone votes from {gate.from}</span> : null}
-        <button type="button" className="oa-vote" onClick={() => { navigator.clipboard?.writeText(link).then(() => setCopied(true), () => setCopied(false)); }}>{copied ? 'Link copied' : 'Copy link'}</button>
-        {more ? <a className="oa-vote" href={at(more.href)}>{more.words}</a> : null}
+    <div className="oa-pass" data-look={look}>
+      {look === 'compact' ? <div className="oa-pass-top"><Clip o={o} small />{<div>{head}</div>}</div> : head}
+      {o.p.pitch ? <p className={FM_P + ' oa-pass-p'}>{o.p.pitch}</p> : null}
+      {look === 'ticket' ? <Clip o={o} /> : null}
+      <PassVote o={o} W={W} vote={vote} hidden={hidden} big={look === 'ticket'} />
+      <div className="oa-pass-links">
+        {o.p.demo ? <a className="oa-link" href={o.p.demo} target="_blank" rel="noopener">Open the demo<span aria-hidden="true"> ↗</span><span className="sr-only"> (opens in a new tab)</span></a> : null}
+        {o.p.repo ? <a className="oa-link" href={o.p.repo} target="_blank" rel="noopener">See the code<span aria-hidden="true"> ↗</span><span className="sr-only"> (opens in a new tab)</span></a> : null}
+        <button type="button" className="oa-link" aria-live="polite" onClick={copy}>{copied == null ? 'Copy link' : copied ? 'Link copied' : 'Copy failed'}</button>
+        {more ? <a className="oa-link" href={at(more.href)}>{more.words}</a> : null}
       </div>
+      {reacts ? <div className="oa-pass-rr"><RowReacts o={o} r={reacts} label={o.p.name} /></div> : null}
+      {products.length ? <p className="oa-built">Built with {productNames(products).join(', ')}</p> : null}
+    </div>
+  );
+}
+/* the vote and its count as one key, the place beside it; before voting opens and after it closes, one line instead */
+function PassVote({ o, W, vote, hidden, big }: { o: Row; W: CityWorld; vote: (id: number) => void; hidden: boolean; big?: boolean }) {
+  const gate = useGate(W), n = W.ranked.length, votes = hidden || o.votes == null ? null : o.votes;
+  const place = hidden ? null : o.rank;
+  const side = hidden ? (W.showAt != null ? 'Counts show at ' + hhmm(W.showAt + W.off) : 'Counts hidden') : place ? ord(place) + ' of ' + n : '';
+  const closed = W.state === 'done';
+  const said = big && place && !hidden;
+  const line = closed && said ? (place! <= EVENT.finalists ? 'In the final' : 'Final') + (votes != null ? ' · ' + votes + (votes === 1 ? ' vote' : ' votes') : '')
+    : closed ? (place ? (place <= EVENT.finalists ? 'In the final · ' : 'Final · ') + ord(place) + ' of ' + n + (votes != null ? ' · ' + votes + (votes === 1 ? ' vote' : ' votes') : '') : 'Voting has closed')
+    : !gate.can ? 'Voting opens at ' + gate.from : '';
+  return (
+    <div className="oa-pv-row" data-big={big ? '' : undefined}>
+      {big && place && !hidden ? <p className="oa-pv-big"><b className="oa-tab">{ord(place)}</b><span>of {n} in {W.city.name}</span></p> : null}
+      {gate.can ? <>
+        <Toggle className="oa-pv" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name + (votes != null ? ', ' + votes + ' votes' : '')}>
+          <span aria-hidden="true">{o.mine ? 'Voted' : 'Vote'}</span>{votes != null ? <span className="oa-pv-n oa-tab" aria-hidden="true">{votes}</span> : null}
+        </Toggle>
+        {big && place && !hidden ? null : side ? <span className="oa-pv-side">{side}</span> : null}
+      </> : <p className="oa-pv-side">{line}</p>}
     </div>
   );
 }
@@ -496,20 +536,21 @@ export function Thumb({ p, cls }: { p: Row['p']; cls: string }) {
 /* the clip: the page scrolled top to bottom, shown as its still until asked for. A mouse plays it on hover and leaving
    puts the still back; a tap, Enter or Space plays and stops it (the only way under reduced motion, which never plays on
    hover). No clip: the picture alone. */
-function Clip({ o }: { o: Row }) {
+function Clip({ o, fill, small }: { o: Row; fill?: boolean; small?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null), [on, setOn] = useState(false);
-  if (!o.p.clip) return <Picture p={o.p} cls="oa-pass-pic" />;
+  const cls = fill ? ' is-fill' : small ? ' is-small' : '';
+  if (!o.p.clip) return <span className={'oa-pass-pic' + cls}><Picture p={o.p} cls="oa-pass-img" /></span>;
   const play = () => { const v = ref.current; if (v) v.play().then(() => setOn(true), () => setOn(false)); };
   const stop = () => { const v = ref.current; if (v) { v.pause(); v.currentTime = 0; } setOn(false); };
   const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   return (
-    <button type="button" className="oa-clip" aria-pressed={on} data-on={on ? '' : undefined}
-      aria-label={'The page of ' + o.p.name + ', scrolled from top to bottom'}
+    <button type="button" className={'oa-clip' + cls} aria-pressed={on} data-on={on ? '' : undefined}
+      aria-label={'Play the scroll-through of ' + o.p.name}
       onPointerEnter={(e) => { if (e.pointerType === 'mouse' && !calm()) play(); }}
       onPointerLeave={(e) => { if (e.pointerType === 'mouse') stop(); }}
       onClick={(e) => { if (e.detail && !calm() && on && matchMedia('(hover: hover)').matches) return; if (on) stop(); else play(); }}>
       <video ref={ref} src={o.p.image ? o.p.clip : o.p.clip + '#t=0.1'} poster={o.p.image} muted loop playsInline preload="metadata" tabIndex={-1} aria-hidden="true" />
-      <span className="oa-clip-tag" aria-hidden="true"><span className="oa-clip-g">{on ? '■' : '▶'}</span><span className="oa-clip-hover">Hover to play</span><span className="oa-clip-tap">{on ? 'Tap to stop' : 'Tap to play'}</span></span>
+      <span className="oa-clip-tag" aria-hidden="true"><span className="oa-clip-g">{on ? '■' : '▶'}</span><span className="oa-clip-hover">Hover to play</span><span className="oa-clip-tap">{on ? 'Stop' : 'Play'}</span></span>
     </button>
   );
 }

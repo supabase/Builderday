@@ -11,7 +11,7 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { verify, type Draft, type RepoFacts, type Verdict } from '@/lib/submit';
-import { githubOK, slugOf, urlOK, withScheme, PIC_TYPES, MAX_PIC } from '@/lib/forms';
+import { githubOK, slugOf, urlOK, withScheme, entryName, PIC_TYPES, MAX_PIC } from '@/lib/forms';
 import { CHECKS } from '@/lib/hackday-server';
 import { atCity } from '@/lib/forms';
 import { admin } from './supabase';
@@ -95,7 +95,54 @@ async function shareImage(demo: string): Promise<Upload | null> {
   if (!img || PIC_TYPES.indexOf(img.type) < 0 || img.body.length >= MAX_PIC) return null;
   return { bytes: img.body, type: img.type };
 }
-async function demoAnswers(demo: string): Promise<boolean> { return !!(await guarded(demo, 'text/html,*/*', 64_000)); }
+/* The preview link has to be a real, public page, and not a site that harms or shocks the people who open it from the
+   ranking. Two checks, both on every submit (and early, when the form reads the page):
+   - it answers: a public address, a 2xx page within the time limit, no login wall (a protected Vercel preview answers
+     401 or 403);
+   - its host is not blocked by Cloudflare's filtering resolvers (1.1.1.1 for Families): `security.` blocks malware and
+     phishing, `family.` also blocks adult sites; a blocked name resolves to 0.0.0.0. They are asked for the host the
+     link starts on and the one it ends on after redirects. A resolver that does not answer lets the link through
+     (the hosts can still hide an entry at the desk); a block refuses it. */
+export type LinkVerdict = { ok: true; final: string } | { ok: false; error: string };
+async function blocked(host: string): Promise<'harm' | 'adult' | null> {
+  if (isIP(host)) return null;
+  const ask = async (resolver: string) => {
+    try {
+      const r = await fetch('https://' + resolver + '/dns-query?type=A&name=' + encodeURIComponent(host), { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(3000) });
+      if (!r.ok) return false;
+      const j = (await r.json()) as { Answer?: { type: number; data: string }[] };
+      return (j.Answer || []).some((a) => a.type === 1 && a.data === '0.0.0.0');
+    } catch { return false; }
+  };
+  const [harm, family] = await Promise.all([ask('security.cloudflare-dns.com'), ask('family.cloudflare-dns.com')]);
+  return harm ? 'harm' : family ? 'adult' : null;
+}
+export async function checkLink(url: string): Promise<LinkVerdict> {
+  let u: URL; try { u = new URL(url); } catch { return { ok: false, error: 'Check the preview link. Use a full address, like https://my-app.vercel.app.' }; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return { ok: false, error: 'The preview link has to be a web address, starting with https://.' };
+  const host = u.hostname.replace(/^\[|\]$/g, '');
+  const say = (b: 'harm' | 'adult' | null): LinkVerdict | null => b === 'harm' ? { ok: false, error: 'That site is flagged for malware or phishing, so it can’t be an entry.' }
+    : b === 'adult' ? { ok: false, error: 'That site is flagged as adult content, so it can’t be an entry.' } : null;
+  /* the host is asked about before anything is fetched from it */
+  const first = say(await blocked(host)); if (first) return first;
+  let status = 0, final = url;
+  try {
+    const ips = isIP(host) ? [host] : (await lookup(host, { all: true })).map((a) => a.address);
+    if (!ips.length || ips.some(privateIp)) return { ok: false, error: 'That address is not on the public internet. Use the link people can open.' };
+    const r = await fetch(u, { headers: { accept: 'text/html,*/*', 'user-agent': 'SupabaseBuilderDay/1 (entry check)' }, redirect: 'follow', signal: AbortSignal.timeout(T) });
+    status = r.status; final = r.url || url; await r.body?.cancel();
+  } catch (e) {
+    const code = (e as { code?: string; cause?: { code?: string } }).code || (e as { cause?: { code?: string } }).cause?.code || '';
+    return { ok: false, error: /ENOTFOUND|EAI_AGAIN/.test(code) ? 'That address does not exist. Check the spelling.' : 'The preview link did not open within 5 seconds. Check it loads, then try again.' };
+  }
+  let end = host; try { end = new URL(final).hostname; } catch { /* kept */ }
+  const after = end !== host ? say(await blocked(end)) : null; if (after) return after;
+  /* a protected preview sends people to a login on another host (Vercel's answers 200 at vercel.com/login) */
+  let wall = false; try { const f = new URL(final); wall = end !== host && /(^|\/)(login|sign-?in|sso[-\w]*|auth)(\/|$)/i.test(f.pathname); } catch { /* kept */ }
+  if (wall || status === 401 || status === 403) return { ok: false, error: 'The preview link asks for a login. Make the deployment public so people can try it.' };
+  if (status >= 400) return { ok: false, error: 'The preview link answers with an error (' + status + '). Check the page loads.' };
+  return { ok: true, final };
+}
 
 async function store(city: string, entry: string, up: Upload): Promise<string | null> {
   const ext = up.type === 'image/png' ? 'png' : up.type === 'image/webp' ? 'webp' : 'jpg', path = city + '/' + entry + '-' + Date.now().toString(36) + '.' + ext;
@@ -109,7 +156,7 @@ const closedSay = (city: string, end: string, off: number) => CHECKS.find((c) =>
 /* where the clock stands for submitting in a city, or why not */
 function clockSays(c: Row, now: number): string | null {
   if (c.submissions_paused) return 'Submissions are paused in ' + c.name + ' for a moment. Try again shortly; your work is safe in your repository.';
-  if (!c.build_start || now < new Date(c.build_start as string).getTime()) return 'Submissions open in ' + c.name + ' when building starts' + (c.build_start ? '.' : ': your host starts it in the room, after the doors open at ' + whenLocal(c.planned_start as string, c.offset_min as number) + ' local time.');
+  if (!c.build_start || now < new Date(c.build_start as string).getTime()) return 'Submissions open in ' + c.name + ' when building starts' + (c.build_start ? '.' : ', planned for ' + whenLocal(c.planned_start as string, c.offset_min as number) + ' local time.');
   if (now >= new Date(c.build_end as string).getTime()) return closedSay(c.name as string, c.build_end as string, c.offset_min as number);
   return null;
 }
@@ -119,7 +166,7 @@ function clockSays(c: Row, now: number): string | null {
 export async function submitEntry(p: Person, input: SubmitInput, o: { via: 'web' | 'editor'; upload?: Upload | null; keepPicture?: boolean; event?: string; fromPage?: boolean }): Promise<SubmitResult> {
   const db = admin(), now = Date.now(), ev = o.event || EVENT_ID;
   /* the event's rules, and the person's entry if they have one (a second submit edits it), read at once */
-  const [evRec, old] = await Promise.all([eventById(ev), entryRowOf(p.id, ev, 'id, city, slug, url, picture, picture_from, capture')]);
+  const [evRec, old] = await Promise.all([eventById(ev), entryRowOf(p.id, ev, 'id, city, slug, name, url, picture, picture_from, capture')]);
   const rules = evRec?.f;
   /* rule 7c: on the city's list, then the clock, then checked in by a host (so a late press reads "closed",
      not "type the code") */
@@ -146,21 +193,27 @@ export async function submitEntry(p: Person, input: SubmitInput, o: { via: 'web'
   if (d.demo && !urlOK(d.demo)) return { ok: false, error: 'Check the demo link. It needs to be a full web address.', field: 'demo' };
   if (d.video && !urlOK(d.video)) return { ok: false, error: 'Check the video link. It needs to be a full web address.', field: 'video' };
   /* the name and pitch are the page's own: its title and description, unless the builder typed over them (and always
-     when they ask to read the page again) */
-  if (d.demo && (o.fromPage || !d.name)) {
-    const np = nameAndPitch(await pageFacts(d.demo), d.demo);
+     when they ask to read the page again). Never the repository's name: a page with no title keeps the entry's name on
+     an edit, and a new entry is numbered in its city ("Entry 12") */
+  if (d.demo && (o.fromPage || !d.name || !d.pitch)) {
+    const np = nameAndPitch(await pageFacts(d.demo));
     if (o.fromPage || !d.name) d.name = np.name;
     if (o.fromPage || !d.pitch) d.pitch = np.pitch;
   }
-  if (!d.name && d.repo) d.name = (/github\.com\/[\w.-]+\/([\w.-]+)/i.exec(d.repo)?.[1] || '').replace(/\.git$/, '').replace(/[-_]+/g, ' ').slice(0, 40);
-  if (!d.name) return { ok: false, error: 'Give your project a name.', field: 'name' };
+  if (!d.name && old?.name) d.name = String(old.name);
+  if (!d.name) {
+    /* one past the city's count and past any "Entry N" still showing, so a deletion never makes two of the same */
+    const [{ count }, { data: named }] = await Promise.all([db.from('entries').select('id', { count: 'exact', head: true }).eq('city', cityId), db.from('entries').select('name').eq('city', cityId).like('name', 'Entry %')]);
+    const top = Math.max(0, ...(named || []).map((r) => parseInt(String(r.name).slice(6), 10) || 0));
+    d.name = entryName(Math.max((count || 0) + 1, top + 1));
+  }
 
-  const [facts, answers] = await Promise.all([d.repo ? repoFacts(d.repo, c.build_start as string) : Promise.resolve({ readable: true } as RepoFacts), d.demo ? demoAnswers(d.demo) : Promise.resolve(true)]);
+  const [facts, link] = await Promise.all([d.repo ? repoFacts(d.repo, c.build_start as string) : Promise.resolve({ readable: true } as RepoFacts), d.demo ? checkLink(d.demo) : Promise.resolve({ ok: true, final: '' } as LinkVerdict)]);
+  if (!link.ok) return { ok: false, error: link.error, field: 'demo' };
   const verdict = verify(d, { now: new Date(now), hasEntry: !!old, off: c.offset_min as number, repo: facts || undefined, noRepo: !d.repo });
   if (!facts) verdict.later = ['age', 'fork', 'push', 'dates', 'supabase'];
   /* an event that allows older repositories: made before the day is a flag for the hosts, not a block */
   if (rules && !rules.repoNew && verdict.refused.some((r) => r.check === 'age')) { verdict.refused = verdict.refused.filter((r) => r.check !== 'age'); verdict.flags.push('age'); verdict.ok = verdict.refused.length === 0; }
-  if (!answers) verdict.flags.push('demo');
   if (!verdict.ok) { const r = verdict.refused[0]; return { ok: false, error: r.say, field: r.check === 'closed' ? 'closed' : 'repo', verdict }; }
   /* the editor key in the repository: replaced, the entry still taken, the hosts told by a flag */
   const leak = d.repo ? await guardKey(gate.pass, d.repo) : null;
