@@ -1,3 +1,4 @@
+import { BASE } from './routes';
 /* luma.ts: where to register. Each city has its own Luma event; the address is the event's public page. */
 const EVENT_PAGE: Record<string, string> = {
   'seoul': 'supabase-builder-day-seoul',
@@ -18,8 +19,8 @@ const EVENT_PAGE: Record<string, string> = {
 const LUMA = 'https://luma.com/';
 /* true: the pages show Register links to the Luma events */
 export const LUMA_LIVE = true;
-/* a city's Luma event; with no city (or one without an event), the list of cities on the preview page to pick from */
-export const lumaHref = (city?: string) => (LUMA_LIVE && city && EVENT_PAGE[city] ? LUMA + EVENT_PAGE[city] : '/preview#cities');
+/* a city's Luma event; with no city (or one without an event), the list of cities on the home page to pick from */
+export const lumaHref = (city?: string) => (LUMA_LIVE && city && EVENT_PAGE[city] ? LUMA + EVENT_PAGE[city] : (BASE || '/') + '#cities');
 /* ---------------- the guest list ----------------
    A city's guests, as the sync reads them from its Luma event (lib/server/luma.ts), and the list the desk imports. */
 export type Guest = { email: string; name: string | null; id?: string | null; registeredAt?: string | null };
