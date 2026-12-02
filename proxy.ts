@@ -52,13 +52,15 @@ const carry = (from: NextResponse, to: NextResponse) => { from.cookies.getAll().
 const OPEN_IN_RUN = /^\/(?:team|dev\/sign-in|in\/confirm)(?:\/|$)/;
 
 /* the time this step took and where it ran, as Server-Timing on the answer (read in the browser's network panel) */
+type Steps = string[];
+async function timed<T>(steps: Steps, name: string, f: () => Promise<T>): Promise<T> { const t = Date.now(); try { return await f(); } finally { steps.push(name + ';dur=' + (Date.now() - t)); } }
 export async function proxy(req: NextRequest) {
-  const t = Date.now(), out = await route(req);
-  try { out.headers.append('Server-Timing', 'proxy;dur=' + (Date.now() - t) + ';desc="' + (process.env.VERCEL_REGION || 'local') + '"'); } catch { /* a frozen response */ }
+  const steps: Steps = [], t = Date.now(), out = await route(req, steps);
+  try { out.headers.append('Server-Timing', ['proxy;dur=' + (Date.now() - t) + ';desc="' + (process.env.VERCEL_REGION || 'local') + '"', ...steps].join(', ')); } catch { /* a frozen response */ }
   return out;
 }
 
-async function route(req: NextRequest): Promise<NextResponse> {
+async function route(req: NextRequest, steps: Steps): Promise<NextResponse> {
   /* production with a missing Supabase setting would draw the seeded sample day as if it were real (votes kept in the
      browser, nothing saved): say so plainly instead */
   if (process.env.VERCEL_ENV === 'production' && !backendOn() && !RUN) return new NextResponse('Builder Day is not available right now.', { status: 503, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } });
@@ -78,7 +80,7 @@ async function route(req: NextRequest): Promise<NextResponse> {
 
   let read: Read | null = null;
   if (RUN && !OPEN_IN_RUN.test(url.pathname)) {
-    read = await signedIn(req);
+    read = await timed(steps, 'session', () => signedIn(req));
     if (!read.user || !isStaff(read.user.email)) {
       const to = req.nextUrl.clone(); to.pathname = '/team'; to.search = '';
       const out = carry(read.res, NextResponse.rewrite(to, { request: req }));
@@ -93,10 +95,10 @@ async function route(req: NextRequest): Promise<NextResponse> {
   if (!old && url.searchParams.has(DEMO)) { const r = NextResponse.next(); r.headers.set('X-Robots-Tag', 'noindex, nofollow'); return r; }
   const on = backendOn();
   if (!old && url.searchParams.has('admin') && (!on && process.env.VERCEL_ENV !== 'production' || process.env.NODE_ENV !== 'production')) return read ? read.res : NextResponse.next();
-  if ((await dayGate()).open) return read ? read.res : NextResponse.next();
+  if ((await timed(steps, 'gate', () => dayGate())).open) return read ? read.res : NextResponse.next();
 
-  read = read || await signedIn(req);
-  if (read.user && await seesEarly(read.user.id, read.user.email)) return read.res;
+  read = read || await timed(steps, 'session', () => signedIn(req));
+  if (read.user && await timed(steps, 'early', () => seesEarly(read!.user!.id, read!.user!.email))) return read.res;
 
   const to = req.nextUrl.clone();
   let out: NextResponse;
