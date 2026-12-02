@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { EDITORS, RULES, SERVER, SUPABASE_MCP, checkIt, howTo, lineFor, sayIt } from '@/lib/hackday-server';
 import { useMcpUrl } from '@/components/shared/use-mcp-url';
 import { LUMA_LIVE, lumaHref } from '@/lib/luma';
-import { meNow, useFormsState } from '@/components/forms/store';
+import { useFormsState, useMe } from '@/components/forms/store';
 import { useFlapText } from '@/components/preview/fold/flap';
 import './get-ready.css';
 
@@ -125,7 +125,7 @@ export function GetReady({ state = 'before', city, cityId, live = SERVER.live, u
   /* the address: the one a lab passes, or the person's own once signed in (never the bare base: it needs their key) */
   const forms = useFormsState(), mine = forms.editor, url = url0 !== undefined ? url0 : mine, signedIn = url0 === undefined && forms.signedIn;
   /* a person with a place: their own city in the first step, and whether their editor has called */
-  const pass = url0 === undefined ? meNow()?.pass ?? null : null;
+  const me = useMe(), pass = url0 === undefined ? me?.pass ?? null : null;
   const say = sayIt(city), now = state === 'building', reg = register && !now, n = (i: number) => i + (reg ? 1 : 0), choice = useEditor();
   const where = city ? city + '’s page' : 'your city’s page';
   return (

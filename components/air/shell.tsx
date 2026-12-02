@@ -8,7 +8,7 @@ import { clampFold, foldVars } from '@/components/preview/fold/config';
 import { jumpTo, jumpTop, useLit } from '@/components/preview/fold/motion';
 import { DayScreen } from '@/components/day/shared';
 import { useForms } from '@/components/forms/forms-provider';
-import { meNow, useFormsState } from '@/components/forms/store';
+import { useFormsState, useMe } from '@/components/forms/store';
 import { cellState, openAccount } from '@/components/account/account';
 import { CODE } from '@/lib/places';
 import type { Item } from '@/components/board/announce';
@@ -45,7 +45,7 @@ export function AirShell({ wheel, parts, action, near, wire, children, foot, lab
   const lens = useRef<HTMLSpanElement>(null), main = useRef<HTMLElement>(null), first = useRef<HTMLDivElement>(null);
 
   /* the person, after /api/me answers (the first paint is the signed-out page) */
-  const forms = useForms(), fs = useFormsState(), me = meNow(), pass = me?.pass ?? null;
+  const forms = useForms(), fs = useFormsState(), me = useMe(), pass = me?.pass ?? null;
   const signIn = useMemo(() => (forms ? () => openAccount(forms) : undefined), [forms]);
   const acct: Acct | null = useMemo(() => {
     if (!forms) return null;

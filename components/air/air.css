@@ -860,7 +860,7 @@ html[data-sk-depth='big'] .oa-mix[data-chart]:not([data-chart='globe']) .oa-mix-
 /* the picture with no clip, and the clip's sizes: filling the stub (poster), small beside the name (compact) */
 .oa-pass-pic { position: relative; display: block; width: 100%; aspect-ratio: 16 / 10; margin-top: 16px; border: 1px solid var(--pf-rule); background: #0b0c0c; overflow: hidden; }
 .oa-pass-img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
-.oa-clip.is-fill, .oa-pass-pic.is-fill { aspect-ratio: auto; margin: 0; border: 0; }
+.oa-clip.is-fill, .oa-pass-pic.is-fill { aspect-ratio: auto; height: 100%; margin: 0; border: 0; }
 /* filling the cover, the ring goes inside (outside it the cover and the cut clip it); the tag clears the cut */
 .oa-clip.is-fill:focus-visible { outline: 2px solid #f4f4f2; outline-offset: -4px; }
 .oa-clip.is-fill .oa-clip-tag { left: 16px; bottom: 20px; }

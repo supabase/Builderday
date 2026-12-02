@@ -7,7 +7,7 @@ import { LUMA_LIVE, lumaHref } from '@/lib/luma';
 import { EVENT } from '@/lib/day-data';
 import { SupabaseMark } from '@/components/shared/supabase-mark';
 import { useForms } from '@/components/forms/forms-provider';
-import { meNow, useFormsState } from '@/components/forms/store';
+import { useFormsState, useMe } from '@/components/forms/store';
 import { useWrite } from './motion';
 import { Away, EditorLine, Live } from './checklist';
 import { TOOLS } from './prep';
@@ -19,7 +19,7 @@ import './checklist.css';
    false the page offers no way to sign in: the head start keeps only the accounts, and everyone reads the signed-out page. */
 
 export function FoldShort({ city, cityId, auto, step, more, signin = true }: { city: string; cityId: string; auto: boolean; step: number; more: 'closed' | 'open'; signin?: boolean }) {
-  const forms = useForms(), fs = useFormsState(), signedIn = signin && fs.signedIn, pass = signin ? meNow()?.pass ?? null : null;
+  const forms = useForms(), fs = useFormsState(), signedIn = signin && fs.signedIn, me = useMe(), pass = signin ? me?.pass ?? null : null;
   const root = useRef<HTMLElement>(null);
   useWrite(root, auto ? step : 0, 0.15, auto);
   const [waiting, setWaiting] = useState(false);

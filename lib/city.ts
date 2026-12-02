@@ -75,6 +75,8 @@ export type CityWorld = {
   /* hidden: no counts are shown, from the start until showAt (a minute, on the same scale as x.start; null: this city
      never hides); the order is the order entries came in. From showAt the counts are live until the close */
   hidden: boolean; showAt: number | null;
+  /* while hidden on a live day: the minute each vote so far landed, for no entry in particular (the vote tape) */
+  cast?: number[] | null;
   /* publicAt: the minute voting opens, for everyone; publicOpen: voting is on and that minute has come. judgeAt and
      judgeOpen: the same for judges. judgeWeight: what one judge's vote counts */
   publicAt: number; publicOpen: boolean; judgeAt: number; judgeOpen: boolean; judgeWeight: number;

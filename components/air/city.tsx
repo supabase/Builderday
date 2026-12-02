@@ -21,7 +21,7 @@ import { Sheet, FM_H, FM_P, useSheetId } from '@/components/forms/sheet';
 import { fallbackCopy } from '@/components/forms/share-sheet';
 import { useArtLook } from '@/components/forms/sheet-art';
 import type { ArtSubject, ProjectLook } from '@/components/forms/art-config';
-import { meNow, useVoteSaid } from '@/components/forms/store';
+import { useMe, useVoteSaid, type Me } from '@/components/forms/store';
 import { tokMs } from '@/components/shared/motion';
 import '@/components/day/rank-view.css';
 import endSaved from '@/saved/ending.config.json';
@@ -85,16 +85,16 @@ type Ctx = {
 
 /* who may vote now: everyone alike, from publicAt (the start) until the close; judges from judgeAt */
 /* your own entry: the sample day's "you", or on a live day the entry your account holds in this city */
-function isYours(W: CityWorld, o: Row): boolean {
+function isYours(W: CityWorld, o: Row, me: Me | null): boolean {
   if (W.you) return W.you.p.id === o.p.id;
-  const e = meNow()?.entry; return !!e && e.city === W.city.id && e.no === o.p.id;
+  const e = me?.entry; return !!e && e.city === W.city.id && e.no === o.p.id;
 }
 function useGate(W: CityWorld) {
   return { can: W.voting && W.publicOpen, early: W.voting && !W.publicOpen, from: hhmm(W.publicAt + W.off) };
 }
 
 export function AirCity(c: Ctx) {
-  const { W, H, wheel, air, cfg, href } = c, me = meNow();
+  const { W, H, wheel, air, cfg, href } = c, me = useMe();
   const hidden = modelHidden(W).hidden, code = CODE[W.city.id], [lat, lon] = PLACE[W.city.id];
   const mine = me?.pass?.city === W.city.id, gate = useGate(W);
   const scrollTo = (id: string) => () => document.getElementById(id)?.scrollIntoView({ block: 'start' });
@@ -255,7 +255,7 @@ function TopTen({ W, W10, hidden, show, frozen }: { W: CityWorld; W10: CityWorld
 
 /* ---------- the results page ---------- */
 function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart, reacts }: Ctx & { hidden: boolean }) {
-  const gate = useGate(W);
+  const gate = useGate(W), me = useMe();
   const reduced = useReduced();
   const [all, setAll] = useState(false), [q, setQ] = useState('');
   const [order, setOrder] = useState<'ranked' | 'random' | 'newest'>('ranked'), [seed, setSeed] = useState(1);
@@ -349,7 +349,7 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
             const need = cfg.gauge === 'on' && !hidden && !filtered && fourth && third && o === fourth && W.voting ? third.v - fourth.v + 1 : null;
             return (
               <RowLi key={o.p.id} li={isYou ? youRow : undefined} o={o} k={k} up={shown.length - 1 - k0} tr={tr} isPick={isPick} isNew={hidden && o.late} came={hidden ? hhmm(o.arrive + W.off) : null} hidden={hidden || o.votes == null}
-                v10={before.get(o.p.id)} scale={scale} air={air} bars={cfg.bars} voting={gate.can} vote={vote} yours={isYours(W, o)} reacts={reacts} products={productsOf(o, reacts)} show={show} need={need} three={!filtered && o.rank <= 3 && W.state === 'done' && phase !== 'counts' && phase !== 'order'}
+                v10={before.get(o.p.id)} scale={scale} air={air} bars={cfg.bars} voting={gate.can} vote={vote} yours={isYours(W, o, me)} reacts={reacts} products={productsOf(o, reacts)} show={show} need={need} three={!filtered && o.rank <= 3 && W.state === 'done' && phase !== 'counts' && phase !== 'order'}
                 cut={cutAfter ? (cfg.cut === 'equator' ? 'equator' : 'rule') : null} done={W.state === 'done'} />
             );
           })}
@@ -378,7 +378,7 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
 function Podium({ mode, rows, W, before, voting, vote, show, pick }: {
   mode: 'lead' | 'row'; rows: Row[]; W: CityWorld; before: Map<number, number>; voting: boolean; vote: (id: number) => void; show: (r: Row) => void; pick: Ctx['pick'];
 }) {
-  const done = W.state === 'done';
+  const done = W.state === 'done', me = useMe();
   return (
     <div className="oa-pod" data-mode={mode} role="list" aria-label={done ? (HAS_FINAL ? 'The top 3, in the final' : 'The top 3') : 'The top 3 as it stands'}>
       {rows.map((o, k) => (
@@ -390,7 +390,7 @@ function Podium({ mode, rows, W, before, voting, vote, show, pick }: {
             <p className="oa-pod-h">@{o.p.handle}</p>
             <div className="oa-pod-foot">
               <p className="oa-pod-v"><span className="oa-tab">{o.votes ?? o.v}</span> votes{o.judges ? <span className="oa-pod-j"> · {o.judges} from judges</span> : null}{voting ? <Delta now={o.v} before={before.get(o.p.id)} hidden={false} /> : null}</p>
-              {voting ? (isYours(W, o) ? <span className="oa-vote" data-still="">Yours</span> : <Toggle className="oa-vote" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{o.mine ? 'Voted' : 'Vote'}</Toggle>) : null}
+              {voting ? (isYours(W, o, me) ? <span className="oa-vote" data-still="">Yours</span> : <Toggle className="oa-vote" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{o.mine ? 'Voted' : 'Vote'}</Toggle>) : null}
             </div>
           </div>
         </article>
@@ -497,7 +497,7 @@ export function PassBody({ o, W, vote, hidden, reacts, more, look = 'poster' }: 
 }
 /* the vote and its count as one key, the place beside it; before voting opens and after it closes, one line instead */
 function PassVote({ o, W, vote, hidden, big }: { o: Row; W: CityWorld; vote: (id: number) => void; hidden: boolean; big?: boolean }) {
-  const gate = useGate(W), n = W.ranked.length, votes = hidden || o.votes == null ? null : o.votes;
+  const gate = useGate(W), me = useMe(), n = W.ranked.length, votes = hidden || o.votes == null ? null : o.votes;
   const place = hidden ? null : o.rank;
   const side = hidden ? (W.showAt != null ? 'Counts show at ' + hhmm(W.showAt + W.off) : 'Counts hidden') : place ? ord(place) + ' of ' + n : '';
   const closed = W.state === 'done';
@@ -508,7 +508,7 @@ function PassVote({ o, W, vote, hidden, big }: { o: Row; W: CityWorld; vote: (id
   return (
     <div className="oa-pv-row" data-big={big ? '' : undefined}>
       {big && place && !hidden ? <p className="oa-pv-big"><b className="oa-tab">{ord(place)}</b><span>of {n} in {W.city.name}</span></p> : null}
-      {gate.can && isYours(W, o) ? <p className="oa-pv-side">Your project{votes != null ? ' · ' + plural(votes, 'vote') : ''}</p> : gate.can ? <>
+      {gate.can && isYours(W, o, me) ? <p className="oa-pv-side">Your project{votes != null ? ' · ' + plural(votes, 'vote') : ''}</p> : gate.can ? <>
         <Toggle className="oa-pv" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name + (votes != null ? ', ' + votes + ' votes' : '')}>
           <span aria-hidden="true">{o.mine ? 'Voted' : 'Vote'}</span>{votes != null ? <span className="oa-pv-n oa-tab" aria-hidden="true">{votes}</span> : null}
         </Toggle>

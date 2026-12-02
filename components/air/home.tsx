@@ -16,7 +16,7 @@ import { Ending, type EndCity } from '@/components/day/ending';
 import { clampEnd, type EndCfg } from '@/components/day/ending-config';
 import { lastLine } from '@/components/day/footer';
 import { dayFinalOf } from '@/components/day/home-parts';
-import { meNow, useFormsState } from '@/components/forms/store';
+import { useFormsState, useMe } from '@/components/forms/store';
 import endSaved from '@/saved/ending.config.json';
 import { AirShell } from './shell';
 import { DayQuestions } from './questions';
@@ -99,7 +99,7 @@ export function AirHome({ W, day, clock, first, bm, href, cfg, air, wheel, live,
 }) {
   /* subscribed to the forms' store, so the visitor's city follows the sign-in once /api/me answers */
   useFormsState();
-  const off = useOffset(), zone = useZone(), me = meNow();
+  const off = useOffset(), zone = useZone(), me = useMe();
   const views = useMemo(() => W.cs.map((x) => cityView(x, W.now, forceHidden)), [W, forceHidden]);
   /* D9: the visitor's city: their place, else the live city nearest their time, else the next to open */
   const you = useMemo(() => {
