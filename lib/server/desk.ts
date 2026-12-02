@@ -54,7 +54,7 @@ function roleWords(d: Desk, ev: string, names: Map<string, string>): string {
   return mine.map((r) => (r.role === 'host' ? 'Host' : 'Judge') + ', ' + (r.city ? names.get(r.city) || r.city : 'every place')).join(' · ');
 }
 
-const ENTRY_COLS = 'id, no, city, slug, name, pitch, url, repo, picture, picture_from, via, flags, hidden_at, created_at, tie_rank, with_names, people!entries_owner_fkey(name, email), tally(votes, judge_votes, score_sum, score_n, reached_at), entry_checks(score, signals, notes, pushes, commits, checked_at, swept_at, review, review_sig, review_note, review_at, builder_note, people!entry_checks_review_by_fkey(name, email))';
+const ENTRY_COLS = 'id, no, city, slug, name, pitch, url, repo, picture, picture_from, clip, products, via, flags, hidden_at, created_at, tie_rank, with_names, people!entries_owner_fkey(name, email), tally(votes, judge_votes, score_sum, score_n, reached_at), entry_checks(score, signals, notes, pushes, commits, checked_at, swept_at, review, review_sig, review_note, review_at, builder_note, people!entry_checks_review_by_fkey(name, email))';
 function entryOfRow(e: Row, host: boolean, stuffed?: Map<string, Stuffed>): DeskEntry {
   const st = stuffed?.get(e.id as string);
   const t = (Array.isArray(e.tally) ? e.tally[0] : e.tally) as Row | null, p = e.people as Row | null;
@@ -62,7 +62,8 @@ function entryOfRow(e: Row, host: boolean, stuffed?: Map<string, Stuffed>): Desk
     pictureFrom: (e.picture_from as string) || null, via: e.via as string, by: (e.with_names as string) || (p?.name as string) || '', byEmail: host ? String(p?.email || '') : '', city: e.city as string,
     flags: st?.flags || [], hidden: !!e.hidden_at, created: ms(e.created_at)!, votes: (t?.votes as number) || 0, judge: (t?.judge_votes as number) || 0,
     scoreSum: (t?.score_sum as number) || 0, scoreN: (t?.score_n as number) || 0, reached: ms(t?.reached_at) || ms(e.created_at)!, tie: e.tie_rank == null ? null : Number(e.tie_rank),
-    check: deskCheck(e.entry_checks, st), votesClean: st ? st.total - st.flagged : undefined };
+    check: deskCheck(e.entry_checks, st), votesClean: st ? st.total - st.flagged : undefined,
+    clip: (e.clip as string) || null, products: (e.products as string[]) || [] };
 }
 
 /* which heavy parts each tab needs; everything else is small and always read. A tab not named here reads none. */
@@ -160,7 +161,7 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
         entries: here ? here.length : null, votes: here ? here.reduce((a, e) => a + publicVotes(e), 0) : null, leader: here ? (here[0] && rankValue(here[0], ev.f) > 0 ? here[0].name : null) : undefined };
     });
     if (loaded && ev.f.finalOn) state.finalists = mine.flatMap((c) => ranked(evE.filter((e) => e.city === c.id), ev.f).slice(0, ev.f.finalists)
-      .map((e, i) => ({ no: e.no, name: e.name, city: c.id, by: e.by, value: rankValue(e, ev.f), place: i + 1, picture: e.picture, url: e.url })));
+      .map((e, i) => ({ no: e.no, name: e.name, city: c.id, by: e.by, value: rankValue(e, ev.f), place: i + 1, picture: e.picture, url: e.url, repo: e.repo, clip: e.clip ?? null, products: e.products ?? [] })));
   }
   if (isAdmin) {
     const used = new Map<string, number>(); ((jvRes.data || []) as Row[]).forEach((v) => used.set(v.person as string, (used.get(v.person as string) || 0) + (v.n as number)));

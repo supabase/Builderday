@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Row } from '@/lib/city';
 import { at } from '@/lib/routes';
 import { REACTS, sampleReacts, topReacts, type ReactKind } from '@/lib/reactions';
@@ -79,19 +79,23 @@ export function ReactPicker({ o, r, label, done }: { o: Row; r: Reacts; label: s
   );
 }
 
-/* a ranking row's reactions: every kind given so far (yours too, while counts are hidden), each a toggle pressed in
-   place, in the picker's order so a press never moves one; the add key at the end opens all six in a popover (a sheet
-   from the bottom on a small touch screen), and a pick closes it. A chip once shown stays for the visit, so taking
-   back your only reaction of a kind leaves it in place at 0 (focus stays on it); the add key goes once all six show */
+/* a ranking row's reactions (and the project sheet's): every kind given so far (yours too, while counts are hidden),
+   each a toggle pressed in place, in the picker's order so a press never moves one; the add key at the end opens all
+   six in a popover (a sheet from the bottom on a small touch screen), and a pick closes it. A kind nobody has given any
+   more goes: taking back the only reaction of a kind removes its chip, and focus moves to the add key */
 export function RowReacts({ o, r, label }: { o: Row; r: Reacts; label: string }) {
-  const [open, setOpen] = useState(false);
-  const mine = r.mine(o.p.id), [seen, setSeen] = useState<readonly ReactKind[]>([]);
-  const shown = REACTS.map(([k, g, w]) => ({ k, g, w, n: r.count(o, k), on: mine.includes(k) })).filter((x) => x.on || (x.n ?? 0) > 0 || seen.includes(x.k));
-  if (shown.some((x) => !seen.includes(x.k))) setSeen(shown.map((x) => x.k));
+  const [open, setOpen] = useState(false), line = useRef<HTMLSpanElement>(null), refocus = useRef(false);
+  const mine = r.mine(o.p.id);
+  const shown = REACTS.map(([k, g, w]) => ({ k, g, w, n: r.count(o, k), on: mine.includes(k) })).filter((x) => x.on || (x.n ?? 0) > 0);
+  /* the chip just taken back has gone: focus goes to the add key, not to the page */
+  useEffect(() => {
+    if (!refocus.current) return; refocus.current = false;
+    const el = line.current; if (el && !el.contains(document.activeElement)) el.querySelector<HTMLElement>('.oa-rr-add')?.focus();
+  }, [shown.length]);
   return (
-    <span className="oa-rr-line" role="group" aria-label={'Reactions to ' + label}>
+    <span className="oa-rr-line" ref={line} role="group" aria-label={'Reactions to ' + label}>
       {shown.map(({ k, g, w, n, on }) => (
-        <Toggle key={k} className="oa-rr" pressed={on} onPressedChange={() => r.press(o.p.id, k)} aria-label={w + (n == null ? '' : ', ' + n)}>
+        <Toggle key={k} className="oa-rr" pressed={on} onPressedChange={() => { if (on && (n ?? 1) <= 1) refocus.current = true; r.press(o.p.id, k); }} aria-label={w + (n == null ? '' : ', ' + n)}>
           <span className="oa-rr-g" aria-hidden="true">{g}</span>{n == null ? null : <span className="oa-rr-n" aria-hidden="true">{n}</span>}
         </Toggle>
       ))}

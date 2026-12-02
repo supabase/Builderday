@@ -602,8 +602,6 @@ button.oa-vb:focus-visible { outline: 2px solid var(--pf-ink); outline-offset: 3
 /* the words are placed on the frame's cells: hidden until the box has its size, so they never paint in the wrong place */
 .oa-tape:not([data-ready]) > :not(canvas) { visibility: hidden; }
 .oa-tape canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.oa-tape-k { position: absolute; top: 0; left: 0; right: 0; margin: 0; display: flex; align-items: center; gap: 8px; height: var(--tape-rh, 15px); font: 500 var(--tape-ch, 13px)/1 var(--oa-mono); color: var(--pf-muted); white-space: nowrap; overflow: hidden; }
-.oa-tape-dot { width: 7px; height: 7px; flex: none; background: var(--green); }
 /* the number stands on the page's ground, so the now and Live lines pass behind it where the plot is narrow */
 .oa-tape-big { position: absolute; margin: 0; display: flex; flex-direction: column; gap: 8px; padding: 0 10px 6px 0; background: var(--pf-paper, #0c0d0d); }
 .oa-tape-n { font: 500 clamp(48px, 5vw, 88px)/0.9 var(--wh-sans); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--pf-ink); }

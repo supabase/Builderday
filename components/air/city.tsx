@@ -176,7 +176,6 @@ function Mix(c: Ctx & { hidden: boolean; action: Act; gate: ReturnType<typeof us
   /* no notice before it opens, while building or once closed: the countdown and the state already say it */
   const note: ReactNode = W.state === 'next' ? null
     : gate.early ? <>Building until {hhmm(W.x.buildEnd + W.off)}. Voting opens at <b>{at(W.publicAt)}</b>, for everyone.</>
-    : hidden && W.showAt != null ? <>Voting is open. The counts are hidden until <b>{at(W.showAt)}</b>.</>
     : W.state === 'build' ? null
     : W.state === 'vote' ? <>Entries are closed. Votes close at <b>{at(W.x.end)}</b>.</>
     : null;

@@ -6,6 +6,8 @@ import type { CityWorld } from '@/lib/city';
 import { minOfVote } from '@/lib/day-data';
 import { hhmm } from '@/lib/format';
 import { calmMarks, chartFrame, type ChartCfg } from './vote-chart';
+import { Peek } from './peek';
+import type { Row } from '@/lib/city';
 
 /* The vote tape: while a city's counts hide (its first hour), the chart's place shows that people are voting without
    saying for what. It is drawn on the chart's own frame (chartFrame), as the chart will stand once counts show: the same
@@ -128,11 +130,25 @@ export function VoteTape({ W, clock, first, cfg }: { W: CityWorld; clock: DayClo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size, F, perKey, arrKey, nowSub, Math.floor(s * 60 / 10), cfg.dot, ch, until, W.off]);
 
-  const left = until - s;
+  /* the arrivals' dots where the canvas puts them (same stacking), so pointing at one shows its project, as on the
+     chart: the page, the name, when it came in; never a count while they hide */
+  const dotAt = (sx: number, sy: number) => ({ x: (sx >> 1) * cw + ((sx & 1) + 0.5) * (cw / 2), y: (sy >> 2) * rh + ((sy & 3) + 0.5) * (rh / 4) });
+  const arrs: { o: Row; x: number; y: number }[] = [];
+  { const st = new Map<number, number>(), sfoot = (F.stripY + F.stripH) * 4 - 1;
+    for (const o of W.arrived) { if (o.arrive < F.a || o.arrive > s) continue; const sx = subOf(o.arrive), k = st.get(sx) ?? 0; st.set(sx, k + 1); if (k < F.stripH * 4) arrs.push({ o, ...dotAt(sx, sfoot - k) }); } }
+  const [tip, setTip] = useState<{ o: Row; x: number; y: number } | null>(null);
+  const pick = (e: React.PointerEvent) => {
+    if (e.pointerType === 'touch' || !box.current || !arrs.length) return setTip(null);
+    const r = box.current.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+    if (py < (F.stripY - 1) * rh) return setTip(null);
+    let best: (typeof arrs)[number] | null = null, bd = Infinity;
+    for (const q of arrs) { const d = Math.hypot(q.x - px, q.y - py); if (d < bd) { bd = d; best = q; } }
+    setTip(best && Math.abs(best.x - px) <= Math.max(10, cw * 1.5) ? best : null);
+  };
+  const right = tip ? tip.x > ((F.plotX0 + F.plotX1) / 2) * cw : false;
   return (
-    <div className="oa-tape" ref={box} role="group" data-ready={size.w > 0 ? '' : undefined} style={{ ['--tape-rh' as string]: rh + 'px', ['--tape-ch' as string]: ch + 'px' }} aria-label={`Votes landing in ${W.city.name}. The counts for each entry are hidden until ${hhmm(until + W.off)}.`}>
+    <div className="oa-tape" ref={box} onPointerMove={pick} onPointerLeave={() => setTip(null)} role="group" data-ready={size.w > 0 ? '' : undefined} style={{ ['--tape-rh' as string]: rh + 'px', ['--tape-ch' as string]: ch + 'px' }} aria-label={`Votes landing in ${W.city.name}. The counts for each entry are hidden until ${hhmm(until + W.off)}.`}>
       <canvas ref={cv} aria-hidden="true" />
-      <p className="oa-tape-k"><span className="oa-tape-dot" aria-hidden="true" />Votes landing · counts show in {left > 1 ? Math.ceil(left) + ' min' : 'under a minute'}</p>
       <p className="oa-tape-big" ref={big} aria-live="off" style={{ top: (F.top + 1) * rh + 6, left: F.plotX0 * cw, maxWidth: (F.plotX1 - F.plotX0) * cw }}>
         <span className="oa-tape-n">{fmt(cast)}</span>
         <span className="oa-tape-u"><span>votes cast</span> · <span>{entries} entries</span><span className="oa-tape-last"> · <span>{lastMin} in the last minute</span></span></span>
@@ -145,6 +161,7 @@ export function VoteTape({ W, clock, first, cfg }: { W: CityWorld; clock: DayClo
           </li>
         ))}
       </ol>
+      {tip ? <Peek o={tip.o} W={W} cls="oa-chart-peek" style={{ ...(tip.y > 320 ? { top: tip.y - rh * 0.6, transform: 'translateY(-100%)' } : { top: tip.y + rh * 1.2 }), left: right ? undefined : tip.x + 6, right: right ? size.w - tip.x + 6 : undefined }} /> : null}
     </div>
   );
 }

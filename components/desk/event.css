@@ -116,6 +116,18 @@
   .de-pub { margin-top: var(--s-4); }
   .de-pub .dk-hint { margin: 0; }
   .de-podium.is-wait .dk-t, .de-podium .dk-t:disabled:not([aria-pressed='true']) { color: var(--c-ink-3); box-shadow: inset 0 0 0 1px var(--c-line); background: none; cursor: not-allowed; }
+  .de-fin { grid-template-columns: 112px minmax(0, 1fr) auto; align-items: center; }
+  .dk-row.de-fin:not(.has-pic) > .dk-acts { grid-column: 3; grid-row: 1; justify-content: flex-end; margin: 0; }
+  .de-fin-pic { position: relative; display: block; width: 112px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 6px; background: var(--dk-surf-2); box-shadow: inset 0 0 0 1px var(--c-line); }
+  .de-fin-pic > img, .de-fin-pic > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .de-fin-pic > video { opacity: 0; transition: opacity var(--dur-hover) var(--ease-out); }
+  .de-fin:hover .de-fin-pic > video { opacity: 1; }
+  .de-fin-pic > .is-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--c-ink-2); font: var(--w-semibold) var(--t-lg)/1 var(--font-sans); }
+  .dk-who > .de-fin-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-1) var(--s-4); margin-top: var(--s-1); font-size: var(--t-sm); color: var(--c-ink-2); }
+  .de-fin-links a { color: var(--c-ink); text-decoration: underline; text-decoration-color: var(--c-line); text-underline-offset: 3px; }
+  .de-fin-links a:hover { text-decoration-color: currentColor; }
+  @media (max-width: 559px) { .de-fin { grid-template-columns: 72px minmax(0, 1fr); } .de-fin-pic { width: 72px; } .dk-row.de-fin:not(.has-pic) > .dk-acts { grid-column: 1 / -1; grid-row: auto; justify-content: flex-start; } }
+  @media (prefers-reduced-motion: reduce) { .de-fin-pic > video { display: none; } }
   .de-none { margin: var(--s-7) 0 0; padding: var(--s-3) var(--s-4); border-radius: var(--dk-r); box-shadow: inset 0 0 0 1px var(--c-line); font-size: var(--t-sm); color: var(--c-ink-2); text-wrap: pretty; }
   .de-none b { color: var(--c-ink); font-weight: var(--w-medium); }
 
