@@ -209,7 +209,9 @@ const live = {
       call('/api/vote', 'POST', { city, entry: n, on }).then((r) => {
         if (r.ok || !me) return;
         const now = new Set(me.votes[city] || []); if (on) now.delete(n); else now.add(n);
-        me = { ...me, votes: { ...me.votes, [city]: Array.from(now) } }; emit();
+        me = { ...me, votes: { ...me.votes, [city]: Array.from(now) } };
+        /* the key goes back; the reason is said where the ranking is (useVoteSaid) */
+        voteSaid = { at: Date.now(), text: r.error || 'That vote did not go through. Try again.' }; emit();
       });
     });
   },
@@ -327,6 +329,9 @@ export function meKnown(ms = 3000): Promise<void> {
   });
 }
 /* the person's sign-in and entry; nothing on the server and in the first render, so hydration matches */
+/* why the last vote did not go through, for a short line by the ranking */
+let voteSaid: { at: number; text: string } | null = null;
+export function useVoteSaid(): { at: number; text: string } | null { return useSyncExternalStore(subscribe, () => voteSaid, () => null); }
 export function useFormsState(): FormsState { return useSyncExternalStore(subscribe, snapshot, () => SERVER); }
 export function formsState(): FormsState { return snapshot(); }
 

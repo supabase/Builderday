@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { CITIES, EVENT } from '@/lib/day-data';
+import { CITIES, EVENT, HAS_FINAL, citiesLine } from '@/lib/day-data';
 import type { HomeCity, HomeWorld } from '@/lib/home';
 import { hhmm } from '@/lib/format';
 import { useSecond, type DayClock } from '@/components/board/clock';
@@ -63,7 +63,7 @@ export function HomeHero({ W, clock, first, href, mine }: {
   const what = fx.state === 'next' ? 'opens' : 'closes';
   return (
     <div className="oa-hh">
-      <p className="oa-face-k">{EVENT.date} · {CITIES.length} cities, east to west</p>
+      <p className="oa-face-k">{EVENT.date} · {citiesLine(CITIES.length)}</p>
       {name ? <><h1 id="dh-h" className="oa-hh-h" data-name="">{EVENT.name}</h1><p className="oa-hh-sub">{news}</p></>
         : <h1 id="dh-h" className="oa-hh-h"><span className="sr-only">{EVENT.name}: </span>{news}</h1>}
       {W.picked ? (
@@ -77,7 +77,7 @@ export function HomeHero({ W, clock, first, href, mine }: {
         { k: 'Building now', v: W.live.length },
         { k: 'Closed', v: count('done') },
         { k: 'Still to open', v: count('next') },
-        { k: 'Finalists in', v: <>{fc.in}<span className="oa-hh-of"> of {fc.of}</span></> },
+        { k: HAS_FINAL ? 'Finalists in' : 'Top 3 in', v: <>{fc.in}<span className="oa-hh-of"> of {fc.of}</span></> },
       ]} />}
       {W.picked || W.allDone ? null : (
         <div className="oa-hh-clock">

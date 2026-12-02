@@ -171,6 +171,9 @@
 .oa-vote:active { scale: var(--press, 0.97); }
 .oa-vote:disabled { color: var(--pf-muted); cursor: default; }
 .oa-vote:focus-visible { outline: 2px solid var(--pf-ink); outline-offset: 3px; }
+/* your own entry: a still word where the key would be, so the row keeps its shape */
+.oa-vote[data-still] { display: inline-flex; align-items: center; justify-content: center; border-color: var(--pf-hair); color: var(--pf-muted); cursor: default; }
+.oa-vote[data-still]:active { scale: none; }
 .oa-row[data-pick] .oa-row-n a, .oa-row[data-pick] .oa-row-n button, .oa-row[data-pick] .oa-place { color: var(--oa-green); }
 /* the cut under 3rd: the globe's dotted equator, written into at the right */
 .oa-cut { display: flex; align-items: center; gap: 12px; height: 36px; font: 500 13px/1 var(--oa-mono); color: var(--pf-muted); overflow: hidden; white-space: nowrap; }

@@ -24,7 +24,7 @@ export const sayIt = (city?: string) => 'Submit my project to ' + EVENT.name + (
 
 /* the rules that will be checked, said before the day */
 export const RULES = [
-  'Start a new repository on the day.',
+  'Start a new repository once building starts.',
   'Keep it public, so it can be read.',
   'Push as you go, not all at the end.',
 ];
@@ -40,8 +40,8 @@ export const CHECKS: Check[] = [
     say: (v) => 'Building closed in ' + (v.city || 'your city') + ' at ' + (v.time || 'the end of the session') + '. Entries can’t be sent or changed after that.' },
   { id: 'one', what: 'A second entry from the same person', from: 'Our records', does: 'update',
     say: () => 'You already have an entry. This one replaces it; nothing else changes.' },
-  { id: 'age', what: 'The repository was made before the day', from: 'GitHub (when it was created)', does: 'block',
-    say: (v) => 'This repository was made on ' + (v.made || 'an earlier day') + ', before Builder Day. Start a new repository today, push your work there, then send it again.' },
+  { id: 'age', what: 'The repository was made before building started', from: 'GitHub (when it was created)', does: 'block',
+    say: (v) => 'This repository was made ' + (v.made || 'earlier') + ', before building started' + (v.start ? ' at ' + v.start : '') + '. Make a new repository, push your work there, then send it again.' },
   { id: 'fork', what: 'A fork of an older repository', from: 'GitHub', does: 'flag' },
   { id: 'push', what: 'One push carries most of the code, or pushes only at the end', from: 'GitHub activity', does: 'flag' },
   { id: 'dates', what: 'Commit dates from before the start', from: 'GitHub commits', does: 'flag' },

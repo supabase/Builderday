@@ -121,7 +121,7 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
 
   const [cityRes, gate, supers, counts, evEntries, roleRes, outRes, logRes, pickRes, jvRes, scRes, placeEntries, votesRes, scoresRes, judging, guestRes, sceneRes, evCounts] = await Promise.all([
     db.from('cities').select('*').order('i'),
-    d.super && evId === EVENT.id ? dayGate() : Promise.resolve(null),
+    d.super && evId === EVENT.id ? dayGate(Date.now(), true) : Promise.resolve(null),
     d.super ? db.from('roles').select('id, role, event, city, budget, people!roles_person_fkey(id, email, name, auth_user)').eq('role', 'super').order('created_at') : none,
     evId && (seesAll || cur) ? db.rpc('desk_counts', { ev: evId }) : none,
     ev && seesAll && slices.indexOf('standings') >= 0 ? paged((a, b) => db.from('entries').select(ENTRY_COLS).eq('event', ev.id).is('hidden_at', null).order('id').range(a, b)) : none,

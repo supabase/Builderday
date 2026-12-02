@@ -206,7 +206,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
           </>}
         </p>
         {field('repo', 'GitHub repo', <input {...attrs('repo')} {...text('repo')} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://github.com/you/project" enterKeyHint="done" />,
-          <small>Checked: public, made today</small>)}
+          <small>Checked: public, made after the start</small>)}
         {edit ? <>
           {field('name', 'Project name', <input {...attrs('name')} {...text('name')} type="text" maxLength={40} autoComplete="off" spellCheck={false} enterKeyHint="next" />, <small>From your page’s title</small>)}
           {field('pitch', 'One-line pitch', <input {...attrs('pitch')} {...text('pitch')} type="text" maxLength={100} autoComplete="off" spellCheck enterKeyHint="next" />,

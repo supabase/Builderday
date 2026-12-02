@@ -11,9 +11,10 @@ let kept: { at: number; opensAt: number; override: Override } | null = null;
 
 export function forgetGate() { kept = null; }
 
-export async function dayGate(now = Date.now()): Promise<Gate> {
+/* fresh: read the row now (the desk, so a press shows at once whichever server answers next) */
+export async function dayGate(now = Date.now(), fresh = false): Promise<Gate> {
   if (!backendOn()) return gateAt(now, defaultOpensAt());
-  if (!kept || now - kept.at > KEEP_MS) {
+  if (fresh || !kept || now - kept.at > KEEP_MS) {
     try {
       const db = admin();
       const [{ data: ev }, { data: cities }] = await Promise.all([
