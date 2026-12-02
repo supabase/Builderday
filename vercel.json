@@ -1,1 +1,34 @@
-{ "framework": "nextjs", "regions": ["hnd1"], "crons": [{ "path": "/builderday/api/checks", "schedule": "*/5 * * * *" }] }
+{
+  "framework": "nextjs",
+  "regions": [
+    "iad1"
+  ],
+  "functions": {
+    "app/api/**/*": {
+      "regions": [
+        "hnd1"
+      ]
+    },
+    "app/in/**/*": {
+      "regions": [
+        "hnd1"
+      ]
+    },
+    "app/desk/**/*": {
+      "regions": [
+        "hnd1"
+      ]
+    },
+    "app/city/*/stage/**/*": {
+      "regions": [
+        "hnd1"
+      ]
+    }
+  },
+  "crons": [
+    {
+      "path": "/builderday/api/checks",
+      "schedule": "*/5 * * * *"
+    }
+  ]
+}

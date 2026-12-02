@@ -7,7 +7,6 @@ import { deskUser } from '@/lib/server/roles';
 import { deskState } from '@/lib/server/desk';
 
 export const dynamic = 'force-dynamic';
-export const preferredRegion = 'hnd1';
 
 export async function GET(req: Request) {
   const off = offline(); if (off) return off;

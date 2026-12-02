@@ -4,7 +4,6 @@ import { deskUser } from '@/lib/server/roles';
 import { deskAct } from '@/lib/server/desk';
 
 /* beside the database (Tokyo): every action is a few round trips to it */
-export const preferredRegion = 'hnd1';
 
 export async function POST(req: Request) {
   const off = offline(); if (off) return off;
