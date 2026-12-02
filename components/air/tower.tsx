@@ -2,7 +2,7 @@
 import type { DayClock } from '@/components/board/clock';
 import type { CityWorld, Row } from '@/lib/city';
 import { CODE } from '@/lib/places';
-import { hhmm, ord } from '@/lib/format';
+import { hhmm, ord, plural } from '@/lib/format';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { ago, type JustIn } from '@/lib/broadcast';
 import { Picture } from '@/components/pictures/picture';
@@ -32,7 +32,7 @@ export function clampTower(p: Partial<TowerCfg> | undefined): TowerCfg {
 
 /* a project pressed in the hero opens over it; a press with a modifier (a new tab) or the middle button keeps the link */
 export type Open = ((city: string, o: Row) => void) | undefined;
-const opener = (open: Open, city: string, o: Row) => open ? (e: MouseEvent) => {
+export const opener = (open: Open, city: string, o: Row) => open ? (e: MouseEvent) => {
   if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault(); open(city, o);
 } : undefined;
@@ -123,33 +123,14 @@ export function Tower({ worlds, on, W10, feed, lit, cfg, clock, first, link, ope
   );
 }
 
-/* The ledger (hero `ledger`): the tower's facts without a column. The city on air's standings print under its ticket, as
-   the ticket's own second line, so they turn with the wheel and point at the same city; the other live cities are one
-   line under them. The wheel and the text globe keep the whole screen. */
-export function Ledger({ worlds, on, lit, n, link, open, cityHref }: {
-  worlds: readonly (CityWorld | null)[]; on: number; lit: number | null; n: number; link: (city: string, o: Row) => string; open?: Open; cityHref: (id: string) => string;
-}) {
-  const W = worlds[on] ?? null;
-  if (!W) return null;
-  const also = (worlds.filter(live) as CityWorld[]).filter((x) => x !== W);
-  const counts = !W.hidden && W.votesOn;
-  return (
-    <section className="oa-lg" style={{ '--oa-lg-n': n } as CSSProperties} aria-label={(counts ? 'Top ' + n + ' in ' : 'Last in, ') + W.city.name}>
-      <div className="oa-lg-in" key={W.city.id}>
-        <p className="oa-tw-h"><b>{counts ? 'Top ' + n : 'Last in'}</b><span className="oa-tw-name">{W.city.name}</span><span className="oa-tw-st">{standing(W)}</span></p>
-        <Rows W={W} n={n} lit={lit} link={link} open={open} last />
-      </div>
-      {also.length ? (
-        <p className="oa-lg-also"><span>Also live</span>{also.slice(0, 4).map((x) => <a key={x.city.id} href={cityHref(x.city.id)}><b>{CODE[x.city.id]}</b> {x.city.name}</a>)}</p>
-      ) : null}
-    </section>
-  );
-}
-
 /* Just in as a band along the foot of the hero (heroes `ledger` and `float`): one line, the newest at the left; it
    comes in with the tower's fade while the rest slide over by one; the ones that do not fit fade off the right edge and are
    reached by scrolling the line */
-export function JustInRail({ feed, now, link, open }: { feed: JustIn[]; now: number; link: (city: string, o: Row) => string; open?: Open }) {
+export function JustInRail({ feed, worlds, now, link, open, on }: { feed: JustIn[]; worlds: readonly (CityWorld | null)[]; now: number; link: (city: string, o: Row) => string; open?: Open;
+  /* the city on air: an entry from any other city types its name in and its code flashes once (the vidiprinter) */
+  on?: string }) {
+  const onRef = useRef(on);
+  useLayoutEffect(() => { onRef.current = on; });
   const ol = useRef<HTMLOListElement>(null), box = useRef<HTMLElement>(null), top = feed[0]?.key, was = useRef(top), rm = useReduced();
   /* the preview over the band: the item a mouse points at (or a key has focus on). The first waits a moment, so a
      pointer crossing the band shows nothing; once one is up the next shows at once, and leaving waits a moment too, so
@@ -164,7 +145,7 @@ export function JustInRail({ feed, now, link, open }: { feed: JustIn[]; now: num
   };
   const leave = () => { window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setPeek(null), 120); };
   const hover = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-  const pf = peek ? feed.find((f) => f.key === peek.key) : null;
+  const pf = peek ? feed.find((f) => f.key === peek.key) : null, pw = pf ? worlds.find((w) => w?.city.id === pf.city) ?? null : null;
   /* a new line: the line it pushes along starts where it was (one item to the left) and moves over, on the move curve;
      the new item fades in at the head as it goes. The first paint and reduced motion stay still */
   useLayoutEffect(() => {
@@ -181,13 +162,16 @@ export function JustInRail({ feed, now, link, open }: { feed: JustIn[]; now: num
     for (const li of items) { li.style.transition = 'none'; li.style.transform = `translateX(${-by}px)`; }
     void el.offsetWidth;
     for (const li of items) { li.style.transition = 'transform var(--dur-slide, 240ms) var(--ease-move, cubic-bezier(0.77, 0, 0.175, 1))'; li.style.transform = ''; }
+    /* news from elsewhere: the head's name types in once the line has moved, and its code flashes */
+    for (const li of items) delete li.dataset.type;
+    if (head.dataset.c !== onRef.current) head.dataset.type = '';
   }, [top, rm]);
   return (
     <section ref={box} className="oa-rail" aria-label="Just in, from every city">
       <p className="oa-rail-k">Just in</p>
       <ol ref={ol} aria-live="off" onScroll={() => setPeek(null)}>
         {feed.length ? feed.map((f) => (
-          <li key={f.key} data-k={f.key}
+          <li key={f.key} data-k={f.key} data-c={f.city} style={{ '--oa-n': f.o.p.name.length } as CSSProperties}
             onPointerEnter={(e) => { if (e.pointerType === 'mouse' && hover()) point(f.key, e.currentTarget); }}
             onPointerLeave={(e) => { if (e.pointerType === 'mouse') leave(); }}>
             <a href={link(f.city, f.o)} onClick={(e) => { setPeek(null); opener(open, f.city, f.o)?.(e); }}
@@ -197,9 +181,7 @@ export function JustInRail({ feed, now, link, open }: { feed: JustIn[]; now: num
           </li>
         )) : <li className="oa-tw-none">Nothing in yet</li>}
       </ol>
-      {pf ? <Peek key={pf.key} p={pf.o.p} cls="oa-rail-peek" style={{ '--oa-peek-x': peek!.x + 'px' } as CSSProperties}
-        kicker={<><b>{pf.code}</b> {pf.cityName} · in {ago(now, pf.at) === 'now' ? 'just now' : ago(now, pf.at) + ' ago'}</>}
-        lines={<>@{pf.o.p.handle}{pf.o.p.pitch ? ' · ' + pf.o.p.pitch : ''}</>} /> : null}
+      {pf && pw ? <Peek key={pf.key} o={pf.o} W={pw} cls="oa-rail-peek" style={{ '--oa-peek-x': peek!.x + 'px' } as CSSProperties} /> : null}
     </section>
   );
 }
@@ -217,7 +199,7 @@ export function OnAirCard({ o, W, link, open, clip }: { o: Row; W: CityWorld; li
       </span>
       <span className="oa-card-t">
         <span className="oa-card-n"><Fav p={o.p} />{o.p.name}</span>
-        <span className="oa-card-m">@{o.p.handle} · {W.city.name}{counts ? ' · ' + ord(o.rank) + ' · ' + o.votes + ' votes' : ''}</span>
+        <span className="oa-card-m">@{o.p.handle} · {W.city.name}{counts ? ' · ' + ord(o.rank) + ' · ' + plural(o.votes ?? 0, 'vote') : ''}</span>
       </span>
     </a>
   );

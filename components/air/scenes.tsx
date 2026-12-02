@@ -13,6 +13,7 @@ type Def = { kind: AirKind | 'many'; label: string; hero: string };
 
 const DEFS: Def[] = [
   { kind: 'next', label: 'Before a city opens', hero: 'The wheel faces the next city and the headline counts down to its start. The ticket says Watch. With no city live there is no column: the wheel has the whole screen.' },
+  { kind: 'now', label: 'Quiet while a city is live', hero: 'Nothing new for a while. The wheel rests on the live city that closes first and the headline says who is live and how long is left, with the latest entry. The card keeps the top 3 and the latest line; Show top 10 opens in place.' },
   { kind: 'open', label: 'A city opens', hero: 'The headline says it is open; the ticket turns to Vote now in the city. Its rows are still empty.' },
   { kind: 'entry', label: 'An entry comes in', hero: 'The program card shows the project under the headline, its clip playing. Just in gets the line at the left and the rows under the ticket list the last in. Counts stay hidden (··) until minute 60.' },
   { kind: 'many', label: 'Two or more cities live', hero: 'The wheel stays on one city for a few holds, then turns. The column shows every live city’s top 3 at once, the one on air marked.' },
@@ -36,6 +37,18 @@ function find(day: Day, S: Sched): Found[] {
   return DEFS.map((d): Found => {
     if (d.kind === 'many') return { ...d, m: many + 0.5, pin: null, where: best + ' live at ' + hhmm(many) + ' UTC' };
     if (d.kind === 'next') { const x = [...S.cs].sort((a, b) => a.start - b.start)[0]; return { ...d, m: x.start - 20, pin: { kind: 'next', i: S.cs.indexOf(x), at: 0 }, where: city(S.cs.indexOf(x)) + ', 20 min before' }; }
+    if (d.kind === 'now') {
+      /* the live minute with the longest quiet behind it (the sample day is busy, so the scene holds this state on air
+         whether or not the director would have come to rest there) */
+      let m = S.first + 1, gap = -1;
+      for (let t = S.first + 1; t < S.last; t++) {
+        if (!S.cs.some((x) => x.start <= t && t < x.end)) continue;
+        const g = t - Math.max(S.first, ...all.filter((e) => e.kind !== 'pick' && e.at <= t).map((e) => e.at));
+        if (g > gap) { gap = g; m = t; }
+      }
+      const i = S.cs.findIndex((x) => x.start <= m && m < x.end);
+      return { ...d, m, pin: { kind: 'now', i: Math.max(0, i), at: 0 }, where: hhmm(m) + ' UTC' };
+    }
     if (d.kind === 'final') { const m = (S.last + S.pickAt) / 2; return { ...d, m, pin: { kind: 'final', i: 0, at: 0 }, where: hhmm(m) + ' UTC' }; }
     const e = near(d.kind);
     /* a minute past it: the board's clock ticks by whole minutes, and a lead change is counted at the minute's end */
@@ -50,7 +63,7 @@ export function Scenes({ day, now, pin, onAir, go }: {
   go: (m: number, pin: Pin | null) => void;
 }) {
   const S = sched(day), list = find(day, S);
-  const kinds: Record<AirKind, string> = { open: 'Opens', entry: 'Entry', counts: 'Counts shown', lead: 'Lead changes', close: 'Closes', next: 'Next to open', final: 'The final', pick: 'The pick' };
+  const kinds: Record<AirKind, string> = { open: 'Opens', entry: 'Entry', counts: 'Counts shown', lead: 'Lead changes', last: 'Last five minutes', close: 'Closes', stand: 'Standings', next: 'Next to open', now: 'Live, quiet', final: 'The final', pick: 'The pick' };
   return (
     <fieldset className="lab-scenes"><legend>What the hero shows</legend>
       <p className="lab-scenes-now">

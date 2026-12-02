@@ -213,7 +213,7 @@ type WheelProps = {
   cities: WheelFact[]; cfg: WheelCfg; start?: number; noGl?: boolean; cells?: boolean; mark?: MarkMode; date: string; caption: string; foot?: ReactNode;
   /* the page's words over the cells, in the column layout, and how that side is set (saved/hero.config.json by default) */
   lead?: ReactNode; hero?: HeroCfg;
-  engineRef?: RefObject<WheelEngine | null>; onCity?: (i: number) => void; children?: ReactNode; className?: string; flow?: WheelFlow;
+  engineRef?: RefObject<WheelEngine | null>; onCity?: (i: number, hand: boolean) => void; children?: ReactNode; className?: string; flow?: WheelFlow;
 };
 /* the engine places the cells element it was made with, and each layout has its own: a new layout is a new wheel */
 export function Wheel(props: WheelProps) { return <OneWheel key={props.cfg.layout} {...props} />; }
@@ -227,13 +227,16 @@ function OneWheel({ cities, cfg, start = 0, noGl = false, cells = true, mark = '
   const onCityRef = useRef(onCity);
   useEffect(() => { onCityRef.current = onCity; }, [onCity]);
   const first = useRef({ cfg, cities, start });
+  /* the city the wheel is on: a wheel made again (a new layout, a reload of the code) starts where the last one was */
+  const curRef = useRef(start);
+  useEffect(() => { curRef.current = cur; }, [cur]);
 
   useEffect(() => {
     if (!pin.current || !canvas.current) return;
     const e = createWheel({ pin: pin.current, canvas: canvas.current, cells: cellsEl.current, foot: footEl.current, grip: grip.current,
       /* read when used: the link and its lens are new elements when the city's press changes (a link or a button) */
       get lens() { return lens.current; }, get cta() { return cta.current; } },
-      { ...first.current, cfg: fitWheel(first.current.cfg, window.matchMedia(PHONE_WHEEL).matches), noGl, onCity: (i) => { setCur(i); onCityRef.current?.(i); }, flow: flowRef.current });
+      { ...first.current, start: curRef.current, cfg: fitWheel(first.current.cfg, window.matchMedia(PHONE_WHEEL).matches), noGl, onCity: (i, hand) => { setCur(i); onCityRef.current?.(i, hand); }, flow: flowRef.current });
     eng.current = e; if (engineRef) engineRef.current = e;
     return () => { e.destroy(); eng.current = null; if (engineRef) engineRef.current = null; };
   }, [noGl, engineRef]);

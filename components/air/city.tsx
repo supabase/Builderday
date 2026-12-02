@@ -9,7 +9,7 @@ import { slugOf, type CityWorld, type Row } from '@/lib/city';
 import type { HomeWorld } from '@/lib/home';
 import { EPOCH, EVENT } from '@/lib/day-data';
 import { CODE, PLACE } from '@/lib/places';
-import { hhmm, ord, tz } from '@/lib/format';
+import { hhmm, ord, tz, plural } from '@/lib/format';
 import { routes, at } from '@/lib/routes';
 import { Picture } from '@/components/pictures/picture';
 import { DayHow, DayPrizes, DayReady } from './fold-parts';
@@ -145,7 +145,7 @@ function Facing({ W, H, clock, first, wheel, pick, elsewhere, hidden, action, on
         <p className="oa-face-t" aria-live="off">{time}</p>
         {pick ? <p className="oa-face-lead"><b>{EVENT.pickers} picked {pick.name}</b>, {ord(pick.place)} here.</p>
           : lead ? (
-            <p className="oa-face-lead"><Thumb p={lead.p} cls="oa-pic" /><span>{W.state === 'done' ? '1st' : 'Leading'}: <b>{lead.p.name}</b>{hidden || lead.votes == null ? null : <span className="oa-tab">, {lead.votes} votes</span>}</span></p>
+            <p className="oa-face-lead"><Thumb p={lead.p} cls="oa-pic" /><span>{W.state === 'done' ? '1st' : 'Leading'}: <b>{lead.p.name}</b>{hidden || lead.votes == null ? null : <span className="oa-tab">, {plural(lead.votes, 'vote')}</span>}</span></p>
           ) : <p className="oa-face-lead">{W.state === 'next' ? 'No entries until it opens.' : 'No entries yet.'}</p>}
         {elsewhere ? <p className="oa-face-lead">The pick went to {elsewhere.name}, {elsewhere.city}.</p> : null}
         <div className="oa-face-acts">
@@ -201,7 +201,7 @@ function Mix(c: Ctx & { hidden: boolean; action: Act; gate: ReturnType<typeof us
         {W.state === 'done' ? null : <p className="oa-mix-left" data-sk-skip="" aria-live="off"><span className="oa-mix-left-n">{hms(W.state === 'next' ? W.x.start - s : W.x.end - s)}</span> <span className="oa-mix-left-k">{W.state === 'next' ? 'until it opens' : W.state === 'build' ? 'left to build and vote' : 'of voting left'}</span></p>}
         {/* the leader as one line, the same size as any other: a big first place would draw the votes to it */}
         {pick ? <p className="oa-mix-lead"><span className="oa-leader-k">Picked</span> <b>{pick.name}</b>, {ord(pick.place)} here</p>
-          : lead && !hidden && !charted ? <p className="oa-mix-lead"><span className="oa-leader-k">{W.state === 'done' ? '1st' : 'Leading'}</span> <b>{lead.p.name}</b>{votes != null ? <span className="oa-tab"> · {votes} votes</span> : null}</p> : null}
+          : lead && !hidden && !charted ? <p className="oa-mix-lead"><span className="oa-leader-k">{W.state === 'done' ? '1st' : 'Leading'}</span> <b>{lead.p.name}</b>{votes != null ? <span className="oa-tab"> · {plural(votes, 'vote')}</span> : null}</p> : null}
         {elsewhere ? <p className="oa-mix-lead">The pick went to {elsewhere.name}, {elsewhere.city}.</p> : null}
         <div className="oa-face-acts">
           {action.press ? <Key onClick={action.press} popup>{action.words}</Key> : <Key href={action.href}>{action.words}</Key>}
@@ -298,7 +298,7 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
     return () => io.disconnect();
   }, [cfg.you, W.you, all]);
   const y = W.you && W.arrived.includes(W.you) ? W.you : null;
-  const dockText = y ? (hidden ? `You · votes hidden · ${voted} of yours in` : `You, ${ord(y.rank)} · ${third && y.rank > 3 ? third.v - y.v + 1 + ' votes to the final' : 'in the top 3'}`) : '';
+  const dockText = y ? (hidden ? `You · votes hidden · ${voted} of yours in` : `You, ${ord(y.rank)} · ${third && y.rank > 3 ? plural(third.v - y.v + 1, 'vote') + ' to the final' : 'in the top 3'}`) : '';
   const rank = W.state === 'next' ? null : (
     <>
       <div className="oa-tools">
@@ -422,7 +422,7 @@ function ProjectPass({ W, open, close, vote, hidden, reacts }: Ctx & { hidden: b
   const o = W.ranked.find((r) => r.p.id === open.p.id) ?? open;
   const place = hidden ? hhmm(o.arrive + W.off) : o.rank > 0 ? ord(o.rank).toUpperCase() : '–';
   return (
-    <Sheet label={W.city.name} art={{ word: place, city: CODE[W.city.id], lines: [o.p.name, '@' + o.p.handle, 'Entered ' + hhmm(o.arrive + W.off), hidden || o.votes == null ? 'Votes hidden' : o.votes + ' votes'] }} onDone={close}>
+    <Sheet label={W.city.name} art={{ word: place, city: CODE[W.city.id], lines: [o.p.name, '@' + o.p.handle, 'Entered ' + hhmm(o.arrive + W.off), hidden || o.votes == null ? 'Votes hidden' : plural(o.votes, 'vote')] }} onDone={close}>
       <PassBody o={o} W={W} vote={vote} hidden={hidden} reacts={reacts} />
     </Sheet>
   );
@@ -432,7 +432,7 @@ export function HomePass({ W, o, close, vote, reacts, cityHref }: { W: CityWorld
   const hidden = modelHidden(W).hidden, live = W.ranked.find((r) => r.p.id === o.p.id) ?? o;
   const place = hidden ? hhmm(live.arrive + W.off) : live.rank > 0 ? ord(live.rank).toUpperCase() : '–';
   return (
-    <Sheet label={W.city.name} art={{ word: place, city: CODE[W.city.id], lines: [live.p.name, '@' + live.p.handle, 'Entered ' + hhmm(live.arrive + W.off), hidden || live.votes == null ? 'Votes hidden' : live.votes + ' votes'] }} onDone={close}>
+    <Sheet label={W.city.name} art={{ word: place, city: CODE[W.city.id], lines: [live.p.name, '@' + live.p.handle, 'Entered ' + hhmm(live.arrive + W.off), hidden || live.votes == null ? 'Votes hidden' : plural(live.votes, 'vote')] }} onDone={close}>
       <PassBody o={live} W={W} vote={vote} hidden={hidden} reacts={reacts} more={{ href: cityHref, words: 'All of ' + W.city.name }} />
     </Sheet>
   );

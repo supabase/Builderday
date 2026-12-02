@@ -8,7 +8,7 @@ import type { HomeCity, HomeWorld } from '@/lib/home';
 import { EPOCH, EVENT } from '@/lib/day-data';
 import { slugOf } from '@/lib/city';
 import { CODE, PLACE } from '@/lib/places';
-import { hhmm, ord } from '@/lib/format';
+import { hhmm, ord, plural } from '@/lib/format';
 import { at, projectVia } from '@/lib/routes';
 import { Picture } from '@/components/pictures/picture';
 import { DayHow, DayPrizes } from './fold-parts';
@@ -252,7 +252,7 @@ function NowCell({ x, v, now, action, zone }: { x: HomeCity; v: ReturnType<typeo
     <div className="oa-now" aria-live="polite" aria-atomic="true">
       <p className="oa-now-c"><span className="oa-code">{CODE[x.id]}</span> <span className="oa-now-n">{x.name}</span></p>
       <StateCell s={v.s} word={v.word} />
-      <p className="oa-now-l">{lead ? <>{x.state === 'done' ? '1st' : 'Leading'}: <b>{lead.p.name}</b>{v.hidden ? null : <span className="oa-tab"> · {lead.v} votes</span>}</> : x.state === 'next' ? 'No entries yet' : 'No entries'}</p>
+      <p className="oa-now-l">{lead ? <>{x.state === 'done' ? '1st' : 'Leading'}: <b>{lead.p.name}</b>{v.hidden ? null : <span className="oa-tab"> · {plural(lead.v, 'vote')}</span>}</> : x.state === 'next' ? 'No entries yet' : 'No entries'}</p>
       <p className="oa-now-l oa-tab">{entriesOf(x)} entries · {when}</p>
       <a className="oa-act" href={at(action.href)}>{action.words}</a>
     </div>
@@ -343,7 +343,7 @@ function FinalGrid({ W, href, wait }: { W: HomeWorld; href: (id: string) => stri
                 <a href={projectVia(href(x.id), x.id, slugOf(t.p))}>
                   <Picture p={t.p} cls="oa-just-pic" />
                   <span className="oa-just-n">{picked ? <b className="oa-fin-pick">{placed ? 'Global ' + ord(placed.place) : 'Picked'} · </b> : null}{t.p.name}</span>
-                  <span className="oa-just-k">{ord(t.place)} · {t.v} votes · @{t.p.handle}</span>
+                  <span className="oa-just-k">{ord(t.place)} · {plural(t.v, 'vote')} · @{t.p.handle}</span>
                 </a>
               </li>
             );
