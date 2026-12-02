@@ -178,3 +178,7 @@ html.preload *, html.preload *::before, html.preload *::after { transition: none
   ::selection { background: color-mix(in oklch, var(--c-ink) 22%, transparent); }
   /* the page behind a sheet does not scroll */
 }
+
+/* who is signed in is not known yet (a session cookie, /api/me on its way): what depends on it keeps its room, blank,
+   so a signed-in person never sees "Sign in" first. Set and lifted by the head script and the forms store. */
+html[data-me='wait'] [data-me-dep] { visibility: hidden; }

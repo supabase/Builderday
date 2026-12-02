@@ -4,6 +4,7 @@
    - live (a real page on a site with the backend configured): the site's /api routes, with the person and their
      votes held in memory after one /api/me on load.
    A page picks the driver through FormsProvider's `live`; the sheets and the pages call `store` either way. */
+import { hasSessionCookie } from '@/lib/session-cookie';
 import { useSyncExternalStore } from 'react';
 import { slugOf } from '@/lib/forms';
 import { at } from '@/lib/routes';
@@ -123,8 +124,19 @@ async function call<T>(path: string, method: string, data?: unknown): Promise<Re
   } catch { return { ok: false, error: 'No connection. Check you are online and try again.' }; }
 }
 async function loadMe(): Promise<void> {
-  const r = await call<Me | { signedIn: false }>('/api/me', 'GET');
+  /* the first answer may already be on its way: the head script asked before this code loaded (lib/session-cookie.ts) */
+  const w = typeof window !== 'undefined' ? window as Window & { __hdMe?: Promise<(Me | { signedIn: false }) | null> } : null;
+  const early = w?.__hdMe ? await w.__hdMe : null;
+  if (w) delete w.__hdMe;
+  const r: Result<Me | { signedIn: false }> = early ? { ok: true, data: early } : await call<Me | { signedIn: false }>('/api/me', 'GET');
   if (r.ok) { me = r.data.signedIn ? r.data as Me : null; loaded = true; emit(); }
+  meShown();
+}
+/* what depends on the person shows again (html[data-me=wait] keeps it blank): two frames after the answer, so the
+   answer is drawn first */
+function meShown() {
+  if (typeof document === 'undefined' || !document.documentElement.hasAttribute('data-me')) return;
+  requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.removeAttribute('data-me')));
 }
 const cityOfKey = (key: string) => key.split(':')[0];
 const live = {
@@ -243,7 +255,11 @@ export function useDriver(on: boolean, signin = false) {
   if (typeof window !== 'undefined' && !lookedBack) { lookedBack = true; returned = supa.cameBack(); }
   /* sign-in turned on after the first paint (?signin=1): follow the login now if /api/me has answered */
   if (signin !== followOn) { followOn = signin; if (signin && loaded && typeof window !== 'undefined') queueMicrotask(() => { follow(); }); }
-  if (on && !loaded && !loading && typeof window !== 'undefined') loading = loadMe().then(follow).finally(() => { loading = null; });
+  if (on && !loaded && !loading && typeof window !== 'undefined') {
+    /* no session cookie: signed out for certain, so nothing to ask and nothing to wait for */
+    if (!hasSessionCookie()) { loaded = true; me = null; meShown(); queueMicrotask(() => { emit(); follow(); }); }
+    else loading = loadMe().then(follow).finally(() => { loading = null; });
+  }
   /* the supabase.com login is watched only where signing in from it is allowed (see follow) */
   if (on && typeof window !== 'undefined' && (followOn || returned || read<string | null>('via', null) === 'supabase')) watchLogin();
   if (on && typeof window !== 'undefined' && !watching) { watching = true; window.addEventListener('focus', backAgain); document.addEventListener('visibilitychange', backAgain); }
