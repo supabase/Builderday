@@ -33,6 +33,16 @@ export const fakeSupabase = () => process.env.NODE_ENV !== 'production' && proce
 export function superAdmins(): string[] {
   return (process.env.SUPER_ADMINS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 }
+/* every account on these domains is a super admin too (the Supabase team); SUPER_ADMIN_DOMAINS replaces the list,
+   and "none" turns it off. The address is always one a sign-in proved (a supabase.com account or a code). */
+export function superDomains(): string[] {
+  const v = (process.env.SUPER_ADMIN_DOMAINS || 'supabase.io,supabase.com').trim().toLowerCase();
+  return v === 'none' ? [] : v.split(',').map((s) => s.trim().replace(/^@/, '')).filter(Boolean);
+}
+export function isSuperAdmin(email: string | null | undefined): boolean {
+  const e = (email || '').trim().toLowerCase(), at = e.lastIndexOf('@');
+  return at > 0 && (superAdmins().indexOf(e) >= 0 || superDomains().indexOf(e.slice(at + 1)) >= 0);
+}
 
 /* the caller's address, for the stuffing flags; behind the host's proxy it is the first forwarded one */
 export function ipOf(req: Request): string | null {
