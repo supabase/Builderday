@@ -65,10 +65,11 @@ export const CHECKS: Check[] = [
      in the address (/api/mcp/<key>). */
 /* signIn: the editor signs in through the browser by itself (OAuth for remote servers), so it gets the one public line;
    tested on these four (2026-12-02). The others get the person's own line until someone has tried them. */
-export type Editor = { id: string; name: string; kind: 'command' | 'file'; where?: string; line: (base: string, name: string, key?: string | null) => string; docs: string; inAddress?: boolean; signIn?: boolean };
+export type Editor = { id: string; name: string; kind: 'command' | 'file' | 'app'; where?: string; line: (base: string, name: string, key?: string | null) => string; docs: string; inAddress?: boolean; signIn?: boolean };
 const bearer = (k: string) => 'Bearer ' + k;
 export const EDITORS: Editor[] = [
   { signIn: true, id: 'claude', name: 'Claude Code', kind: 'command', line: (u, n, k) => `claude mcp add --transport http --scope user ${n} ${u}` + (k ? ` --header "Authorization: ${bearer(k)}"` : ''), docs: 'https://code.claude.com/docs/en/mcp' },
+  { signIn: true, id: 'claude-app', name: 'Claude app', kind: 'app', inAddress: true, line: (u, _n, k) => (k ? u + '/' + k : u), docs: 'https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp' },
   { signIn: true, id: 'cursor', name: 'Cursor', kind: 'file', where: '~/.cursor/mcp.json', line: (u, n, k) => `{\n  "mcpServers": {\n    "${n}": {\n      "url": "${u}"` + (k ? `,\n      "headers": { "Authorization": "${bearer(k)}" }` : '') + `\n    }\n  }\n}`, docs: 'https://cursor.com/docs/context/mcp' },
   { signIn: true, id: 'vscode', name: 'VS Code', kind: 'file', where: 'your user mcp.json (run “MCP: Open User Configuration”)', line: (u, n, k) => `{\n  "servers": {\n    "${n}": {\n      "type": "http",\n      "url": "${u}"` + (k ? `,\n      "headers": { "Authorization": "${bearer(k)}" }` : '') + `\n    }\n  }\n}`, docs: 'https://code.visualstudio.com/docs/agents/reference/mcp-configuration' },
   { signIn: true, id: 'codex', name: 'Codex', kind: 'file', where: '~/.codex/config.toml', line: (u, n, k) => `[mcp_servers.${n.replace(/-/g, '_')}]\nurl = "${u}"` + (k ? `\nhttp_headers = { "Authorization" = "${bearer(k)}" }` : ''), docs: 'https://learn.chatgpt.com/docs/extend/mcp' },
@@ -88,6 +89,14 @@ export const publicMcp = (origin?: string) => PUBLIC_MCP || (origin ? origin + '
 function splitKey(address: string): { base: string; key: string | null } {
   const m = /^(.*)\/([A-Za-z0-9_-]{40,60})$/.exec(address);
   return m ? { base: m[1], key: m[2] } : { base: address, key: null };
+}
+/* how to add the line, in one sentence, for the editor picked. open: the public line, which signs in through the
+   browser the first time. Claude Code's chat can run its own command, and it signs in from /mcp. */
+export function howTo(ed: Editor, open: boolean): string {
+  if (ed.kind === 'app') return 'In Claude (the app or claude.ai), open Settings, then Connectors, press Add custom connector and paste this address.' + (open ? ' Press Connect to sign in.' : '');
+  if (ed.id === 'claude') return 'Ask Claude Code to run this, or run it in a terminal.' + (open ? ' Then type /mcp, pick ' + SERVER.name + ' and sign in.' : '');
+  if (ed.kind === 'command') return 'Run this once in a terminal.' + (open ? ' The first time, it opens your browser to sign in.' : '');
+  return 'Add this to ' + ed.where + '.' + (open ? ' The first time, it opens your browser to sign in.' : '');
 }
 /* the line for one editor: the key in a header, or in the address where the editor cannot send one */
 export function lineFor(ed: Editor | undefined, address: string, name: string): string {

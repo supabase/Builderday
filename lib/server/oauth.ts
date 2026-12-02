@@ -127,8 +127,15 @@ export function redirectFor(c: Client, asked: string): boolean {
   const m = LOOPBACK.exec(asked); if (!m) return false;
   return c.redirects.some((r) => { const n = LOOPBACK.exec(r); return !!n && (n[1] || '/') === (m[1] || '/') && new URL(r).hostname === new URL(asked).hostname; });
 }
+/* apps that answer on their own website: the redirect's host is what proves it is them (the code goes nowhere else),
+   so the sign-in page names the app, not "a website" */
+const APP_HOSTS: Record<string, string> = { 'claude.ai': 'Claude', 'claude.com': 'Claude' };
+export function appAt(redirect: string): string | null {
+  try { const u = new URL(redirect); return u.protocol === 'https:' ? APP_HOSTS[u.hostname] || null : null; } catch { return null; }
+}
 /* what the sign-in page names the editor: its own name, else the redirect's host or scheme */
 export function clientLabel(c: Client, redirect: string): string {
+  const app = appAt(redirect); if (app) return app;
   /* a name is the client's own word; one that answers to a website carries that website's address with it */
   if (c.name) { try { const u = new URL(redirect); if (u.protocol === 'https:' && !LOOPBACK.test(redirect)) return c.name + ' (' + u.host + ')'; } catch { /* no address */ } return c.name; }
   try { const u = new URL(redirect); return LOOPBACK.test(redirect) ? 'An app on this computer' : u.protocol === 'https:' ? u.host : u.protocol.replace(':', ''); } catch { return 'An editor'; }
