@@ -18,7 +18,7 @@ async function answer(ask: string, allow: boolean): Promise<{ to?: string; error
   } catch { return { error: 'No connection. Try again in a moment.' }; }
 }
 
-export function Connect({ editor, to, ask }: { editor: string; to: string; ask: string }) {
+export function Connect({ editor, to, web = false, ask }: { editor: string; to: string; web?: boolean; ask: string }) {
   const forms = useForms(), fs = useFormsState();
   const [busy, setBusy] = useState<'' | 'allow' | 'cancel'>(''), [err, setErr] = useState(''), [gone, setGone] = useState('');
   const go = async (allow: boolean) => {
@@ -42,7 +42,7 @@ export function Connect({ editor, to, ask }: { editor: string; to: string; ask: 
         <button className="fm-b g w-full" type="button" disabled={!!busy} aria-haspopup="dialog" onClick={() => { forms?.signIn({ label: 'Editor', title: 'Sign in to connect ' + editor }); }}>Sign in</button>
       )}
       <button className="fm-b w-full" type="button" disabled={!!busy} onClick={() => go(false)}>{busy === 'cancel' ? 'Cancelling…' : 'Cancel'}</button>
-      {to ? <p className={FM_NOTE}>Sends you back to {to}.</p> : null}
+      {web ? <p className={FM_NOTE}>This sends your sign-in to the website <b>{to}</b>, not to an app on this computer. Allow only if you started this from your editor just now.</p> : to ? <p className={FM_NOTE}>Sends you back to {to}.</p> : null}
       <ErrBox id="connect-err" msg={err} live />
     </InCard>
   );

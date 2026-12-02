@@ -10,12 +10,13 @@ import { need } from './env';
 import { BASE } from '@/lib/routes';
 import { RUN } from '@/lib/day-data';
 import { isStaff } from '@/lib/signin';
+import { SESSION_COOKIE } from '@/lib/session-cookie';
 
 /* our cookies stay under our own path: on supabase.com/builderday they must not reach the rest of supabase.com */
 export const COOKIE_PATH = BASE || '/';
 /* a run-through lives under Builder Day's path (supabase.com/builderday/internal), so Builder Day's cookies reach it too:
    its own session cookie has its own name, so the two never read each other's */
-export const COOKIE_OPTS = { path: COOKIE_PATH, sameSite: 'lax' as const, secure: process.env.NODE_ENV === 'production', ...(RUN ? { name: 'sb-' + RUN + '-auth-token' } : {}) };
+export const COOKIE_OPTS = { path: COOKIE_PATH, sameSite: 'lax' as const, secure: process.env.NODE_ENV === 'production', name: SESSION_COOKIE };
 
 let adminClient: SupabaseClient | null = null;
 export function admin(): SupabaseClient {

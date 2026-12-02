@@ -41,7 +41,7 @@ export function verify(d: Draft, ctx: { now: Date; hasEntry: boolean; off?: numb
   if (!githubOK(d.repo) || (r && !r.readable)) refused.push({ check: 'repo', say: say('repo', { repo: d.repo }) });
   if (!r) later.push('repo', 'age', 'fork', 'push', 'dates', 'demo', 'supabase');
   else {
-    if (r.createdAt && r.dayStart && new Date(r.createdAt).getTime() < new Date(r.dayStart).getTime()) refused.push({ check: 'age', say: say('age', { made: r.createdAt.slice(0, 10) }) });
+    if (r.createdAt && r.dayStart && new Date(r.createdAt).getTime() < new Date(r.dayStart).getTime()) refused.push({ check: 'age', say: say('age', { made: r.createdAt.slice(0, 10) === r.dayStart.slice(0, 10) ? 'at ' + atCity(r.createdAt, ctx.off) : 'on ' + r.createdAt.slice(0, 10), start: atCity(r.dayStart, ctx.off) }) });
     if (r.fork) flags.push('fork');
   }
   return { ok: refused.length === 0, refused, flags, replaces: ctx.hasEntry, later };

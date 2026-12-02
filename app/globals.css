@@ -178,3 +178,13 @@ html.preload *, html.preload *::before, html.preload *::after { transition: none
   ::selection { background: color-mix(in oklch, var(--c-ink) 22%, transparent); }
   /* the page behind a sheet does not scroll */
 }
+
+/* who is signed in is not known yet (a session cookie, /api/me on its way): what depends on it keeps its room, blank,
+   so a signed-in person never sees "Sign in" first. Set and lifted by the head script and the forms store. */
+html[data-me='wait'] [data-me-dep] { visibility: hidden; }
+
+/* app/loading.tsx: the ground, and the mark only once the wait is long enough to notice */
+.page-wait { display: grid; place-items: center; min-height: 100svh; background: var(--c-ground); }
+.page-wait-mark { width: 28px; height: 28px; opacity: 0; animation: page-wait-in var(--dur-panel, 280ms) var(--ease-out, ease-out) 500ms forwards; }
+@keyframes page-wait-in { to { opacity: 0.7; } }
+@media (prefers-reduced-motion: reduce) { .page-wait-mark { animation: page-wait-in 0ms linear 500ms forwards; } }

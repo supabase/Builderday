@@ -1,7 +1,7 @@
 'use client';
 import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { away } from '@/lib/routes';
-import { EDITORS, RULES, SERVER, checkIt, lineFor } from '@/lib/hackday-server';
+import { EDITORS, RULES, SERVER, checkIt, howTo, lineFor } from '@/lib/hackday-server';
 import { useMcpUrl } from '@/components/shared/use-mcp-url';
 import { LUMA_LIVE, lumaHref } from '@/lib/luma';
 import { EVENT } from '@/lib/day-data';
@@ -29,7 +29,7 @@ const subPrep = (cb: () => void) => { listeners.add(cb); window.addEventListener
    one a `step` apart as the section arrives (the board's way), and a tick fills over a short fade when its step is done. */
 
 type S = 'done' | 'now' | 'later';
-const TOP = ['claude', 'cursor', 'vscode', 'codex'];
+const TOP = ['claude', 'claude-app', 'cursor', 'vscode', 'codex'];
 const lastCall = (iso: string) => { const t = Date.parse(iso); return isNaN(t) ? '' : new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
 
 export function FoldList({ city, cityId, auto, step }: { city: string; cityId: string; auto: boolean; step: number }) {
@@ -172,13 +172,13 @@ export function EditorLine({ url, signedIn, onCopy }: { url: string | null; sign
         </label>
       </div>
       {!address ? <p className="rd-off">{signedIn ? ed.name + ' needs your own line, and it comes with a place on a city’s list.' : ed.name + ' needs your own line: sign in and it shows here.'}</p> : <>
-      <p className="rd-where">{ed.kind === 'command' ? 'Run this once in your terminal:' : 'Add this to ' + ed.where + ':'}{open ? ' The first time, it opens your browser to sign in.' : ''}</p>
+      <p className="rd-where">{howTo(ed, open)}</p>
       <div className="rd-code">
         {/* a flag never splits at its hyphens: short arguments stay whole, so a line breaks between them; the address and
             the key are long, so they may still break anywhere */}
         <pre><code ref={code}>{full.split(' ').map((t, i) => <Fragment key={i}>{i ? ' ' : ''}{t.length > 24 ? t : <span className="rd-tok">{t}</span>}</Fragment>)}</code></pre>
         <div className="rd-code-k">
-          {open ? <span className="rd-priv">The same line for everyone.</span> : <span className="rd-priv">Private: it signs in as you.</span>}
+          {open ? null : <span className="rd-priv">Private: it signs in as you.</span>}
           <button type="button" className="rd-copy" onClick={copy}>
             {/* every label in one cell, the widest holding the width, so the key never grows under the cursor */}
             {(['no', 'yes', 'sel'] as const).map((k) => <span key={k} data-on={copied === k ? '' : undefined} aria-hidden={copied !== k || undefined}>{LABEL[k]}</span>)}

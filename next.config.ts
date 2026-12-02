@@ -9,6 +9,9 @@ const RUN = process.env.NEXT_PUBLIC_RUN || (process.env.VERCEL_GIT_COMMIT_REF ==
 const RUN_SITE = 'https://supabase.com/builderday/internal';
 const RUN_ORIGIN = process.env.RUN_ORIGIN || 'https://builderday-internal.vercel.app';
 const BASE = (process.env.NEXT_PUBLIC_BASE_PATH || (RUN && process.env.VERCEL ? new URL(RUN_SITE).pathname : '')).replace(/\/+$/, '');
+/* the host this deploy is served whole on, whose root carries the editor server's sign-in documents (lib/server/oauth.ts):
+   none on a dev server (no base), the run's own domain for a run, Builder Day's production host otherwise */
+const SELF = !BASE ? '' : RUN ? RUN_ORIGIN : (process.env.MCP_ORIGIN || 'https://builderday.vercel.app');
 
 /* a production build of Builder Day itself must know its base path and address, or its assets, links and cron 404 or point
    at the wrong host with nothing to say so: the build stops and the live site stays as it was */
@@ -25,9 +28,11 @@ const nextConfig: NextConfig = {
     /* the email and six-digit code beside the Supabase sign-in, on the site and in an editor's sign-in (owner,
        2026-12-02); EMAIL_SIGNIN=off on the host turns both off */
     NEXT_PUBLIC_EMAIL_SIGNIN: process.env.EMAIL_SIGNIN === 'off' ? 'off' : 'on', EMAIL_SIGNIN: process.env.EMAIL_SIGNIN === 'off' ? 'off' : 'on',
-    /* the one install line's address: a host whose root we serve, so editors find the sign-in there (lib/server/oauth.ts).
-       Empty on a dev server or a preview: the page uses its own origin. */
-    NEXT_PUBLIC_MCP_URL: process.env.NEXT_PUBLIC_MCP_URL || (RUN && process.env.VERCEL ? RUN_ORIGIN + '/mcp' : process.env.VERCEL_ENV === 'production' ? 'https://builderday.vercel.app/mcp' : ''),
+    /* the one install line's address. Builder Day: supabase.com/builderday/mcp, whose sign-in documents live at SELF's
+       root (lib/server/oauth.ts, the site door). A run keeps its own domain's root. Empty on a dev server or a preview:
+       the page uses its own origin. */
+    NEXT_PUBLIC_MCP_URL: process.env.NEXT_PUBLIC_MCP_URL || (RUN && process.env.VERCEL ? RUN_ORIGIN + '/mcp' : process.env.VERCEL_ENV === 'production' && process.env.SITE_URL ? process.env.SITE_URL.replace(/\/+$/, '') + '/mcp' : ''),
+    HACKDAY_MCP_ROOT: SELF,
     ...(RUN && process.env.VERCEL ? { SITE_URL: RUN_SITE, NEXT_PUBLIC_SITE_URL: RUN_SITE } : {}),
   },
   ...(BASE ? { basePath: BASE } : {}),
@@ -36,8 +41,7 @@ const nextConfig: NextConfig = {
        one install line for everyone, https://<host>/mcp. The /root routes know the call came this way. */
     /* Next does not rewrite outside the base to a path inside it, so under a base the destination is the deploy's own
        address (the run's, or Builder Day's production host); on a dev server there is no base and a path does */
-    const self = !BASE ? '' : RUN ? RUN_ORIGIN : (process.env.MCP_ORIGIN || 'https://builderday.vercel.app');
-    const api = self + BASE + '/api', out = BASE ? { basePath: false as const } : {};
+    const api = SELF + BASE + '/api', out = BASE ? { basePath: false as const } : {};
     const editor = [
       { source: '/mcp', destination: api + '/mcp/root', ...out },
       { source: '/.well-known/oauth-protected-resource', destination: api + '/oauth/resource/root', ...out },
@@ -49,6 +53,8 @@ const nextConfig: NextConfig = {
       ...(BASE ? [
         { source: '/.well-known/openid-configuration', destination: '/api/oauth/meta' },
         { source: '/.well-known/oauth-authorization-server', destination: '/api/oauth/meta' },
+        /* supabase.com/builderday/mcp: the install line (the site door) */
+        { source: '/mcp', destination: '/api/mcp/site' },
       ] : []),
     ];
     /* Builder Day hands the run's path to the run's deploy, as supabase.com does for /builderday (its zoneRewrites): a

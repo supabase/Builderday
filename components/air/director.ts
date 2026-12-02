@@ -1,4 +1,4 @@
-import { all, arriveAt, leader, showMin, type CitySched } from '@/lib/day-data';
+import { all, arriveAt, leader, showMin, toFinal, type CitySched } from '@/lib/day-data';
 import type { HomeCity, HomeWorld } from '@/lib/home';
 
 /* The director: what the home's broadcast has on air.
@@ -58,7 +58,7 @@ function cityEvents(c: HomeCity, x: CitySched, now: number): AirEvent[] {
   }
   if (now >= x.end) {
     const first = c.top[0];
-    ev.push({ kind: 'close', i: c.i, at: x.end, text: first ? `${name} has closed. ${first.p.name} is 1st; the top 3 go to the final.` : `${name} has closed.`, who: first?.p.name });
+    ev.push({ kind: 'close', i: c.i, at: x.end, text: first ? `${name} has closed. ${first.p.name} is 1st; the top 3 ${toFinal()}.` : `${name} has closed.`, who: first?.p.name });
   }
   return ev.sort((a, b) => a.at - b.at);
 }

@@ -9,7 +9,6 @@ import { offline } from '@/lib/server/http';
 export const metadata: Metadata = { title: 'Desk', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
 /* beside the database (Tokyo), so the first state is read in a few short round trips */
-export const preferredRegion = 'hnd1';
 
 /* /desk: admins, hosts and judges. ?event=<id> opens an event, ?city=<id> one of its places, ?tab= a screen. Signing
    in is a Supabase account. The first state is read here, so the desk arrives drawn. */

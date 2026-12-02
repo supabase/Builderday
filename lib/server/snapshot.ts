@@ -167,9 +167,13 @@ async function readCity(id: string): Promise<CitySnap | null> {
   return snap;
 }
 
-async function citySnapshot(id: string): Promise<CitySnap | null> {
+/* soon: a page's first draw takes a snapshot up to a minute old at once and reads a new one behind it (the page reads
+   again every few seconds anyway; what is hidden is decided at the moment it is given, in publicSnap) */
+const SOON_MS = 60_000;
+async function citySnapshot(id: string, soon = false): Promise<CitySnap | null> {
   const hit = cache.get(id);
   if (hit && Date.now() - hit.at < TTL) return hit.snap;
+  if (soon && hit && Date.now() - hit.at < SOON_MS) { quiet(readCity(id).catch((e) => { downAt = Date.now(); throw e; })); return hit.snap; }
   const old = last.get(id);
   if (old && isDown()) { quiet(readCity(id).catch((e) => { downAt = Date.now(); throw e; })); return { ...old, stale: true }; }
   try {
@@ -193,8 +197,9 @@ async function readDay(): Promise<DaySnap> {
   dayHit = { at: Date.now(), snap }; dayLast = snap;
   return snap;
 }
-async function daySnapshot(): Promise<DaySnap | null> {
+async function daySnapshot(soon = false): Promise<DaySnap | null> {
   if (dayHit && Date.now() - dayHit.at < TTL) return dayHit.snap;
+  if (soon && dayHit && Date.now() - dayHit.at < SOON_MS) { quiet(readDay().catch((e) => { downAt = Date.now(); throw e; })); return dayHit.snap; }
   if (dayLast && isDown()) { quiet(readDay().catch((e) => { downAt = Date.now(); throw e; })); return { ...dayLast, stale: true }; }
   try {
     return await readDay();
@@ -209,13 +214,13 @@ export function forget(city?: string) { if (city) cache.delete(city); else cache
 
 /* ---------------- what the public is given ---------------- */
 /* a city's answer for the public at this moment: frozen while its counts are hidden */
-export async function publicCity(id: string, ms = Date.now()): Promise<CitySnap | null> {
-  const s = await citySnapshot(id);
+export async function publicCity(id: string, ms = Date.now(), soon = false): Promise<CitySnap | null> {
+  const s = await citySnapshot(id, soon);
   return s ? publicSnap(s, ms) : null;
 }
 /* the day's answer for the public: every city frozen where hidden, then without the vote steps */
-export async function publicDay(ms = Date.now()): Promise<DaySnap | null> {
-  const d = await daySnapshot();
+export async function publicDay(ms = Date.now(), soon = false): Promise<DaySnap | null> {
+  const d = await daySnapshot(soon);
   return d ? { ...d, cities: d.cities.map((c) => ({ ...publicSnap(c, ms), steps: [] })) } : null;
 }
 /* How long an answer may be kept at the edge: the usual two seconds, unless a city's counts freeze or come back within
@@ -231,6 +236,6 @@ export function cacheFor(cities: SnapCity[], ms = Date.now()): string {
    and nothing is kept yet. */
 export async function pageSnaps(city: string | null): Promise<{ day: DaySnap | null; city: CitySnap | null }> {
   const ms = Date.now();
-  const [day, one] = await Promise.all([publicDay(ms), city ? publicCity(city, ms) : Promise.resolve(null)]);
+  const [day, one] = await Promise.all([publicDay(ms, true), city ? publicCity(city, ms, true) : Promise.resolve(null)]);
   return { day, city: one };
 }

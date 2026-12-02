@@ -34,7 +34,7 @@ export function FoldShort({ city, cityId, auto, step, more, signin = true }: { c
       <ol className="rd-steps" data-sk-skip="">
         <li data-s={placed ? 'done' : 'now'} data-pf-wait={wait}>
           <span className="rd-tick" aria-hidden="true" />
-          <div className="rd-step">
+          <div className="rd-step" data-me-dep="">
             <h3>{placed ? <>You’re on the list for {pass!.cityName}</> : <>Register for {city} on Luma</>}<span className="rd-vh">{placed ? ', done' : ', the one thing to do'}</span></h3>
             {placed
               ? <p className="rd-who">Signed in as <b>{fs.email}</b>. <button type="button" className="rd-link" onClick={account} aria-haspopup="dialog">Your account</button></p>
@@ -63,8 +63,8 @@ export function FoldShort({ city, cityId, auto, step, more, signin = true }: { c
         <CollapsibleTrigger className="rd-more-s"><span className="rd-more-t">A head start</span><span className="rd-more-k">Optional</span><span className="rd-more-x" aria-hidden="true" /></CollapsibleTrigger>
         <CollapsiblePanel className="rd-more-b" hiddenUntilFound><ul className="rd-extra">
           {signin ? <li style={{ ['--i' as string]: 0 }}>
-            <div><h4>Sign in now</h4><p>{signedIn ? <>Done, as <b>{fs.email}</b>.</> : 'Saves a minute at the door.'}</p></div>
-            {!signedIn && forms ? <button type="button" className="rd-sb" onClick={signIn} aria-haspopup="dialog"><span className="rd-sb-mark"><SupabaseMark /></span>Continue with Supabase</button> : null}
+            <div data-me-dep=""><h4>Sign in now</h4><p>{signedIn ? <>Done, as <b>{fs.email}</b>.</> : 'Saves a minute at the door.'}</p></div>
+            {!signedIn && forms ? <button type="button" data-me-dep="" className="rd-sb" onClick={signIn} aria-haspopup="dialog"><span className="rd-sb-mark"><SupabaseMark /></span>Continue with Supabase</button> : null}
           </li> : null}
           <li style={{ ['--i' as string]: signin ? 1 : 0 }}>
             <div><h4>Have your accounts</h4><p>No time for sign-ups on the day.</p></div>

@@ -17,14 +17,14 @@
 import { publicCity } from './snapshot';
 import { EVENT_ID, openKey, passOf, type Pass, type Person } from './people';
 import { isEditorToken, readEditorToken } from './keys';
-import { challenge, endEditorTokens } from './oauth';
+import { challenge, endEditorTokens, type Door } from './oauth';
 import { entryOf } from './me';
 import { repoFacts, submitEntry } from './entries';
 import { admin } from './supabase';
 import { siteUrl } from './env';
 import { rankOrder } from '@/lib/event/snapshot';
 import { CHECKS, RULES, SERVER } from '@/lib/hackday-server';
-import { EVENT } from '@/lib/day-data';
+import { EVENT, HAS_FINAL } from '@/lib/day-data';
 
 const EVENT_NAME = EVENT.name;
 import { nameOfCity } from './room';
@@ -40,7 +40,7 @@ const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const INFO = { name: SERVER.name, title: EVENT_NAME, version: '1.1.0' };
 const HOW = 'Checks this builder’s setup before the day, and submits the project in the current folder to ' + EVENT_NAME + ' on the day. Call whoami first. '
   + 'Before the day, practice runs the whole path and enters nothing. ' + HOW_TO_SUBMIT + ' If whoami says you are not checked in, ask a host at the door to check you in. '
-  + 'Then submit with its public GitHub repository made today and the link where it runs; the name and pitch come from that page’s title and description. The rules: ' + RULES.join(' ');
+  + 'Then submit with its public GitHub repository made after building started and the link where it runs; the name and pitch come from that page’s title and description. The rules: ' + RULES.join(' ');
 
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
 type Out = Record<string, unknown> | null;
@@ -69,10 +69,8 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        repo: { ...str, description: 'The public GitHub repository, made today: https://github.com/owner/name' },
+        repo: { ...str, description: 'The public GitHub repository, made after building started: https://github.com/owner/name' },
         link: { ...str, description: 'The preview link where it runs (the deployed app)' },
-        name: { ...str, maxLength: 40, description: 'Optional: the project’s name. Left out, it is the page’s title, so give the page a real title' },
-        pitch: { ...str, maxLength: 140, description: 'Optional: one line on what it does. Left out, it is the page’s description' },
         by: { ...str, maxLength: 60, description: 'Your name as it should show beside the project; only asked once, when the city’s list has no name for you' },
       },
       required: ['repo', 'link'], additionalProperties: false,
@@ -171,7 +169,7 @@ async function call(w: Who, name: string, a: Record<string, unknown>, req: Reque
     if (!me) return text('Your entry, ' + e.name + ', is hidden from the ranking for now: the hosts are looking at it. ' + clock, false, { place: null });
     /* while the counts are hidden the editor knows no more than the page: the entry is in, nothing about its count */
     if (snap.hidden) return text(held.trim() + (held ? ' ' : '') + e.name + ' is in the list in ' + snap.city.name + '. Votes are hidden until ' + (snap.city.showAt ?? 0) + ' minutes in; then every count appears and stays live. ' + clock, false, { place: null, of: order.length, votes: null, hidden: true });
-    return text(held.trim() + (held ? ' ' : '') + e.name + ' is ' + ord(i + 1) + ' of ' + order.length + ' in ' + snap.city.name + ' with ' + me.votes + (me.votes === 1 ? ' vote' : ' votes') + '.' + (evRec?.f.finalOn === false ? ' ' : ' The top ' + (evRec?.f.finalists ?? 3) + ' go to the final. ') + clock,
+    return text(held.trim() + (held ? ' ' : '') + e.name + ' is ' + ord(i + 1) + ' of ' + order.length + ' in ' + snap.city.name + ' with ' + me.votes + (me.votes === 1 ? ' vote' : ' votes') + '.' + (evRec?.f.finalOn === false || !HAS_FINAL ? ' ' : ' The top ' + (evRec?.f.finalists ?? 3) + ' go to the final. ') + clock,
       false, { place: i + 1, of: order.length, votes: me.votes });
   }
   return null;
@@ -319,13 +317,13 @@ async function openToken(t: string): Promise<Who | null> {
 }
 
 /* One POST: a message, or (older revisions) a batch. Notifications and responses get 202 with no body.
-   root: the call came to /mcp at the host's root (the one install line), which says where the sign-in lives. */
-export async function handleMcp(req: Request, fromPath?: string, root = false): Promise<Response> {
+   door: which address the call came to (oauth.ts Door), which says where the sign-in lives. */
+export async function handleMcp(req: Request, fromPath?: string, door: Door = 'api'): Promise<Response> {
   let msg: unknown;
   try { msg = await req.json(); } catch { return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'The body is not JSON.' } }, { status: 400 }); }
   const key = keyOf(req, fromPath);
   const auth401 = (error?: string) => new Response(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Sign in to ' + EVENT_NAME + ' first: your editor opens the sign-in page in your browser.' } }),
-    { status: 401, headers: { 'content-type': 'application/json', 'www-authenticate': challenge(req, root, error), 'cache-control': 'no-store', 'access-control-expose-headers': 'www-authenticate' } });
+    { status: 401, headers: { 'content-type': 'application/json', 'www-authenticate': challenge(req, door, error), 'cache-control': 'no-store', 'access-control-expose-headers': 'www-authenticate' } });
   /* no token: the editor is asked to sign in (the one address everyone installs) */
   if (!key) return auth401();
   let opened: Who | { error: string } | null = null;

@@ -225,13 +225,12 @@ export async function submitEntry(p: Person, input: SubmitInput, o: { via: 'web'
   if (!d.repo && !d.demo) return { ok: false, error: 'Add a link to your demo or your repository.', field: 'demo' };
   if (d.demo && !urlOK(d.demo)) return { ok: false, error: 'Check the demo link. It needs to be a full web address.', field: 'demo' };
   if (d.video && !urlOK(d.video)) return { ok: false, error: 'Check the video link. It needs to be a full web address.', field: 'video' };
-  /* the name and pitch are the page's own: its title and description, unless the builder typed over them (and always
-     when they ask to read the page again). Never the repository's name: a page with no title keeps the entry's name on
-     an edit, and a new entry is numbered in its city ("Entry 12") */
-  if (d.demo && (o.fromPage || !d.name || !d.pitch)) {
+  /* the name and pitch are always the page's own, its title and description, read again on every save; nothing typed
+     replaces them. Never the repository's name: a page with no title keeps the entry's name on an edit, and a new entry
+     is numbered in its city ("Entry 12") */
+  if (d.demo) {
     const np = nameAndPitch(await pageFacts(d.demo));
-    if (o.fromPage || !d.name) d.name = np.name;
-    if (o.fromPage || !d.pitch) d.pitch = np.pitch;
+    d.name = np.name; d.pitch = np.pitch;
   }
   if (!d.name && old?.name) d.name = String(old.name);
   if (!d.name) {
@@ -253,9 +252,9 @@ export async function submitEntry(p: Person, input: SubmitInput, o: { via: 'web'
   const leak = d.repo ? await guardKey(gate.pass, d.repo) : null;
   if (leak) verdict.flags.push('key');
 
-  /* the slug: from the name, unique in the city; kept when the name has not changed */
+  /* the slug: from the first name, unique in the city, then kept for good, so a link shared before a rename still opens */
   let slug = old?.slug as string | undefined;
-  if (!slug || slugOf(d.name) !== String(slug).replace(/-\d+$/, '')) {
+  if (!slug) {
     const base = slugOf(d.name); slug = base;
     let q = db.from('entries').select('slug').eq('city', cityId).like('slug', base + '%');
     if (old) q = q.neq('id', old.id as string);

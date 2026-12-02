@@ -73,7 +73,7 @@ export function AccountCell({ here, look, onOpen }: { here?: string; look?: { st
     if (forms) openAccount(forms, here);
   };
   return (
-    <button ref={btn} className="ac-cell" type="button" data-state={state} aria-label={aria} aria-haspopup="dialog" onClick={open}>
+    <button ref={btn} className="ac-cell" type="button" data-me-dep="" data-state={state} aria-label={aria} aria-haspopup="dialog" onClick={open}>
       <span key={state} className="ac-l"><Person on={state !== 'out'} /><span className={state === 'place' ? undefined : 'ac-w'}>{label}</span></span>
     </button>
   );
@@ -140,9 +140,11 @@ export function AccountBody({ me, email, here, onSignOut, onSignIn, claimLook, m
   if (!p) return (
     <>
       <h2 id={hid} className={FM_H} tabIndex={-1}>You can vote</h2>
-      <p className={FM_P}>To submit, register for a city on Luma. Waiting for approval? Your place shows here once Luma approves you.</p>
+      {/* on the day registration has closed: a host adds someone at the door instead */}
+      <p className={FM_P}>{me?.open ? 'To submit, ask a host at the door to add you to the list.' : 'To submit, register for a city on Luma. Waiting for approval? Your place shows here once Luma approves you.'}</p>
       {store.isLive() || claimLook ? <Claim look={claimLook} onClaimed={onClaimed} /> : <p className={FM_NOTE + ' mt-6'}>This site has no lists yet.</p>}
-      {LUMA_LIVE ? <p className="mt-2"><a className={FM_T} href={lumaHref()} {...away(lumaHref())}>Register on Luma</a></p> : null}
+      {LUMA_LIVE && !me?.open ? <p className="mt-2"><a className={FM_T} href={lumaHref()} {...away(lumaHref())}>Register on Luma</a></p> : null}
+      <EditorFold label="Submit from your editor" url={null} />
       {Out}
     </>
   );

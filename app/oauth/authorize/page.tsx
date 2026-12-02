@@ -4,7 +4,7 @@ import { FormsProvider } from '@/components/forms/forms-provider';
 import { Connect } from '@/components/forms/connect';
 import { EVENT } from '@/lib/day-data';
 import { backendOn } from '@/lib/server/env';
-import { checkAsk, clientLabel } from '@/lib/server/oauth';
+import { appAt, checkAsk, clientLabel } from '@/lib/server/oauth';
 
 export const metadata = { ...pageMeta('Connect your editor · ' + EVENT.name, 'Sign in to let your editor submit to ' + EVENT.name + '.'), robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -23,7 +23,9 @@ export default async function Authorize({ searchParams }: { searchParams: Promis
       {a.back ? <a className="fm-b w-full" href={a.back}>Back to your editor</a> : null}
     </InCard>
   );
-  let to = '';
-  try { const u = new URL(a.ask.r); to = u.protocol === 'https:' ? u.host : /^(127\.0\.0\.1|localhost|\[::1\])$/.test(u.hostname) ? 'this computer' : u.protocol.replace(':', ''); } catch { to = ''; }
-  return <FormsProvider live signin><Connect editor={clientLabel(a.client, a.ask.r)} to={to} ask={a.sealed} /></FormsProvider>;
+  let to = '', web = false;
+  const app = appAt(a.ask.r);
+  if (app) to = app;
+  else try { const u = new URL(a.ask.r); web = u.protocol === 'https:' && !/^(127\.0\.0\.1|localhost|\[::1\])$/.test(u.hostname); to = u.protocol === 'https:' ? u.host : /^(127\.0\.0\.1|localhost|\[::1\])$/.test(u.hostname) ? 'this computer' : u.protocol.replace(':', ''); } catch { to = ''; }
+  return <FormsProvider live signin><Connect editor={clientLabel(a.client, a.ask.r)} to={to} web={web} ask={a.sealed} /></FormsProvider>;
 }

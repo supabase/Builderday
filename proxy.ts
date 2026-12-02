@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { backendOn } from '@/lib/server/env';
 import { COOKIE_OPTS } from '@/lib/server/supabase';
-import { dayGate, seesEarly } from '@/lib/server/gate';
+import { dayGate, gateKnown, seesEarly } from '@/lib/server/gate';
 import { CITY_IDS, RUN } from '@/lib/day-data';
 import { DEMO } from '@/lib/demo';
 import { backTo, isStaff } from '@/lib/signin';
@@ -38,9 +38,12 @@ async function signedIn(req: NextRequest): Promise<Read> {
         },
       },
     });
-    const { data } = await sb.auth.getUser();
-    /* only a user this site signed in (lib/server/auth.ts marks them); Auth's own sign-up is open to anyone */
-    if (data.user?.email && data.user.app_metadata?.hd) r.user = { id: data.user.id, email: data.user.email.toLowerCase() };
+    /* the token's signature is checked here against the project's published keys (no trip to the Auth server; a token
+       that cannot be checked that way is asked of it). Only a user this site signed in (lib/server/auth.ts marks them):
+       Auth's own sign-up is open to anyone. */
+    const { data } = await sb.auth.getClaims();
+    const c = data?.claims, hd = (c?.app_metadata as { hd?: boolean } | undefined)?.hd;
+    if (c?.sub && typeof c.email === 'string' && c.email && hd) r.user = { id: c.sub, email: c.email.toLowerCase() };
   } catch { /* the Auth server does not answer: treat as signed out */ }
   return r;
 }
@@ -48,7 +51,16 @@ const carry = (from: NextResponse, to: NextResponse) => { from.cookies.getAll().
 /* in a run, the pages anyone may open: the team sign-in itself, the dev server's stand-in, the code email's link */
 const OPEN_IN_RUN = /^\/(?:team|dev\/sign-in|in\/confirm)(?:\/|$)/;
 
+/* the time this step took and where it ran, as Server-Timing on the answer (read in the browser's network panel) */
+type Steps = string[];
+async function timed<T>(steps: Steps, name: string, f: () => Promise<T>): Promise<T> { const t = Date.now(); try { return await f(); } finally { steps.push(name + ';dur=' + (Date.now() - t)); } }
 export async function proxy(req: NextRequest) {
+  const steps: Steps = [], t = Date.now(), out = await route(req, steps);
+  try { out.headers.append('Server-Timing', ['proxy;dur=' + (Date.now() - t) + ';desc="' + (process.env.VERCEL_REGION || 'local') + '"', ...steps].join(', ')); } catch { /* a frozen response */ }
+  return out;
+}
+
+async function route(req: NextRequest, steps: Steps): Promise<NextResponse> {
   /* production with a missing Supabase setting would draw the seeded sample day as if it were real (votes kept in the
      browser, nothing saved): say so plainly instead */
   if (process.env.VERCEL_ENV === 'production' && !backendOn() && !RUN) return new NextResponse('Builder Day is not available right now.', { status: 503, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } });
@@ -68,7 +80,7 @@ export async function proxy(req: NextRequest) {
 
   let read: Read | null = null;
   if (RUN && !OPEN_IN_RUN.test(url.pathname)) {
-    read = await signedIn(req);
+    read = await timed(steps, 'session', () => signedIn(req));
     if (!read.user || !isStaff(read.user.email)) {
       const to = req.nextUrl.clone(); to.pathname = '/team'; to.search = '';
       const out = carry(read.res, NextResponse.rewrite(to, { request: req }));
@@ -83,10 +95,18 @@ export async function proxy(req: NextRequest) {
   if (!old && url.searchParams.has(DEMO)) { const r = NextResponse.next(); r.headers.set('X-Robots-Tag', 'noindex, nofollow'); return r; }
   const on = backendOn();
   if (!old && url.searchParams.has('admin') && (!on && process.env.VERCEL_ENV !== 'production' || process.env.NODE_ENV !== 'production')) return read ? read.res : NextResponse.next();
-  if ((await dayGate()).open) return read ? read.res : NextResponse.next();
-
-  read = read || await signedIn(req);
-  if (read.user && await seesEarly(read.user.id, read.user.email)) return read.res;
+  /* the gate first; for someone signed in, whether they may see the pages early. On a server that has just started
+     both are far-away reads, so there they are read side by side (the second is only needed when the gate is shut) */
+  const known = read;
+  const whoOf = () => timed(steps, 'session', async () => {
+    const r = known || await signedIn(req);
+    return { r, early: r.user ? await seesEarly(r.user.id, r.user.email) : false };
+  });
+  const ahead = gateKnown() ? null : whoOf();
+  if ((await timed(steps, 'gate', () => dayGate())).open) { void ahead?.catch(() => undefined); return read ? read.res : NextResponse.next(); }
+  const w = await (ahead || whoOf());
+  read = w.r;
+  if (w.early) return read.res;
 
   const to = req.nextUrl.clone();
   let out: NextResponse;

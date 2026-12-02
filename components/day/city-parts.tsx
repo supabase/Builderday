@@ -1,7 +1,7 @@
 'use client';
 import { lumaHref } from '@/lib/luma';
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { EVENT, votesAtMin } from '@/lib/day-data';
+import { EVENT, HAS_FINAL, toFinal, votesAtMin } from '@/lib/day-data';
 import type { CityWorld, Row } from '@/lib/city';
 import { slugOf, projectPath } from '@/lib/city';
 import type { HomeCity } from '@/lib/home';
@@ -186,7 +186,7 @@ export function Ranking({ W, look, vote, open, mode, spark, from = 0, rows, more
   if (ql) list = list.filter((o) => (o.p.name + ' ' + o.p.handle + ' ' + (o.p.pitch ?? '')).toLowerCase().includes(ql));
   const byVotes = sort === 'ranked' && !ql, shown = list.slice(byVotes ? from : 0, more ? list.length : Math.max(byVotes ? from : 0, rows)), ct = catching(W);
   const [pipId, setPip] = useState<number | null>(null), pipRow = (pipId != null && byId.get(pipId)) || list[0];
-  const cutWord = W.state === 'done' ? 'Finalists above the line' : 'The top ' + EVENT.finalists + ' go to the final';
+  const cutWord = W.state === 'done' ? (HAS_FINAL ? 'Finalists above the line' : 'The top ' + EVENT.finalists + ' above the line') : 'The top ' + EVENT.finalists + ' ' + toFinal();
   if (!W.votesOn || !W.ranked.length) return (
     <section className="cr" id="rank" aria-labelledby="cr-h">
       <div className="db-top"><h2 id="cr-h" className="db-h">{title}</h2></div>

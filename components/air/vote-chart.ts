@@ -10,7 +10,7 @@
    opened, so the hidden stretch reads as it went; the ruler names it. At most `full` lines at full ink plus yours; green on the leader only.
    Counts step, never slope. */
 
-import { votesAtMin } from '@/lib/day-data';
+import { HAS_FINAL, votesAtMin } from '@/lib/day-data';
 import type { CityWorld, Row } from '@/lib/city';
 import { hhmm } from '@/lib/format';
 
@@ -406,7 +406,7 @@ export function layoutChart(W: CityWorld, W10: CityWorld, cfg: ChartCfg, cols: n
     else { labelAt(e.o, e.k, ys[j]); if (ys[j] !== e.y && !how) put(plotX1 + 1, ys[j], '╴', 'faint'); }
   });
   /* the cut's words: the longest that fits the label column, so a phone never clips it at the edge */
-  const cutWords = how ? ['↑ Top 3 go to the final', '↑ Top 3 to the final', '↑ Top 3 to final', '↑ Top 3'].find((s) => s.length <= labW) ?? '↑ Top 3' : '· · the final · ·';
+  const cutWords = how ? (HAS_FINAL ? ['↑ Top 3 go to the final', '↑ Top 3 to the final', '↑ Top 3 to final', '↑ Top 3'] : ['↑ Top 3']).find((s) => s.length <= labW) ?? '↑ Top 3' : HAS_FINAL ? '· · the final · ·' : '· · top 3 · ·';
   if (lab2.length > 3) text(plotX1 + 2, ys[2] + (isChip(2) ? 2 : 1), cutWords, 'mark');
   if (you) { const e = ends.find((q) => q.o === you); if (e) { text(plotX1 + 2, Math.min(plotY1, e.y), fit('you, ' + you.rank + 'th · ' + you.v, labW), 'you', you.p.id); } }
   if (hidden) list.forEach((o, k) => labelAt(o, k, top + k));

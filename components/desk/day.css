@@ -25,6 +25,7 @@
 
 .dd-next { display: grid; gap: var(--s-2); margin-top: var(--s-5); }
 .dd-next > .dk-note, .dd-next > .dk-status { margin: 0; }
+.dd-next > .dd-early { justify-self: start; }
 .dd-keyw { display: grid; gap: 2px; text-align: left; }
 .dd-keyw small { font: var(--w-regular) var(--t-sm)/1.2 var(--font-sans); letter-spacing: 0; opacity: 0.72; font-variant-numeric: tabular-nums; }
 .dd-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); }
