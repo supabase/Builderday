@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { backendOn } from '@/lib/server/env';
 import { COOKIE_OPTS } from '@/lib/server/supabase';
-import { dayGate, seesEarly } from '@/lib/server/gate';
+import { dayGate, gateKnown, seesEarly } from '@/lib/server/gate';
 import { CITY_IDS, RUN } from '@/lib/day-data';
 import { DEMO } from '@/lib/demo';
 import { backTo, isStaff } from '@/lib/signin';
@@ -95,10 +95,18 @@ async function route(req: NextRequest, steps: Steps): Promise<NextResponse> {
   if (!old && url.searchParams.has(DEMO)) { const r = NextResponse.next(); r.headers.set('X-Robots-Tag', 'noindex, nofollow'); return r; }
   const on = backendOn();
   if (!old && url.searchParams.has('admin') && (!on && process.env.VERCEL_ENV !== 'production' || process.env.NODE_ENV !== 'production')) return read ? read.res : NextResponse.next();
-  if ((await timed(steps, 'gate', () => dayGate())).open) return read ? read.res : NextResponse.next();
-
-  read = read || await timed(steps, 'session', () => signedIn(req));
-  if (read.user && await timed(steps, 'early', () => seesEarly(read!.user!.id, read!.user!.email))) return read.res;
+  /* the gate first; for someone signed in, whether they may see the pages early. On a server that has just started
+     both are far-away reads, so there they are read side by side (the second is only needed when the gate is shut) */
+  const known = read;
+  const whoOf = () => timed(steps, 'session', async () => {
+    const r = known || await signedIn(req);
+    return { r, early: r.user ? await seesEarly(r.user.id, r.user.email) : false };
+  });
+  const ahead = gateKnown() ? null : whoOf();
+  if ((await timed(steps, 'gate', () => dayGate())).open) { void ahead?.catch(() => undefined); return read ? read.res : NextResponse.next(); }
+  const w = await (ahead || whoOf());
+  read = w.r;
+  if (w.early) return read.res;
 
   const to = req.nextUrl.clone();
   let out: NextResponse;
