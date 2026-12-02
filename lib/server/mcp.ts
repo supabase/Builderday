@@ -1,17 +1,23 @@
 /* mcp.ts: the editor server, for checking a builder's setup before the day and submitting on it. Streamable HTTP,
    stateless: every POST carries one JSON-RPC message (or, in the older revisions, a batch) and gets JSON back; there is no session and no stream.
-   Who is calling: the personal key, sent as "Authorization: Bearer <key>" by every editor that can send a header,
-   and in the address (/api/mcp/<key>) only for an editor that cannot. It is the pass's editor key (editor_version),
-   so replacing it ends no sign-in. It says who, nothing more: Submit still needs a host's check-in at the door.
-   Every call with a good key sets editor_seen_at ("editor connected").
+   Who is calling, sent as "Authorization: Bearer <token>":
+   - the account's editor token (bd_…), from signing in through the browser (lib/server/oauth.ts): one address for
+     everyone, https://<host>/mcp. With no token, or one that ended, the answer is 401 with a pointer to the sign-in, so
+     the editor opens the browser by itself. The place comes from the account each call, so registering later just works;
+   - a place's own key (its editor_version), the fallback for editors that cannot sign in: in the header, or in the
+     address (/api/mcp/<key>) for an editor that cannot send a header.
+   Either says who, nothing more: Submit still needs a host's check-in at the door.
+   Every call from someone with a place sets editor_seen_at ("editor connected").
    Both protocol eras (modelcontextprotocol.io/specification, read 2026-11-18): 2026-07-28 has no handshake (each
    request names its version in _meta or the MCP-Protocol-Version header, and server/discover says what we serve);
    2025-11-25 and earlier open with initialize. A dual-era server may serve both, which this one does.
-   Four tools: whoami, practice, submit, status. Before the day pages open only whoami and practice do anything;
-   submit says when it opens. submit runs lib/server/entries.ts, the same submit as the form,
+   The tools: whoami, practice, submit, status for the builder; event and ranking for anyone signed in; sign_out.
+   Before the day pages open submit says when it opens. Never a vote: voting stays on the page. submit runs lib/server/entries.ts, the same submit as the form,
    so a refusal reads the same either way. */
 import { publicCity } from './snapshot';
-import { openKey, type Pass, type Person } from './people';
+import { EVENT_ID, openKey, passOf, type Pass, type Person } from './people';
+import { isEditorToken, readEditorToken } from './keys';
+import { challenge, endEditorTokens } from './oauth';
 import { entryOf } from './me';
 import { repoFacts, submitEntry } from './entries';
 import { admin } from './supabase';
@@ -37,7 +43,8 @@ const HOW = 'Checks this builder’s setup before the day, and submits the proje
 
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
 type Out = Record<string, unknown> | null;
-type Who = { pass: Pass; person: Person };
+type Who = { pass: Pass | null; person: Person; account: boolean };
+type Placed = { pass: Pass; person: Person; account: boolean };
 
 const str = { type: 'string' } as const;
 const TOOLS = [
@@ -77,6 +84,24 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true },
   },
+  {
+    name: 'event', title: 'The event',
+    description: 'What ' + EVENT_NAME + ' is: the date, every city with its local start time, how building, voting and the final work, and the rules for an entry.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'ranking', title: 'A city’s ranking',
+    description: 'The entries in one city, in order, with their votes once the counts are shown. Leave city out for your own city.',
+    inputSchema: { type: 'object', properties: { city: { ...str, description: 'Optional: the city’s name or id, e.g. London' } }, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'sign_out', title: 'Sign out',
+    description: 'Signs this account out of every editor that signed in through the browser. The editor asks to sign in again next time.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: true },
+  },
 ];
 
 /* the answer is words only: editors show structured content in place of the text when both are sent, and the words
@@ -88,9 +113,18 @@ const left = (at: number | null, now: number) => {
   return m > 0 ? (m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min') : null;
 };
 
-async function call(who: Who, name: string, a: Record<string, unknown>, req: Request) {
+async function call(w: Who, name: string, a: Record<string, unknown>, req: Request) {
   const s = (k: string) => (typeof a[k] === 'string' ? (a[k] as string) : '');
   const site = siteUrl(req);
+  if (name === 'event') return eventInfo(site);
+  if (name === 'ranking') return ranking(s('city') || w.pass?.city || '', site);
+  if (name === 'sign_out') {
+    if (!w.account) return text('This editor uses your own line, not a sign-in. To stop it, remove the server from your editor, or replace the line from your account on ' + site + '.');
+    await endEditorTokens(w.person.id);
+    return text('Signed out of every editor that signed in to ' + EVENT_NAME + '. Next time, the editor asks you to sign in again.');
+  }
+  if (!w.pass) return text(noPlace(w.person, site), name === 'submit');
+  const who = w as Placed;
   /* the event of the person's key: Builder Day's day gate holds only there */
   const ev = await eventOfCity(who.pass.city), isDay = ev === EVENT.id, evRec = await eventById(ev);
   if (name === 'whoami') {
@@ -145,7 +179,7 @@ async function cityRow(id: string): Promise<CityRow> {
 
 /* the dry run: who, where, when, the check-in, and with a repository the checks the real submit
    runs, said as what would happen on the day. The made-today rule does not block here; it is said as advice. */
-async function practice(who: Who, repo: string) {
+async function practice(who: Placed, repo: string) {
   const c = await cityRow(who.pass.city), now = Date.now();
   const open = !!c.build_start && now >= Date.parse(c.build_start) && (!c.build_end || now < Date.parse(c.build_end));
   const lines = [
@@ -168,6 +202,38 @@ async function practice(who: Who, repo: string) {
   } else lines.push('Pass repo to try the repository checks too.');
   lines.push('On the day, say: Submit my project to ' + EVENT_NAME + '.');
   return text(lines.join(' '), false, { city: who.pass.city, open, checkedIn: !!who.pass.checked_in_at });
+}
+
+/* signed in, but on no city's list */
+const noPlace = (p: Person, site: string) => 'You are signed in as ' + p.email + ', but you have no place on a city’s list yet, so there is nothing to submit to. '
+  + 'Register for a city on Luma from ' + site + '. Registered with another email? Add it in your account on ' + site + ', then ask again.';
+
+async function eventInfo(site: string) {
+  const { data } = await admin().from('cities').select('id, name, planned_start, offset_min').eq('event', EVENT.id).order('planned_start');
+  const cities = (data || []) as { id: string; name: string; planned_start: string; offset_min: number }[];
+  const ev = await eventById(EVENT.id);
+  const f = ev?.f;
+  return text([
+    EVENT_NAME + ', ' + EVENT.date + ', in ' + cities.length + (cities.length === 1 ? ' place' : ' cities') + ', in person.',
+    'Each city builds for ' + (f?.buildMin ?? 90) + ' minutes from when its host starts the clock. Doors open at: ' + cities.map((c) => c.name + ' ' + whenLocal(c.planned_start, c.offset_min)).join(', ') + ' (local times).',
+    'Anyone signed in can vote from the start; counts are hidden until ' + (f?.showAt ?? 60) + ' minutes in, then shown live and judges vote. Everything closes at ' + (f?.buildMin ?? 90) + ' minutes.' + (f?.finalOn === false ? '' : ' The top ' + (f?.finalists ?? 3) + ' in each city go to the final.'),
+    HOW_TO_SUBMIT, 'The rules: ' + RULES.join(' '),
+    'Register, prizes and every city: ' + site,
+  ].join('\n'));
+}
+
+async function ranking(cityAsked: string, site: string) {
+  const { data } = await admin().from('cities').select('id, name').eq('event', EVENT.id);
+  const all = (data || []) as { id: string; name: string }[], k = cityAsked.trim().toLowerCase();
+  const c = all.find((x) => x.id === k || x.name.toLowerCase() === k) || (k ? all.find((x) => x.name.toLowerCase().startsWith(k)) : undefined);
+  if (!c) return text(k ? 'No city called ' + cityAsked + '. The cities: ' + all.map((x) => x.name).join(', ') + '.' : 'Which city? The cities: ' + all.map((x) => x.name).join(', ') + '.', true);
+  const snap = await publicCity(c.id);
+  if (!snap) return text('The ranking cannot be read right now. Try again in a minute.', true);
+  if (!snap.entries.length) return text('No entries in ' + c.name + ' yet.' + (snap.city.buildStart ? '' : ' Building has not started there.'));
+  const order = snap.entries.slice().sort(rankOrder).slice(0, 30);
+  const link = (e: { slug: string }) => site + '/city/' + c.id + '/p/' + e.slug;
+  if (snap.hidden) return text(c.name + ': ' + snap.entries.length + ' entries. Votes are hidden until ' + (snap.city.showAt ?? 0) + ' minutes in; this is the order they came in.\n' + order.map((e, i) => (i + 1) + '. ' + e.name + (e.by ? ' by ' + e.by : '') + ' ' + link(e)).join('\n'));
+  return text(c.name + ', ' + snap.entries.length + ' entries:\n' + order.map((e, i) => (i + 1) + '. ' + e.name + (e.by ? ' by ' + e.by : '') + ', ' + e.votes + (e.votes === 1 ? ' vote' : ' votes') + ' ' + link(e)).join('\n'));
 }
 
 const ord = (n: number) => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
@@ -227,19 +293,47 @@ function keyOf(req: Request, fromPath?: string): string {
   const h = req.headers.get('authorization') || '', b = /^Bearer\s+(\S+)$/i.exec(h.trim());
   return b ? b[1] : (fromPath || '');
 }
-const NO_KEY = 'This editor line has no key. Copy your own line from your account on the site and add it to your editor again.';
 
-/* One POST: a message, or (older revisions) a batch. Notifications and responses get 202 with no body. */
-export async function handleMcp(req: Request, fromPath?: string): Promise<Response> {
+/* a small brake on one caller: 120 messages a minute per token (or address), per server instance */
+const SEEN = new Map<string, number[]>();
+function tooMany(id: string): boolean {
+  const now = Date.now(), list = (SEEN.get(id) || []).filter((t) => now - t < 60000);
+  list.push(now); SEEN.set(id, list);
+  if (SEEN.size > 5000) SEEN.clear();
+  return list.length > 120;
+}
+
+/* the account an editor token names, with its place, or why not (null: ask the editor to sign in again) */
+async function openToken(t: string): Promise<Who | null> {
+  const k = readEditorToken(t);
+  if (!k || Date.now() > k.endsAt) return null;
+  const { data } = await admin().from('people').select('id, email, name, auth_user, editor_version').eq('id', k.person).maybeSingle();
+  if (!data || !k.check(data.editor_version ?? 0)) return null;
+  const { editor_version: _v, ...person } = data as Person & { editor_version: number }; void _v;
+  return { person, pass: await passOf(person.id, EVENT_ID), account: true };
+}
+
+/* One POST: a message, or (older revisions) a batch. Notifications and responses get 202 with no body.
+   root: the call came to /mcp at the host's root (the one install line), which says where the sign-in lives. */
+export async function handleMcp(req: Request, fromPath?: string, root = false): Promise<Response> {
   let msg: unknown;
   try { msg = await req.json(); } catch { return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'The body is not JSON.' } }, { status: 400 }); }
   const key = keyOf(req, fromPath);
+  const auth401 = (error?: string) => new Response(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Sign in to ' + EVENT_NAME + ' first: your editor opens the sign-in page in your browser.' } }),
+    { status: 401, headers: { 'content-type': 'application/json', 'www-authenticate': challenge(req, root, error), 'cache-control': 'no-store', 'access-control-expose-headers': 'www-authenticate' } });
+  /* no token: the editor is asked to sign in (the one address everyone installs) */
+  if (!key) return auth401();
+  let opened: Who | { error: string } | null = null;
+  if (isEditorToken(key)) {
+    opened = await openToken(key);
+    if (!opened) return auth401('invalid_token');
+  }
+  if (tooMany(key.slice(-24))) return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32000, message: 'Too many calls in a minute. Wait a moment and try again.' } }, { status: 429, headers: { 'retry-after': '30' } });
   let cached: Promise<Who | { error: string }> | null = null;
   const who = () => (cached ||= (async () => {
-    if (!key) return { error: NO_KEY };
-    const w = await openKey('mcp', key);
-    /* "editor connected": every call that a good key opens */
-    if (!('error' in w)) await admin().from('passes').update({ editor_seen_at: new Date().toISOString() }).eq('id', w.pass.id);
+    const w: Who | { error: string } = opened || await openKey('mcp', key).then((r) => ('error' in r ? r : { ...r, account: false }));
+    /* "editor connected": every call from someone with a place */
+    if (!('error' in w) && w.pass) await admin().from('passes').update({ editor_seen_at: new Date().toISOString() }).eq('id', w.pass.id);
     return w;
   })());
   const list = Array.isArray(msg) ? (msg as Rpc[]) : [msg as Rpc];

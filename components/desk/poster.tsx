@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import qrcode from 'qrcode-generator';
 import type { DeskState } from '@/lib/event/desk';
 import './desk.css';
+import './day.css';
 import { EVENT } from '@/lib/day-data';
 import { at } from '@/lib/routes';
 
@@ -45,7 +46,12 @@ export function Poster({ city, site }: { city: string | null; site: string }) {
         <h1 className="dk-poster-h">Submit and vote</h1>
         <Qr url={url} />
         <p className="dk-poster-a">Scan, or go to <b>{addr}</b></p>
-        <p className="dk-poster-line">Sign in with your Supabase account. To submit, get checked in by a host at the door, then press Submit. To vote, press Vote.</p>
+        <ol className="dd-steps">
+          <li><span><b>Sign in</b> with your Supabase account.</span></li>
+          <li><span><b>Get checked in</b> by a host at the door.</span></li>
+          <li><span><b>Press Submit</b> to send your project.</span></li>
+        </ol>
+        <p className="dd-steps-v">To vote, sign in and press <b>Vote</b>. No check-in needed.</p>
       </article>
     </div>
   );

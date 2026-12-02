@@ -24,7 +24,8 @@
   "tFeed": 10,
   "tChart": 1,
   "tClip": 1,
-  "stay": 3,
+  "dwell": 30,
+  "quiet": 60,
   "finWait": "seats",
   "lRows": 3
 }

@@ -11,7 +11,9 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DeskAct, DeskState } from '@/lib/event/desk';
-import { Announcer, unsavedNow, useAsk } from './parts';
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/react/menu';
+import { Announcer, Pick, Toasts, unsavedNow, useAsk } from './parts';
 import { Today } from './today';
 import { Guests } from './guests';
 import { Entries } from './entries';
@@ -33,17 +35,18 @@ const FormatTab = dynamic(() => import('./event').then((m) => m.FormatTab));
 const Final = dynamic(() => import('./event').then((m) => m.Final));
 
 type Tab = { id: string; label: string };
-const HOST: Tab[] = [{ id: 'today', label: 'Today' }, { id: 'guests', label: 'Guests' }, { id: 'entries', label: 'Entries' }, { id: 'stage', label: 'Stage' }, { id: 'door', label: 'Check-in' }];
+const HOST: Tab[] = [{ id: 'today', label: 'Today' }, { id: 'door', label: 'Check-in' }, { id: 'guests', label: 'Guests' }, { id: 'entries', label: 'Entries' }, { id: 'stage', label: 'Stage' }];
 const JUDGE: Tab[] = [{ id: 'today', label: 'Today' }, { id: 'entries', label: 'Entries' }];
 
 function tabsFor(s: DeskState): { place: Tab[]; event: Tab[] } {
   if (!s.event) return { place: [], event: [] };
   const ev = s.events.find((e) => e.id === s.event), many = (ev?.places ?? s.cities.length) > 1;
   const admin: Tab[] = s.can.admin ? [
+    /* what the day needs most comes first, so it stays in view on a phone's tab row; setup after */
     ...(s.city && !many ? [] : [{ id: 'overview', label: 'Overview' }]),
-    { id: 'places', label: 'Places' }, { id: 'people', label: 'People' }, { id: 'format', label: 'Format' },
+    { id: 'switches', label: 'Switches' },
     ...(ev?.f.finalOn && many ? [{ id: 'final', label: 'Final' }] : []),
-    { id: 'switches', label: 'Switches' }, { id: 'log', label: 'Log' },
+    { id: 'places', label: 'Places' }, { id: 'people', label: 'People' }, { id: 'format', label: 'Format' }, { id: 'log', label: 'Log' },
   ] : s.overview.length ? [{ id: 'overview', label: 'Overview' }] : [];
   if (!s.city) return { place: [], event: admin };
   const place = (s.can.host ? HOST : s.can.judge || s.can.admin ? JUDGE : []).concat(s.can.admin ? [{ id: 'place', label: 'Place' }] : []);
@@ -51,8 +54,8 @@ function tabsFor(s: DeskState): { place: Tab[]; event: Tab[] } {
   return { place, event: many ? [] : admin };
 }
 
-export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0 }: {
-  s: DeskState; act: DeskAct; now: number; onGo: (event: string | null, city: string | null) => void | Promise<boolean>; onTab?: (tab: string) => void; onSignOut?: () => void; tab?: string;
+export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0, live }: {
+  s: DeskState; act: DeskAct; now: number; live?: { on: boolean; blip: number }; onGo: (event: string | null, city: string | null) => void | Promise<boolean>; onTab?: (tab: string) => void; onSignOut?: () => void; tab?: string;
 }) {
   const { place, event } = useMemo(() => tabsFor(s), [s]);
   /* someone who can open those screens has them fetched now, so their first press shows the screen at once */
@@ -114,61 +117,11 @@ export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0 }: {
   const role = ev ? ev.mine : s.me.super ? 'Super admin' : '';
   const shownEvent = pend ? pend.event : s.event, shownCity = pend ? pend.city : s.city;
   const seesAll = s.can.admin || s.overview.length > 0;
-  const keyTabs = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    const i = all.findIndex((t) => t.id === tab);
-    const j = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : -2;
-    if (j === -2) return;
-    e.preventDefault();
-    const t = all[(j + all.length) % all.length]; toTab(t.id);
-    requestAnimationFrame(() => document.getElementById('dk-tab-' + t.id)?.focus());
-  };
   const wide = s.can.admin || !s.event;
   const label = (all.find((t) => t.id === tab)?.label || '') + (c ? ' · ' + c.name : ev ? ' · ' + ev.short : '');
 
-  return (
-    <div className={'dk' + (wide ? ' is-wide' : '')}>
-      <header className="dk-head" ref={headRef}>
-        <nav className="dk-bar dk-path" aria-label="Where you are on the desk">
-          {s.events.length > 1 ? (
-            <button type="button" className="dk-crumb" aria-current={!s.event ? 'page' : undefined} onClick={() => go(null, null)}>Events</button>
-          ) : <span className="dk-crumb is-still">Desk</span>}
-          {ev ? (
-            <>
-              <span className="dk-sep" aria-hidden="true">/</span>
-              {s.events.length > 1 ? (
-                <span className="dk-pick">
-                  <label className="sr-only" htmlFor="dk-ev">Event</label>
-                  <Switcher id="dk-ev" value={shownEvent || ''} onPick={(v) => go(v, null)}>
-                    {s.events.filter((x) => !x.archived || x.id === s.event).map((x) => <option key={x.id} value={x.id}>{x.short}</option>)}
-                  </Switcher>
-                </span>
-              ) : <span className="dk-crumb is-still">{ev.short}</span>}
-            </>
-          ) : null}
-          {ev && (s.cities.length > 1 || (c && seesAll && ev.places > 1)) ? (
-            <>
-              <span className="dk-sep" aria-hidden="true">/</span>
-              <span className="dk-pick">
-                <label className="sr-only" htmlFor="dk-city">Place</label>
-                <Switcher id="dk-city" value={shownCity || ''} onPick={(v) => go(s.event, v || null)}>
-                  {seesAll ? <option value="">Every place</option> : null}
-                  {s.cities.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                </Switcher>
-              </span>
-            </>
-          ) : c && ev && ev.places > 1 ? <><span className="dk-sep" aria-hidden="true">/</span><span className="dk-crumb is-still">{c.name}</span></> : null}
-        </nav>
-        {lost ? <p className="dk-status is-error dk-lost" role="alert">That could not be opened. Check the connection and try again.</p> : null}
-        {all.length ? (
-          <div className="dk-tabs" role="tablist" aria-label={c ? c.name : ev ? ev.short : 'Desk'} onKeyDown={keyTabs} ref={rowRef} onScroll={ends}>
-            {place.map((t) => <TabKey key={t.id} t={t} on={tab === t.id} set={toTab} />)}
-            {place.length && event.length ? <span className="dk-tabgap" aria-hidden="true" /> : null}
-            {event.map((t) => <TabKey key={t.id} t={t} on={tab === t.id} set={toTab} />)}
-          </div>
-        ) : null}
-      </header>
-      <main ref={mainRef} key={(s.event || 'events') + ':' + (c?.id || '')} className="dk-main" id={tab ? 'dk-panel-' + tab : 'dk-panel'} role={tab ? 'tabpanel' : undefined} aria-labelledby={tab ? 'dk-tab-' + tab : undefined} tabIndex={-1} aria-busy={pend ? true : undefined}>
-        {!s.event ? <EventList s={s} now={now} act={act} open={(id, t) => go(id, null, t)} />
+  const screen = (
+    !s.event ? <EventList s={s} now={now} act={act} open={(id, t) => go(id, null, t)} />
           : (
             <>
               <h1 className="sr-only">{label}</h1>
@@ -187,36 +140,84 @@ export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0 }: {
                                         : tab === 'door' ? <CheckIn s={s} c={c} now={now} act={act} />
                                           : tab === 'place' ? <Place s={s} c={c} now={now} act={act} ask={ask} /> : null}
             </>
-          )}
+          )
+  );
+  const inner = (
+    <>
+      <header className="dk-head" ref={headRef}>
+        <nav className="dk-bar dk-path" aria-label="Where you are on the desk">
+          {s.events.length > 1 ? (
+            <button type="button" className="dk-crumb" aria-current={!s.event ? 'page' : undefined} onClick={() => go(null, null)}>Events</button>
+          ) : <span className="dk-crumb is-still">Desk</span>}
+          {ev ? (
+            <>
+              <span className="dk-sep" aria-hidden="true">/</span>
+              {s.events.length > 1 ? (
+                <span className="dk-pick">
+                  <Pick id="dk-ev" label="Event" value={shownEvent || ''} onPick={(v) => go(v, null)}
+                    items={s.events.filter((x) => !x.archived || x.id === s.event).map((x) => ({ value: x.id, label: x.short }))} />
+                </span>
+              ) : <span className="dk-crumb is-still">{ev.short}</span>}
+            </>
+          ) : null}
+          {ev && (s.cities.length > 1 || (c && seesAll && ev.places > 1)) ? (
+            <>
+              <span className="dk-sep" aria-hidden="true">/</span>
+              <span className="dk-pick">
+                <Pick id="dk-city" label="Place" value={shownCity || ''} onPick={(v) => go(s.event, v || null)}
+                  items={(seesAll ? [{ value: '', label: 'Every place' }] : []).concat(s.cities.map((x) => ({ value: x.id, label: x.name })))} />
+              </span>
+            </>
+          ) : c && ev && ev.places > 1 ? <><span className="dk-sep" aria-hidden="true">/</span><span className="dk-crumb is-still">{c.name}</span></> : null}
+          {live ? <LiveMark on={live.on} blip={live.blip} /> : null}
+          <Account name={s.me.name || ''} email={s.me.email} role={role} onSignOut={onSignOut} />
+        </nav>
+        {lost ? <p className="dk-status is-error dk-lost" role="alert">That could not be opened. Check the connection and try again.</p> : null}
+        {all.length ? (
+          <TabsList className="dk-tabs" aria-label={c ? c.name : ev ? ev.short : 'Desk'} ref={rowRef} onScroll={ends}>
+            {place.map((t) => <TabsTab key={t.id} value={t.id} id={'dk-tab-' + t.id} className="dk-tab">{t.label}</TabsTab>)}
+            {place.length && event.length ? <span className="dk-tabgap" aria-hidden="true" /> : null}
+            {event.map((t) => <TabsTab key={t.id} value={t.id} id={'dk-tab-' + t.id} className="dk-tab">{t.label}</TabsTab>)}
+            <TabsIndicator className="dk-tab-ind" />
+          </TabsList>
+        ) : null}
+      </header>
+      <main ref={mainRef} key={(s.event || 'events') + ':' + (c?.id || '')} className="dk-main" tabIndex={-1} aria-busy={pend ? true : undefined}>
+        {all.length ? all.map((t) => <TabsPanel key={t.id} value={t.id} className="dk-panel">{t.id === tab ? screen : null}</TabsPanel>) : screen}
       </main>
-      <footer className="dk-main dk-foot">
-        <p className="dk-note" style={{ margin: 0 }}>Signed in as <b>{s.me.name || s.me.email}</b>{s.me.name ? ' (' + s.me.email + ')' : ''}{role ? ' · ' + role : ''}.</p>
-        {onSignOut ? <button type="button" className="dk-t" onClick={onSignOut}>Sign out of the desk</button> : null}
-      </footer>
+    </>
+  );
+
+  return (
+    <div className={'dk' + (wide ? ' is-wide' : '')}>
+      {all.length ? <Tabs value={tab} activation="manual" onValueChange={(v) => { if (typeof v === 'string') toTab(v); }} className="dk-tabroot">{inner}</Tabs> : inner}
+      <Toasts />
       {node}
       <Announcer />
     </div>
   );
 }
 
-function TabKey({ t, on, set }: { t: Tab; on: boolean; set: (id: string) => void }) {
-  return <button type="button" role="tab" id={'dk-tab-' + t.id} aria-selected={on} aria-controls={on ? 'dk-panel-' + t.id : undefined} tabIndex={on ? 0 : -1} className="dk-tab" onClick={() => set(t.id)}>{t.label}</button>;
+/* the live mark in the head: green "Live" while the desk hears changes as they happen (a ring each time one lands),
+   amber "Every 10 s" while it falls back to reading on a timer */
+function LiveMark({ on, blip }: { on: boolean; blip: number }) {
+  return (
+    <span className="dk-live" data-on={on ? '' : undefined} key={blip} data-blip={blip ? '' : undefined} title={on ? 'Changes show here as they happen' : 'Not connected live: reading again every 10 seconds'}>
+      <i aria-hidden="true" /><span className="dk-live-t">{on ? 'Live' : 'Every 10 s'}</span>
+    </span>
+  );
 }
 
-/* A switcher in the path. A pick with the mouse or a finger goes there at once. Arrow keys on a closed select change
-   its value step by step in some browsers, so a keyboard choice waits for Enter or for leaving the field: the desk
-   does not load every place on the way. */
-function Switcher({ id, value, onPick, children }: { id: string; value: string; onPick: (v: string) => void; children: React.ReactNode }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const keyed = useRef(false);
-  const commit = () => { if (draft != null && draft !== value) onPick(draft); setDraft(null); keyed.current = false; };
+/* who is signed in, and the way out, in the head instead of at the foot of a long page */
+function Account({ name, email, role, onSignOut }: { name: string; email: string; role: string; onSignOut?: () => void }) {
+  const first = (name || email).trim().charAt(0).toUpperCase() || '?';
   return (
-    <select id={id} value={draft ?? value}
-      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } else if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' || e.key.length === 1) keyed.current = true; }}
-      onPointerDown={() => { keyed.current = false; }}
-      onChange={(e) => { const v = e.target.value; if (keyed.current) setDraft(v); else { setDraft(null); if (v !== value) onPick(v); } }}
-      onBlur={commit}>
-      {children}
-    </select>
+    <Menu>
+      <MenuTrigger className="dk-acct-t" aria-label={'Account: ' + (name || email)}><span aria-hidden="true">{first}</span></MenuTrigger>
+      <MenuContent className="dk-menu dk-acct">
+        <div className="dk-acct-who"><b>{name || email}</b>{name ? <span>{email}</span> : null}{role ? <span>{role}</span> : null}</div>
+        {onSignOut ? <><MenuSeparator className="dk-msep" /><MenuItem className="dk-mi" onSelect={onSignOut}>Sign out of the desk</MenuItem></> : null}
+      </MenuContent>
+    </Menu>
   );
 }

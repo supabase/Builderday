@@ -34,8 +34,8 @@ export const FAKE_PREFIX = 'fake.';
 
 /* the words, in one place */
 export const SIGNIN_WITH = 'Sign in with Supabase';
-export const SIGNIN_WHY = 'Builder Day uses your supabase.com account. No password to make here.';
-export const SIGNIN_ELSEWHERE = 'Signing in works on supabase.com/builderday, with your Supabase account.';
+export const SIGNIN_WHY = 'Use your supabase.com account. No new password.';
+export const SIGNIN_ELSEWHERE = 'Signing in only works on supabase.com/builderday.';
 
 /* Coming back from supabase.com's sign-in in the same tab. The dashboard sends a sign-in on to returnTo, and its page at
    /dashboard/builderday loads /builderday with the query kept; it goes no deeper than /builderday, and the dashboard's

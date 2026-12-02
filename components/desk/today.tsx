@@ -1,19 +1,52 @@
 'use client';
-/* Today: where the city is, its one next thing as one large key, and the counts. */
+/* Today: the clock first (where the city is in its day and what comes next), then the one next thing, the open tasks,
+   and the counts in the order that matters for the moment. */
+import { useEffect, useState } from 'react';
 import { clockText, nextThing, phaseLine, type DayWords, type DeskAct, type DeskCity, type DeskState } from '@/lib/event/desk';
 import { BUILDER_DAY, hasVotes } from '@/lib/event/format';
 import { EVENT } from '@/lib/day-data';
 import { IconGo, IconOut, Status, usePress, type Ask } from './parts';
 import { at } from '@/lib/routes';
 import { waiting } from '@/lib/event/checks';
+import './day.css';
 
-export function Today({ s, c, now, act, ask, go }: { s: DeskState; c: DeskCity; now: number; act: DeskAct; ask: (a: Ask) => void; go: (tab: string) => void }) {
+/* a second hand for the countdown, held while the tab is hidden; the desk's own clock ticks slower */
+function useSecond(now: number) {
+  const [t, setT] = useState(now);
+  useEffect(() => {
+    const tick = () => { if (document.visibilityState === 'visible') setT(Date.now()); };
+    tick();
+    const iv = setInterval(tick, 1000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', tick); };
+  }, []);
+  return Math.max(t, now);
+}
+/* 41:05 or 1:20:05 */
+function left(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  const p = (n: number) => String(n).padStart(2, '0');
+  return h ? h + ':' + p(m) + ':' + p(x) : p(m) + ':' + p(x);
+}
+function inWords(ms: number): string {
+  const m = Math.round(ms / 60000);
+  if (m < 1) return 'under a minute';
+  if (m < 60) return m + ' minute' + (m === 1 ? '' : 's');
+  const h = Math.floor(m / 60), r = m % 60;
+  return h + ' h' + (r ? ' ' + r + ' min' : '');
+}
+
+export function Today({ s, c, now: now0, act, ask, go }: { s: DeskState; c: DeskCity; now: number; act: DeskAct; ask: (a: Ask) => void; go: (tab: string) => void }) {
   const { busy, said, run } = usePress(act);
+  const now = useSecond(now0);
   const ev = s.events.find((x) => x.id === s.event), f = ev?.f || BUILDER_DAY, ours = s.event === EVENT.id;
   const many = (ev?.places ?? 1) > 1, final = f.finalOn && many;
   const words: DayWords = { vote: f.decide === 'judges' ? 'Judging' : 'Voting', top: final ? 'the top ' + f.finalists : f.decide === 'votes' ? 'the winner' : 'the result', final, show: f.showAt, judge: f.judgeAt ?? f.publicAt };
   const ph = phaseLine(c, now, words), next = nextThing(c, now, words);
   const host = s.can.host;
+  const listed = s.counts?.listed ?? s.guests.length, inRoom = s.counts?.inRoom ?? s.guests.filter((g) => g.inRoom).length;
+  const toCheck = s.entries.filter((e) => !e.hidden && e.check && waiting(e.check.standing)).length;
+
   const press = () => {
     if (next.key === 'door') return go('door');
     if (next.key === 'start') return ask({
@@ -21,62 +54,129 @@ export function Today({ s, c, now, act, ask, go }: { s: DeskState; c: DeskCity; 
       text: 'Building runs ' + c.buildMin + ' minutes from now and Submit appears on every phone in the room at once. This cannot be undone.',
       yes: 'Start building', danger: true, run: () => run('next', 'clock.start', { city: c.id }, () => 'The clock is running. Building ends in ' + c.buildMin + ' minutes.'),
     });
-    if (next.key === 'add5') return ask({
-      title: 'Add 5 minutes to building in ' + c.name + '?',
-      text: 'Building then ends at ' + clockText((c.buildEnd ?? now) + 5 * 60000, c.offset) + ', and ' + words.vote.toLowerCase() + ' moves with it. Minutes cannot be taken back off.',
-      yes: 'Add 5 minutes', run: () => run('next', 'clock.add', { city: c.id, what: 'build', mins: 5 }, () => 'Five minutes added. Building ends at ' + clockText((c.buildEnd ?? now) + 5 * 60000, c.offset) + '.'),
-    });
   };
+  const add5 = () => ask({
+    title: 'Add 5 minutes to building in ' + c.name + '?',
+    text: 'Building then ends at ' + clockText((c.buildEnd ?? now) + 5 * 60000, c.offset) + ', and ' + words.vote.toLowerCase() + ' moves with it. Minutes cannot be taken back off.',
+    yes: 'Add 5 minutes', run: () => run('add5', 'clock.add', { city: c.id, what: 'build', mins: 5 }, () => 'Five minutes added. Building ends at ' + clockText((c.buildEnd ?? now) + 5 * 60000, c.offset) + '.'),
+  });
   const remote = at('/desk/' + c.id + '/remote');
+  const said0 = (k: string) => (said && said.key === k ? <Status said={said} k={k} /> : null);
+
+  /* the clock: what it counts down to, and the 90 minutes as a bar with the minute the counts show */
+  const started = c.buildStart != null, building = started && now < (c.buildEnd ?? 0);
+  const voting = started && !building && now < (c.voteEnd ?? 0);
+  const showAt = started && words.show ? c.buildStart! + words.show * 60000 : null;
+  const judgeAt = started && words.judge ? c.buildStart! + words.judge * 60000 : null;
+  const clock = !started
+    ? now < c.planned
+      ? { big: left(c.planned - now), what: 'until building starts at ' + clockText(c.planned, c.offset) }
+      : { big: clockText(now, c.offset), what: 'Planned start was ' + clockText(c.planned, c.offset) + '. Start when the room is ready.' }
+    : building ? { big: left(c.buildEnd! - now), what: 'left to build. Closes at ' + clockText(c.buildEnd!, c.offset) }
+      : voting ? { big: left(c.voteEnd! - now), what: 'left to vote. Closes at ' + clockText(c.voteEnd!, c.offset) }
+        : { big: clockText(now, c.offset), what: words.vote + ' closed at ' + clockText(c.voteEnd ?? c.buildEnd ?? now, c.offset) };
+  const span = started ? Math.max(c.voteEnd ?? 0, c.buildEnd ?? 0) - c.buildStart! : 0;
+  const pct = (t: number) => Math.min(100, Math.max(0, ((t - c.buildStart!) / span) * 100));
+  const mark = showAt ?? judgeAt;
+  const markWord = mark == null ? '' : showAt && judgeAt === showAt ? 'counts show, judges vote' : showAt ? 'counts show' : 'judges vote';
+
+  const counts = s.counts;
+  const cell = (key: string) => {
+    if (!counts) return null;
+    if (key === 'listed') return <div className="dk-cell" key={key}><dt>On the list</dt><dd>{counts.listed}</dd></div>;
+    if (key === 'signed') return <div className="dk-cell" key={key}><dt>Signed in</dt><dd>{counts.signedIn}</dd></div>;
+    if (key === 'editors') return counts.editors != null ? <div className="dk-cell" key={key}><dt>Editors connected</dt><dd>{counts.editors}</dd></div> : null;
+    if (key === 'in') return <div className="dk-cell" key={key}><dt>In the room</dt><dd>{counts.inRoom}<small className="dd-of"> of {counts.listed}</small></dd></div>;
+    if (key === 'entries') return <div className="dk-cell" key={key}><dt>Entries</dt><dd>{counts.entries}</dd></div>;
+    if (key === 'votes') return hasVotes(f) ? <div className="dk-cell" key={key}><dt>Votes</dt><dd>{counts.votes}</dd></div> : null;
+    return null;
+  };
+  const order = started ? ['in', 'entries', 'votes', 'listed', 'signed', 'editors'] : ['listed', 'signed', 'editors', 'in', 'entries', 'votes'];
+
   return (
     <>
-      <section className="dk-sec" aria-labelledby="dk-today">
+      <section className="dk-sec dd-today" aria-labelledby="dk-today">
         <h2 className="sr-only" id="dk-today">Today in {c.name}</h2>
-        <p className="dk-when"><span className="dk-clock">{clockText(now, c.offset)}</span><span className="dk-phase">{ph.word}</span></p>
-        <p className="dk-p">{c.name} time. {ph.line}</p>
-        {(() => {
-          const n = s.entries.filter((e) => !e.hidden && e.check && waiting(e.check.standing)).length;
-          return n ? <p className="dk-note"><b>{n}</b> {n === 1 ? 'entry' : 'entries'} to check in the room. <button type="button" className="dk-t" onClick={() => go('entries')}>Open Entries</button></p> : null;
-        })()}
+        <div className="dd-hero" data-phase={building ? 'build' : voting ? 'vote' : started ? 'closed' : 'before'}>
+          <p className="dd-phase"><span className="dd-dot" aria-hidden="true" />{ph.word}<span className="dd-now">{c.name} {clockText(now, c.offset)}</span></p>
+          <p className="dd-clock"><span className="dd-big" role="timer" aria-live="off" suppressHydrationWarning>{clock.big}</span><span className="dd-what">{clock.what}</span></p>
+          {started && span > 0 ? (
+            <div className="dd-track">
+              <div className="dd-bar" aria-hidden="true">
+                <i style={{ transform: 'scaleX(' + pct(now) / 100 + ')' }} suppressHydrationWarning />
+                {mark != null ? <b style={{ left: pct(mark) + '%' }} data-past={now >= mark ? '' : undefined} /> : null}
+              </div>
+              <div className="dd-ticks">
+                <span>{clockText(c.buildStart!, c.offset)} start</span>
+                {mark != null ? <span className="dd-mark" style={{ left: pct(mark) + '%' }} data-past={now >= mark ? '' : undefined}>{clockText(mark, c.offset)}<span className="dd-mark-w"> {markWord}</span></span> : null}
+                <span>{clockText(c.buildStart! + span, c.offset)} close</span>
+              </div>
+            </div>
+          ) : null}
+          {started && mark != null && building ? (
+            <p className="dd-moment">{now < mark ? <>In {inWords(mark - now)}, at minute {Math.round((mark - c.buildStart!) / 60000)}: the {markWord}.</> : <>Since {clockText(mark, c.offset)}: the {markWord}.</>}</p>
+          ) : !started || !building ? <p className="dk-p dd-line">{ph.line}</p> : null}
+        </div>
+
         {host ? (
-          <div className="dk-next">
+          <div className="dd-next">
             {next.key === 'rank' || next.key === 'top3' ? (
               <a className="dk-key" href={remote}>{next.label}<IconGo /></a>
-            ) : (
-              <button type="button" className={'dk-key' + (next.key === 'add5' ? ' is-plain' : '')} onClick={press} disabled={busy === 'next'} aria-busy={busy === 'next'}>
+            ) : next.key === 'door' ? (
+              <button type="button" className="dk-key" onClick={press}>
+                <span className="dd-keyw">Go to Check-in<small>{inRoom} of {listed} in the room</small></span><IconGo />
+              </button>
+            ) : next.key === 'start' ? (
+              <button type="button" className="dk-key" onClick={press} disabled={busy === 'next'} aria-busy={busy === 'next'}>
                 {busy === 'next' ? 'One moment…' : next.label}<IconGo />
               </button>
-            )}
-            <p className="dk-note">{next.hint}</p>
-            <Status said={said} k="next" />
-            <div className="dk-links">
-              <a className="dk-t" href={remote}>Open the remote</a>
-              <a className="dk-t" href={at('/city/' + c.id + '/stage')} target="_blank" rel="noreferrer">Open the stage</a>
-              {ours ? <a className="dk-t" href={at('/city/' + c.id)} target="_blank" rel="noreferrer">Open the city page</a> : null}
-            </div>
+            ) : null}
+            {next.key === 'add5' ? (
+              <div className="dd-add">
+                <button type="button" className="fm-b" onClick={add5} disabled={busy === 'add5'} aria-busy={busy === 'add5'} aria-describedby="dd-add-h">{busy === 'add5' ? 'Adding…' : 'Add 5 minutes'}</button>
+                <p className="dk-hint" id="dd-add-h">{next.hint}</p>
+              </div>
+            ) : <p className="dk-note">{next.hint}</p>}
+            {said0('next')}{said0('add5')}
           </div>
         ) : s.can.judge && !ours ? (
-          <div className="dk-next">
+          <div className="dd-next">
             <button type="button" className="dk-key is-plain" onClick={() => go('entries')}>Judge the entries<IconGo /></button>
             <p className="dk-note">{f.judging === 'scores' ? 'Score every project 1 to 5 on each criterion, under Entries.' : 'Your votes are under Entries: several on one project if it earns them.'} Flags on entries are there too.</p>
           </div>
         ) : s.can.judge ? (
-          <div className="dk-next">
+          <div className="dd-next">
             <a className="dk-key is-plain" href={at('/city/' + c.id)} target="_blank" rel="noreferrer">Judge on the {c.name} page<IconOut /></a>
             <p className="dk-note">You vote on the city page: {s.me.roles.find((r) => r.role === 'judge')?.budget ?? f.judgeBudget} votes{f.judgeWeight > 1 ? ', each worth ' + f.judgeWeight : ''}{f.judgeAt ? ', from minute ' + f.judgeAt : ''}, several on one project if you like. Flags on entries are under Entries.</p>
           </div>
         ) : null}
+
+        {toCheck ? (
+          <div className="dd-tasks" role="group" aria-labelledby="dd-tasks-h">
+            <h3 className="dd-tasks-h" id="dd-tasks-h">To do</h3>
+            <ul>
+              <li>
+                <span><b>{toCheck}</b> {toCheck === 1 ? 'entry' : 'entries'} to check in the room</span>
+                <button type="button" className="dk-t dd-go" onClick={() => go('entries')}>Open Entries<IconGo /></button>
+              </li>
+            </ul>
+          </div>
+        ) : null}
+
+        {host ? (
+          <nav className="dk-links dd-links" aria-label="Screens for the day">
+            <a className="dk-t" href={remote}>Open the remote</a>
+            <a className="dk-t" href={at('/city/' + c.id + '/stage')} target="_blank" rel="noreferrer">Open the stage<IconOut /></a>
+            {ours ? <a className="dk-t" href={at('/city/' + c.id)} target="_blank" rel="noreferrer">Open the city page<IconOut /></a> : null}
+            <a className="dk-t" href={at('/desk/poster?city=' + c.id)}>Print the door poster</a>
+          </nav>
+        ) : null}
       </section>
-      {s.counts ? (
+      {counts ? (
         <section className="dk-sec" aria-labelledby="dk-counts">
           <h2 className="dk-h2" id="dk-counts">{c.name} so far</h2>
-          <dl className="dk-cells" data-n={(s.counts.editors != null ? 6 : 5) - (hasVotes(f) ? 0 : 1)}>
-            <div className="dk-cell"><dt>On the list</dt><dd>{s.counts.listed}</dd></div>
-            <div className="dk-cell"><dt>Signed in</dt><dd>{s.counts.signedIn}</dd></div>
-            {s.counts.editors != null ? <div className="dk-cell"><dt>Editors connected</dt><dd>{s.counts.editors}</dd></div> : null}
-            <div className="dk-cell"><dt>In the room</dt><dd>{s.counts.inRoom}</dd></div>
-            <div className="dk-cell"><dt>Entries</dt><dd>{s.counts.entries}</dd></div>
-            {hasVotes(f) ? <div className="dk-cell"><dt>Votes</dt><dd>{s.counts.votes}</dd></div> : null}
+          <dl className="dk-cells" data-n={(counts.editors != null ? 6 : 5) - (hasVotes(f) ? 0 : 1)}>
+            {order.map(cell)}
           </dl>
         </section>
       ) : null}

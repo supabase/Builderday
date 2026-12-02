@@ -100,26 +100,6 @@
    sit on the hero's own lines: under the ticket (ledger) or over the globe (float), and Just in on a band at the foot. */
 .oa-air[data-hero='ledger'], .oa-air[data-hero='float'] { --oa-tw-pic: clamp(56px, 7svh, 84px); --oa-rail-h: 44px; }
 
-/* the ledger: as wide as the gap before the wheel's names (at most 34rem), ink on the night ground, hairlines only */
-.oa-lg { width: min(34rem, calc(var(--wh-names-x, 100vw) - var(--wh-gutter, 20px) - 40px), calc(100vw - 2 * var(--wh-gutter, 20px))); display: flex; flex-direction: column; gap: 12px; color: var(--wh-ink, #f4f4f2); font: 400 14px/1.3 var(--wh-sans, inherit); }
-.oa-lg .oa-tw-h { margin: 0 0 8px; }
-.oa-lg .oa-tw-row { min-height: 0; padding: 7px 0; }
-.oa-lg .oa-tw-row[data-lit]::before { left: -14px; }
-.oa-lg-also { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin: 0; font: 500 12px/1.4 var(--oa-mono); color: var(--pf-muted, #b4b4af); }
-.oa-lg-also > span { text-transform: uppercase; letter-spacing: 0.04em; }
-.oa-lg-also a { color: var(--pf-soft, #c9c9c5); text-decoration: none; }
-.oa-lg-also b { font-weight: 500; color: var(--wh-ink, #f4f4f2); }
-@media (hover: hover) and (pointer: fine) { .oa-lg-also a:hover { color: var(--wh-ink, #f4f4f2); text-decoration: underline; text-underline-offset: 3px; } }
-.oa-lg-also a:focus-visible { outline: 2px solid var(--wh-ink, #f4f4f2); outline-offset: 3px; }
-/* the city changes with the wheel: its rows come in as the program card does */
-@media (prefers-reduced-motion: no-preference) { .oa-lg-in { animation: oa-air-in var(--dur-slide, 240ms) var(--ease-out, ease-out) both; } }
-/* wide: under the ticket (the wheel's foot); narrow: stacked under the wheel, as the tower is */
-.oa-lg-narrow { display: none; }
-@media (max-width: 1000px) {
-  .oa-air[data-hero='ledger'] .wh-col-foot { display: none; }
-  .oa-air[data-hero='ledger'] .oa-lg-narrow { display: block; position: relative; z-index: 2; padding: 24px var(--pf-edge, 20px) 8px; background: var(--pf-paper, #0c0d0d); }
-  .oa-lg-narrow .oa-lg { width: auto; }
-}
 
 /* float: the tower's facts over the globe, at the screen's right, with no rule and no ground of their own; a soft fade of
    the night under them keeps the globe's characters from reading through the type */
@@ -152,10 +132,6 @@
 /* the ledger's wheel keeps its line at the middle of the screen, so the words over it have less height than in the tower:
    the program's picture follows the window's height a little more */
 .oa-rail ol::-webkit-scrollbar { display: none; }
-/* touch: the other live cities are links too */
-@media (pointer: coarse) { .oa-lg-also a { display: inline-flex; align-items: center; gap: 0.5ch; min-height: 44px; } }
-/* a phone: the ledger is in the page's flow, so it keeps one height whichever city is on air */
-@media (max-width: 1000px) { .oa-lg-narrow .oa-lg-in { min-height: calc(30px + var(--oa-lg-n, 3) * 52px); } .oa-lg-narrow .oa-lg { min-height: calc(30px + var(--oa-lg-n, 3) * 52px + 44px); } }
 /* float: the city on air is marked by its dot alone (its line already says where it stands); a fourth city fades out at
    the foot rather than being cut */
 .oa-tw[data-float] .oa-tw-onair { font-size: 0; gap: 0; }
@@ -177,5 +153,13 @@
 .oa-tw-row .oa-tw-n:focus-visible { outline: none; }
 .oa-tw-row:has(.oa-tw-n:focus-visible) { outline: 2px solid var(--wh-ink, #f4f4f2); outline-offset: 2px; }
 @media (hover: hover) and (pointer: fine) { .oa-tw-row:hover .oa-tw-n > span:first-child { text-decoration: underline; text-underline-offset: 3px; } }
-/* the ledger keeps one height whichever city is on air, at every width: its line and n rows, filled or not */
-.oa-lg .oa-lg-in { min-height: calc(30px + var(--oa-lg-n, 3) * (var(--oa-tw-pic, 64px) * 10 / 16 + 15px)); }
+
+/* the vidiprinter: an entry from a city not on air types its name in, a letter at a time, once the line has moved over,
+   and its code flashes twice in reverse (ink ground, night letters). The first paint and reduced motion stay still */
+@media (prefers-reduced-motion: no-preference) {
+  .oa-rail li[data-type] .oa-rail-n { animation: oa-type calc(min(var(--oa-n, 12), 28) * 26ms) steps(var(--oa-n, 12), end) var(--dur-slide, 240ms) both; }
+  .oa-rail li[data-type] .oa-tw-code { animation: oa-code-flash 700ms steps(1, end) var(--dur-slide, 240ms) both; }
+}
+@keyframes oa-type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes oa-code-flash { 0%, 50% { background: var(--wh-ink, #f4f4f2); color: var(--pf-paper, #0c0d0d); } 25%, 75%, 100% { background: transparent; color: inherit; } }
+.oa-rail .oa-tw-code { padding: 2px 3px; margin: -2px -3px; }

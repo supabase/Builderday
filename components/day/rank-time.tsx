@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { votesAtMin } from '@/lib/day-data';
 import type { CityWorld, Row } from '@/lib/city';
-import { fmtN, hhmm, ord } from '@/lib/format';
+import { fmtN, hhmm, ord, pluralN } from '@/lib/format';
 import { Thumb } from './rank-pictures';
 
 /* The ranking over time: the top ten's votes as steps from the city's opening to now, zoomed to the ten, each line
@@ -78,7 +78,7 @@ export function RankTime({ W, open, hot, setHot, draw = false, n = 10, tall = H,
             {ends.map(({ o, y }) => (
               <li key={o.p.id} style={{ top: y }} data-lit={lit(o.p.id) ? '' : undefined} data-k={o.rank <= 3 ? 'top' : 'rest'}>
                 <button type="button" onClick={() => open(o)} onPointerEnter={(e) => { if (e.pointerType !== 'touch') setHot(o.p.id); }} onPointerLeave={() => setHot(null)} onFocus={() => setHot(o.p.id)} onBlur={() => setHot(null)}
-                  aria-label={ord(o.rank) + ', ' + o.p.name + ', ' + fmtN(o.v) + ' votes'}>
+                  aria-label={ord(o.rank) + ', ' + o.p.name + ', ' + pluralN(o.v, 'vote')}>
                   <span className="rt-pl">{o.rank}</span><i style={{ background: lineOf(o.rank) }} /><Thumb p={o.p} w={pic} /><span className="rt-nm">{o.p.name}</span>
                 </button>
               </li>

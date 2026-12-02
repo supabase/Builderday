@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { MONO } from '@/components/wheel/config';
 import type { CityWorld, Row } from '@/lib/city';
-import { hhmm, ord } from '@/lib/format';
+import { hhmm, ord, plural } from '@/lib/format';
 import { votesAtMin } from '@/lib/day-data';
 import { Peek } from './peek';
 import { Picture } from '@/components/pictures/picture';
@@ -197,9 +197,8 @@ export function VoteChart({ W, W10, cfg, show }: { W: CityWorld; W10: CityWorld;
         const o = rowOf(tip.id); if (!o) return null;
         const right = tip.x > ((chart?.plotX0 ?? 0) + (chart?.plotX1 ?? 0)) / 2;
         return (
-          <Peek p={o.p} cls="oa-chart-peek" style={{ ...(tip.y * ch * 1.15 > 320 ? { top: (tip.y - 0.6) * ch * 1.15, transform: 'translateY(-100%)' } : { top: (tip.y + 1.2) * ch * 1.15 }), left: right ? undefined : tip.x * cw + 6, right: right ? size.w - tip.x * cw + 6 : undefined }}
-            kicker={'In at ' + hhmm(tip.m + W.off)}
-            lines={W.hidden || o.votes == null ? <>@{o.p.handle} · votes hidden</> : <>@{o.p.handle} · <b>{o.votes}</b> votes · {ord(o.rank)}</>} />
+          <Peek o={o} W={W} cls="oa-chart-peek" style={{ ...(tip.y * ch * 1.15 > 320 ? { top: (tip.y - 0.6) * ch * 1.15, transform: 'translateY(-100%)' } : { top: (tip.y + 1.2) * ch * 1.15 }), left: right ? undefined : tip.x * cw + 6, right: right ? size.w - tip.x * cw + 6 : undefined }}
+            />
         );
       })() : null}
       {chart?.chips?.map((q) => {
@@ -216,7 +215,7 @@ export function VoteChart({ W, W10, cfg, show }: { W: CityWorld; W10: CityWorld;
         );
       })}
       <ol className="sr-only">
-        {list.map((o, k) => <li key={o.p.id}><button type="button" onClick={() => show(o)} onFocus={() => setHot(o.p.id)} onBlur={() => setHot(null)}>{W.hidden ? '' : ord(k + 1) + ', '}{o.p.name}{o.votes == null ? '' : ', ' + o.votes + ' votes'}</button></li>)}
+        {list.map((o, k) => <li key={o.p.id}><button type="button" onClick={() => show(o)} onFocus={() => setHot(o.p.id)} onBlur={() => setHot(null)}>{W.hidden ? '' : ord(k + 1) + ', '}{o.p.name}{o.votes == null ? '' : ', ' + plural(o.votes, 'vote')}</button></li>)}
       </ol>
     </div>
     </div>

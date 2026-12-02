@@ -18,24 +18,48 @@ const nextConfig: NextConfig = {
      whoever opens it off supabase.com */
   env: {
     NEXT_PUBLIC_RUN: RUN, NEXT_PUBLIC_BASE_PATH: BASE,
-    ...(RUN ? { NEXT_PUBLIC_EMAIL_SIGNIN: 'on', EMAIL_SIGNIN: 'on' } : {}),
+    /* the email and six-digit code beside the Supabase sign-in, on the site and in an editor's sign-in (owner,
+       2026-12-02); EMAIL_SIGNIN=off on the host turns both off */
+    NEXT_PUBLIC_EMAIL_SIGNIN: process.env.EMAIL_SIGNIN === 'off' ? 'off' : 'on', EMAIL_SIGNIN: process.env.EMAIL_SIGNIN === 'off' ? 'off' : 'on',
+    /* the one install line's address: a host whose root we serve, so editors find the sign-in there (lib/server/oauth.ts).
+       Empty on a dev server or a preview: the page uses its own origin. */
+    NEXT_PUBLIC_MCP_URL: process.env.NEXT_PUBLIC_MCP_URL || (RUN && process.env.VERCEL ? RUN_ORIGIN + '/mcp' : process.env.VERCEL_ENV === 'production' ? 'https://builderday.vercel.app/mcp' : ''),
     ...(RUN && process.env.VERCEL ? { SITE_URL: RUN_SITE, NEXT_PUBLIC_SITE_URL: RUN_SITE } : {}),
   },
   ...(BASE ? { basePath: BASE } : {}),
-  /* Builder Day hands the run's path to the run's deploy, as supabase.com does for /builderday (its zoneRewrites): a
-     prefetch's .segments path goes as the page's path, the root's .rsc as the root */
-  ...(BASE && !RUN ? {
-    async rewrites() {
-      const from = BASE + '/internal', to = RUN_ORIGIN + new URL(RUN_SITE).pathname;
-      return [
-        { source: from + '/:path(.*)\\.segments/:segment(.*)\\.segment\\.rsc', destination: to + '/:path', basePath: false as const },
-        { source: from + '\\.segments/:segment(.*)\\.segment\\.rsc', destination: to, basePath: false as const },
-        { source: from + '\\.rsc', destination: to, basePath: false as const },
-        { source: from, destination: to, basePath: false as const },
-        { source: from + '/:path*', destination: to + '/:path*', basePath: false as const },
-      ];
-    },
-  } : {}),
+  async rewrites() {
+    /* the editor server at the host's root, and the two documents editors read there to sign in (lib/server/oauth.ts):
+       one install line for everyone, https://<host>/mcp. The /root routes know the call came this way. */
+    /* Next does not rewrite outside the base to a path inside it, so under a base the destination is the deploy's own
+       address (the run's, or Builder Day's production host); on a dev server there is no base and a path does */
+    const self = !BASE ? '' : RUN ? RUN_ORIGIN : (process.env.MCP_ORIGIN || 'https://builderday.vercel.app');
+    const api = self + BASE + '/api', out = BASE ? { basePath: false as const } : {};
+    const editor = [
+      { source: '/mcp', destination: api + '/mcp/root', ...out },
+      { source: '/.well-known/oauth-protected-resource', destination: api + '/oauth/resource/root', ...out },
+      { source: '/.well-known/oauth-protected-resource/:path*', destination: api + '/oauth/resource/root', ...out },
+      { source: '/.well-known/oauth-authorization-server', destination: api + '/oauth/meta/root', ...out },
+      { source: '/.well-known/oauth-authorization-server/:path*', destination: api + '/oauth/meta/root', ...out },
+      { source: '/.well-known/openid-configuration', destination: api + '/oauth/meta/root', ...out },
+      /* the same server under the base (supabase.com/builderday/api/mcp): its documents at the path editors append */
+      ...(BASE ? [
+        { source: '/.well-known/openid-configuration', destination: '/api/oauth/meta' },
+        { source: '/.well-known/oauth-authorization-server', destination: '/api/oauth/meta' },
+      ] : []),
+    ];
+    /* Builder Day hands the run's path to the run's deploy, as supabase.com does for /builderday (its zoneRewrites): a
+       prefetch's .segments path goes as the page's path, the root's .rsc as the root */
+    if (!BASE || RUN) return editor;
+    const from = BASE + '/internal', to = RUN_ORIGIN + new URL(RUN_SITE).pathname;
+    return [
+      ...editor,
+      { source: from + '/:path(.*)\\.segments/:segment(.*)\\.segment\\.rsc', destination: to + '/:path', basePath: false as const },
+      { source: from + '\\.segments/:segment(.*)\\.segment\\.rsc', destination: to, basePath: false as const },
+      { source: from + '\\.rsc', destination: to, basePath: false as const },
+      { source: from, destination: to, basePath: false as const },
+      { source: from + '/:path*', destination: to + '/:path*', basePath: false as const },
+    ];
+  },
   async redirects() {
     return [
       { source: '/index.html', destination: '/', permanent: true },

@@ -698,6 +698,8 @@ html[data-sk-depth='big'] .oa-mix[data-chart]:not([data-chart='globe']) .oa-mix-
 /* ---------- what the capture read: the page's icon, its clip, the Supabase products; and reactions ---------- */
 .oa-fav { display: inline-block; width: 16px; height: 16px; margin-right: 8px; vertical-align: -2px; object-fit: contain; }
 /* the sheet opens outside the page (on the body), so it carries the page's inks itself: its cells and keys draw their rules */
+/* the sheet opens on the body, outside .oa: it carries the fonts' tokens too, for its cover as well */
+.oa-pass, .fm.has-cover { --oa-mono: var(--wh-mono, var(--font-geist-mono), ui-monospace, monospace); --wh-sans: var(--font-sans, sans-serif); }
 .oa-pass { --pf-ink: #f4f4f2; --pf-soft: #c9c9c5; --pf-muted: #b4b4af; --pf-rule: #6b6c6b; --pf-hair: #2b2c2c; }
 .oa-pass a.oa-vote { display: inline-flex; align-items: center; text-decoration: none; }
 .oa-pass-h .oa-fav { width: 20px; height: 20px; margin-right: 10px; vertical-align: -3px; }
@@ -832,3 +834,62 @@ html[data-sk-depth='big'] .oa-mix[data-chart]:not([data-chart='globe']) .oa-mix-
   .oa .oa-row .oa-rr { padding: 0 6px; gap: 4px; }
   .oa .oa-row .oa-rr-add { padding: 0; }
 }
+
+/* ---------- the project sheet (poster, ticket, compact): see PassBody in city.tsx ---------- */
+.oa-by { margin: 8px 0 0; font-size: 14px; line-height: 1.4; color: var(--pf-muted); overflow-wrap: anywhere; }
+.oa-pass-p { margin-top: 12px; }
+.oa-pass-top { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 480px) { .oa-pass-top { grid-template-columns: 112px minmax(0, 1fr); gap: 12px; } }
+/* the picture with no clip, and the clip's sizes: filling the stub (poster), small beside the name (compact) */
+.oa-pass-pic { position: relative; display: block; width: 100%; aspect-ratio: 16 / 10; margin-top: 16px; border: 1px solid var(--pf-rule); background: #0b0c0c; overflow: hidden; }
+.oa-pass-img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.oa-clip.is-fill, .oa-pass-pic.is-fill { aspect-ratio: auto; margin: 0; border: 0; }
+/* filling the cover, the ring goes inside (outside it the cover and the cut clip it); the tag clears the cut */
+.oa-clip.is-fill:focus-visible { outline: 2px solid #f4f4f2; outline-offset: -4px; }
+.oa-clip.is-fill .oa-clip-tag { left: 16px; bottom: 20px; }
+.oa-clip.is-small, .oa-pass-pic.is-small { aspect-ratio: 16 / 10; margin: 4px 0 0; }
+.oa-clip.is-small .oa-clip-tag { left: 4px; bottom: 4px; padding: 4px 6px; }
+.oa-clip.is-small .oa-clip-hover, .oa-clip.is-small .oa-clip-tap { display: none; }
+/* reduced motion: hovering plays nothing, so the tag says what a press does */
+@media (prefers-reduced-motion: reduce) { .oa-clip:not(.is-small) .oa-clip-hover { display: none; } .oa-clip:not(.is-small) .oa-clip-tap { display: inline; } .oa-clip[data-on] .oa-clip-tag { opacity: 1; } }
+/* the vote: one key with its count, the place beside it */
+.oa-pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 20px; }
+.oa-pv { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 18px; border: 1px solid var(--pf-ink); background: none; color: var(--pf-ink); font: 500 15px/1 var(--wh-sans, var(--font-sans, sans-serif)); cursor: pointer; touch-action: manipulation; transition: scale var(--dur-press, 90ms) var(--ease-out), background-color var(--dur-hover, 150ms) var(--ease-out); }
+.oa-pv-n { padding-left: 10px; border-left: 1px solid currentColor; font-variant-numeric: tabular-nums; }
+.oa-pv[aria-pressed='true'] { background: var(--pf-ink); color: #0b0c0c; }
+.oa-pv:active { scale: var(--press, 0.97); }
+.oa-pv:focus-visible { outline: 2px solid var(--pf-ink); outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .oa-pv:not([aria-pressed='true']):hover { background: color-mix(in srgb, var(--pf-ink) 10%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .oa-pv { transition: none; } }
+.oa-pv-side { margin: 0; font-size: 14px; line-height: 1.35; color: var(--pf-soft); font-variant-numeric: tabular-nums; }
+/* ticket: the place large, the key at the row's end */
+.oa-pv-row[data-big] { justify-content: space-between; padding: 16px 0; border-top: 1px solid var(--pf-hair); border-bottom: 1px solid var(--pf-hair); }
+.oa-pv-big { display: grid; gap: 4px; margin: 0; }
+.oa-pv-big b { font: 400 44px/0.95 var(--wh-sans, var(--font-sans, sans-serif)); letter-spacing: -0.03em; color: var(--pf-ink); }
+.oa-pv-big span { font-size: 13px; color: var(--pf-muted); }
+/* the links: text keys in one row, each a 44 px target */
+.oa-pass-links { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 12px; }
+.oa-pass .oa-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--pf-ink); font: 500 14px/1 var(--wh-sans, var(--font-sans, sans-serif)); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--pf-ink) 35%, transparent); text-underline-offset: 4px; cursor: pointer; transition: text-decoration-color var(--dur-hover, 150ms) var(--ease-out); }
+.oa-pass .oa-link:focus-visible { outline: 2px solid var(--pf-ink); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .oa-pass .oa-link:hover { text-decoration-color: currentColor; } }
+.oa-pass-rr { margin-top: 8px; }
+.oa-built { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--pf-hair); font-size: 13px; color: var(--pf-muted); }
+
+/* the same chips on the project sheet, a size up (it has the room) */
+.oa-pass-rr .oa-rr-line { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; white-space: normal; overflow: visible; }
+.oa-pass-rr .oa-rr { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; min-width: 36px; margin: 0; padding: 0 11px 0 10px; border: 1px solid var(--pf-hair, #2b2c2c); background: none; color: var(--pf-muted); font: 500 12px/1 var(--oa-mono); font-variant-numeric: tabular-nums; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: background-color var(--dur-hover, 150ms) var(--ease-out), border-color var(--dur-hover, 150ms) var(--ease-out), color var(--dur-hover, 150ms) var(--ease-out), scale var(--dur-press, 90ms) var(--ease-out); }
+.oa-pass-rr .oa-rr::before { content: ''; position: absolute; inset: -8px -3px; }
+.oa-pass-rr .oa-rr :is(.oa-rr-g, .oa-rr-n) { overflow: visible; white-space: nowrap; }
+.oa-pass-rr .oa-rr-g { font-size: 16px; line-height: 1; }
+.oa-pass-rr .oa-rr-n { font: 500 12px/1 var(--oa-mono); color: var(--pf-ink); }
+.oa-pass-rr .oa-rr[aria-pressed='true'] { border-color: var(--pf-ink); color: var(--pf-ink); background-color: color-mix(in srgb, var(--pf-ink) 10%, transparent); }
+.oa-pass-rr .oa-rr[aria-pressed='true'] .oa-rr-n { color: var(--green, #3ecf8e); }
+.oa-pass-rr .oa-rr-add { padding: 0; width: 38px; color: var(--pf-muted); font: 400 16px/1 var(--oa-mono); }
+.oa-pass-rr .oa-rr-add[data-open] { border-color: var(--pf-ink); color: var(--pf-ink); }
+@media (hover: hover) and (pointer: fine) { .oa-pass-rr .oa-rr:not([aria-pressed='true']):hover { border-color: var(--pf-muted); color: var(--pf-ink); background-color: color-mix(in srgb, var(--pf-ink) 6%, transparent); transition-duration: 0s, 0s, 0s, var(--dur-press, 90ms); } }
+.oa-pass-rr .oa-rr:active { scale: var(--press, 0.97); }
+.oa-pass-rr .oa-rr:focus-visible { outline: 2px solid var(--pf-ink); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .oa-pass-rr .oa-rr { transition: none; } .oa-pass-rr .oa-rr:active { scale: 1; } }
+/* nothing given yet: the add key says what it does */
+.oa-pass-rr .oa-rr-add:only-child { width: auto; padding: 0 14px; gap: 8px; }
+.oa-pass-rr .oa-rr-add:only-child::after { content: 'React'; font: 500 13px/1 var(--wh-sans, var(--font-sans, sans-serif)); }

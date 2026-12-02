@@ -36,7 +36,7 @@ async function signInAs(email: string): Promise<{ ok: true; user: string } | { o
     last = v.error.message;
   }
   console.error('sign-in failed:', last);
-  return { ok: false, error: 'Signing in did not go through. Try again in a moment.' };
+  return { ok: false, error: 'Signing in didn’t go through.' };
 }
 
 /* a Supabase account or the code proves the email at this moment: it may open the desk */

@@ -1,8 +1,8 @@
 'use client';
 import { away } from '@/lib/routes';
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
-import { EDITOR_ROOM } from '@/lib/event/rule';
 import { EDITORS, RULES, SERVER, SUPABASE_MCP, checkIt, lineFor, sayIt } from '@/lib/hackday-server';
+import { useMcpUrl } from '@/components/shared/use-mcp-url';
 import { LUMA_LIVE, lumaHref } from '@/lib/luma';
 import { meNow, useFormsState } from '@/components/forms/store';
 import { useFlapText } from '@/components/preview/fold/flap';
@@ -55,23 +55,37 @@ export function Say({ say }: { say: string }) {
 
 /* one editor choice for the page's lines: Supabase's and Builder Day's follow the same pick */
 function useEditor() { return useState(EDITORS[0]?.id ?? 'other'); }
-export function Picker({ live, url, name: server = SERVER.name, choice, chooser = true, docs, signedIn = false }: {
+
+/* Builder Day's own server (ours): an editor that signs in through the browser gets the one public line, for
+   everyone, signed in or not; the person's own line folds under it for when the sign-in does not work. Another editor
+   gets the person's own line, which comes with a place. */
+export function Picker({ live, url, name: server = SERVER.name, choice, chooser = true, docs, signedIn = false, ours = false }: {
   live: boolean; url: string | null; name?: string; choice?: [string, (v: string) => void]; chooser?: boolean; docs?: string;
   /** signed in with no line: the line comes with a place, not with signing in */
   signedIn?: boolean;
+  /** Builder Day's server: the public line where the editor signs in by itself */
+  ours?: boolean;
 }) {
-  const own = useEditor(), [pick, setPick] = choice || own, name = useId(), pre = useRef<HTMLPreElement>(null);
-  const ed = EDITORS.find((e) => e.id === pick), line = live && url ? lineFor(ed, url, server) : '';
+  const own = useEditor(), [pick, setPick] = choice || own, name = useId(), pre = useRef<HTMLPreElement>(null), pub = useMcpUrl();
+  const ed = EDITORS.find((e) => e.id === pick), open = ours && live && !!pub && (!ed || !!ed.signIn);
+  const address = open ? pub : url, line = live && address ? lineFor(ed, address, server) : '';
+  const select = chooser ? <div className="gr-eds">
+    <label className="ex-k" htmlFor={name}>Your editor</label>
+    <span className="gr-sel"><select id={name} value={pick} onChange={(e) => setPick(e.target.value)}>
+      {[...EDITORS.map((e) => [e.id, e.name] as const), ['other', 'Another editor'] as const].map(([id, nm]) => <option key={id} value={id}>{nm}</option>)}
+    </select></span>
+  </div> : null;
   /* while the server is not open there is nothing to pick: the editors are named, and the line comes later */
-  if (live && !url) return (
+  if (live && !address) return (
     <div className="gr-pick">
+      {ours ? select : null}
       <p className="gr-cmd" data-off="">{signedIn
         ? 'Your line comes with a place on a city’s list. Registered on Luma with another email? Move the place in your account.'
-        : 'Your own line shows here once you sign in.'}</p>
+        : ours && ed ? ed.name + ' needs your own line: sign in and it shows here.' : 'Your own line shows here once you sign in.'}</p>
       <p className="gr-note">Works in any editor that can add a remote MCP server. Keep it private. It signs in as you.</p>
     </div>
   );
-  if (!live || !url) return (
+  if (!live || !address) return (
     <div className="gr-pick">
       <p className="gr-cmd" data-off="">The server isn’t open yet. Your line shows here when it is.</p>
       <p className="gr-note">Works in any editor that can add a remote MCP server.</p>
@@ -79,16 +93,15 @@ export function Picker({ live, url, name: server = SERVER.name, choice, chooser 
   );
   return (
     <div className="gr-pick">
-      {chooser ? <fieldset className="gr-eds">
-        <legend className="ex-k">Your editor</legend>
-        {[...EDITORS.map((e) => [e.id, e.name] as const), ['other', 'Other'] as const].map(([id, nm]) => (
-          <label key={id} className="gr-ed"><input type="radio" name={name} value={id} checked={pick === id} onChange={() => setPick(id)} /><span>{nm}</span></label>
-        ))}
-      </fieldset> : null}
+      {select}
       <div className="gr-cmd" data-kind={ed?.kind}><pre ref={pre} tabIndex={ed?.kind === 'file' ? 0 : undefined} role={ed?.kind === 'file' ? 'region' : undefined} aria-label={ed?.kind === 'file' ? 'The lines for ' + ed.name : undefined}><code>{ed?.kind === 'command' ? words(line) : line}</code></pre><CopyKey text={line} label={ed ? 'Copy the line for ' + ed.name : 'Copy the address'} from={pre} /></div>
       <p className="gr-note">
-        {ed ? <>{ed.kind === 'command' ? 'Run it in a terminal.' : <>Add it to <code>{ed.where}</code> and save. If your editor asks to allow or start the server, say yes.</>} <a href={docs || ed.docs} target="_blank" rel="noreferrer">{docs ? 'Supabase’s guide' : ed.name + '’s guide'}</a></> : 'Give this address to any editor that can add a remote MCP server.'}
+        {ed ? <>{ed.kind === 'command' ? 'Run it in a terminal.' : <>Add it to <code>{ed.where}</code> and save. If your editor asks to allow or start the server, say yes.</>}{open ? ' The first time, it opens your browser to sign in.' : ''} <a href={docs || ed.docs} target="_blank" rel="noreferrer">{docs ? 'Supabase’s guide' : ed.name + '’s guide'}</a></> : open ? 'Give this address to any editor that can add a remote MCP server. It asks you to sign in the first time.' : 'Give this address to any editor that can add a remote MCP server.'}
       </p>
+      {open && url ? <details className="gr-own">
+        <summary>Editor can’t sign in? Use your own line</summary>
+        <Picker live url={url} name={server} choice={[pick, setPick]} chooser={false} />
+      </details> : null}
     </div>
   );
 }
@@ -122,7 +135,7 @@ export function GetReady({ state = 'before', city, cityId, live = SERVER.live, u
         {reg ? (
           <li className="gr-step"><span className="gr-n" aria-hidden="true">1</span>
             {pass
-              ? <div className="gr-body"><p className="ex-t">You’re on the list for {pass.cityName}</p><p className="gr-note">On the day, type the code shown in the room to submit.</p></div>
+              ? <div className="gr-body"><p className="ex-t">You’re on the list for {pass.cityName}</p><p className="gr-note">On the day, a host checks you in at the door. Then you can submit.</p></div>
               : <div className="gr-body"><p className="ex-t">Register for {city ?? 'your city'} on Luma</p>
                   {LUMA_LIVE ? <a className="gr-a" href={lumaHref(cityId)} {...away(lumaHref(cityId))}>Register</a> : <p className="gr-cmd" data-off="">The Luma pages are not open yet.</p>}
                   <p className="gr-note">Only people on the list can submit.</p></div>}
@@ -146,8 +159,8 @@ export function GetReady({ state = 'before', city, cityId, live = SERVER.live, u
         </li>
         {/* the editor way, in one step: the line, then the sentence to say */}
         <li className="gr-step"><span className="gr-n" aria-hidden="true">{n(3)}</span>
-          <div className="gr-body"><p className="ex-k">Only to submit from your editor</p><p className="ex-t">{url && pass ? 'Add your own Builder Day line' : 'Add the Builder Day server'}</p><Picker live={live} url={url} choice={choice} chooser={false} signedIn={signedIn} />
-            {live && !url && onSignIn ? <p className="gr-note"><button type="button" className="gr-link" aria-haspopup="dialog" onClick={onSignIn}>{signedIn ? 'Open your account' : 'Sign in'}</button></p> : null}
+          <div className="gr-body"><p className="ex-k">Only to submit from your editor</p><p className="ex-t">Add the Builder Day server</p><Picker live={live} url={url} choice={choice} chooser={false} signedIn={signedIn} ours />
+            {live && !url && onSignIn && !EDITORS.find((e) => e.id === choice[0])?.signIn ? <p className="gr-note"><button type="button" className="gr-link" aria-haspopup="dialog" onClick={onSignIn}>{signedIn ? 'Open your account' : 'Sign in'}</button></p> : null}
             {url && pass ? (pass.editorSeen
               ? <p className="gr-note gr-seen" data-on="">Editor connected · last call {lastCall(pass.editorSeen)}</p>
               : <><p className="gr-note gr-seen">Not connected yet. Once the line is in your editor, say this to test it:</p><Say say={checkIt()} /></>) : null}
@@ -163,18 +176,3 @@ export function GetReady({ state = 'before', city, cityId, live = SERVER.live, u
   );
 }
 
-/* The submit sheet's second part, under the browser form: from your editor. */
-export function FromEditor({ city, live = SERVER.live, rules = true, label = 'From your editor' }: { city?: string; live?: boolean; rules?: boolean; label?: string | null }) {
-  const say = sayIt(city), mine = useFormsState().editor;
-  return (
-    <div className="ex gr gr-door">
-      {label ? <p className="ex-k">{label}</p> : null}
-      {live
-        ? <><Say say={say} />
-            <p className="gr-note">Say it in your editor with the Builder Day server added. {EDITOR_ROOM} It checks your repository against the rules and sends your entry, then answers with your project’s link, where you add a picture.</p>
-            {mine ? <details className="gr-add"><summary>Not added yet? Your line</summary><Picker live url={mine} /></details> : null}</>
-        : <p className="gr-cmd" data-off="">The server is not open yet. Submit in the browser below.</p>}
-      {rules ? <p className="gr-note">The rules, for both ways in: {RULES.join(' ')}</p> : null}
-    </div>
-  );
-}

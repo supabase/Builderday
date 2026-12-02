@@ -5,7 +5,7 @@ import { EVENT, votesAtMin } from '@/lib/day-data';
 import type { CityWorld, Row } from '@/lib/city';
 import { slugOf, projectPath } from '@/lib/city';
 import type { HomeCity } from '@/lib/home';
-import { fmtN, hhmm, ord, tz } from '@/lib/format';
+import { fmtN, hhmm, ord, tz, pluralN } from '@/lib/format';
 import { Flash, countDelta } from '@/components/screen/flash';
 import { FlapText, type FlapOpts } from '@/components/board/flap';
 import { TestCard, seedOf } from '@/components/board/test-card';
@@ -64,7 +64,7 @@ export function CityHero({ W, hx, clock, first, look, onSubmit, mon = true, pick
       <div className="ch2-text">
         <p className="bd-k">{CODE[c.id]} · {DATE} · {tz(W.off)}</p>
         <h1 id="ch2-h" className="ch2-h">{c.name}</h1>
-        <p className="ch2-facts">{W.state === 'next' ? null : <><span>{fmtN(W.arrived.length)} {W.arrived.length === 1 ? 'entry' : 'entries'}</span><span>{fmtN(W.total)} votes</span></>}<span>Builds {hhmm(W.x.start + W.off)} to {hhmm(W.x.buildEnd + W.off)}, votes to {hhmm(W.x.end + W.off)}</span></p>
+        <p className="ch2-facts">{W.state === 'next' ? null : <><span>{fmtN(W.arrived.length)} {W.arrived.length === 1 ? 'entry' : 'entries'}</span><span>{pluralN(W.total, 'vote')}</span></>}<span>Builds {hhmm(W.x.start + W.off)} to {hhmm(W.x.buildEnd + W.off)}, votes to {hhmm(W.x.end + W.off)}</span></p>
         {W.state === 'done' || (W.state === 'vote' && !W.arrived.length) ? null : <LiveSegment clock={clock} first={first} x={hx} withSecs={!!look.segSecs} name={c.name} />}
         <p className="ch2-do">{doing}</p>
       </div>

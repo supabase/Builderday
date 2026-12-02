@@ -5,7 +5,7 @@ import type { ShareProject } from '@/lib/forms';
 import { emit, store, useDriver, type Entry } from './store';
 import { useSigninOn } from './supabase';
 import { token } from './sheet';
-import { SignInSheet, type SignInOpts, type Who } from './sign-in-sheet';
+import { SignInSheet, quickIn, type SignInOpts, type Who } from './sign-in-sheet';
 import { SubmitSheet, type SubmitOpts } from './submit-sheet';
 import { ShareSheet } from './share-sheet';
 import { AccountSheet } from '@/components/account/account';
@@ -44,19 +44,27 @@ export function FormsProvider({ children, live = false, signin = false }: { chil
   }), []);
 
   const forms = useMemo<Forms>(() => {
+    /* signed in on supabase.com: in without a sheet if that takes a moment; if it takes longer, the sheet opens and shows
+       "Signing you in…" (it finishes the same sign-in, shared in the store) */
+    const quick = (o: SignInOpts): Promise<Who | null> => {
+      const q = quickIn().catch(() => null);
+      return Promise.race([q, new Promise<'slow'>((r) => window.setTimeout(() => r('slow'), 350))])
+        .then((w) => (w && w !== 'slow' ? w : show<Who | null>((done) => <SignInSheet o={o} done={done} />)));
+    };
     const emailStep = (o: SignInOpts): Promise<Who | null> => {
       const s = store.session(); if (s) return Promise.resolve({ handle: s.handle, email: s.email });
       if (signInRun.current) return signInRun.current;
-      const run = show<Who | null>((done) => <SignInSheet o={o} done={done} />).then((r) => { signInRun.current = null; return r; });
+      /* signed in on supabase.com already: in at once, no sheet; the sheet opens only when there is something to do */
+      const run = quick(o).then((r) => { signInRun.current = null; return r; });
       signInRun.current = run; return run;
     };
     const share = (p: ShareProject) => show<void>((done) => <ShareSheet p={p} done={() => done()} />);
-    const projectOf = (e: Entry): ShareProject => ({ name: e.name, pitch: e.pitch, handle: e.handle, city: e.city, cityName: e.cityName, slug: e.slug });
+    const projectOf = (e: Entry): ShareProject => ({ name: e.name, pitch: e.pitch, handle: e.handle, city: e.city, cityName: e.cityName, slug: e.slug, picture: e.picture });
     const submit = (o: SubmitOpts): Promise<Entry | null> => {
       if (submitRun.current) return submitRun.current;
       /* Edit entry, from the done view: the sheet closes, then opens again on the entry */
       const again = () => { window.setTimeout(() => { submit(o); }, token('--dur-panel-exit')); };
-      const run = emailStep({ label: 'Submit', title: 'Sign in to submit your project', reason: 'Your project is tied to your Supabase account, so only you can edit it.', city: o.city, cityName: o.cityName }).then((who) => (who ? show<Entry | null>((done) => <SubmitSheet o={o} who={who} done={done} again={again} share={(e) => { share(projectOf(e)); }} />) : null))
+      const run = emailStep({ label: 'Submit', title: 'Sign in to submit your project', reason: 'Your entry belongs to your account, so only you can change it.', city: o.city, cityName: o.cityName }).then((who) => (who ? show<Entry | null>((done) => <SubmitSheet o={o} who={who} done={done} again={again} share={(e) => { share(projectOf(e)); }} />) : null))
         .then((r) => { submitRun.current = null; return r; });
       submitRun.current = run; return run;
     };
@@ -65,9 +73,9 @@ export function FormsProvider({ children, live = false, signin = false }: { chil
       account: (here?: string) => show<void>((done) => <AccountSheet here={here} done={() => done()} />),
       ensureVoter: () => {
         const s = store.session(); if (s && s.voter) return Promise.resolve(true);
-        const o: SignInOpts = { label: 'Vote', title: 'Sign in to vote', reason: 'One vote per project, so we need to know it’s you.' };
+        const o: SignInOpts = { label: 'Vote', title: 'Sign in to vote', reason: 'One vote per project for each account.' };
         /* signed in but not yet confirmed as a voter: the email step runs anyway (emailStep would pass the session through) */
-        if (s) return show<Who | null>((done) => <SignInSheet o={o} done={done} />).then((r) => !!r);
+        if (s) return quick(o).then((r) => !!r);
         return emailStep(o).then((r) => !!r);
       },
       submit,
