@@ -129,7 +129,8 @@ export function redirectFor(c: Client, asked: string): boolean {
 }
 /* what the sign-in page names the editor: its own name, else the redirect's host or scheme */
 export function clientLabel(c: Client, redirect: string): string {
-  if (c.name) return c.name;
+  /* a name is the client's own word; one that answers to a website carries that website's address with it */
+  if (c.name) { try { const u = new URL(redirect); if (u.protocol === 'https:' && !LOOPBACK.test(redirect)) return c.name + ' (' + u.host + ')'; } catch { /* no address */ } return c.name; }
   try { const u = new URL(redirect); return LOOPBACK.test(redirect) ? 'An app on this computer' : u.protocol === 'https:' ? u.host : u.protocol.replace(':', ''); } catch { return 'An editor'; }
 }
 
