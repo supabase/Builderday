@@ -6,6 +6,7 @@ import { backendOn, emailSignIn, siteUrl } from '@/lib/server/env';
 import { passOf } from '@/lib/server/people';
 import { landing } from '@/lib/server/gate';
 import { unbase } from '@/lib/routes';
+import { STAFF_ONLY } from '@/lib/signin';
 
 export async function POST(req: Request) {
   const base = siteUrl(req);
@@ -14,7 +15,7 @@ export async function POST(req: Request) {
   const f = await req.formData().catch(() => null);
   const th = String(f?.get('th') || ''), next = unbase(String(f?.get('next') || ''));
   const r = await confirmToken(th);
-  if (!r.ok) return NextResponse.redirect(base + '/in?e=' + encodeURIComponent(r.error), 303);
+  if (!r.ok) return NextResponse.redirect(base + '/in?e=' + (r.error === STAFF_ONLY ? 'staff' : /used|run out/.test(r.error) ? 'used' : 'failed'), 303);
   if (next.startsWith('/') && !next.startsWith('//') && next !== '/') return NextResponse.redirect(base + next, 303);
   const pass = await passOf(r.person.id);
   return NextResponse.redirect(base + await landing(pass?.city || null), 303);
