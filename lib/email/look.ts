@@ -11,12 +11,15 @@
    - The code goes in the subject first, as it does now, so it reads from the notification without opening the mail. */
 
 type EmailMode = 'pass' | 'board' | 'globe' | 'plain';
-/* none: the black ticket as on night, with no background around it, so it sits on the inbox's own white */
-export type EmailGround = 'none' | 'night' | 'paper';
+/* clear: no ticket and no background, only the words, dark on a light inbox and turned light by a dark one (since
+   2026-12-02); none: the black ticket as on night, with no background around it, so it sits on the inbox's own white */
+export type EmailGround = 'clear' | 'none' | 'night' | 'paper';
 type EmailHatch = 'globe' | 'dense' | 'dots';
 type EmailButton = 'solid' | 'bracket' | 'outline';
 export type EmailLook = {
   mode: EmailMode; ground: EmailGround; seed: number;
+  /* the dot-matrix picture under the header (the word and the globe): off since 2026-12-02, it read as noise on a phone */
+  picture: boolean;
   /* the picture: its width in columns; the type size of a column at 600 px and on a phone; line height over size */
   cols: number; size: number; sizePhone: number; leading: number;
   /* the word in 5 by 7 dot matrix: columns and rows a dot takes (the width steps down by itself to fit) */
@@ -34,11 +37,11 @@ export type EmailLook = {
   webfont: boolean;
 };
 const EMAIL_MODES: EmailMode[] = ['pass', 'board', 'globe', 'plain'];
-const EMAIL_GROUNDS: EmailGround[] = ['none', 'night', 'paper'];
+const EMAIL_GROUNDS: EmailGround[] = ['clear', 'none', 'night', 'paper'];
 const EMAIL_HATCHES: EmailHatch[] = ['globe', 'dense', 'dots'];
 const EMAIL_BUTTONS: EmailButton[] = ['solid', 'bracket', 'outline'];
 const EMAIL_DEF: EmailLook = {
-  mode: 'pass', ground: 'none', seed: 7,
+  mode: 'pass', ground: 'none', seed: 7, picture: false,
   cols: 72, size: 11, sizePhone: 7, leading: 1.15,
   dotW: 2, dotH: 1, hatch: 'globe',
   shadow: 1, shadowInk: 0.3, grid: 4, gridInk: 0.22,
@@ -60,7 +63,7 @@ export function clampEmail(s: Partial<EmailLook>): EmailLook {
   for (const [k, [a, b]] of Object.entries(EMAIL_BOUNDS)) { const v = Number(o[k]); o[k] = Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : EMAIL_DEF[k as keyof EmailLook]; }
   for (const k of ['seed', 'cols', 'dotW', 'dotH', 'shadow', 'grid'] as const) o[k] = Math.round(o[k]);
   o.globeRows = Math.round(o.globeRows) | 1;
-  o.globe = !!o.globe; o.mark = !!o.mark; o.perf = !!o.perf; o.webfont = !!o.webfont;
+  o.picture = !!o.picture; o.globe = !!o.globe; o.mark = !!o.mark; o.perf = !!o.perf; o.webfont = !!o.webfont;
   return o;
 }
 
@@ -69,6 +72,8 @@ export function clampEmail(s: Partial<EmailLook>): EmailLook {
    main action's block and onFill its words */
 type Inks = { ground: string; card: string; ink: string; ink2: string; ink3: string; line: string; green: string; fill: string; onFill: string };
 export const EMAIL_INK: Record<EmailGround, Inks> = {
+  /* clear's line is a middle grey, seen on a white inbox and on a black one */
+  clear: { ground: '#ffffff', card: '#ffffff', ink: '#1d1e20', ink2: '#45474a', ink3: '#6b6d70', line: '#a3a5a8', green: '#3ecf8e', fill: '#006942', onFill: '#f4faf6' },
   none: { ground: '#ffffff', card: '#ffffff', ink: '#1d1e20', ink2: '#45474a', ink3: '#6b6d70', line: '#d4d6d9', green: '#006942', fill: '#3ecf8e', onFill: '#07180f' },
   night: { ground: '#131413', card: '#1b1c1b', ink: '#edefee', ink2: '#b9bbba', ink3: '#8a8c8b', line: '#3a3b3a', green: '#3ecf8e', fill: '#3ecf8e', onFill: '#07180f' },
   paper: { ground: '#e6e8ea', card: '#f1f2f3', ink: '#1d1e20', ink2: '#45474a', ink3: '#6b6d70', line: '#c3c5c8', green: '#006942', fill: '#006942', onFill: '#f4faf6' },

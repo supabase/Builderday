@@ -6,8 +6,10 @@
    - the picture is one <div> a row with &nbsp; for every space, because Gmail's apps and Outlook.com drop
      `white-space: pre`; the font stack ends in a generic family so Outlook never falls back to Times;
    - it is drawn for a phone first (at most about 340 px wide) and only grows where the media query is read;
-   - Gmail iOS and Outlook for Windows invert a dark email to light: the ground is also a one-colour gradient (Gmail
-     leaves background images alone), and the paper ground exists for whoever would rather not risk it;
+   - Gmail iOS and Outlook for Windows invert a dark email: dark grounds and lines are one-colour images (Gmail leaves
+     images alone) and Gmail's words are turned back by keep() (layout). `light only` would stop the inversion but
+     makes Gmail draw a white page round the email in dark mode. The paper ground exists for whoever would rather not
+     risk it;
    - the code is real, selectable digits outside the picture; the picture only repeats it. */
 import { makeArt, type Art, type Ink } from './art';
 import { EMAIL_INK, type EmailLook } from './look';
@@ -61,23 +63,36 @@ function artHtml(art: Art, look: EmailLook, inks: Record<Ink, string>, center: b
 }
 
 export function layout(l: Letter, look: EmailLook, city: string | null): { html: string; text: string } {
-  /* ground none: the black ticket as on night, on no background at all (the inbox's own shows around it); `out` is
-     the page around the ticket, where the foot sits */
-  const bare = look.ground === 'none', night = look.ground === 'night', c = EMAIL_INK[bare ? 'night' : look.ground], out = EMAIL_INK[look.ground];
-  const inks: Record<Ink, string> = { 0: c.ink, 1: c.ink, 2: mix(c.ink, c.ground, look.shadowInk), 3: mix(c.ink, c.ground, look.gridInk), 4: c.green, 5: mix(c.ink, c.ground, Math.min(1, look.gridInk + 0.25)) };
-  const showArt = look.mode !== 'plain' && (l.word || look.globe);
+  /* ground none: the black ticket as on night, without night's card frame; `out` is the page around the ticket, where
+     the foot sits on the other grounds */
+  /* ground clear: the same shape as none with no ticket at all, only the words, in dark inks a dark inbox turns light */
+  const clear = look.ground === 'clear', bare = look.ground === 'none' || clear;
+  const c = EMAIL_INK[clear ? 'clear' : bare ? 'night' : look.ground], out = EMAIL_INK[look.ground], night = EMAIL_INK.night;
+  const inks: Record<Ink, string> = { 0: c.ink, 1: c.ink, 2: mix(c.ink, c.ground, look.shadowInk), 3: mix(c.ink, c.ground, look.gridInk), 4: look.ground === 'paper' ? c.green : c.ink, 5: mix(c.ink, c.ground, Math.min(1, look.gridInk + 0.25)) };
+  const showArt = look.picture && look.mode !== 'plain' && (l.word || look.globe);
   const art = showArt ? makeArt(look, { word: l.word, city }) : null;
   const sans = look.webfont ? SANS : SANS.replace('Geist,', ''), mono = look.webfont ? GMONO : MONO;
   const card = look.mode === 'pass' && !bare ? c.card : c.ground;
-  /* the page's ground: ground none paints none, so the inbox's own shows through */
+  /* grounds none and clear paint no page: the inbox's own colour shows round the ticket, white in light mode, dark in dark */
   const bg = (h: string) => (bare ? '' : 'background-color:' + h + ';background-image:linear-gradient(' + h + ',' + h + ')');
   const fill = (h: string) => 'background-color:' + h + ';background-image:linear-gradient(' + h + ',' + h + ')';
   const big = Math.round(look.size * look.leading);
+  /* Gmail on iPhone in dark mode keeps a dark ground drawn as an image (fill, bg) but turns light words dark. keep()
+     wraps grey and white words in two layers only Gmail reads (u + .body, in a <style> of their own in <head>): screen
+     over difference, both on black, which turns them back. Anywhere else black under screen and difference changes
+     nothing. Green would come back pink, so green stays outside. A light ground wants the inversion: nothing wrapped */
+  const dark = look.ground !== 'paper' && !clear;
+  const keep = (h: string) => (dark ? '<div class="gs"><div class="gd">' + h + '</div></div>' : h);
+  /* a line as a one-colour image, so Gmail cannot turn it bright on the black ticket */
+  const rule = (h: string) => (clear ? '<div style="border-top:1px solid ' + h + ';height:0;font-size:0;line-height:0">&nbsp;</div>'
+    : '<div style="height:1px;font-size:0;line-height:0;' + fill(h) + '">&nbsp;</div>');
 
   /* the stub: the event's name, then the details on a line of their own, so a phone never breaks it at a stray dot */
   const stubStyle = 'font:500 11px/18px ' + mono + ';letter-spacing:0.06em;text-transform:uppercase;color:' + c.ink2;
-  const stubLine = '<div class="ink3" style="' + stubStyle + '"><span style="color:' + c.green + '">[+]</span>&nbsp;' + esc(l.stub[0] || '') + '</div>'
-    + (l.stub.length > 1 ? '<div class="ink3" style="' + stubStyle + ';color:' + c.ink3 + '">' + l.stub.slice(1).map((x) => esc(x).replace(/ /g, '&nbsp;')).join('&nbsp;&nbsp;·&nbsp; ') + '</div>' : '');
+  /* the green [+] in a cell of its own, outside keep(), so it stays green */
+  const stubLine = '<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td valign="top" class="grn" style="' + stubStyle + ';color:' + c.green + ';padding-right:7px;white-space:nowrap">[+]</td>'
+    + '<td valign="top">' + keep('<div class="ink2" style="' + stubStyle + '">' + esc(l.stub[0] || '') + '</div>') + '</td></tr></table>'
+    + (l.stub.length > 1 ? keep('<div class="ink3" style="' + stubStyle + ';color:' + c.ink3 + '">' + l.stub.slice(1).map((x) => esc(x).replace(/ /g, '&nbsp;')).join('&nbsp;&nbsp;·&nbsp; ') + '</div>') : '');
   const p = (s: string) => '<p class="ink2" style="margin:0 0 16px;font:400 16px/26px ' + sans + ';text-wrap:pretty;color:' + c.ink2 + '">' + esc(s) + '</p>';
   /* with a code, the code is the headline: the words above it shrink to a label and the digits take the size */
   const head = l.code
@@ -87,12 +102,15 @@ export function layout(l: Letter, look: EmailLook, city: string | null): { html:
   const button = l.link ? (() => {
     const h = esc(l.link.href), t = esc(l.link.label);
     if (look.button === 'bracket') return '<p style="margin:22px 0 10px"><a href="' + h + '" style="font:500 15px/22px ' + mono + ';color:' + c.green + ';text-decoration:none;letter-spacing:0.02em">[&nbsp;' + t + '&nbsp;&rarr;&nbsp;]</a></p>';
-    const solid = look.button === 'solid' && !l.code;
-    return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 12px"><tr><td style="' + (solid ? fill(c.fill) + ';' : 'border:1px solid ' + c.ink3 + ';') + 'border-radius:0"><a href="' + h + '" style="display:inline-block;padding:14px 20px;font:500 16px/20px ' + sans + ';color:' + (solid ? c.onFill : c.ink) + ';text-decoration:none">' + t + '&nbsp;&nbsp;&rarr;</a></td></tr></table>';
+    /* on a dark ground the button is outlined, its words in keep(): Gmail would turn dark words on green light. On
+       clear too: Gmail turns its words light, and a green block stays green under them */
+    const solid = look.button === 'solid' && !l.code && !dark && !clear;
+    const words = '<span class="' + (solid ? '' : 'ink') + '" style="display:inline-block;padding:14px 20px;font:500 16px/20px ' + sans + ';color:' + (solid ? c.onFill : c.ink) + '">' + t + '&nbsp;&nbsp;&rarr;</span>';
+    return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 12px"><tr><td style="' + (solid ? fill(c.fill) + ';' : 'border:1px solid ' + c.ink3 + ';') + 'border-radius:0"' + (solid ? '' : ' class="bd3"') + '><a href="' + h + '" style="display:block;color:' + (solid ? c.onFill : c.ink) + ';text-decoration:none">' + (solid ? words : keep(words)) + '</a></td></tr></table>';
   })() : '';
-  const address = l.link ? '<p style="margin:0 0 16px;font:400 12px/18px ' + mono + ';color:' + c.ink3 + ';word-break:break-word;overflow-wrap:anywhere">Or open: <a href="' + esc(l.link.href) + '" style="color:' + c.ink2 + ';text-decoration:underline">' + esc(l.link.href) + '</a></p>' : '';
+  const address = l.link ? '<p class="ink3" style="margin:0 0 16px;font:400 12px/18px ' + mono + ';color:' + c.ink3 + ';word-break:break-word;overflow-wrap:anywhere">Or open: <a class="ink2" href="' + esc(l.link.href) + '" style="color:' + c.ink2 + ';text-decoration:underline">' + esc(l.link.href) + '</a></p>' : '';
   const after = (l.after || []).map(p).join('');
-  const body = head + code + l.lines.map(p).join('') + button + address + after;
+  const body = keep(head + code + l.lines.map(p).join('')) + button + keep(address + after);
 
   const boardRow = l.board ? (() => {
     const cell = (k: string, v: string, green = false) => '<td valign="top" style="padding:0 12px 0 0"><div style="font:500 10px/14px ' + mono + ';letter-spacing:0.06em;text-transform:uppercase;color:' + c.ink3 + '">' + k + '</div><div style="font:500 15px/22px ' + mono + ';color:' + (green ? c.green : c.ink) + '">' + esc(v) + '</div></td>';
@@ -102,7 +120,7 @@ export function layout(l: Letter, look: EmailLook, city: string | null): { html:
   })() : '';
 
   /* the perforation: a dashed line with a notch cut at each end, the ground showing through */
-  const perf = look.perf && bare ? '<tr><td class="pad" style="padding:6px 20px"><div style="border-top:1px dashed ' + c.line + ';height:0;font-size:0;line-height:0">&nbsp;</div></td></tr>'
+  const perf = look.perf && bare ? '<tr><td class="pad" style="padding:6px 20px"><div style="height:1px;font-size:0;line-height:0;background-image:repeating-linear-gradient(90deg,' + c.line + ' 0 4px,transparent 4px 8px)">&nbsp;</div></td></tr>'
     : look.perf ? '<tr><td style="padding:0"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>'
     + '<td width="12" style="width:12px;height:24px;' + fill(c.ground) + ';border-radius:0 12px 12px 0;font-size:0;line-height:0">&nbsp;</td>'
     + '<td style="padding:0 10px"><div style="border-top:1px dashed ' + c.line + ';height:0;font-size:0;line-height:0">&nbsp;</div></td>'
@@ -111,14 +129,16 @@ export function layout(l: Letter, look: EmailLook, city: string | null): { html:
 
   const pad = 'padding:0 20px';
   const fk = bare ? c : out;
-  const foot = '<div style="font:400 13px/20px ' + sans + ';color:' + fk.ink3 + ';text-wrap:pretty">' + esc(l.why).replace(/(\d+) (\w+) (\d{4})/, '$1&nbsp;$2&nbsp;$3') + '</div>';
-  const footIn = '<tr><td class="pad" style="padding:0 20px"><div style="border-top:1px solid ' + c.line + ';height:0;font-size:0;line-height:0">&nbsp;</div></td></tr><tr><td class="pad" style="padding:18px 20px 22px">' + foot + '</td></tr>';
+  const footWords = '<div class="ink3" style="font:400 13px/20px ' + sans + ';color:' + fk.ink3 + ';text-wrap:pretty">' + esc(l.why).replace(/(\d+) (\w+) (\d{4})/, '$1&nbsp;$2&nbsp;$3') + '</div>';
+  /* on ground none the foot is inside the ticket; on night it is on the dark page: both are kept */
+  const foot = dark ? keep(footWords) : footWords;
+  const footIn = '<tr><td class="pad" style="padding:0 20px">' + rule(c.line) + '</td></tr><tr><td class="pad" style="padding:18px 20px 22px">' + foot + '</td></tr>';
   let inner = '';
   if (look.mode === 'pass') {
     /* on no ground the ticket has no border: a black one ran past the notches and drew a ring round each hole */
-    inner = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="tk" style="' + fill(card) + (bare ? '' : ';border:1px solid ' + c.line) + '">'
+    inner = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="tk" style="' + (clear ? '' : fill(card)) + (bare ? '' : ';border:1px solid ' + c.line) + '">'
       + '<tr><td class="pad" style="padding:22px 20px 8px">' + stubLine + '</td></tr>'
-      + (art ? '<tr><td class="pad" style="' + pad + ';padding-bottom:10px">' + artHtml(art, look, inks, false) + '</td></tr>' : '')
+      + (art ? '<tr><td class="pad" style="' + pad + ';padding-bottom:10px">' + keep(artHtml(art, look, inks, false)) + '</td></tr>' : '')
       + perf
       + '<tr><td class="pad" style="padding:26px 20px 12px">' + body + '</td></tr>' + (bare ? footIn : '') + '</table>';
   } else if (look.mode === 'board') {
@@ -134,19 +154,28 @@ export function layout(l: Letter, look: EmailLook, city: string | null): { html:
   }
 
   /* ground none: the other layouts get the black ticket too, without the stub's perforation */
-  if (bare && look.mode !== 'pass') inner = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="tk" style="' + fill(c.ground) + '"><tr><td class="pad" style="padding:22px 20px 12px">' + inner + '</td></tr>' + footIn + '</table>';
+  if (bare && look.mode !== 'pass') inner = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="tk" style="' + (clear ? '' : fill(c.ground)) + '"><tr><td class="pad" style="padding:22px 20px 12px">' + inner + '</td></tr>' + footIn + '</table>';
 
 
-  const scheme = night ? 'dark' : 'light';
+  /* not `light only`: that stops Gmail repainting, but then Gmail draws its own page white round the email even in dark
+     mode (tried 2026-12-02). Plain `light` lets the inbox's colour show round the ticket; keep() holds the words */
+  const scheme = clear ? 'light dark' : 'light';
   const html = '<!doctype html><html lang="en" xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
     + '<meta name="color-scheme" content="' + scheme + '"><meta name="supported-color-schemes" content="' + scheme + '"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no">'
     + '<title>' + esc(l.subject) + '</title>'
     + (look.webfont ? '<!--[if !mso]><!--><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@500&display=swap" rel="stylesheet"><!--<![endif]-->' : '')
+    /* the layers in a <style> of their own, first: Gmail drops a whole block that holds a selector it does not know */
+    + (dark ? '<style>u+.body .gs{background:#000;mix-blend-mode:screen}u+.body .gd{background:#000;mix-blend-mode:difference}</style>' : '')
     + '<style>:root{color-scheme:' + scheme + ';supported-color-schemes:' + scheme + '}body{margin:0;padding:0;-webkit-text-size-adjust:none;text-size-adjust:none}'
     + 'a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important;font:inherit!important}'
     + '@media (min-width:620px){.art{font-size:' + look.size + 'px!important;line-height:' + big + 'px!important}.pad{padding-left:32px!important;padding-right:32px!important}}'
-    + '[data-ogsc] .ink{color:' + c.ink + '!important}[data-ogsc] .ink2{color:' + c.ink2 + '!important}[data-ogsb] .tk{background-color:' + card + '!important}' + (bare ? '' : '[data-ogsb] .bg{background-color:' + c.ground + '!important}') + '</style></head>'
-    + '<body class="bg" style="margin:0;padding:0;' + bg(c.ground) + '">'
+    /* clear: a dark inbox gets the night inks, from the media query (Apple Mail) or Outlook.com's own marks; Gmail turns
+       the dark inks light by itself */
+    + (clear ? '@media (prefers-color-scheme:dark){.ink{color:' + night.ink + '!important}.ink2{color:' + night.ink2 + '!important}.ink3{color:' + night.ink3 + '!important}.grn{color:' + night.green + '!important}.bd3{border-color:' + night.ink3 + '!important}}'
+      + '[data-ogsc] .ink{color:' + night.ink + '!important}[data-ogsc] .ink2{color:' + night.ink2 + '!important}[data-ogsc] .ink3{color:' + night.ink3 + '!important}[data-ogsc] .grn{color:' + night.green + '!important}'
+      : '[data-ogsc] .ink{color:' + c.ink + '!important}[data-ogsc] .ink2{color:' + c.ink2 + '!important}[data-ogsb] .tk{background-color:' + card + '!important}' + (bare ? '' : '[data-ogsb] .bg{background-color:' + c.ground + '!important}'))
+    + '</style></head>'
+    + '<body class="bg body" style="margin:0;padding:0;' + bg(c.ground) + '">'
     + '<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">' + esc(l.pre) + '&#8199;&#65279;&#847;'.repeat(20) + '</div>'
     + '<table role="presentation" class="bg" cellpadding="0" cellspacing="0" border="0" width="100%" style="' + bg(c.ground) + '"><tr><td align="center" style="padding:24px 12px 32px">'
     + '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:600px"><tr><td style="text-align:left">' + inner + (bare ? '' : '<div style="padding:22px 4px 0">' + foot + '</div>') + '</td></tr></table>'
