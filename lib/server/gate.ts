@@ -10,6 +10,8 @@ const KEEP_MS = 5000;
 let kept: { at: number; opensAt: number; override: Override } | null = null;
 
 export function forgetGate() { kept = null; }
+/* this server already holds an answer (so dayGate does not wait on the database) */
+export const gateKnown = (): boolean => !!kept;
 
 /* fresh: read the row now (the desk, so a press shows at once whichever server answers next) */
 export async function dayGate(now = Date.now(), fresh = false): Promise<Gate> {
