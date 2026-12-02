@@ -1,6 +1,7 @@
 {
   "mode": "pass",
   "ground": "none",
+  "picture": false,
   "seed": 7,
   "cols": 72,
   "size": 11,

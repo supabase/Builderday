@@ -1,5 +1,5 @@
 'use client';
-import { CITIES, EVENT, CITY_WORD, SCHED } from '@/lib/day-data';
+import { CITIES, EVENT, CITY_WORD, SCHED, CITY_NOUN } from '@/lib/day-data';
 import { PRIZES } from '@/lib/prizes';
 import { CODE } from '@/lib/places';
 import savedScope from '@/saved/explain.config.json';
@@ -19,9 +19,6 @@ import { DayTour, type LineClock } from './step-through';
    Used in the wheel's sheet (the preview home), on the day home and on a city page. The register link goes to the
    city's Luma event (lib/luma.ts). */
 
-/* the register link lives in lib/luma.ts; kept here for the pages that import it from this file */
-export { LUMA, lumaHref } from '@/lib/luma';
-
 export type ExplainFacts = { buildMin: number; voteAfter: number; startHour: number };
 const SAVED = clampScope(savedScope as Partial<ScopeCfg>);
 /* the city prize's drawing (neo: drawn), from saved/neo.config.json */
@@ -29,7 +26,7 @@ const NEO = clampNeo(savedNeo as Partial<NeoLook>);
 const cap = (s: string) => s.replace(/^an? /, '').replace(/^./, (c) => c.toUpperCase());
 /* finalists and pick: the day's own count and pick once they are known, so this agrees with the rest of the page */
 export type DayFinal = { finalists?: number; pick?: number; empty?: number[]; city?: string };
-export const facts = (f?: ExplainFacts, d?: DayFinal): Facts => {
+const facts = (f?: ExplainFacts, d?: DayFinal): Facts => {
   const df = dayFacts();
   return { buildMin: f?.buildMin ?? 90, voteAfter: f?.voteAfter ?? SCHED.voteAfter, publicAt: EVENT.publicAt ?? 0, startHour: f?.startHour ?? SCHED.startHour, codes: CITIES.map((c) => CODE[c.id]), top: EVENT.finalists, cities: df.cities, seedPick: df.seedPick, pickAt: df.pickAt, pickers: EVENT.pickers, cityPrize: PRIZES.city.what ?? undefined, ...d };
 };
@@ -73,7 +70,7 @@ export function PrizeBlock({ compact = false, id = 'prize', winner, scope, f, da
   const who = winner ? 'Won by ' + winner : '1st, 2nd and 3rd, picked from the ' + fin + ' finalists by ' + EVENT.pickers;
   const cities = F.cities ?? [], pickCity = F.pick !== undefined ? cities[Math.floor(F.pick / F.top)] : null;
   const cash = mode === 'flaps' ? { ...cfg, cash: 'flap' as const } : mode === 'nixie' ? { ...cfg, cash: 'nixie' as const } : cfg;
-  const codes = <ul className="ex-codes" aria-label={`One in each of the ${CITY_WORD} cities`}>{CITIES.map((x) => <li key={x.id}>{CODE[x.id]}</li>)}</ul>;
+  const codes = <ul className="ex-codes" aria-label={`One in each of the ${CITY_WORD} ${CITY_NOUN}`}>{CITIES.map((x) => <li key={x.id}>{CODE[x.id]}</li>)}</ul>;
   if (mode === 'docket') return (
     <section id={id} className="ex ex-prize ex-docket" data-compact={compact ? '' : undefined} aria-labelledby={id + '-h'}>
       <div className="ex-top"><H level={level} id={id + '-h'}>Prizes</H></div>

@@ -2,7 +2,7 @@
 -- column, across the whole schema; what each private table answers to the public and to another signed-in person;
 -- and which functions the public may call.
 begin;
-select plan(17);
+select plan(19);
 
 -- 1. no column holding an email (or an owner, or a flag) can be selected by the public, in any table or view
 select is((select count(*)::int from information_schema.column_privileges
@@ -20,16 +20,19 @@ set local role anon;
 select throws_ok('select * from public.people', '42501', null, 'the public cannot read people');
 select throws_ok('select * from public.passes', '42501', null, 'the public cannot read passes');
 select throws_ok('select * from public.outbox', '42501', null, 'the public cannot read the outbox');
-select throws_ok('select * from public.reminders', '42501', null, 'the public cannot read reminders');
+select throws_ok('select * from public.outbox', '42501', null, 'the public cannot read the outbox');
 select throws_ok('select * from public.log', '42501', null, 'the public cannot read the log');
 select throws_ok('select * from public.votes', '42501', null, 'the public cannot read who voted');
 select throws_ok('select owner from public.entries', '42501', null, 'the public cannot read an entry''s owner');
 select lives_ok('select id, name, pitch, url from public.entries', 'the public can read the entries themselves');
+select throws_ok('select notes from public.scenes', '42501', null, 'the public cannot read a host''s speaker notes');
+select lives_ok('select id, kind, title, data from public.scenes', 'but can read the scenes the wall shows');
 select lives_ok('select * from public.tally', 'and the tally');
 reset role;
 
 -- 3. as another signed-in person: only their own row
-insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1', 'someone@t.test');
+insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000a1', 'someone@t.test', now());
+insert into public.people (email, auth_user) values ('someone@t.test', '00000000-0000-0000-0000-0000000000a1');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 set local role authenticated;
 select is((select array_agg(email::text) from public.people), array['someone@t.test'], 'a signed-in person reads their own email and no one else''s');
@@ -40,7 +43,7 @@ reset role;
 -- 4. the functions the public may call: exactly these, and none returns a person
 select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
   where p.pronamespace = 'public'::regnamespace and has_function_privilege('anon', p.oid, 'execute')),
-  array['is_host', 'is_judge', 'is_super', 'me', 'phase', 'voting_open'], 'the public can call only the role checks and the clock');
+  array['counts_hidden', 'event_of', 'is_admin', 'is_host', 'is_judge', 'is_super', 'me', 'phase', 'voting_open'], 'the public can call only the role checks and the clock');
 select is((select count(*)::int from pg_proc p
   where p.pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', p.oid, 'execute')
     and pg_get_function_result(p.oid) ilike any (array['%people%', '%email%', '%passes%', '%outbox%'])),

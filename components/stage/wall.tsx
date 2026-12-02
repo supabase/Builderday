@@ -103,7 +103,7 @@ export function StageWall({ driver, cfg, name, url, seed, content, first, keys =
           {cover && cfg.hosted && kind && !NO_FOOT.includes(kind) ? <div className="stc-foot"><Hosted /></div> : null}
           <div className="sw-in" data-kind={s?.kind} data-cover={cover ? '' : undefined}>
             {s && props ? <SceneOf key={s.id + (cover ? ":c" : "")} kind={s.kind} cover={cover} {...props} /> : <div className="st-sc st-mid"><p className="st-h st-2">The deck is empty.</p></div>}
-            {snap.row.timer.qr ? <div className="sw-qr"><p className="st-h">To submit</p><Door url={url} code={snap.city.room_code} /><p className="st-l st-key">{TO_SUBMIT.replace(/^To submit, s/, 'S')}</p>{hasVote(event) ? <p className="st-l st-2">{TO_VOTE}</p> : null}</div> : null}
+            {snap.row.timer.qr ? <div className="sw-qr"><p className="st-h">To submit</p><Door url={url} /><p className="st-l st-key">{TO_SUBMIT.replace(/^To submit, s/, 'S')}</p>{hasVote(event) ? <p className="st-l st-2">{TO_VOTE}</p> : null}</div> : null}
             {list ? <ol className="sw-list">{deck.map((x, i) => <li key={x.id} data-on={x.id === s?.id ? '' : undefined}><span>{i + 1}</span>{x.title}</li>)}</ol> : null}
             {num ? <p className="sw-num st-k">Scene {num}, Enter to go</p> : null}
             {ask ? <div className="sw-ask" role="alertdialog" aria-label={ask.q}><p>{ask.q}</p><p className="st-2">Enter to go ahead, Esc or Back to cancel.</p></div> : null}

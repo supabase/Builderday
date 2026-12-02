@@ -3,7 +3,7 @@
    parity, sent least significant bit first. A dot is a 1. Characters outside seven-bit ASCII are sent as a space.
    Pure. */
 
-export function oddParity(code: number): number[] {
+function oddParity(code: number): number[] {
   const bits: number[] = [];
   for (let b = 0; b < 7; b++) bits.push((code >> b) & 1);
   bits.push(bits.reduce((a, x) => a + x, 0) % 2 === 0 ? 1 : 0);

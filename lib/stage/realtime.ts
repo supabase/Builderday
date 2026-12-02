@@ -7,24 +7,27 @@
    is measured on each refresh. While the channel is down the link says so and every key is off. */
 
 import { createBrowserClient } from '@supabase/ssr';
+import { BASE } from '@/lib/routes';
+import { RUN } from '@/lib/day-data';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { askOf } from './act';
 import type { StageDriver, SendResult } from './driver';
 import { deckFrom, stageFrom } from './rows';
-import type { CityLive, Link, SceneRow, StageAction, StageRow, StageSnap } from './types';
+import type { CityLive, Link, SceneRow, Seen, StageAction, StageRow, StageSnap } from './types';
 
 type Start = { deck: SceneRow[]; row: StageRow; city: CityLive };
 export type RealtimeOpts = {
   url: string; anon: string; start: Start; can: StageSnap['can']; talkMin: number;
-  send: (a: StageAction) => Promise<{ ok: true; row: StageRow; city: CityLive } | { ok: false; why: string }>;
+  send: (a: StageAction, seen?: Seen) => Promise<{ ok: true; row: StageRow; city: CityLive } | { ok: false; why: string }>;
   refresh: () => Promise<{ city: CityLive; at: number } | null>;
 };
-const SCENE_COLS = 'id, city, position, kind, title, data, notes, hidden';
+/* no notes: the public cannot read them; the remote keeps the ones its page came with */
+const SCENE_COLS = 'id, city, position, kind, title, data, hidden';
 
 export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
   const id = o.start.city.id, me = Math.random().toString(36).slice(2);
   let snap: StageSnap = { ...o.start, link: 'connecting', screens: 0, can: o.can };
-  let offset = 0, walls = 0, closing = false, tracked = false, poll = 0, ending = 0;
+  let offset = 0, walls = 0, closing = false, tracked = false, poll = 0, ending = 0, busy = false;
   let sb: SupabaseClient | null = null, ch: RealtimeChannel | null = null;
   const subs = new Set<() => void>();
   const set = (s: Partial<StageSnap>) => { snap = { ...snap, ...s }; subs.forEach((f) => f()); };
@@ -41,7 +44,10 @@ export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
   const pullDeck = async () => {
     if (!sb) return;
     const { data, error } = await sb.from('scenes').select(SCENE_COLS).eq('city', id).order('position');
-    if (!error && data) set({ deck: deckFrom(data) });
+    if (!error && data) {
+      const notes = new Map(snap.deck.map((x) => [x.id, x.notes]));
+      set({ deck: deckFrom(data).map((x) => ({ ...x, notes: notes.get(x.id) || '' })) });
+    }
   };
   const pullRow = async () => {
     if (!sb) return;
@@ -112,7 +118,9 @@ export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
     if (ending) { window.clearTimeout(ending); ending = 0; }
     if (ch || typeof window === 'undefined') return;
     closing = false;
-    sb ??= createBrowserClient(o.url, o.anon);
+    /* the session's cookie as the server writes it (lib/server/supabase.ts COOKIE_OPTS): under the site's path, and a
+       run-through's own name; otherwise a refresh here would write a second cookie at / for all of supabase.com */
+    sb ??= createBrowserClient(o.url, o.anon, { cookieOptions: { path: BASE || '/', sameSite: 'lax', secure: location.protocol === 'https:', ...(RUN ? { name: 'sb-' + RUN + '-auth-token' } : {}) } });
     make();
     poll = window.setInterval(check, 10000);
     document.addEventListener('visibilitychange', onShow);
@@ -127,13 +135,16 @@ export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
     send: async (a): Promise<SendResult> => {
       if (snap.link !== 'live') return { ok: false, why: 'The link is down. Nothing was sent.' };
       if (!snap.can.drive) return { ok: false, why: 'Only a host for this city can drive the wall.' };
+      /* one press at a time from this screen: a second tap while the first is on its way does nothing */
+      if (busy) return { ok: false, why: '' };
+      busy = true;
       try {
-        const r = await o.send(a);
+        const r = await o.send(a, { scene: snap.row.scene, step: snap.row.step });
         if (!r.ok) return r;
         /* the answer is the new row: show it now, Realtime brings the same to the other screens */
         set({ row: r.row, city: r.city });
         return { ok: true };
-      } catch { return { ok: false, why: 'Not sent. Try again.' }; }
+      } catch { return { ok: false, why: 'Not sent. Try again.' }; } finally { busy = false; }
     },
     ask: (a, name, at) => askOf(snap.deck, snap.row, snap.city, a, name, at, Date.now() + offset),
     attach: () => {

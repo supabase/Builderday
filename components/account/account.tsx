@@ -4,11 +4,12 @@ import { emailOK } from '@/lib/forms';
 import { CODE } from '@/lib/places';
 import { DAY_SHORT, EVENT } from '@/lib/day-data';
 import { LUMA_LIVE, lumaHref } from '@/lib/luma';
-import { SERVER, checkIt } from '@/lib/hackday-server';
-import { Picker, Say } from '@/components/day/get-ready';
+import { checkIt } from '@/lib/hackday-server';
+import { Say } from '@/components/day/get-ready';
+import { EditorFold } from '@/components/forms/editor-fold';
 import { meKnown, meLoaded, meNow, store, useFormsState, type Me } from '@/components/forms/store';
 import { useForms } from '@/components/forms/forms-provider';
-import { token, ErrBox, FM_F, FM_FORM, FM_H, FM_L, FM_NOTE, FM_P, FM_T, Sheet, useSheet, useSheetId } from '@/components/forms/sheet';
+import { token, ErrBox, FM_ACT, FM_F, FM_FORM, FM_H, FM_L, FM_NOTE, FM_P, FM_T, Sheet, useSheet, useSheetId } from '@/components/forms/sheet';
 import '@/components/forms/forms.css';
 import type { ArtSubject } from '@/components/forms/art-config';
 import './account.css';
@@ -133,17 +134,15 @@ export function AccountBody({ me, email, here, onSignOut, onSignIn, claimLook, m
   useEffect(() => { if (moved && moved !== was.current && city) head.current?.focus(); was.current = moved; }, [moved, city]);
   const who = me?.email || email || '';
   const p = me?.pass || null, desk = !!me?.roles?.length;
-  const Out = <div className="ac-foot"><p className={FM_NOTE}>Signed in with Supabase as <b className="font-medium text-ink">{who}</b></p><button className={FM_T} type="button" onClick={onSignOut}>Sign out here</button></div>;
+  const Out = <div className="ac-foot"><p className={FM_NOTE}>Signed in as <b className="font-medium text-ink">{who}</b></p>{desk ? <a className={FM_T} href={at('/desk')}>Open the desk</a> : null}<button className={FM_T} type="button" onClick={onSignOut}>Sign out</button></div>;
   if (!me && !who) return <><h2 id={hid} className={FM_H} tabIndex={-1}>Signed out</h2><p className={FM_P}>Sign in with your Supabase account.</p>{onSignIn ? <div className={FM_FORM}><button className="fm-b g w-full" type="button" onClick={onSignIn}>Sign in</button></div> : null}</>;
 
   if (!p) return (
     <>
-      <h2 id={hid} className={FM_H} tabIndex={-1}>You’re signed in</h2>
-      <p className={FM_P}>This account has no place on a city’s list yet, so you can vote on the day but not submit.</p>
-      <p className={FM_P}>Registered on Luma and still pending or on the waitlist? Your place shows here once Luma approves you.</p>
-      {store.isLive() || claimLook ? <Claim look={claimLook} onClaimed={onClaimed} /> : <p className={FM_NOTE + ' mt-6'}>This site has no lists yet, so there is no place to find.</p>}
-      {LUMA_LIVE ? <p className={FM_P}><a className="underline-link" href={lumaHref()} {...away(lumaHref())}>Register for your city on Luma</a></p> : null}
-      {desk ? <Desk /> : null}
+      <h2 id={hid} className={FM_H} tabIndex={-1}>You can vote</h2>
+      <p className={FM_P}>To submit, register for a city on Luma. Waiting for approval? Your place shows here once Luma approves you.</p>
+      {store.isLive() || claimLook ? <Claim look={claimLook} onClaimed={onClaimed} /> : <p className={FM_NOTE + ' mt-6'}>This site has no lists yet.</p>}
+      {LUMA_LIVE ? <p className="mt-2"><a className={FM_T} href={lumaHref()} {...away(lumaHref())}>Register on Luma</a></p> : null}
       {Out}
     </>
   );
@@ -151,27 +150,26 @@ export function AccountBody({ me, email, here, onSignOut, onSignIn, claimLook, m
   const start = localStart(p), other = here && here !== p.city;
   return (
     <>
-      <h2 ref={head} id={hid} className={FM_H} tabIndex={-1} aria-describedby={moved ? id + '-mv' : undefined}>You’re on the list for {p.cityName}</h2>
-      {moved ? <p id={id + '-mv'} className={FM_P + ' mt-2'} role="status">Your place in <b>{moved.cityName}</b> is on this account now{moved.replaced ? <>, in place of {moved.replaced}</> : null}.</p> : null}
-      <p className={FM_P}>{DAY}{start ? <>. Building starts at <b>{start}</b>, {p.cityName} time.</> : '.'}{p.checkedIn ? ' A host has checked you in.' : ' On the day, a host checks you in at the door.'}</p>
-      {p.listedAs ? <p className={FM_NOTE + ' mt-2'}>On Luma as {p.listedAs}, added to this account.</p> : null}
-      {me?.open && (other || !here) ? <p className={FM_P}><a className="underline-link" href={at('/city/' + p.city)}>Go to {p.cityName}’s page</a></p> : null}
-
-
-      <section className="ac-ed gr" aria-labelledby={id + '-ed'}>
-        <h3 id={id + '-ed'} className="ac-k type-label">Your editor line</h3>
-        <Picker live={SERVER.live || !!me?.editor} url={me?.editor?.url || null} />
+      <h2 ref={head} id={hid} className={FM_H} tabIndex={-1} aria-describedby={moved ? id + '-mv' : undefined}>You’re in {p.cityName}</h2>
+      {moved ? <p id={id + '-mv'} className={FM_P + ' mt-2'} role="status">Your {moved.cityName} place is on this account now.{moved.replaced ? <> It replaces {moved.replaced}.</> : null}</p> : null}
+      {/* the day in three rows to scan, not one sentence to read */}
+      <dl className="ac-facts">
+        <div><dt>Day</dt><dd>{DAY}</dd></div>
+        {start ? <div><dt>Building starts</dt><dd><span className="oa-tab">{start}</span> {p.cityName} time</dd></div> : null}
+        <div><dt>Check-in</dt><dd data-on={p.checkedIn ? '' : undefined}>{p.checkedIn ? 'Done' : 'At the door, on the day'}</dd></div>
+        {p.listedAs ? <div><dt>Luma email</dt><dd>{p.listedAs}</dd></div> : null}
+      </dl>
+      {me?.open && (other || !here) ? <p className={FM_P}><a className="underline-link inline-flex min-h-11 items-center" href={at('/city/' + p.city)}>Go to {p.cityName}’s page</a></p> : null}
+      <EditorFold city={p.cityName} label="Submit from your editor" url={me?.editor?.url || null} connected={!!(me?.editor && p.editorSeen)}>
         {me?.editor ? (p.editorSeen
-          ? <p className="ac-st" data-on="">Editor connected · last call {clockOf(p.editorSeen)}</p>
-          : <><p className="ac-st">Not connected yet. Once the line is in your editor, say this in it to check:</p><Say say={checkIt()} /></>) : null}
-      </section>
-      {desk ? <Desk /> : null}
+          ? <p className="ac-st">Last heard from {clockOf(p.editorSeen)}</p>
+          : <><p className="ac-st">Not connected yet. Add the line, then say this to test it:</p><Say say={checkIt()} /></>) : null}
+      </EditorFold>
       {Out}
     </>
   );
 }
 
-const Desk = () => <p className={FM_P}><a className="underline-link" href={at('/desk')}>Open the desk</a></p>;
 
 /* "Registered on Luma with a different email?": the address on Luma gets six digits; typed here, that email's place
    joins this Supabase account. The same answer whether or not the address is on a list (rule 7). */
@@ -185,7 +183,7 @@ function Claim({ look, onClaimed }: { look?: 'closed' | 'email' | 'code' | 'done
   const send = (e: FormEvent) => {
     e.preventDefault(); if (busy) return;
     const t = email.trim();
-    if (!emailOK(t)) { setErr('Check the email. It needs an @ and a domain.'); em.current?.focus(); return; }
+    if (!emailOK(t)) { setErr(t ? 'Check the email. It needs an @ and a domain.' : 'Enter the email you registered with on Luma.'); em.current?.focus(); return; }
     setBusy(true); setErr('');
     store.claim(t).then((r) => {
       setBusy(false);
@@ -196,43 +194,45 @@ function Claim({ look, onClaimed }: { look?: 'closed' | 'email' | 'code' | 'done
   const verify = (e: FormEvent) => {
     e.preventDefault(); if (busy) return;
     const c = code.replace(/\D/g, '');
-    if (c.length !== 6) { setErr('Enter all six digits from the email.'); cd.current?.focus(); return; }
+    if (c.length !== 6) { setErr('Enter all 6 digits.'); cd.current?.focus(); return; }
     setBusy(true); setErr('');
     store.claimVerify(email.trim(), c).then((r) => {
       setBusy(false);
       if (!r.ok) { setErr(r.error); cd.current?.focus(); return; }
       /* the sheet has already swapped to the place (the store reloaded the person); it says so there */
       if (onClaimed) { onClaimed({ cityName: r.data.cityName, replaced: r.data.replaced }); return; }
-      setSaid(<>Your place in <b>{r.data.cityName}</b> is on this account now{r.data.replaced ? <>, in place of {r.data.replaced}</> : null}.</>);
+      setSaid(<>Your <b>{r.data.cityName}</b> place is on this account now.{r.data.replaced ? <> It replaces {r.data.replaced}.</> : null}</>);
       setStep('done');
     });
   };
 
-  if (!open) return <p className="mt-6"><button className={FM_T} type="button" onClick={() => { setOpen(true); window.setTimeout(() => em.current?.focus(), 0); }}>Registered on Luma with a different email? Add it</button></p>;
-  if (step === 'done') return <p className={FM_P + ' mt-6'} role="status">{said || <>Your place in <b>Berlin</b> is on this account now.</>}</p>;
+  const shut = () => { setOpen(false); setStep('email'); setErr(''); };
+  if (!open) return <p className="mt-6"><button className={FM_T} type="button" onClick={() => { setOpen(true); window.setTimeout(() => em.current?.focus(), 0); }}>Registered on Luma with another email? Add it</button></p>;
+  if (step === 'done') return <p className={FM_P + ' mt-6'} role="status">{said || <>Your <b>Berlin</b> place is on this account now.</>}</p>;
   if (step === 'code') return (
     <form className={FM_FORM} onSubmit={verify} noValidate>
-      <p id={id + '-s'} className={FM_P + ' mt-0'} role="status">If <b>{email.trim()}</b> is on a city’s list, we sent it a six-digit code. It works for 15 minutes.</p>
+      <p id={id + '-s'} className={FM_P + ' mt-0'} role="status">If <b>{email.trim()}</b> is on a list, we sent it a 6-digit code. It lasts 15 minutes.</p>
       <div className={FM_F}>
-        <label className={FM_L} htmlFor={id + '-c'}>Code from that email</label>
+        <label className={FM_L} htmlFor={id + '-c'}>Code</label>
         <input ref={cd} className="fm-i ac-code" id={id + '-c'} name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} enterKeyHint="go" value={code} aria-invalid={!!err || undefined} aria-describedby={id + '-s ' + id + '-e'} onChange={(e) => { setCode(e.target.value); if (err) setErr(''); }} />
         <ErrBox id={id + '-e'} msg={err} live />
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className={FM_ACT}>
         <button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? 'Checking…' : 'Add this email'}</button>
-        <button className={FM_T} type="button" onClick={() => { setStep('email'); setErr(''); window.setTimeout(() => em.current?.focus(), 0); }}>Use a different email</button>
+        <button className={FM_T} type="button" onClick={() => { setStep('email'); setErr(''); window.setTimeout(() => em.current?.focus(), 0); }}>Change email</button>
       </div>
     </form>
   );
   return (
     <form className={FM_FORM} onSubmit={send} noValidate>
       <div className={FM_F}>
-        <label className={FM_L} htmlFor={id + '-m'}>The email you registered with on Luma</label>
+        <label className={FM_L} htmlFor={id + '-m'}>Your Luma email</label>
         <input ref={em} className="fm-i" id={id + '-m'} name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="send" value={email} aria-invalid={!!err || undefined} aria-describedby={id + '-e'} onChange={(e) => { setEmail(e.target.value); if (err) setErr(''); }} />
         <ErrBox id={id + '-e'} msg={err} />
-        <p className={FM_NOTE}>We send a code there. Typing it adds that email’s place to your Supabase account.</p>
+        <p className={FM_NOTE}>We send it a code. The code moves its place to this account.</p>
       </div>
-      <div><button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? 'Sending code…' : 'Send a code'}</button></div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? 'Sending code…' : 'Send a code'}</button>
+        <button className={FM_T} type="button" disabled={busy} onClick={shut}>Cancel</button></div>
     </form>
   );
 }

@@ -1,4 +1,5 @@
 'use client';
+import { pluralN } from '@/lib/format';
 import { useState, type ReactNode } from 'react';
 import { EVENT } from '@/lib/day-data';
 import { CODE } from '@/lib/places';
@@ -86,7 +87,7 @@ export function CoverBuilding(p: LiveProps) {
       <div className="stb-top">
         {before ? <Clock k={'Building · ' + city.build_min + ' minutes, from the host’s word'} secs={city.build_min * 60} /> : <Clock k={world.phase === 'build' ? 'Building closes in' : 'Building is closed'} secs={world.phase === 'build' ? world.left : 0} tone={world.phase === 'build' ? 'g' : undefined} />}
         <Cells className="stb-cells" items={[world.inNow + (world.inNow === 1 ? ' entry' : ' entries'), ...(city.here !== null ? [city.here + ' here'] : []), 'Ends ' + (city.build_end ? placeTime(city, city.build_end) : '--:--')]} />
-        <Door url={url} code={city.room_code} size="small" />
+        <Door url={url} size="small" />
       </div>
       <Strip v={v} />
       <View v={v.on} {...p} />
@@ -104,7 +105,7 @@ export function CoverVoting(p: LiveProps) {
       <div className="stb-top">
         <Clock k={open ? 'Voting closes in' : 'Voting is closed'} secs={open ? world.left : 0} tone={open ? 'g' : undefined} />
         <p className="stc-b stb-how">{url && hasVote(ev) ? TO_VOTE.replace('Anyone can vote', 'Anyone can vote at ' + bare(url)) : TO_VOTE}</p>
-        <Door url={url} code={null} size="small" addr={false} />
+        <Door url={url} size="small" addr={false} />
       </div>
       <Strip v={v} />
       <View v={v.on} {...p} />
@@ -235,11 +236,11 @@ function Moments({ w, all, city }: { w: World; all: World; city: CityLive }) {
   const start = city.build_start ?? all.now, out: { k: string; p: World['all'][number]; line: string; g?: boolean }[] = [];
   if (all.all[0]) out.push({ k: 'First in', p: all.all[0], line: minsWord((all.times[0] - start) / 60000) + ' after the start' });
   const lead = w.ranking[0], second = w.ranking[1];
-  if (lead && !w.hidden && lead.v > 0) out.push({ k: 'Leading', p: lead.p, line: lead.v + ' votes' + (second ? ', ' + (lead.v - second.v ? lead.v - second.v + ' ahead' : 'level with 2nd') : ''), g: true });
+  if (lead && !w.hidden && lead.v > 0) out.push({ k: 'Leading', p: lead.p, line: pluralN(lead.v, 'vote') + (second ? ', ' + (lead.v - second.v ? lead.v - second.v + ' ahead' : 'level with 2nd') : ''), g: true });
   const climb = w.hidden ? null : w.ranking.filter((r) => r.was !== null && r.was - r.place >= 2).sort((a, b) => (b.was! - b.place) - (a.was! - a.place))[0];
   if (climb) out.push({ k: 'Climbing', p: climb.p, line: 'Up ' + (climb.was! - climb.place) + ', now ' + ordinal(climb.place) });
   const hot = w.hidden ? null : w.chart.series.map((s) => { const last = s.pts[s.pts.length - 1], back = s.pts.filter(([m]) => m <= last[0] - 10).pop() ?? s.pts[0]; return { s, d: last[1] - back[1] }; }).sort((a, b) => b.d - a.d)[0];
-  if (hot && hot.d > 0 && hot.s.p.id !== lead?.p.id) out.push({ k: 'Most votes, last 10 min', p: hot.s.p, line: '+' + hot.d + ' votes' });
+  if (hot && hot.d > 0 && hot.s.p.id !== lead?.p.id) out.push({ k: 'Most votes, last 10 min', p: hot.s.p, line: '+' + pluralN(hot.d, 'vote') });
   if (all.arrivals[0] && all.phase === 'build' && all.arrivals[0].p.id !== all.all[0]?.id) out.push({ k: 'Newest', p: all.arrivals[0].p, line: minsWord((all.now - all.arrivals[0].at) / 60000) + ' ago' });
   if (!out.length) return <Empty>Moments show here once entries are in: the first in, the leader, the climbers.</Empty>;
   return (
@@ -301,7 +302,7 @@ export function CoverShowcase({ world, ranked, now, city, show }: LiveProps) {
           {p.handle ? <p className="stc-h stc-2">by {p.handle}</p> : null}
           {p.pitch ? <p className="stc-b stb-show-pitch">{p.pitch}</p> : null}
           <Cells items={[
-            ...(r && !ranked.hidden ? [{ v: ordinal(r.place) + ' · ' + r.v + ' votes', on: r.place <= EVENT.finalists }] : []),
+            ...(r && !ranked.hidden ? [{ v: ordinal(r.place) + ' · ' + pluralN(r.v, 'vote'), on: r.place <= EVENT.finalists }] : []),
             ...(at ? ['In at ' + placeTime(city, at) + ' · ' + Math.max(0, Math.round((at - start) / 60000)) + ' min in'] : []),
           ]} />
           {p.repo ? <p className="stb-repo">{bare(p.repo)}</p> : null}

@@ -13,7 +13,7 @@
 }
 
 /* ---------- focus: every control on the three pages shows it (B14); a part's own ring wins ---------- */
-:where(.pf, .oa, .k-lab) :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--k-ink); outline-offset: 2px; }
+:where(.pf, .oa, .k-lab) :where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])):focus-visible { outline: 2px solid var(--k-ink); outline-offset: 2px; }
 
 /* ---------- the Key: primary (ink), second (a line), quiet (underlined words) ---------- */
 .k-key {

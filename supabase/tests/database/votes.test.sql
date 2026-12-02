@@ -3,23 +3,30 @@
 -- voting closes or while it is paused; a judge has a budget in total, may put several on one project, and is counted
 -- apart; a tie goes to who reached the count first. Also: only a host starts or extends the clock, only for their city.
 begin;
-select plan(30);
+select plan(34);
+
+-- the counts show and the judges vote from the first minute here, so the rules can be read ten minutes in (the event's own
+-- 60-minute hold is covered by supabase/scripts/hidden-test.mjs); rolled back with everything else
+update public.events set show_at = null, judge_at = 0, judge_weight = 1 where id = 'builder-day-2026';
 
 -- a test city of our own, live: building started ten minutes ago
-insert into public.cities (id, i, name, zone, offset_min, planned_start, build_start, build_end, vote_end)
-values ('t-live', 100, 'Testville', 'UTC', 0, now() - interval '10 minutes', now() - interval '10 minutes', now() + interval '80 minutes', now() + interval '110 minutes'),
-       ('t-done', 101, 'Doneville', 'UTC', 0, now() - interval '3 hours', now() - interval '3 hours', now() - interval '90 minutes', now() - interval '60 minutes'),
-       ('t-next', 102, 'Nextville', 'UTC', 0, now() + interval '1 hour', null, null, null);
+insert into public.cities (id, i, name, zone, offset_min, planned_start, build_start, build_end, vote_end, event)
+values ('t-live', 100, 'Testville', 'UTC', 0, now() - interval '10 minutes', now() - interval '10 minutes', now() + interval '80 minutes', now() + interval '110 minutes', 'builder-day-2026'),
+       ('t-done', 101, 'Doneville', 'UTC', 0, now() - interval '3 hours', now() - interval '3 hours', now() - interval '90 minutes', now() - interval '60 minutes', 'builder-day-2026'),
+       ('t-next', 102, 'Nextville', 'UTC', 0, now() + interval '1 hour', null, null, null, 'builder-day-2026');
 
--- people with Supabase Auth users (the trigger makes the people rows)
-insert into auth.users (id, email) values
-  ('00000000-0000-0000-0000-00000000000a', 'builder.a@t.test'),
-  ('00000000-0000-0000-0000-00000000000b', 'builder.b@t.test'),
-  ('00000000-0000-0000-0000-00000000000c', 'voter.c@t.test'),
-  ('00000000-0000-0000-0000-00000000000d', 'judge.d@t.test'),
-  ('00000000-0000-0000-0000-00000000000e', 'judge.e@t.test'),
-  ('00000000-0000-0000-0000-00000000000f', 'host.f@t.test');
-select is((select count(*)::int from public.people where email::text like '%@t.test' and auth_user is not null), 6, 'every confirmed email is a person');
+-- people with Supabase Auth users, linked as the site's server links them after a sign-in it checked
+insert into auth.users (id, email, email_confirmed_at) values
+  ('00000000-0000-0000-0000-00000000000a', 'builder.a@t.test', now()),
+  ('00000000-0000-0000-0000-00000000000b', 'builder.b@t.test', now()),
+  ('00000000-0000-0000-0000-00000000000c', 'voter.c@t.test', now()),
+  ('00000000-0000-0000-0000-00000000000d', 'judge.d@t.test', now()),
+  ('00000000-0000-0000-0000-00000000000e', 'judge.e@t.test', now()),
+  ('00000000-0000-0000-0000-00000000000f', 'host.f@t.test', now());
+create temp table mine as select id, email from auth.users where id::text like '00000000-0000-0000-0000-00000000000_';
+select is((select count(*)::int from public.people where email in (select email from mine)), 0, 'a confirmed Auth user alone is not a person');
+insert into public.people (email, auth_user, signed_in_via) select email, id, 'supabase' from mine;
+select is((select count(*)::int from public.people where auth_user in (select id from mine)), 6, 'each linked sign-in is a person');
 
 insert into public.entries (id, city, owner, slug, name, url) values
   ('10000000-0000-0000-0000-00000000000a', 't-live', (select id from public.people where email = 'builder.a@t.test'), 'a', 'Entry A', 'https://a.test'),
@@ -28,10 +35,10 @@ insert into public.people (email) values ('owner.done@t.test'), ('owner.next@t.t
 insert into public.entries (id, city, owner, slug, name, url) values
   ('10000000-0000-0000-0000-0000000000d0', 't-done', (select id from public.people where email = 'owner.done@t.test'), 'd', 'Entry D', 'https://d.test'),
   ('10000000-0000-0000-0000-0000000000e0', 't-next', (select id from public.people where email = 'owner.next@t.test'), 'n', 'Entry N', 'https://n.test');
-insert into public.roles (person, role, city) values
-  ((select id from public.people where email = 'judge.d@t.test'), 'judge', 't-live'),
-  ((select id from public.people where email = 'judge.e@t.test'), 'judge', 't-done'),
-  ((select id from public.people where email = 'host.f@t.test'), 'host', 't-live');
+insert into public.roles (person, role, city, event) values
+  ((select id from public.people where email = 'judge.d@t.test'), 'judge', 't-live', 'builder-day-2026'),
+  ((select id from public.people where email = 'judge.e@t.test'), 'judge', 't-done', 'builder-day-2026'),
+  ((select id from public.people where email = 'host.f@t.test'), 'host', 't-live', 'builder-day-2026');
 
 create function pg_temp.as_user(u text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
@@ -51,6 +58,23 @@ select throws_ok($$ select public.cast_vote('10000000-0000-0000-0000-0000000000e
 select lives_ok($$ select public.take_back_vote('10000000-0000-0000-0000-00000000000a') $$, 'a vote can be taken back while voting is open');
 select is(pg_temp.votes_of('10000000-0000-0000-0000-00000000000a'), 0, 'and leaves the tally');
 select throws_ok($$ insert into public.votes (entry, person, kind) values ('10000000-0000-0000-0000-00000000000a', public.me(), 'public') $$, '42501', null, 'votes cannot be written around the function');
+reset role;
+
+-- an account only signed in by an email code: votes only with a place on a list
+insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000c1', 'code.only@t.test', now());
+insert into public.people (email, auth_user, signed_in_via) values ('code.only@t.test', '00000000-0000-0000-0000-0000000000c1', 'code');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
+set local role authenticated;
+select throws_ok($$ select public.cast_vote('10000000-0000-0000-0000-00000000000b') $$, 'P0001', 'Sign in with your Supabase account to vote.', 'an email-code account with no place cannot vote');
+reset role;
+insert into public.passes (person, city, source) values ((select id from public.people where email = 'code.only@t.test'), 't-live', 'luma');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
+set local role authenticated;
+select lives_ok($$ select public.cast_vote('10000000-0000-0000-0000-00000000000b') $$, 'with a place on the list it can');
+select lives_ok($$ select public.take_back_vote('10000000-0000-0000-0000-00000000000b') $$, 'and take it back');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+set local role authenticated;
 reset role;
 
 -- a builder, on their own entry
@@ -120,7 +144,8 @@ reset role;
 
 -- deleting an entry that has votes takes its votes and tally with it; deleting a person takes their entry too
 select lives_ok($$ delete from public.entries where id = '10000000-0000-0000-0000-00000000000b' $$, 'an entry with votes can be deleted');
-select lives_ok($$ delete from public.people where email = 'builder.a@t.test' $$, 'a person whose entry has votes can be removed');
+insert into public.votes (entry, person, kind, n) values ('10000000-0000-0000-0000-00000000000a', (select id from public.people where email = 'host.f@t.test'), 'judge', 2);
+select lives_ok($$ delete from public.people where email = 'builder.a@t.test' $$, 'a person whose entry has public and judge votes can be removed');
 
 select * from finish();
 rollback;

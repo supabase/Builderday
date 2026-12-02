@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent } from 'react';
+import { useReduced } from '@/components/shared/motion';
 import { MONO, type WheelCfg } from '@/components/wheel/config';
 import { globeLook } from '@/components/wheel/globe-look';
 import { STUDY, loadLand, subsolar, type LandMap } from '@/components/wheel/text-globe';
@@ -20,8 +21,6 @@ export type LiveCity = { id: string; name: string; code: string; lat: number; lo
 const PHONE = '(max-width: 640px)';
 const sub = (q: string) => (f: () => void) => { const m = window.matchMedia(q); m.addEventListener('change', f); return () => m.removeEventListener('change', f); };
 const usePhone = () => useSyncExternalStore(sub(PHONE), () => window.matchMedia(PHONE).matches, () => false);
-const RM = '(prefers-reduced-motion: reduce)';
-const useReduced = () => useSyncExternalStore(sub(RM), () => window.matchMedia(RM).matches, () => false);
 const cssVar = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const monoFont = () => MONO.geist.replace(/var\((--[\w-]+)\)/g, (_m, v: string) => cssVar(v) || 'monospace');
 const PRINTED_KEY = 'hackday-air-map-printed';

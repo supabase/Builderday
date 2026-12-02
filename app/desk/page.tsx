@@ -1,15 +1,34 @@
 import type { Metadata } from 'next';
-import { DeskLive } from '@/components/desk/live';
+import { createHash } from 'node:crypto';
+import { DeskLive, type Load } from '@/components/desk/live';
 import { mailDriver } from '@/lib/server/mail';
+import { deskUser } from '@/lib/server/roles';
+import { deskState } from '@/lib/server/desk';
+import { offline } from '@/lib/server/http';
 
 export const metadata: Metadata = { title: 'Desk', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
+/* beside the database (Tokyo), so the first state is read in a few short round trips */
+export const preferredRegion = 'hnd1';
 
 /* /desk: admins, hosts and judges. ?event=<id> opens an event, ?city=<id> one of its places, ?tab= a screen. Signing
-   in is a Supabase account. */
+   in is a Supabase account. The first state is read here, so the desk arrives drawn. */
 type Q = Record<string, string | string[] | undefined>;
 export default async function DeskPage({ searchParams }: { searchParams: Promise<Q> }) {
   const q = await searchParams;
   const one = (v: string | string[] | undefined) => (typeof v === 'string' && /^[a-z0-9-]{1,60}$/.test(v) ? v : null);
-  return <DeskLive event={one(q.event)} city={one(q.city)} tab={one(q.tab) || undefined} mail={mailDriver()} />;
+  const event = one(q.event), city = one(q.city), tab = one(q.tab);
+  return <DeskLive event={event} city={city} tab={tab || undefined} mail={mailDriver()} initial={await first(event, city, tab)} />;
+}
+
+async function first(event: string | null, city: string | null, tab: string | null): Promise<Load> {
+  if (offline()) return { kind: 'loading' };
+  try {
+    const d = await deskUser();
+    if ('error' in d) return d.status === 401 ? { kind: 'in', why: /code from your email/.test(d.error) ? d.error : undefined } : { kind: 'no', text: d.error };
+    const s = await deskState(d, { event, city, tab });
+    /* the same tag the state route gives, so the first poll is a 304 */
+    const etag = '"' + createHash('sha1').update(JSON.stringify(s)).digest('base64url').slice(0, 22) + '"';
+    return { kind: 'ok', s, etag };
+  } catch { return { kind: 'loading' }; }
 }

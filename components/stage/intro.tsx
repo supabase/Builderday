@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef } from 'react
 import { NEEDS, ONE, RULES, TO_SUBMIT, editorOf } from '@/lib/stage/deck';
 import { placeTime } from '@/lib/stage/rows';
 import { CITIES, EVENT } from '@/lib/day-data';
-import { PRIZES } from '@/lib/prizes';
+import { PRIZES, PRIZE_SHEET, credits } from '@/lib/prizes';
 import { sayIt } from '@/lib/hackday-server';
 import { CODE } from '@/lib/places';
 import type { CityLive, SceneRow } from '@/lib/stage/types';
@@ -35,13 +35,13 @@ export function Doors({ city, world, now, url }: SceneProps) {
     <div className="st-sc st-doors">
       <div className="st-doors-l">
         <p className="st-k">{ev.bd ? EVENT.name : ev.name}</p>
-        <h1 className="st-d1"><Words v={name} /></h1>
+        <h1 className={'st-d1' + (name.length > 9 ? ' st-d1-long' : '')}><Words v={name} /></h1>
         <p className="st-h"><span className="st-2">It is </span><Num v={placeTime(city, now)} width={5} /><span className="st-2"> here.</span></p>
         <p className="st-b">{city.build_start ? 'Building started at ' + placeTime(city, city.build_start) + '.' : now < city.planned_start ? 'Doors open at ' + placeTime(city, city.planned_start) + '. Building starts after the welcome.' : 'Building starts soon.'}</p>
         {city.listed !== null ? <p className="st-b st-2">{city.listed} on the list{city.here !== null ? ', ' + city.here + ' here' : ''}</p> : null}
-        <p className="st-b st-key">{TO_SUBMIT}</p>
       </div>
-      <Door url={url} code={city.room_code} />
+      {/* how to submit sits under the door, as on the other scenes, so the left column never runs into the cities */}
+      <div className="st-doors-r"><Door url={url} /><p className="st-l st-key">{TO_SUBMIT}</p></div>
       <Others others={world.others} />
     </div>
   );
@@ -109,7 +109,7 @@ export function ProductSlide({ s }: SceneProps) {
     <div className="st-sc st-product st-product-pic">
       <div className="st-product-l">
         {words}
-        {d.url ? <Door url={d.url} code={null} size="small" /> : null}
+        {d.url ? <Door url={d.url} size="small" /> : null}
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element -- a product picture from the deck, any address */}
       <img className="st-product-p" src={d.picture} alt="" />
@@ -118,7 +118,7 @@ export function ProductSlide({ s }: SceneProps) {
   return (
     <div className="st-sc st-product">
       {words}
-      {d.url ? <Door url={d.url} code={null} /> : null}
+      {d.url ? <Door url={d.url} /> : null}
     </div>
   );
 }
@@ -262,7 +262,7 @@ export function Rules({ step }: SceneProps) {
       {step >= RULES.length ? (
         <In i={RULES.length} as="dl" className="st-who">
           <div><dt className="st-k">Submit</dt><dd className="st-b">People on the Luma list, signed in with Supabase and checked in at the door.</dd></div>
-          <div><dt className="st-k">Vote</dt><dd className="st-b">Anyone: give an email and confirm it once.</dd></div>
+          <div><dt className="st-k">Vote</dt><dd className="st-b">Anyone signed in with a Supabase account.</dd></div>
         </In>
       ) : null}
     </div>
@@ -290,7 +290,7 @@ function EventPrizes({ step }: SceneProps) {
       {final && step >= 1 ? (
         <In i={1} className="st-prize">
           <p className="st-d3"><Num v={ev.prize ? cap(ev.prize) : 'To be announced'} /></p>
-          <p className="st-b st-2">For the pick from the final</p>
+          <p className="st-b st-2">For the global 1st, picked from the final</p>
         </In>
       ) : null}
       {final && step >= 1 ? <In i={1} as="p" className="st-h st-prizes-cut"><span className="st-g" data-g="">The top {ev.finalists}</span> of each place go to the final.</In> : null}
@@ -305,7 +305,8 @@ function BuilderPrizes({ step }: SceneProps) {
       <div className="st-prize">
         {cfg.dir === 'tube' ? <div className="st-prize-d st-glass"><NeoPrize cfg={NEO} cities={CITIES.map((c) => CODE[c.id])} /></div> : null}
         <p className="st-d3"><Num v={item} /></p>
-        <p className="st-b st-2">For 1st place in each city</p>
+        <p className="st-b st-2">For 1st place in each city, with {credits(PRIZE_SHEET.city.winner)}</p>
+        <p className="st-b st-2">2nd and 3rd: {credits(PRIZE_SHEET.city.finalist)} and a swag box</p>
       </div>
       {step >= 1 ? (
         <In i={1} className="st-prize">
@@ -313,7 +314,8 @@ function BuilderPrizes({ step }: SceneProps) {
             ? <div className="st-prize-d st-glass"><PrizeGlass amount={amount} cities={cities} cfg={{ mirror: SCOPE.gMirror, through: SCOPE.gThrough, fringe: SCOPE.gFringe, turn: SCOPE.gTurn, size: SCOPE.gSize, row: !!SCOPE.gRow, on: !!SCOPE.gOn, big: SCOPE.gBig, touch: SCOPE.gTouch }} /></div>
             : <p className="st-d3"><Num v={amount} /></p>}
           {cfg.dir === 'tube' ? <p className="sr-only">{amount}</p> : null}
-          <p className="st-b st-2">For the pick from the {n} finalists</p>
+          <p className="st-b st-2">For the global 1st, picked from the {n} finalists</p>
+          <p className="st-b st-2">2nd: a {PRIZE_SHEET.global[1].thing} · 3rd: a {PRIZE_SHEET.global[2].thing}</p>
         </In>
       ) : null}
       {step >= 1 ? <In i={1} as="p" className="st-h st-prizes-cut"><span className="st-g" data-g="">The top {EVENT.finalists}</span> in each city go to the final.</In> : null}
@@ -322,7 +324,7 @@ function BuilderPrizes({ step }: SceneProps) {
 }
 
 /* 12. How to submit: from the editor, then on the web */
-export function Submit({ s, step, city, url }: SceneProps) {
+export function Submit({ s, step, url }: SceneProps) {
   const { name, fresh } = useWall();
   return (
     <div className="st-sc st-submit">
@@ -332,17 +334,17 @@ export function Submit({ s, step, city, url }: SceneProps) {
         <p className="st-b st-2">It works once a host has checked you in at the door.</p>
       </div>
       {/* the web half holds its place from the first step, so the second press lands it without moving the first */}
-      <div className={'st-submit-r' + (step >= 1 ? (fresh(1) ? ' st-in' : '') : ' st-hide')} aria-hidden={step < 1}><p className="st-h">{url ? 'Or on the web' : 'At the door'}</p><Door url={url} code={city.room_code} /><p className="st-l st-key">{TO_SUBMIT}</p></div>
+      <div className={'st-submit-r' + (step >= 1 ? (fresh(1) ? ' st-in' : '') : ' st-hide')} aria-hidden={step < 1}><p className="st-h">{url ? 'Or on the web' : 'Check in at the door'}</p><Door url={url} /><p className="st-l st-key">{TO_SUBMIT}</p></div>
     </div>
   );
 }
 
 /* 13. Questions? */
-export function Questions({ city, url }: SceneProps) {
+export function Questions({ url }: SceneProps) {
   return (
     <div className="st-sc st-questions">
       <h1 className="st-d1"><Words v="Questions?" /></h1>
-      <Door url={url} code={city.room_code} size="small" />
+      <Door url={url} size="small" />
     </div>
   );
 }

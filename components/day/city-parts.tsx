@@ -1,10 +1,11 @@
 'use client';
+import { lumaHref } from '@/lib/luma';
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { EVENT, votesAtMin } from '@/lib/day-data';
 import type { CityWorld, Row } from '@/lib/city';
 import { slugOf, projectPath } from '@/lib/city';
 import type { HomeCity } from '@/lib/home';
-import { fmtN, hhmm, ord, tz } from '@/lib/format';
+import { fmtN, hhmm, ord, tz, pluralN } from '@/lib/format';
 import { Flash, countDelta } from '@/components/screen/flash';
 import { FlapText, type FlapOpts } from '@/components/board/flap';
 import { TestCard, seedOf } from '@/components/board/test-card';
@@ -31,14 +32,14 @@ export type VoteFn = (id: number) => void;
 const q = (n: number) => Math.round(n * 100) / 100;
 
 /* minutes to the city's next change, or null once it has closed */
-export function leftOf(W: CityWorld): number | null {
+function leftOf(W: CityWorld): number | null {
   if (W.state === 'next') return W.x.start - W.now;
   if (W.state === 'build') return W.x.buildEnd - W.now;
   if (W.state === 'vote') return W.x.end - W.now;
   return null;
 }
 /* how close 4th is: within this many votes of 3rd, while voting is on, it is "catching" */
-export function catching(W: CityWorld): { row: Row; gap: number } | null {
+function catching(W: CityWorld): { row: Row; gap: number } | null {
   const a = W.ranked[2], b = W.ranked[3];
   if (!W.voting || !a || !b) return null;
   const gap = a.v - b.v;
@@ -49,11 +50,11 @@ export function catching(W: CityWorld): { row: Row; gap: number } | null {
 const noSub = () => () => {};
 
 /* ---------- the opening ---------- */
-export function CityHero({ W, hx, clock, first, look, onRemind, reminded, onSubmit, mon = true, pick, elsewhere }: {
-  W: CityWorld; hx: HomeCity; clock: DayClock; first: number; look: CLook; onRemind: () => void; reminded: boolean; onSubmit?: () => void; mon?: boolean; pick?: { id: number; name: string; place: number } | null; elsewhere?: { name: string; city: string } | null;
+export function CityHero({ W, hx, clock, first, look, onSubmit, mon = true, pick, elsewhere }: {
+  W: CityWorld; hx: HomeCity; clock: DayClock; first: number; look: CLook; onSubmit?: () => void; mon?: boolean; pick?: { id: number; name: string; place: number } | null; elsewhere?: { name: string; city: string } | null;
 }) {
   const c = W.city, seed = look.cards[c.id] ?? seedOf(c.id), lead = W.lead, left = leftOf(W), jump = mon ? '#rank' : '#top';
-  const doing = W.state === 'next' ? <><button type="button" className="ch2-btn ch2-remind" onClick={onRemind} aria-pressed={reminded}><span className="ch2-tick" aria-hidden="true">{reminded ? '✓ ' : ''}</span>Remind me</button><span className="bd-k">Opens {hhmm(W.x.start + W.off)} local</span></>
+  const doing = W.state === 'next' ? <><a className="ch2-btn" href={lumaHref(c.id)} target="_blank" rel="noreferrer">Register on Luma<span className="sr-only"> (opens in a new tab)</span></a><span className="bd-k">Opens {hhmm(W.x.start + W.off)} local</span></>
     : W.state === 'build' ? <>{onSubmit ? <button type="button" className="ch2-btn" onClick={onSubmit}>Submit your project</button> : null}{W.arrived.length && W.publicOpen ? <a className="ch2-btn" href={at(jump)}>Vote below</a> : null}<span className="bd-k">{W.publicOpen ? 'Submit and vote until ' + hhmm(W.x.end + W.off) : 'Building is on. Voting opens at ' + hhmm(W.publicAt + W.off) + '; everything closes at ' + hhmm(W.x.end + W.off)}</span></>
     : W.state === 'vote' ? (W.arrived.length ? <><a className="ch2-btn" href={at(jump)}>Vote below</a><span className="bd-k">Entries are closed; votes close at {hhmm(W.x.end + W.off)}</span></> : <span className="bd-k">Entries are closed. No projects came in.</span>)
     : pick ? <span className="ch2-pick">{EVENT.pickers} picked {pick.name}, {ord(pick.place)} here, from the {EVENT.finalists * 10} finalists.</span>
@@ -63,7 +64,7 @@ export function CityHero({ W, hx, clock, first, look, onRemind, reminded, onSubm
       <div className="ch2-text">
         <p className="bd-k">{CODE[c.id]} · {DATE} · {tz(W.off)}</p>
         <h1 id="ch2-h" className="ch2-h">{c.name}</h1>
-        <p className="ch2-facts">{W.state === 'next' ? null : <><span>{fmtN(W.arrived.length)} {W.arrived.length === 1 ? 'entry' : 'entries'}</span><span>{fmtN(W.total)} votes</span></>}<span>Builds {hhmm(W.x.start + W.off)} to {hhmm(W.x.buildEnd + W.off)}, votes to {hhmm(W.x.end + W.off)}</span></p>
+        <p className="ch2-facts">{W.state === 'next' ? null : <><span>{fmtN(W.arrived.length)} {W.arrived.length === 1 ? 'entry' : 'entries'}</span><span>{pluralN(W.total, 'vote')}</span></>}<span>Builds {hhmm(W.x.start + W.off)} to {hhmm(W.x.buildEnd + W.off)}, votes to {hhmm(W.x.end + W.off)}</span></p>
         {W.state === 'done' || (W.state === 'vote' && !W.arrived.length) ? null : <LiveSegment clock={clock} first={first} x={hx} withSecs={!!look.segSecs} name={c.name} />}
         <p className="ch2-do">{doing}</p>
       </div>
@@ -82,7 +83,7 @@ export function CityHero({ W, hx, clock, first, look, onRemind, reminded, onSubm
 }
 
 /* ---------- a vote cell: one press; it fills ---------- */
-export function VoteCell({ o, W, vote, name }: { o: Row; W: CityWorld; vote: VoteFn; name: string }) {
+function VoteCell({ o, W, vote, name }: { o: Row; W: CityWorld; vote: VoteFn; name: string }) {
   const on = !!o.mine;
   if (!W.voting) return null;
   return (
@@ -93,7 +94,7 @@ export function VoteCell({ o, W, vote, name }: { o: Row; W: CityWorld; vote: Vot
 }
 
 /* the votes a row gained in the last ten minutes, from the shared curves */
-export function gained(o: Row, W: CityWorld): number { return Math.max(0, votesAtMin(o.r, W.x, W.now) - votesAtMin(o.r, W.x, W.now - 10)); }
+function gained(o: Row, W: CityWorld): number { return Math.max(0, votesAtMin(o.r, W.x, W.now) - votesAtMin(o.r, W.x, W.now - 10)); }
 
 /* a spark: the row's votes since it arrived, on the city's shared scale */
 function Spark({ o, W, w = 96, h = 20, big }: { o: Row; W: CityWorld; w?: number; h?: number; big?: boolean }) {

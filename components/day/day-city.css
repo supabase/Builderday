@@ -156,14 +156,12 @@
   .cr-open:hover :is(.fp, .cr-nm) { text-decoration: underline; text-underline-offset: 3px; }
 }
 .ch2-do .bd-k { text-wrap: pretty; }
-.ch2-remind { min-width: 20ch; justify-content: center; }
 
 /* after close the vote column folds away */
 .cr[data-closed] { --cr-vote: 0px; }
 .ch2-cap > :last-child, .an-x .fp-w { min-width: 0; }
 .ch2-cap { text-overflow: ellipsis; }
 .ch2-cap > :last-child { overflow: hidden; text-overflow: ellipsis; }
-.dl .ch2-remind { position: relative; }
 .ch2-tick { position: absolute; left: 6px; }
 /* the sheet keeps the page under it still */
 html:has(dialog.ps[open]) { overflow: hidden; }

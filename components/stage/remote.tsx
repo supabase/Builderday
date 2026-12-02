@@ -9,6 +9,7 @@ import savedStage from '@/saved/stage.config.json';
 import { placeTime } from '@/lib/stage/rows';
 import { BD_WALL, hasVote, type WallEvent } from '@/lib/stage/event';
 import { mmss } from './parts';
+import { at } from '@/lib/routes';
 import { useAwake, useSecond, useSnap } from './use';
 import './remote.css';
 
@@ -89,7 +90,7 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
     ctl.push({ label: snap.can.super ? 'Close voting' : 'Close voting (super admin)', a: { t: 'close' }, off: !voting || !snap.can.super });
   }
   if (s?.kind === 'top3') {
-    ctl.push({ label: step < 3 ? ['Reveal third', 'Reveal second', 'Reveal first'][step] : 'All three shown', a: { t: 'next' }, off: step >= 3 });
+    ctl.push({ label: step < 3 ? ['Call up third', 'Call up second', 'Call up first'][step] : 'All three on stage', a: { t: 'next' }, off: step >= 3 });
     ctl.push({ label: talk ? 'Talk timer' : 'Start talk timer', a: { t: 'talk' }, on: !!talk, time: talk ? mmss(talk / 1000) : undefined });
   }
   if (s?.kind === 'showcase') {
@@ -98,15 +99,44 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
   }
   if (s?.kind === 'tombola') ctl.push({ label: step ? 'Spin again' : 'Spin', a: { t: 'spin' }, pri: !step });
 
+  /* a laptop or a clicker drives it too: Right, Page Down or Space for Next; Left or Page Up for Back; B for Blank.
+     Space on a focused key presses that key, as it should; a question or the list keeps its own keys. */
+  const keys = useRef({ press, open: false, s: !!s });
+  useEffect(() => { keys.current = { press, open: !!shown || list, s: !!s }; });
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const k = keys.current;
+      if (k.open || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const t = e.target as HTMLElement | null;
+      if (t && t.closest('input, textarea, select, [contenteditable]')) return;
+      const onKey = !!t && !!t.closest('button, a');
+      let a: StageAction | null = null;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !onKey)) a = k.s ? { t: 'next' } : null;
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') a = { t: 'back' };
+      else if (e.key === 'b' || e.key === 'B') a = { t: 'blank' };
+      if (!a) return;
+      e.preventDefault();
+      k.press(a, e.timeStamp);
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, []);
+
   const status = !go ? (snap.link === 'off' ? 'Not connected. Keys are off.' : 'Reconnecting… Keys are off.')
-    : snap.screens > 0 ? (snap.screens === 1 ? 'Screen connected' : snap.screens + ' screens connected') : 'No screen is showing ' + name;
+    : snap.screens > 0 ? (snap.screens === 1 ? 'Screen connected' : snap.screens + ' screens connected') : 'Connected';
   const nextLabel = s ? nextWords(snap.deck, s.id, step, started(c)) : '';
 
   return (
     <div className="rm" data-link={snap.link} data-screens={snap.screens > 0 ? '' : undefined} data-alone={go && snap.screens === 0 ? '' : undefined}>
       {/* under the question or the list nothing can be reached, by touch or by keyboard */}
       <div className="rm-main" inert={!!shown || list}>
-      <p className="rm-status" role="status" aria-live="polite"><span className="rm-dot" aria-hidden="true" />{status}</p>
+      <div className="rm-bar"><p className="rm-status" role="status" aria-live="polite"><span className="rm-dot" aria-hidden="true" />{status}</p><a className="rm-desk" href={at('/desk?city=' + encodeURIComponent(c.id))}>Desk</a></div>
+      {go && snap.screens === 0 ? (
+        <div className="rm-alone" role="status">
+          <b>No screen connected</b>
+          <span>Presses change the scene, but no wall shows it. Open the stage page for {name} on the room’s screen.</span>
+        </div>
+      ) : null}
       <header className="rm-top">
         <p className="rm-city"><span>{name}</span><span className="rm-num">{time}</span></p>
         <h1 className="rm-scene">{s ? s.title : 'The deck is empty'}</h1>

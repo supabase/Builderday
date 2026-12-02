@@ -6,8 +6,8 @@
    unchanged cells do not move; heavier weight means live; green only for now, the leader or winner, you, the main
    action; a city announces only its top result; ten become one through joining lines; dashed means not yet, hatched
    means closed; every picture is a project picture. */
-import { CITIES, EVENT, TA, cityState, nowOf, sched, seedFor, tOf, type CityState, type Sched, type Top } from './day-data';
-import { NB, dur, hhmm, plural } from './format';
+import { cityState, nowOf, sched, seedFor, tOf, type CityState, type Sched, type Top } from './day-data';
+import { hhmm } from './format';
 
 export type HomeCfg = {
   seed: number; mode: string; t: number;
@@ -25,12 +25,12 @@ export const DEF: HomeCfg = {
   green: 4, shot: 40, peek: 1, seal: 1, speed: 1, reduced: 0, you: -1,
 };
 /* [min, max, step] */
-export const BOUNDS: Record<string, [number, number, number]> = {
+const BOUNDS: Record<string, [number, number, number]> = {
   seed: [1, 9999, 1], t: [0, 1, 0.001], startHour: [8, 11, 1], buildMin: [60, 180, 15], voteAfter: [0, 60, 5], pickAfter: [30, 120, 15],
   display: [56, 128, 4], ratio: [1.2, 1.62, 0.02], row: [64, 96, 4], slope: [4, 6, 1], hair: [0.5, 1.5, 0.25], band: [0, 100, 5], soft: [0, 90, 5],
   green: [1, 4, 1], shot: [28, 56, 4], peek: [0, 1, 1], seal: [0, 1, 1], speed: [0.5, 2, 0.1], reduced: [0, 1, 1], you: [-1, 9, 1],
 };
-export const CHOICES: Record<string, string[]> = { mode: ['timetable'], ground: ['night', 'paper', 'mint'], schedule: ['sun', 'same'] };
+const CHOICES: Record<string, string[]> = { mode: ['timetable'], ground: ['night', 'paper', 'mint'], schedule: ['sun', 'same'] };
 
 /* clamps every knob into its bounds; extra: the lab's own bounds and choices on top */
 export function clampCfg<T extends HomeCfg>(c: T, extra?: { def?: Record<string, unknown>; bounds?: Record<string, [number, number, number]>; choices?: Record<string, string[]> }): T {
@@ -44,7 +44,7 @@ export function clampCfg<T extends HomeCfg>(c: T, extra?: { def?: Record<string,
 /* ---------------- time ---------------- */
 export type Moment = [id: string, label: string, t: number];
 export function moments(c: HomeCfg): Moment[] {
-  const S = sched(c), mid = S.cs[6];
+  const S = sched(c), mid = S.cs[Math.min(6, S.cs.length - 1)];
   return [
     ['announced', 'Announced', 0],
     ['first', 'First city live', tOf(S.first + Math.min(45, c.buildMin / 2), S)],
@@ -55,9 +55,7 @@ export function moments(c: HomeCfg): Moment[] {
   ];
 }
 /* the minute on screen: the clock's, or (in the lab) the config's t */
-export function minuteOf(c: HomeCfg, S: Sched): number { return c.now != null ? c.now : nowOf(c.t, S); }
-export function dayOf(m: number): string { return 'Dec ' + (EVENT.day + Math.floor(Math.round(m) / 1440)); }
-export { TA };
+function minuteOf(c: HomeCfg, S: Sched): number { return c.now != null ? c.now : nowOf(c.t, S); }
 
 /* ---------------- the seeded world ---------------- */
 export type HomeCity = CityState & { win?: { p: CityState['list'][number]['p']; v: number } };
@@ -68,6 +66,8 @@ export type HomeWorld = {
      Supabase team picks, which is one of the finalists (today's page reads pick, which is that city's first place) */
   finalists: (Top & { city: HomeCity })[];
   final: Top & { city: HomeCity };
+  /* the global 1st to 3rd as published on the desk (live only; the sample day has the one pick) */
+  podium?: { place: number; city: HomeCity; p: CityState['list'][number]['p'] }[];
 };
 export function world(c: HomeCfg): HomeWorld {
   const S = sched(c), now = minuteOf(c, S), SD = seedFor(c), archived = now > S.winEnd;
@@ -83,7 +83,7 @@ export function world(c: HomeCfg): HomeWorld {
 /* ---------------- links (they carry the preview parameters) ---------------- */
 /* what a link to the other pages carries: the moment (as that page's t), the seed and the ground, if this page was given them */
 export type Carry = { preview: boolean; still: boolean; seed?: string | null; ground?: string | null };
-export function carryQuery(carry: Carry, t: number | null): string {
+function carryQuery(carry: Carry, t: number | null): string {
   let u = '';
   if ((carry.preview || carry.still) && t != null) u += '&t=' + t.toFixed(5);
   if (carry.still) u += '&still=1';
@@ -97,54 +97,10 @@ export function cityHref(x: { id: string; start: number }, c: HomeCfg, W: HomeWo
 }
 
 /* ---------------- copy ---------------- */
-export function status(W: HomeWorld): string {
-  const pc = W.pick, nm = pc.win.p.name;
-  if (W.picked) return EVENT.pickers + ' picked ' + nm + ' from ' + pc.name + '.';
-  if (W.allDone) return 'All ten winners are in. The pick is at ' + hhmm(W.S.pickAt) + ' UTC.';
-  const next = W.cs.filter((x) => x.state === 'next').sort((a, b) => a.start - b.start)[0];
-  if (!W.live.length && !W.done.length) return next.name + ' starts first, in ' + dur(next.wait!) + '.';
-  let s = W.live.length === 1 ? W.live[0].name + ' is ' + (W.live[0].state === 'build' ? 'building' : 'voting') + '.' : W.live.length + ' of 10 cities are live.';
-  if (!W.live.length) s = '';
-  const last = W.done.slice().sort((a, b) => b.end - a.end)[0];
-  if (last) s += (s ? ' ' : '') + last.name + '’s winner is in.';
-  else if (next) s += ' ' + next.name + ' starts in ' + dur(next.wait!) + '.';
-  return s;
-}
-/* the main action: where to go next. Every live or coming city is a link to its page. */
-export function action(W: HomeWorld, c: HomeCfg, href: (x: HomeCity) => string): { t: string; href: string } {
-  if (W.allDone || W.archived) return { t: W.picked ? 'See the winner' : 'See the ten winners', href: '#pick' };
-  const you = c.you >= 0 ? W.cs[c.you] : null;
-  if (you && (you.state === 'next' || you.state === 'build')) return { t: 'Join in ' + you.name, href: href(you) };
-  if (you && you.state === 'vote') return { t: 'Vote in ' + you.name, href: href(you) };
-  let x = W.cs.filter((y) => y.state === 'vote')[0]; if (x) return { t: 'Vote in ' + x.name, href: href(x) };
-  x = W.cs.filter((y) => y.state === 'build')[0]; if (x) return { t: 'Join in ' + x.name, href: href(x) };
-  x = W.cs.filter((y) => y.state === 'next')[0]; return { t: 'Join in ' + x.name, href: href(x) };
-}
-export function slotText(x: HomeCity, W: HomeWorld): { k: string; a: string; b: string } {
-  if (x.state === 'next') return { k: 'Starts in', a: dur(x.wait!, true), b: 'Entries open then' };
-  if (!x.lead) return x.state === 'done' ? { k: 'Closed', a: 'No entries', b: '' } : { k: 'Building', a: 'No entries yet', b: '' };
-  /* while the counts are hidden there is no leader to name: the count of projects in, and when the counts appear */
-  if (x.hidden && (x.state === 'build' || x.state === 'vote')) return { k: 'Votes hidden', a: plural(x.n!, 'project'), b: 'Counts at ' + hhmm(x.showAt! + x.city.offset) + ' · ' + dur(x.left!, true) + ' left' };
-  if (x.state === 'build') return { k: 'Leading', a: x.lead!.p.name, b: plural(x.lead!.v, 'vote') + ' · ' + plural(x.n!, 'project') };
-  if (x.state === 'vote') return { k: 'Leading', a: x.lead!.p.name, b: plural(x.lead!.v, 'vote') + ' · ' + dur(x.left!, true) + ' left' };
-  const pk = W.picked && W.pick === x;
-  return { k: (pk ? 'Picked' : 'Winner') + ' of ' + x.n, a: x.lead!.p.name, b: plural(x.lead!.v, 'vote') };
-}
 export function localSpan(x: HomeCity): string { const o = x.city.offset; return hhmm(x.start + o) + '–' + hhmm(x.end + o); }
-export function showNow(W: HomeWorld): boolean { return !W.archived && !W.early; }
-export function cityIds(): string[] { return CITIES.map((x) => x.id); }
 
-/* ---------------- geometry of the strip ---------------- */
-export type View = { v0: number; v1: number; x: (m: number) => number; nx: number; span: number };
-export function view(c: HomeCfg, W: HomeWorld): View {
-  const S = W.S, span = S.winEnd - S.winStart, now = Math.min(W.now, S.winEnd);
-  /* the tuning page's "what moves: day" keeps now fixed and slides the day under it */
-  const v0 = c.moves === 'day' ? now - span * 0.35 : S.winStart, v1 = v0 + span;
-  return { v0, v1, x: (m) => (m - v0) / (v1 - v0) * 100, nx: (now - v0) / (v1 - v0) * 100, span };
-}
 /* the page's look, as unitless custom properties on .dl-page */
 export function pageVars(c: HomeCfg): Record<string, string | number> {
   const fact = Math.round(c.display / (c.ratio * c.ratio) / 4) * 4;
   return { '--disp': c.display, '--row': c.row, '--fact': fact, '--fact2': Math.max(16, Math.round(fact / c.ratio / 2) * 2), '--sc': c.slope, '--shot': c.shot, '--hair': c.hair + 'px', '--speed': c.speed, '--bandk': c.band / 100 };
 }
-export { NB };

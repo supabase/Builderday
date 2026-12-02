@@ -39,14 +39,14 @@ function report() {
   for (const [k, s] of stats) for (const [why, n] of s.why) console.log('  ' + k + ' failed ×' + n + ': ' + why);
 }
 
-/* ---------- a browser: cookies, one fetch ---------- */
-function visitor() {
+/* ---------- a browser: cookies, one fetch; the room shares one address, a voter at home has their own ---------- */
+function visitor(ip = '203.0.113.7') {
   const jar = new Map();
   return async function go(kind, path, init = {}, okWhen = (st) => st < 400) {
     const t = performance.now();
     let status = 0, body = null;
     try {
-      const r = await fetch(SITE + path, { ...init, redirect: 'manual', headers: { ...(init.json ? { 'content-type': 'application/json' } : {}), cookie: [...jar].map(([k, v]) => k + '=' + v).join('; '), 'x-forwarded-for': '203.0.113.7' }, body: init.json ? JSON.stringify(init.json) : init.body });
+      const r = await fetch(SITE + path, { ...init, redirect: 'manual', headers: { ...(init.json ? { 'content-type': 'application/json' } : {}), cookie: [...jar].map(([k, v]) => k + '=' + v).join('; '), 'x-forwarded-for': ip }, body: init.json ? JSON.stringify(init.json) : init.body });
       (r.headers.getSetCookie?.() || []).forEach((s) => { const [kv] = s.split(';'); const i = kv.indexOf('='); jar.set(kv.slice(0, i), kv.slice(i + 1)); });
       status = r.status; const txt = await r.text(); try { body = JSON.parse(txt); } catch { body = null; }
     } catch (err) { status = -1; body = { error: String(err.cause?.code || err.message) }; }
@@ -145,18 +145,18 @@ async function load() {
   })();
   const again = [];
   await pool(sub, 40, async (b, i) => {
-    const t = performance.now(), r = await b.go(null, '/api/entry', { method: 'POST', body: form({ name: 'Load ' + i, pitch: 'A project made under load.', repo: 'https://github.com/load-test/project-' + i, by: 'Builder ' + i }) });
+    const t = performance.now(), r = await b.go(null, '/api/entry', { method: 'POST', body: form({ name: 'Load ' + i, pitch: 'A project made under load.', repo: 'https://github.com/load-test/project-' + i, demo: 'https://example.com/?b=' + i, by: 'Builder ' + i }) });
     if (r.status === 409 && /paus/i.test(r.body?.error || '')) { refusedWhilePaused++; again.push(b); return; }
     note('submit', performance.now() - t, r.ok, r.status + ' ' + (r.body?.error || ''));
   });
   await toggler;
   /* the ones refused while paused send it again, as a person would */
-  await pool(again, 20, (b, i) => b.go('submit (again after the pause)', '/api/entry', { method: 'POST', body: form({ name: 'Load again ' + i, pitch: 'Sent again after the pause.', repo: 'https://github.com/load-test/again-' + i, by: 'Builder' }) }));
+  await pool(again, 20, (b, i) => b.go('submit (again after the pause)', '/api/entry', { method: 'POST', body: form({ name: 'Load again ' + i, pitch: 'Sent again after the pause.', repo: 'https://github.com/load-test/again-' + i, demo: 'https://example.com/?a=' + i, by: 'Builder' }) }));
   const tSub = performance.now();
   const entries = (await (await fetch(SITE + '/api/city/' + CITY + '/snapshot')).json()).entries.map((x) => x.no);
 
   /* 3. voters: sign in with a Supabase account, then vote five times; voting is paused for 3 s mid-way */
-  const voters = Array.from({ length: N.voters }, (_, i) => ({ email: 'voter' + i + '@' + DOMAIN, go: visitor() }));
+  const voters = Array.from({ length: N.voters }, (_, i) => ({ email: 'voter' + i + '@' + DOMAIN, go: visitor('198.51.' + (100 + (i >> 8)) + '.' + (i & 255)) }));
   await pool(voters, 50, (v) => v.go('voter: sign in with Supabase', '/api/auth/supabase', { method: 'POST', json: { token: 'fake.' + v.email } }));
   const tVoters = performance.now();
   let vPaused = 0, vRefused = 0, counted = 0;

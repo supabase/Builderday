@@ -8,15 +8,15 @@ import type { HomeCity, HomeWorld } from '@/lib/home';
 import { EPOCH, EVENT } from '@/lib/day-data';
 import { slugOf } from '@/lib/city';
 import { CODE, PLACE } from '@/lib/places';
-import { hhmm, ord } from '@/lib/format';
+import { hhmm, ord, plural } from '@/lib/format';
 import { at, projectVia } from '@/lib/routes';
 import { Picture } from '@/components/pictures/picture';
-import { HowItWorks, PrizeBlock } from '@/components/day/explain';
+import { DayHow, DayPrizes } from './fold-parts';
 import { Ending, type EndCity } from '@/components/day/ending';
 import { clampEnd, type EndCfg } from '@/components/day/ending-config';
 import { lastLine } from '@/components/day/footer';
 import { dayFinalOf } from '@/components/day/home-parts';
-import { meNow } from '@/components/forms/store';
+import { meNow, useFormsState } from '@/components/forms/store';
 import endSaved from '@/saved/ending.config.json';
 import { AirShell } from './shell';
 import { DayQuestions } from './questions';
@@ -32,16 +32,17 @@ import type { Item } from '@/components/board/announce';
 /* The home on the day, on the preview's machine (day-revamp plan, "The home on the day").
    First screen (`flat`): the preview's header; the words; the world opened flat and live (marks as states, the start
    line, the night); one Now cell under it for the city under the brackets. Under the fold: Now (the cities live now),
-   Cities (the board, east to west), The final (the printout), How it works, Prizes, the ending (its map left out: the
-   page opens on it). With `order: live` the final moves up once every city has closed, and first after the pick. */
+   Cities (the board, east to west), The final (the printout), How it works, Prizes, the ending (with its map). With `order: live` the final moves up once every city has closed, and first after the pick. */
 
 export type AirHomeCfg = {
   first: 'flat' | 'wheel' | 'board' | 'unroll'; order: 'live' | 'fixed'; marks: 'state' | 'plain'; startLine: 'on' | 'off';
   final: 'print' | 'thirty' | 'diagram'; how: 'real' | 'sample'; wire: 'typed' | 'flip' | 'off'; night: 'on' | 'off';
+  /* the final before it is full: every seat drawn (seats), the next city to close up front (next), or one line (line) */
+  finWait?: 'seats' | 'next' | 'line';
 };
-export const AIR_HOME_DEF: AirHomeCfg = { first: 'flat', order: 'live', marks: 'state', startLine: 'on', final: 'print', how: 'real', wire: 'typed', night: 'on' };
+export const AIR_HOME_DEF: AirHomeCfg = { first: 'flat', order: 'live', marks: 'state', startLine: 'on', final: 'print', how: 'real', wire: 'typed', night: 'on', finWait: 'seats' };
 export const AIR_HOME_CHOICES: Record<keyof AirHomeCfg, string[]> = {
-  first: ['flat', 'wheel', 'board', 'unroll'], order: ['live', 'fixed'], marks: ['state', 'plain'], startLine: ['on', 'off'], final: ['print', 'thirty', 'diagram'], how: ['real', 'sample'], wire: ['typed', 'flip', 'off'], night: ['on', 'off'],
+  first: ['flat', 'wheel', 'board', 'unroll'], order: ['live', 'fixed'], marks: ['state', 'plain'], startLine: ['on', 'off'], final: ['print', 'thirty', 'diagram'], how: ['real', 'sample'], wire: ['typed', 'flip', 'off'], night: ['on', 'off'], finWait: ['seats', 'next', 'line'],
 };
 
 const WIRE_EMPTY = 'Nothing yet. The first city opens the wire.';
@@ -83,6 +84,8 @@ export type BoardMix = {
   list: 'flat' | 'board';
   /* the globe in the opening: how it turns */
   spin: SpinCfg;
+  /* the wheel on air (on-air.tsx) in place of the opening and its globe, and the city it shows (the header acts on it) */
+  air?: ReactNode; shown?: number | null;
 };
 
 export function AirHome({ W, day, clock, first, bm, href, cfg, air, wheel, live, forceHidden, wire, board, children }: {
@@ -94,6 +97,8 @@ export function AirHome({ W, day, clock, first, bm, href, cfg, air, wheel, live,
   /* the lab's own over the page */
   children?: ReactNode;
 }) {
+  /* subscribed to the forms' store, so the visitor's city follows the sign-in once /api/me answers */
+  useFormsState();
   const off = useOffset(), zone = useZone(), me = meNow();
   const views = useMemo(() => W.cs.map((x) => cityView(x, W.now, forceHidden)), [W, forceHidden]);
   /* D9: the visitor's city: their place, else the live city nearest their time, else the next to open */
@@ -143,11 +148,13 @@ export function AirHome({ W, day, clock, first, bm, href, cfg, air, wheel, live,
     if (x.state === 'next') return mine ? { words: 'Your place in ' + x.name, short: 'You · ' + CODE[x.id], href: href(x.id) } : { words: 'Watch ' + x.name, short: 'Watch ' + CODE[x.id], href: href(x.id) };
     return { words: 'See ' + x.name + '’s finalists', short: 'Final ' + CODE[x.id], href: href(x.id) };
   };
-  const action = W.allDone ? { words: W.picked ? 'See the pick' : 'Watch the final', short: 'Final', href: '#final' } : actionFor(W.cs[you]);
+  /* with the wheel on air, the header acts on the city its ticket shows, so the page never offers two cities at once */
+  const acts = board?.air && board.shown != null && W.cs[board.shown] ? board.shown : you;
+  const action = W.allDone ? { words: W.picked ? 'See the pick' : 'Watch the final', short: 'Final', href: '#final' } : actionFor(W.cs[acts]);
 
   /* the lede: one sentence true now */
   const live0 = W.live[0], nextUp = W.cs.filter((x) => x.state === 'next').sort((a, b) => a.start - b.start)[0];
-  const now1 = W.picked ? `${EVENT.pickers} picked ${W.final.p.name}, from ${W.final.city.name}.`
+  const now1 = W.picked ? (podiumLine(W) || `${EVENT.pickers} picked ${W.final.p.name}, from ${W.final.city.name}.`)
     : W.allDone ? 'Every city has closed. The final is next.'
     : live0 ? liveSentence(W.live)
     : nextUp ? `${nextUp.name} opens first, at ${hhmm(nextUp.start + nextUp.city.offset)} local.` : '';
@@ -165,20 +172,20 @@ export function AirHome({ W, day, clock, first, bm, href, cfg, air, wheel, live,
 
   const sections: Record<string, ReactNode> = {
     cities: board && board.list === 'board' ? <div key="cities" id="cities" className="pf-part oa-part oa-db" data-part="cities">{board.table}</div> : <CitiesPart key="cities" W={W} views={views} href={href} zone={zone} you={you} chips={board ? day : null} />,
-    final: <FinalGrid key="final" W={W} href={href} />,
-    how: <div key="how" className="pf-part" data-part="how"><HowItWorks f={day} id="how" day={cfg.how === 'real' ? dayFinalOf(W) : undefined} /></div>,
+    final: <FinalGrid key="final" W={W} href={href} wait={cfg.finWait ?? 'seats'} />,
+    how: <DayHow key="how" cities={W.cs} mine={you} />,
     questions: <DayQuestions key="questions" finalists={dayFinalOf(W).finalists} />,
-    prizes: <div key="prizes" className="pf-part pf-prize" data-part="prizes"><PrizeBlock id="prizes" text={wheel.globe === 'ascii' ? wheel : undefined} day={dayFinalOf(W)} winner={W.picked ? W.final.p.name + ', ' + W.final.city.name : null} /></div>,
+    prizes: <DayPrizes key="prizes" cities={W.cs.length} />,
   };
 
   /* the start line only while a city has still to start: after the last one it has nothing left to say */
   const lineOn = cfg.startLine === 'on' && W.cs.some((x) => W.now < x.start);
 
   return (
-    <AirShell plain wheel={wheel} parts={parts} action={action}
-      wire={cfg.wire !== 'off' && air.wireAt !== 'page' ? { items: wire, rate: air.wireRate, hold: air.wireHold, at: air.wireAt, ch: air.wireCh, label: 'The day’s wire', empty: WIRE_EMPTY, paused: !live } : null} near={{ lat: PLACE[W.cs[you].id][0], lon: PLACE[W.cs[you].id][1] }} label={EVENT.name + ' on the day'}
-      foot={<Ending cfg={end} wheel={wheel} cities={endCities} start={you} last={lastLine(W)} date={EVENT.date} sound links={{ how: '#how', prizes: '#prizes', questions: '#questions' }} markMode={wheel.mark} map={false} label="Open a city" />}>
-      {board && board.mode !== 'flat' ? (
+    <AirShell plain wait wheel={wheel} parts={parts} action={action}
+      wire={cfg.wire !== 'off' && air.wireAt !== 'page' && air.wireAt !== 'off' ? { items: wire, rate: air.wireRate, hold: air.wireHold, at: air.wireAt, ch: air.wireCh, label: 'The day’s wire', empty: WIRE_EMPTY, paused: !live } : null} near={{ lat: PLACE[W.cs[acts].id][0], lon: PLACE[W.cs[acts].id][1] }} label={EVENT.name + ' on the day'}
+      foot={<Ending cfg={end} wheel={wheel} cities={endCities} start={you} last={lastLine(W)} date={EVENT.date} sound links={{ how: '#how', prizes: '#prizes', questions: '#questions' }} markMode={wheel.mark} states={cities.map((c) => ({ mark: c.mark, ink: c.ink }))} label="Open a city" />}>
+      {board?.air ? board.air : board && board.mode !== 'flat' ? (
         /* the board's opening (the name, the city now, its clock, the one action) with the day's map beside it (side) or
            under it (band); the map's brackets follow the city the opening is about */
         <section className="oa-bmix k-frame" data-frame={FAMILY.frame} data-mode={board.mode} aria-label="Now" style={{ ['--g-size' as string]: board.spin.size, ['--g-bleed' as string]: board.spin.bleed } as CSSProperties}>
@@ -198,7 +205,7 @@ export function AirHome({ W, day, clock, first, bm, href, cfg, air, wheel, live,
       ) : (
       <section className="oa-first" aria-labelledby="oa-h">
           <div className="oa-words">
-            <h1 id="oa-h" className="oa-h"><span>{words(W.cs.length)} cities, one day.</span> <span>{now1}</span></h1>
+            <h1 id="oa-h" className="oa-h"><span>{words(W.cs.length)} {W.cs.length === 1 ? 'place' : 'cities'}, one day.</span> <span>{now1}</span></h1>
             <Cells clock={clock} first={first} W={W} />
           </div>
           <LiveMap cities={cities} aim={aim} point={setPointed} wheel={wheel} minute={bm} label={`A map of the world in characters, with the ${W.cs.length} cities marked by their state: ${W.live.length} live now.`}
@@ -247,7 +254,7 @@ function NowCell({ x, v, now, action, zone }: { x: HomeCity; v: ReturnType<typeo
     <div className="oa-now" aria-live="polite" aria-atomic="true">
       <p className="oa-now-c"><span className="oa-code">{CODE[x.id]}</span> <span className="oa-now-n">{x.name}</span></p>
       <StateCell s={v.s} word={v.word} />
-      <p className="oa-now-l">{lead ? <>{x.state === 'done' ? '1st' : 'Leading'}: <b>{lead.p.name}</b>{v.hidden ? null : <span className="oa-tab"> · {lead.v} votes</span>}</> : x.state === 'next' ? 'No entries yet' : 'No entries'}</p>
+      <p className="oa-now-l">{lead ? <>{x.state === 'done' ? '1st' : 'Leading'}: <b>{lead.p.name}</b>{v.hidden ? null : <span className="oa-tab"> · {plural(lead.v, 'vote')}</span>}</> : x.state === 'next' ? 'No entries yet' : 'No entries'}</p>
       <p className="oa-now-l oa-tab">{entriesOf(x)} entries · {when}</p>
       <a className="oa-act" href={at(action.href)}>{action.words}</a>
     </div>
@@ -288,41 +295,103 @@ function CitiesPart({ W, views, href, zone, you }: { W: HomeWorld; views: Return
   );
 }
 
-/* The final: each closed city a row, its three finalists side by side at one picture size, each one opening its
-   project. Cities still to close are one line under them. Once the Supabase team picks, the picked one is marked. */
-function FinalGrid({ W, href }: { W: HomeWorld; href: (id: string) => string }) {
-  const done = W.cs.filter((x) => x.state === 'done').sort((a, b) => (W.picked ? +(b.i === W.final.city.i) - +(a.i === W.final.city.i) : 0)), open = W.cs.filter((x) => x.state !== 'done');
-  const total = finalCount(W).of, inN = W.finalists.length;
+/* The final: 42 seats, fourteen cities by three, drawn from the start so an empty final already shows its shape.
+   A closed city's row holds its three finalists (each opens its project); a city still to close holds three empty
+   seats in the globe's hatch with its closing time, and the next one to close is lit with its countdown. Rows run in
+   closing order, so the final fills from the top. `wait` picks how the empty part reads: every seat (seats), the next
+   city up front with the rest as a timetable (next), or one line (line). Once the Supabase team picks, the picked one
+   is marked and its city goes first. */
+const PLACES = ['1st', '2nd', '3rd'];
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+/* a seat's hatch: the globe's characters in a run seeded by the city and the seat, so no two seats print alike */
+function hatchOf(id: string, k: number) {
+  let h = 2166136261 ^ k;
+  for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
+  let out = '';
+  for (let i = 0; i < 640; i++) { const r = rnd(); out += r < 0.5 ? ':' : r < 0.8 ? '|' : r < 0.93 ? '.' : ' '; }
+  return out;
+}
+function Seats({ x }: { x: HomeCity }) {
   return (
-    <section id="final" className="pf-part oa-part" data-part="final" aria-labelledby="final-h">
+    <ol className="oa-seat-r" aria-hidden="true">
+      {PLACES.map((pl, k) => <li key={pl} className="oa-seat"><span className="oa-seat-h">{hatchOf(x.id, k)}</span><span className="oa-seat-p">{pl}</span></li>)}
+    </ol>
+  );
+}
+/* the published 1st to 3rd in one sentence, or null for the one pick */
+function podiumLine(W: HomeWorld): string | null {
+  const p = (W.podium || []).slice().sort((a, b) => a.place - b.place);
+  if (p.length < 2) return null;
+  return cap(EVENT.pickers) + ' picked ' + p.map((k) => k.p.name + ' from ' + k.city.name + ' (' + ord(k.place) + ')').join(', ') + '.';
+}
+function FinalGrid({ W, href, wait }: { W: HomeWorld; href: (id: string) => string; wait: 'seats' | 'next' | 'line' }) {
+  const done = W.cs.filter((x) => x.state === 'done').sort((a, b) => (W.picked ? +(b.i === W.final.city.i) - +(a.i === W.final.city.i) : 0) || a.end - b.end);
+  const open = W.cs.filter((x) => x.state !== 'done').sort((a, b) => a.end - b.end), next = open[0];
+  const total = finalCount(W).of, inN = W.finalists.length, PICK = cap(EVENT.pickers);
+  const local = (x: HomeCity) => hhmm(x.end + x.city.offset);
+  /* what a city still to close says beside its seats */
+  const when = (x: HomeCity) => x === next && x.state !== 'next' ? <>closes {local(x)} local · <span className="oa-seat-in">in {mmss(leftOf(x, W.now))}</span></> : <>closes {local(x)} local</>;
+  const head = (x: HomeCity, meta: ReactNode) => <p className="oa-fin-h"><span className="oa-code">{CODE[x.id]}</span> <a href={at(href(x.id))}>{x.name}</a> <span className="oa-muted">{meta}</span></p>;
+  const doneRow = (x: HomeCity) => (
+    <li key={x.id} className="oa-fin-c" data-s="done">
+      {head(x, <>closed {local(x)} local</>)}
+      {x.top.length ? (
+        <ol className="oa-fin-r">
+          {x.top.map((t) => {
+            const placed = W.podium?.find((k) => k.city.i === x.i && k.p.id === t.p.id), picked = placed ? true : W.picked && W.final.city.i === x.i && W.final.p.id === t.p.id;
+            return (
+              <li key={t.p.id} data-picked={picked ? '' : undefined}>
+                <a href={projectVia(href(x.id), x.id, slugOf(t.p))}>
+                  <Picture p={t.p} cls="oa-just-pic" />
+                  <span className="oa-just-n">{picked ? <b className="oa-fin-pick">{placed ? 'Global ' + ord(placed.place) : 'Picked'} · </b> : null}{t.p.name}</span>
+                  <span className="oa-just-k">{ord(t.place)} · {plural(t.v, 'vote')} · @{t.p.handle}</span>
+                </a>
+              </li>
+            );
+          })}
+        </ol>
+      ) : <p className="oa-muted">No entries came in.</p>}
+    </li>
+  );
+  const openRow = (x: HomeCity) => (
+    <li key={x.id} className="oa-fin-c" data-s="open" data-next={x === next ? '' : undefined}>
+      {head(x, when(x))}
+      <Seats x={x} />
+    </li>
+  );
+  const lede = W.picked ? (podiumLine(W) || `${PICK} picked ${W.final.p.name}, from ${W.final.city.name}.`)
+    : wait === 'line' ? `The top ${EVENT.finalists} in each city make the final. ${inN} of ${total} are in. ${PICK} pick the global 1st, 2nd and 3rd.`
+    : `The top ${EVENT.finalists} in each city take a seat in the final, ${total} in all. ${PICK} pick the global 1st, 2nd and 3rd.`;
+  return (
+    <section id="final" className="pf-part oa-part" data-part="final" data-wait={wait} aria-labelledby="final-h">
       <h2 id="final-h" className="k-h2 pf-h">The final</h2>
-      <p className="pf-lede">{W.picked ? `${EVENT.pickers} picked ${W.final.p.name}, from ${W.final.city.name}.` : `The top ${EVENT.finalists} in each city make the final. ${inN} of ${total} are in. ${EVENT.pickers} pick one winner.`}</p>
-      {done.length ? (
-        <ul className="oa-fin">
-          {done.map((x) => (
-            <li key={x.id} className="oa-fin-c">
-              <p className="oa-fin-h"><span className="oa-code">{CODE[x.id]}</span> <a href={at(href(x.id))}>{x.name}</a> <span className="oa-muted">closed {hhmm(x.end + x.city.offset)} local</span></p>
-              {x.top.length ? (
-                <ol className="oa-fin-r">
-                  {x.top.map((t) => {
-                    const picked = W.picked && W.final.city.i === x.i && W.final.p.id === t.p.id;
-                    return (
-                      <li key={t.p.id} data-picked={picked ? '' : undefined}>
-                        <a href={projectVia(href(x.id), x.id, slugOf(t.p))}>
-                          <Picture p={t.p} cls="oa-just-pic" />
-                          <span className="oa-just-n">{picked ? <b className="oa-fin-pick">Picked · </b> : null}{t.p.name}</span>
-                          <span className="oa-just-k">{ord(t.place)} · {t.v} votes · @{t.p.handle}</span>
-                        </a>
-                      </li>
-                    );
-                  })}
-                </ol>
-              ) : <p className="oa-muted">No entries came in.</p>}
-            </li>
-          ))}
-        </ul>
+      <p className="pf-lede">{lede}</p>
+      {wait !== 'line' && !W.picked ? (
+        <p className="oa-fin-count">
+          <span className="oa-fin-n" data-sk-skip="">{inN}<span className="oa-muted"> / {total}</span></span>
+          <span className="oa-fin-bar" aria-hidden="true">{Array.from({ length: total }, (_, k) => <i key={k} data-on={k < inN ? '' : undefined} />)}</span>
+          <span className="oa-muted">{inN === 0 ? 'seats taken. No city has closed yet.' : `seats taken, from ${done.length === 1 ? done[0].name : words(done.length).toLowerCase() + ' cities'}.`}</span>
+        </p>
       ) : null}
-      {open.length ? <p className="oa-fin-wait">{done.length ? 'Still to close: ' : 'No city has closed yet. Closing times: '}{open.map((x, k) => <span key={x.id}>{k ? ' · ' : ''}<span className="oa-code">{CODE[x.id]}</span> {hhmm(x.end + x.city.offset)}</span>)} <span className="oa-muted">(local times)</span></p> : null}
+      {wait === 'line' ? (
+        <>
+          {done.length ? <ul className="oa-fin">{done.map(doneRow)}</ul> : null}
+          {open.length ? <p className="oa-fin-wait">{done.length ? 'Still to close: ' : 'No city has closed yet. Closing times: '}{open.map((x, k) => <span key={x.id}>{k ? ' · ' : ''}<span className="oa-code">{CODE[x.id]}</span> {local(x)}</span>)} <span className="oa-muted">(local times)</span></p> : null}
+        </>
+      ) : wait === 'next' ? (
+        <>
+          <ul className="oa-fin">{done.map(doneRow)}{next ? openRow(next) : null}</ul>
+          {open.length > 1 ? (
+            <div className="oa-fin-tt">
+              <p className="oa-fin-tt-h oa-muted">Then, in closing order (local times)</p>
+              <ul>{open.slice(1).map((x) => <li key={x.id}><a href={at(href(x.id))}><span className="oa-code">{CODE[x.id]}</span> <span className="oa-fin-tt-n">{x.name}</span> <span className="oa-tab">{local(x)}</span></a></li>)}</ul>
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <ul className="oa-fin">{done.map(doneRow)}{open.map(openRow)}</ul>
+      )}
     </section>
   );
 }

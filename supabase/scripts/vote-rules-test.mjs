@@ -1,7 +1,7 @@
 // vote-rules-test.mjs: who may vote when, what a judge's vote counts, and ties at the top, against the real routes on
-// the local stack. London's clock is set four ways: 30 minutes in (nobody votes yet, not even a builder on the list),
-// 50 minutes in (everyone votes; judges not yet), 65 minutes in (the judges vote too; a judge's vote counts 5) and after
-// the close at 90 (nobody votes; a host settles a tie for first). Then London and the event are put back and
+// the local stack. London's clock is set four ways: 30 minutes in (everyone votes, a builder on the list and a visitor
+// alike, from the first minute; judges not yet), 50 minutes in (the votes stand; judges still wait), 65 minutes in (the
+// judges vote too; a judge's vote counts 5) and after the close at 90 (nobody votes; a host settles a tie for first). Then London and the event are put back and
 // everything made here is removed. Needs the dev server on the local stack (SITE, default http://localhost:4320).
 //   node supabase/scripts/vote-rules-test.mjs
 import { env, rest } from './env.mjs';
@@ -76,21 +76,20 @@ try {
   const s0 = await snap(), no = (en) => s0.entries.find((x) => x.slug === en.slug).no;
   check('the snapshot says when everyone and the judges vote, and what a judge counts', s0.city.publicAt === 0 && s0.city.judgeAt === 60 && s0.city.judgeWeight === 5, JSON.stringify({ publicAt: s0.city.publicAt, judgeAt: s0.city.judgeAt, judgeWeight: s0.city.judgeWeight }));
 
-  // 1. 30 minutes in: nobody votes, not even a builder on London's list
+  // 1. 30 minutes in: everyone votes from the first minute, builders and visitors alike; judges wait
   await clock(30);
   const p1 = await P.go('/api/vote', { city: CITY, entry: no(A), on: true });
-  check('minute 30: a builder on the list is told when voting opens', p1.status === 409 && /voting in london opens at \d\d:\d\d/i.test(p1.body?.error || ''), JSON.stringify([p1.status, p1.body]));
+  check('minute 30: a builder on the list votes', p1.status === 200 && p1.body?.votes === 1, JSON.stringify([p1.status, p1.body]));
   const v1 = await V.go('/api/vote', { city: CITY, entry: no(A), on: true });
-  check('minute 30: a visitor is told when voting opens', v1.status === 409 && /opens at/i.test(v1.body?.error || ''), JSON.stringify([v1.status, v1.body]));
+  check('minute 30: a visitor votes', v1.status === 200 && v1.body?.votes === 2, JSON.stringify([v1.status, v1.body]));
   const j1 = await J.go('/api/desk', { action: 'judge.vote', event: EV, city: CITY, no: no(A), delta: 1 });
   check('minute 30: a judge is told when judges vote', j1.status === 409 && /judges in london vote from \d\d:\d\d/i.test(j1.body?.error || ''), JSON.stringify([j1.status, j1.body]));
 
-  // 2. 50 minutes in: everyone votes, builders and visitors alike; judges wait
+  // 2. 50 minutes in: the votes stand, a second press on the same project counts nothing more; judges still wait
   await clock(50);
   const p2 = await P.go('/api/vote', { city: CITY, entry: no(A), on: true });
-  check('minute 50: a builder on the list votes', p2.status === 200 && p2.body?.votes === 1, JSON.stringify([p2.status, p2.body]));
-  const v2 = await V.go('/api/vote', { city: CITY, entry: no(A), on: true });
-  check('minute 50: a visitor votes', v2.status === 200 && v2.body?.votes === 2, JSON.stringify([v2.status, v2.body]));
+  check('minute 50: one vote per project, a second press adds nothing', p2.status === 200 && p2.body?.votes === 2, JSON.stringify([p2.status, p2.body]));
+  check('minute 50: the two votes stand', (await tallyOf(A.id)).votes === 2, JSON.stringify(await tallyOf(A.id)));
   const own = await jar().go('/api/vote', { city: CITY, entry: no(A), on: true });
   check('minute 50: without signing in, no vote', own.status === 401, String(own.status));
   const j2a = await J.go('/api/desk', { action: 'judge.vote', event: EV, city: CITY, no: no(B), delta: 1 });

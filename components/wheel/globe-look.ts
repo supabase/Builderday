@@ -22,7 +22,7 @@ export function globeClockCfg(c: WheelCfg, reduced: boolean): ClockCfg {
 
 /* The hand-over (`thin`): how far the page has scrolled past the globe (0 to 1) as the share of cells gone, in whole
    steps; the last part of the scroll holds the thinned globe before the cut to the header's. `leave` drops nothing. */
-export const HANDOVER = { thinUntil: 0.7, cutAt: 0.85 };
+const HANDOVER = { thinUntil: 0.7, cutAt: 0.85 };
 export function handoverDrop(c: Pick<WheelCfg, 'globeHandover' | 'globeThinSteps'>, p: number): number {
   if (c.globeHandover !== 'thin' || p <= 0) return 0;
   return Math.min(1, Math.floor((p / HANDOVER.thinUntil) * c.globeThinSteps) / c.globeThinSteps);

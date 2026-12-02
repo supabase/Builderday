@@ -21,10 +21,6 @@ export function zoneOK(zone: string): boolean {
   try { new Intl.DateTimeFormat('en', { timeZone: zone }); return true; } catch { return false; }
 }
 
-/* a room code: four letters and digits that cannot be misread on a wall */
-const ALPHA = 'ACDEFHJKMNPQRTUVWXY34679';
-export const roomCode = () => Array.from({ length: 4 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
-
 const idOK = (s: string) => /^[a-z0-9-]{3,60}$/.test(s);
 
 /* a new event: its id from the short name, unique */
@@ -67,7 +63,7 @@ export async function makePlace(p: NewPlace): Promise<{ ok: true; id: string } |
   const i = ((last?.[0]?.i as number) ?? 0) + 1;
   const { error } = await db.from('cities').insert({
     id, i, event: p.event, name: p.name.slice(0, 60), zone: p.zone, offset_min: offsetIn(p.zone, p.day), venue: p.venue || null,
-    luma_url: p.luma || null, luma_event_id: p.lumaEvent || null, planned_start: new Date(t).toISOString(), build_min: p.buildMin, vote_after: p.voteAfter, room_code: roomCode(), room_code_at: new Date().toISOString(),
+    luma_url: p.luma || null, luma_event_id: p.lumaEvent || null, planned_start: new Date(t).toISOString(), build_min: p.buildMin, vote_after: p.voteAfter,
   });
   if (error) return { ok: false, error: 'The place was not added. Try again.' };
   const deck = defaultDeck(id).map((s) => ({ city: id, position: s.position, kind: s.kind, title: s.title, data: s.data, notes: s.notes, hidden: s.hidden, event: true }));
@@ -86,7 +82,6 @@ export async function removePlace(id: string): Promise<{ ok: true } | { ok: fals
   ]);
   if (listed || entries) return { ok: false, error: 'This place has people on its list or entries, so it stays. Remove those first.' };
   await db.from('roles').delete().eq('city', id);
-  await db.from('reminders').delete().eq('city', id);
   await db.from('outbox').update({ city: null }).eq('city', id);
   await db.from('log').update({ city: null }).eq('city', id);
   const { error } = await db.from('cities').delete().eq('id', id);

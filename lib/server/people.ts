@@ -19,7 +19,7 @@ export const PASS_COLS = 'id, person, city, source, key_version, editor_version,
 export const EVENT_ID = EVENT.id;
 export const norm = (email: string) => String(email || '').trim().toLowerCase();
 
-export async function personByEmail(email: string): Promise<Person | null> {
+async function personByEmail(email: string): Promise<Person | null> {
   const { data } = await admin().from('people').select('id, email, name, auth_user').eq('email', norm(email)).maybeSingle();
   return data as Person | null;
 }
@@ -100,19 +100,20 @@ export async function rolesOf(person: string): Promise<Role[]> {
 }
 
 /* the first super admins come from SUPER_ADMINS; they get the role the first time they sign in */
-export async function bootstrapSuper(p: Person): Promise<void> {
-  if (superAdmins().indexOf(norm(p.email)) < 0) return;
-  const roles = await rolesOf(p.id);
-  if (roles.some((r) => r.role === 'super')) return;
+export async function bootstrapSuper(p: Person, known?: Role[]): Promise<boolean> {
+  if (superAdmins().indexOf(norm(p.email)) < 0) return false;
+  const roles = known || await rolesOf(p.id);
+  if (roles.some((r) => r.role === 'super')) return false;
   await admin().from('roles').insert({ person: p.id, role: 'super', city: null });
   await admin().from('log').insert({ who: p.id, what: 'super admin from SUPER_ADMINS' });
+  return true;
 }
 
 /* the editor key has its own version, so replacing it (a key found in a repository, a host ending it) leaves the link */
 export const editorKeyFor = (pass: Pick<Pass, 'id' | 'editor_version'>) => makeKey('mcp', pass.id, pass.editor_version);
 
 /* the day after a city closes, its keys stop: the city's vote end (or planned start plus the session) plus a day */
-export async function stillValid(city: string): Promise<boolean> {
+async function stillValid(city: string): Promise<boolean> {
   const { data } = await admin().from('cities').select('planned_start, build_min, vote_after, vote_end').eq('id', city).single();
   if (!data) return false;
   const end = data.vote_end ? new Date(data.vote_end).getTime() : new Date(data.planned_start).getTime() + (data.build_min + data.vote_after) * 60000;

@@ -37,11 +37,28 @@
 .ac-ed { margin-top: var(--s-6, 32px); display: grid; gap: 12px; padding-top: var(--s-5, 24px); border-top: 1px solid var(--c-line, #2b2c2c); }
 .ac-k { margin: 0; color: var(--c-ink-2, #a3a39f); }
 .ac-ed .gr-pick { display: grid; gap: 10px; }
-/* the nine editors as five and four, not six and a lone three */
-@media (min-width: 641px) { .ac-ed .gr-eds { display: grid; grid-template-columns: repeat(5, max-content); } .ac-ed .gr-ed span { width: 100%; box-sizing: border-box; } }
+/* the nine editors as three rows of three: every name on one line, no empty cell */
+@media (min-width: 641px) { .ac-ed .gr-eds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .ac-ed .gr-ed span { width: 100%; box-sizing: border-box; } }
+/* in the sheet the chosen editor is marked by its frame and a light wash, not a solid fill: the heading stays the
+   brightest thing on the sheet */
+.ac-ed .gr-ed input:checked + span { color: var(--c-ink, #f4f4f2); }
+.ac-ed .gr-ed input:checked + span::before { background: var(--c-tint-2, rgb(244 244 242 / 0.12)); }
 /* the section's heading names the picker already: its legend stays for screen readers only */
 .ac-ed .gr-eds > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ac-st { display: block; margin: 0; font-size: 14px; line-height: 1.45; color: var(--c-ink-2, #a3a39f); }
 .ac-st[data-on] { color: var(--c-ink, #f4f4f2); }
 .ac-code { letter-spacing: 0.3em; font-variant-numeric: tabular-nums; }
 .ac-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin-top: var(--s-6, 32px); padding-top: var(--s-4, 16px); border-top: 1px solid var(--c-line, #2b2c2c); }
+
+/* the editor fold's own bottom rule already closes the section above the footer */
+.fm-fold + .ac-foot { border-top: 0; margin-top: 0; }
+
+/* the place's day, as rows: the label quiet on the left, the fact on the right */
+.ac-facts { margin: var(--s-5, 20px) 0 0; display: grid; border-top: var(--line-thin, 1px) solid var(--c-line); }
+.ac-facts > div { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: var(--line-thin, 1px) solid var(--c-line); }
+.ac-facts dt { color: var(--c-ink-3); font-size: var(--t-sm, 14px); line-height: 1.5; }
+.ac-facts dd { margin: 0; color: var(--c-ink); font-size: var(--t-sm, 14px); line-height: 1.5; overflow-wrap: anywhere; }
+.ac-facts dd[data-on] { color: var(--c-accent); }
+@media (max-width: 420px) { .ac-facts > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+.ac-facts + .fm-fold { border-top: 0; margin-top: 0; }

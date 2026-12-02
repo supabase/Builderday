@@ -64,6 +64,8 @@ export type WheelEngine = {
   geometry?: () => { x: number; y: number; r: number; at: number; h: number };
   /* where the active city's mark sits on the text globe, in viewport CSS px (null: no text globe, or behind the limb) */
   mark?: () => { x: number; y: number } | null;
+  /* news from a city: its name on the wheel blinks twice and fades back (nothing under reduced motion) */
+  flash?: (i: number) => void;
 };
 
 /* how the text globe comes in with the names (held unseen until then with the flow's hold): it prints in rows over
@@ -89,7 +91,7 @@ function canvasFont(stack: string) {
   return stack.replace(/var\((--[\w-]+)\)/g, (_m, v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || 'sans-serif');
 }
 
-export function createWheel(els: Els, first: { cfg: WheelCfg; cities: WheelCity[]; start: number; noGl?: boolean; onCity: (i: number) => void; flow?: WheelFlow }): WheelEngine {
+export function createWheel(els: Els, first: { cfg: WheelCfg; cities: WheelCity[]; start: number; noGl?: boolean; onCity: (i: number, hand: boolean) => void; flow?: WheelFlow }): WheelEngine {
   const { pin, canvas } = els;
   const flow = first.flow;
   /* the glass is fixed to the window: the picture scrolls inside the canvas */
@@ -123,6 +125,11 @@ export function createWheel(els: Els, first: { cfg: WheelCfg; cities: WheelCity[
   const fl = { s: 0, t: 0, spin: 0, v: 0, cap: 2, slow: 0, drawnS: NaN, key: '', geomH: 1, gx: 0, gy: 0, gr: 0, hide: false, rim: 1, mirrored: null as HTMLCanvasElement | null };
   const cellsWidth = { row: 0, column: 0 };
   let target = first.start, position = first.start, clicked = Math.round(first.start), previous = -1;
+  /* hand: the last turn came from the visitor (a drag, the mouse wheel, a key, a press on a name), not from go or jump;
+     wheelAt: the last wheel event, so a sum left from an earlier gesture never tips a later nudge into a turn */
+  let hand = false, wheelAt = -1e9;
+  /* pageAt: the last vertical wheel event left to the page, so the rest of that scroll stays the page's */
+  let pageAt = -1e9;
   let wheelSum = 0, drag: { x: number; y: number; from: number; moved: boolean; axis: 'x' | 'y' | null; touch: boolean; grip: boolean; t: number; at: number; v: number } | null = null;
   let hush = false; /* a city picked from the page (the board, the map) makes its own sound, so the wheel stays quiet on the way */
   let shown = -1, settledOn = idx(first.start), ems: number[] = [];
@@ -141,6 +148,14 @@ export function createWheel(els: Els, first: { cfg: WheelCfg; cities: WheelCity[
   const tg = { hover: -1, invert: -1, drop: 0, press: 0 };
   /* the name under the mouse, where the mouse was, and how lit each name is (eases in and out) */
   const hov = { slot: null as number | null, x: 0, y: 0, on: false, at: NaN, lit: new Map<number, number>() };
+  /* names blinking with news: the city, and when it began. On 160 ms, low 120, on 160, then back over 660 */
+  const flashes = new Map<number, number>();
+  const FLASH_MS = 1100;
+  const flashLit = (i: number) => {
+    const t0 = flashes.get(i); if (t0 === undefined) return 0;
+    const t = performance.now() - t0;
+    return t < 160 ? 1 : t < 280 ? 0.2 : t < 440 ? 1 : t < FLASH_MS ? smooth(1 - (t - 440) / (FLASH_MS - 440)) : 0;
+  };
   const glassOn = () => cfg.globe === 'glass', asciiOn = () => cfg.globe === 'ascii', ringsOn = () => cfg.globe === 'rings';
   /* the rings: each name's width and the middle of each letter (in font sizes), where the name's middle falls when the
      names run one after another, and lap, the length of all of them */
@@ -402,7 +417,7 @@ export function createWheel(els: Els, first: { cfg: WheelCfg; cities: WheelCity[
       const fade = 1 - smoothstep(cfg.fadeFrom, cfg.fadeTo, Math.abs(angle));
       if (fade <= 0) return;
       ctx.save(); ctx.translate(view.x, view.y); ctx.rotate(angle);
-      const lit = Math.max(smooth(near), hov.lit.get(slot) ?? 0);
+      const lit = Math.max(smooth(near), hov.lit.get(slot) ?? 0, flashes.size ? flashLit(idx(slot)) : 0);
       ctx.fillStyle = ink((cfg.dim + (1 - cfg.dim) * lit) * fade * alpha);
       ctx.fillText(cityAt(slot).name, lefted ? -outer : -reach - push() * view.radius * smooth(near), 0);
       ctx.restore();
@@ -541,7 +556,7 @@ export function createWheel(els: Els, first: { cfg: WheelCfg; cities: WheelCity[
        draws the name beside the row */
     const onLine = cfg.layout === 'column' && !rowDocks && !heroDock;
     const under = !onLine || Math.abs(Math.sin(behind * rad(cfg.step))) * nameOuter() < rowHalf * view.ratio + nameSize() * 0.35;
-    if (shown !== i && under) { shown = i; first.onCity(i); }
+    if (shown !== i && under) { shown = i; first.onCity(i, hand); }
     /* the wheel turns under a still mouse: the name under it changes */
     if (hov.on && position !== hov.at) { hov.at = position; hov.slot = slotAt(hov.x, hov.y); }
     for (const [slot, a] of hov.lit) {
@@ -550,6 +565,7 @@ export function createWheel(els: Els, first: { cfg: WheelCfg; cities: WheelCity[
       if (next !== a) dirty = true;
     }
     if (hov.slot !== null && !hov.lit.has(hov.slot)) { hov.lit.set(hov.slot, reduced ? 1 : 0.001); dirty = true; }
+    if (flashes.size) { const t = performance.now(); for (const [i, t0] of flashes) if (t - t0 > FLASH_MS) flashes.delete(i); dirty = true; }
 
     /* flow, fixed glass: the scroll moves the picture, the cells and the link; the globe docks or leaves */
     const fixed = fixedGlass(), R = view.ratio;
@@ -638,6 +654,8 @@ export function createWheel(els: Els, first: { cfg: WheelCfg; cities: WheelCity[
           row.style.translate = rowDocks ? (ls ? `0 ${-ls}px` : '') : `${x}px ${view.y / view.ratio - ls}px`;
           /* the page's words stand on the same line, above the row (wheel.css reads it) */
           pin.style.setProperty('--wh-line', `${view.y / view.ratio}px`);
+          /* where the wheel's names start (from the pin's left): what sits under the row ends before them */
+          pin.style.setProperty('--wh-names-x', `${namesStart}px`);
           if (flow && fontsIn && !row.hasAttribute('data-placed')) row.setAttribute('data-placed', '');
         }
         /* in a page the cells wait unseen until this first placing, so it is not a layout shift */
@@ -773,20 +791,26 @@ export function createWheel(els: Els, first: { cfg: WheelCfg; cities: WheelCity[
   const onWheel = (ev: WheelEvent) => {
     if (ev.target instanceof Element && ev.target.closest('[data-wheel-skip]')) return;
     const line = ev.deltaMode === 1 ? 16 : 1;
+    if (ev.timeStamp - wheelAt > 300) wheelSum = 0;
+    wheelAt = ev.timeStamp;
     if (flow) {
       /* in a page a sideways move (a trackpad, a tilt wheel) turns the wheel. Over a name (or over the globe, if asked)
          the vertical wheel turns it too and the page holds still; elsewhere the vertical wheel scrolls the page */
+      /* a vertical scroll that is moving the page goes on moving it when a name comes under the mouse (the names pass
+         under a still mouse as the page scrolls, and a trackpad's glide keeps sending events), and the wheel turns
+         by the vertical wheel only while the page sits at its top */
       if (Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) { ev.preventDefault(); wheelSum += ev.deltaX * line; }
-      else if (slotAt(ev.clientX, ev.clientY) !== null || (flow.wheelOverGlobe && overGlobe(ev.clientX, ev.clientY))) { ev.preventDefault(); wheelSum += ev.deltaY * line; }
-      else return;
+      else if (ev.timeStamp - pageAt > 400 && window.scrollY < 2 && (slotAt(ev.clientX, ev.clientY) !== null || (flow.wheelOverGlobe && overGlobe(ev.clientX, ev.clientY)))) { ev.preventDefault(); wheelSum += ev.deltaY * line; }
+      else { pageAt = ev.timeStamp; return; }
       take();
       const steps = Math.trunc(wheelSum / cfg.wheelPx); wheelSum -= steps * cfg.wheelPx; target += steps;
-      if (steps) start(true);
+      if (steps) { hand = true; start(true); }
       return;
     }
     /* a mouse wheel gives lines, a trackpad gives pixels */
     wheelSum += ev.deltaY * line;
     const steps = Math.trunc(wheelSum / cfg.wheelPx); wheelSum -= steps * cfg.wheelPx; target += steps;
+    if (steps) hand = true;
   };
   const onDown = (ev: PointerEvent) => {
     if (ev.target instanceof Element && ev.target.closest('a, button, input, select, textarea, [data-wheel-skip]')) return;
@@ -819,7 +843,7 @@ export function createWheel(els: Els, first: { cfg: WheelCfg; cities: WheelCity[
     /* the speed of the hand (px per ms), smoothed, for the flick on release */
     const dt = ev.timeStamp - drag.t;
     if (dt > 0) { drag.v = 0.7 * ((moved - drag.at) / dt) + 0.3 * drag.v; drag.t = ev.timeStamp; drag.at = moved; }
-    if (drag.moved) { target = drag.from - Math.round(moved / cfg.dragPx); if (tg.invert >= 0) tg.invert = -1; if (flow) start(true); }
+    if (drag.moved) { target = drag.from - Math.round(moved / cfg.dragPx); hand = true; if (tg.invert >= 0) tg.invert = -1; if (flow) start(true); }
   };
   const onUp = (ev: PointerEvent) => {
     if (!drag) return;
@@ -832,8 +856,8 @@ export function createWheel(els: Els, first: { cfg: WheelCfg; cities: WheelCity[
     const m = drag.moved || slot !== null || cfg.globePick !== 'on' ? -1 : markUnder(ev.clientX, ev.clientY);
     drag = null; window.clearTimeout(tg.press); tg.invert = -1;
     if (flow && ev.pointerType === 'mouse') take();
-    if (slot !== null) { target = slot; if (flow) start(true); }
-    else if (m >= 0) { go(m); if (flow) start(true); } else if (flow) start(true);
+    if (slot !== null) { target = slot; hand = true; if (flow) start(true); }
+    else if (m >= 0) { go(m); hand = true; if (flow) start(true); } else if (flow) start(true);
   };
   const onCancel = () => { drag = null; window.clearTimeout(tg.press); tg.invert = -1; };
   const onLeave = () => { setHover(-1); hov.on = false; hov.slot = null; };
@@ -851,15 +875,15 @@ export function createWheel(els: Els, first: { cfg: WheelCfg; cities: WheelCity[
       if (mine && (ev.key === 'Home' || ev.key === 'End')) {
         const N = n(), from = Math.round(target), to = ev.key === 'Home' ? 0 : N - 1;
         let d = (((to - idx(from)) % N) + N) % N; if (d > N / 2) d -= N;
-        ev.preventDefault(); target = from + d; start(true); return;
+        ev.preventDefault(); target = from + d; hand = true; start(true); return;
       }
       const k = ({ ArrowRight: 1, ArrowLeft: -1, ...(mine ? { ArrowDown: 1, ArrowUp: -1 } : {}), ...(mine ? { PageDown: 3, PageUp: -3 } : {}) } as Record<string, number>)[ev.key];
       if (!k) return;
-      ev.preventDefault(); target += k; start(true); return;
+      ev.preventDefault(); target += k; hand = true; start(true); return;
     }
     const steps = ({ ArrowDown: 1, ArrowRight: 1, PageDown: 1, ArrowUp: -1, ArrowLeft: -1, PageUp: -1 } as Record<string, number>)[ev.key];
     if (!steps) return;
-    ev.preventDefault(); target += steps;
+    ev.preventDefault(); target += steps; hand = true;
   };
   const onVis = () => { if (document.hidden) stop(); else start(); };
   const onReduce = () => { reduced = reduce.matches; clock.cfg = globeClockCfg(cfg, reduced); clock.reset(); };
@@ -922,10 +946,11 @@ export function createWheel(els: Els, first: { cfg: WheelCfg; cities: WheelCity[
       resize();
     },
     setCities(c) { cities = c; measureEms(); shown = -1; dirty = true; if (flow) start(true); },
-    go(slot, silent) { go(slot, silent); if (flow) start(true); },
+    go(slot, silent) { go(slot, silent); hand = false; if (flow) start(true); },
     /* straight to a city with no turn: the first city of a visit, once the page knows where the visitor is */
-    jump(slot) { target = position = slot; clicked = Math.round(slot); settledOn = idx(slot); turn.yaw = cfg.face - rad(cityAt(slot).lon); clock.reset(); dirty = true; lastGl = ''; if (flow) start(true); },
-    step(s) { target += s; if (flow) start(true); },
+    jump(slot) { hand = false; target = position = slot; clicked = Math.round(slot); settledOn = idx(slot); turn.yaw = cfg.face - rad(cityAt(slot).lon); clock.reset(); dirty = true; lastGl = ''; if (flow) start(true); },
+    step(s) { target += s; hand = true; if (flow) start(true); },
+    flash(i) { if (reduced || !cities[i]) return; flashes.set(i, performance.now()); dirty = true; if (flow) start(true); },
     wake() { lastGl = ''; holes = ''; start(true); },
     arrive(sweep, ms, o = {}) {
       if (o.names === false) { /* the names keep waiting: only the globe arrives */ }

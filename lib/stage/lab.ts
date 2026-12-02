@@ -1,31 +1,10 @@
-/* The stage's moments: each sets the city's live times around a given instant and puts one scene on the wall, so every
-   scene can be tried at the moment it is meant for, and a still can be taken there (`?m=` on the stage page). Times are
-   laid around `now`, so a held clock gives the same picture every time. Pure. */
+/* The stage without a backend: a city's times and stage row as the seeded day starts them, for a wall that only this
+   browser drives. Times are laid around `now`, so a held clock gives the same picture every time. Pure. */
 
 import { CITIES, CITY_IDS } from '@/lib/day-data';
-import type { CityLive, SceneKind, StageRow } from './types';
+import type { CityLive, StageRow } from './types';
 
-export type Moment = { id: string; label: string; kind: SceneKind; step: number; set: (now: number, c: CityLive) => Partial<CityLive>; deadline?: boolean };
 const M = 60000;
-const before = (now: number, c: CityLive): Partial<CityLive> => ({ planned_start: now + 40 * M, build_start: null, build_end: null, vote_end: null, listed: 142, here: 61, build_min: c.build_min });
-const runFor = (min: number) => (now: number, c: CityLive): Partial<CityLive> => {
-  const s = now - min * M, e = s + c.build_min * M;
-  return { planned_start: s, build_start: s, build_end: e, vote_end: e + c.vote_after * M, listed: 142, here: 118 };
-};
-export const MOMENTS: Moment[] = [
-  { id: 'doors', label: 'Doors', kind: 'doors', step: 0, set: before },
-  { id: 'needs', label: 'The needs', kind: 'needs', step: 0, set: before },
-  { id: 'line', label: 'The line', kind: 'line', step: 0, set: before },
-  /* the deadline is said just before the clock starts: the planned start is a few minutes off */
-  { id: 'deadline', label: 'Deadline', kind: 'deadline', step: 0, set: (n, c) => ({ ...before(n, c), planned_start: n + 3 * M }) },
-  { id: 'start', label: 'Start', kind: 'building', step: 0, set: before, deadline: true },
-  { id: 'build', label: 'Building 25 min in', kind: 'building', step: 0, set: runFor(25) },
-  { id: 'late', label: '6 min left', kind: 'building', step: 0, set: (n, c) => runFor(c.build_min - 6)(n, c) },
-  { id: 'vote', label: 'Voting', kind: 'voting', step: 0, set: (n, c) => runFor(c.build_min + 12)(n, c) },
-  { id: 'top3', label: 'The top 3', kind: 'top3', step: 0, set: (n, c) => runFor(c.build_min + c.vote_after + 4)(n, c) },
-  { id: 'tombola', label: 'Tombola', kind: 'tombola', step: 0, set: (n, c) => runFor(c.build_min + c.vote_after + 9)(n, c) },
-  { id: 'final', label: 'The final', kind: 'final', step: 0, set: (n, c) => runFor(c.build_min + c.vote_after + 12)(n, c) },
-];
 
 export function labCity(id: string, now: number): CityLive {
   const c = CITIES[Math.max(0, CITY_IDS.indexOf(id))];

@@ -2,7 +2,7 @@
 import { away } from '@/lib/routes';
 import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import { CITIES, EPOCH, EVENT, CITY_WORD } from '@/lib/day-data';
+import { CITIES, EPOCH, EVENT, CITY_WORD, CITY_NOUN } from '@/lib/day-data';
 import type { HomeWorld } from '@/lib/home';
 import { hhmm } from '@/lib/format';
 import { LUMA_LIVE, lumaHref } from '@/lib/luma';
@@ -32,7 +32,6 @@ import './footer.css';
    server the cells are blank, so the first paint never disagrees. Nothing moves by itself but the minute. */
 
 import { clampFoot, type FootCfg } from './footer-config';
-export { FOOT_DEF, FOOT_BOUNDS, FOOT_CHOICES, FOOT_LABELS, clampFoot, type FootCfg, type FootDir } from './footer-config';
 
 const NUM = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 const listOf = (a: string[]) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
@@ -123,7 +122,7 @@ export function DayFooter({ W, day, href, sound, city, cfg: given, sections, min
   const vars = { ...style, '--ft-size': cfg.size + 'px', '--ft-rise': cfg.rise, '--ft-gap': cfg.gap + 'px', '--ft-name': cfg.nameSize + 'px', '--ft-cell': cfg.cellH + 'px' } as CSSProperties;
 
   const cities = (
-    <nav className="ft-cities" aria-label={`The ${CITY_WORD} cities`}>
+    <nav className="ft-cities" aria-label={`The ${CITY_WORD} ${CITY_NOUN}`}>
       <ol>
         {W.cs.map((x, i) => {
           const p = pos(i), w = cityWord(x, W, day), me = i === lit;

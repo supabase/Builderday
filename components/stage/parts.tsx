@@ -16,7 +16,7 @@ import { isCover } from '@/lib/stage/config';
    through the --px unit (stage.css). */
 
 const PARTS = clampParts(partsSaved);
-export const FLAP: FlapOpts = { flipMs: PARTS.flipMs, flaps: PARTS.flaps, stagger: PARTS.stagger, mode: PARTS.flap };
+const FLAP: FlapOpts = { flipMs: PARTS.flipMs, flaps: PARTS.flaps, stagger: PARTS.stagger, mode: PARTS.flap };
 
 /* a step the wall shows: it lands (rises and fades in) only when a press added it; on arrival it is simply there */
 export function In({ i, className, children, as: As = 'div' }: { i: number; className?: string; children: ReactNode; as?: 'div' | 'li' | 'p' | 'span' | 'dl' }) {
@@ -57,7 +57,7 @@ export function Countdown({ secs, lit, also, label }: { secs: number; lit: Legen
 
 /* the QR: dark modules on a light square with its quiet zone (a light-on-dark code fails on many phones), glass, so
    no lines cross it */
-export function Qr({ url, className }: { url: string; className?: string }) {
+function Qr({ url, className }: { url: string; className?: string }) {
   const path = useMemo(() => {
     const q = qrcode(0, 'M'); q.addData(url); q.make();
     const n = q.getModuleCount(); let d = '';
@@ -73,14 +73,12 @@ export function Qr({ url, className }: { url: string; className?: string }) {
 }
 export const bare = (u: string) => u.replace(/^https?:\/\//, '').replace(/\/$/, '');
 
-/* the door: the QR, the address under it, and the room code. With no address (a place whose event has no page of
-   its own to sign in on) only the room code shows. */
-export function Door({ url, code, size = 'big', addr = true }: { url: string; code: string | null; size?: 'big' | 'small'; addr?: boolean }) {
+/* the door: the QR and the address under it (no room code since 2026-11-25: a host checks people in) */
+export function Door({ url, size = 'big', addr = true }: { url: string; size?: 'big' | 'small'; addr?: boolean }) {
   return (
     <div className={'st-door st-door-' + size}>
       {url ? <Qr url={url} /> : null}
       {addr && url ? <p className="st-addr">{bare(url).split('/').map((x, i) => <Fragment key={i}>{i ? <>/<wbr /></> : null}{x}</Fragment>)}</p> : null}
-      {code ? <p className="st-code"><span className="st-k">Room code</span><Num v={code} className="st-code-v" /></p> : null}
     </div>
   );
 }

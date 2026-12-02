@@ -81,7 +81,7 @@ const SEAL_PAL: Record<string, Record<string, [number, number, number]>> = {
   night: { ground: [0.19, 0.0025, 157.5], ink: [0.95, 0.003, 157.5], ink2: [0.74, 0.003, 157.5], green: [0.762, 0.154, 159.4], tagink: [0.12, 0.025, 160] },
   graphite: { ground: [0.93, 0.003, 250], ink: [0.2, 0.003, 250], ink2: [0.37, 0.003, 250], green: [0.762, 0.154, 159.4], tagink: [0.12, 0.025, 160] },
 };
-export function sealPaperVars(name: string): Record<string, string> {
+function sealPaperVars(name: string): Record<string, string> {
   const p = SEAL_PAL[name] || SEAL_PAL.night, o: Record<string, string> = {};
   for (const k in p) o[k] = 'oklch(' + p[k].join(' ') + ')';
   return o;

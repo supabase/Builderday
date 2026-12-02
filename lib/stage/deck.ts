@@ -22,7 +22,7 @@ export const ONE: string[] = ['Postgres', 'Storage', 'Edge Functions', 'Auth', '
 /* who may submit and who may vote, said the same way on every scene that says it, and never
    the same way as each other */
 export const TO_SUBMIT = 'To submit, sign in with your Supabase account and get checked in by a host at the door. Then the Submit button works.';
-export const TO_VOTE = 'Anyone can vote: give an email and confirm it once.';
+export const TO_VOTE = 'Anyone can vote: sign in with a Supabase account.';
 export const RULES = ['Start a new public repository today.', 'Push as you go, not all at the end.', 'Build anything, as long as it uses Supabase.'];
 
 const sc = (city: string, position: number, kind: SceneKind, title: string, notes: string, data: SceneData = {}, hidden = false): SceneRow =>
@@ -48,15 +48,15 @@ export function defaultDeck(city: string, sample = false): SceneRow[] {
     sc(city, p(), 'line', 'Prototype to Petabyte', 'Tonight is the prototype. The same backend goes all the way.'),
     sc(city, p(), 'deadline', 'The deadline', 'The second press turns the wall to the deadline. Nobody has been told yet.'),
     sc(city, p(), 'rules', 'The rules', 'One rule per press. The last press sets the two apart: submitting needs a place on the Luma list and a check-in at the door; voting is open to anyone signed in.'),
-    sc(city, p(), 'prizes', 'The prizes', 'First the city prize, then the pick.'),
-    sc(city, p(), 'submit', 'How to submit', 'Your editor first, then the web. Both need a check-in at the door before Submit works. Not on the list: a host adds them on the desk; they can vote meanwhile.'),
+    sc(city, p(), 'prizes', 'The prizes', 'First the city prize, then the global 1st, 2nd and 3rd.'),
+    sc(city, p(), 'submit', 'How to submit', 'The editor line, then the web. Both need a check-in at the door before Submit works. Not on the list: a host adds them on the desk; they can vote meanwhile.'),
     sc(city, p(), 'questions', 'Questions?', 'Then go to Building and start the clock.'),
-    sc(city, p(), 'building', 'Building', 'Start the clock from here. Add minutes if the room needs them. Show the ranking when the room is ready for it.'),
-    sc(city, p(), 'voting', 'Voting', 'Voting runs from the start of building. Anyone can vote with an email, confirmed once. Read the top out now and then.'),
+    sc(city, p(), 'building', 'Building', 'Start the clock from here. Add minutes if the room needs them. The counts show from minute 60: put the chart up then.'),
+    sc(city, p(), 'voting', 'Voting', 'Voting runs with building, from the start to the close. The counts are hidden until minute 60, then judges vote too. Read the top out from then on.'),
     sc(city, p(), 'showcase', 'What was built', 'Off by default. The entries in turn, one a board tick: picture, name, who built it, the pitch. Leave it on while people vote or eat.', {}, true),
     sc(city, p(), 'top3', 'The top 3', 'One press per place, third first. Start the talk timer as each one presents.'),
     sc(city, p(), 'tombola', 'Tombola', 'Off by default. A draw among everyone outside the top 3. Ask for a drum roll.', {}, true),
-    sc(city, p(), 'final', 'The final', 'Where to watch the final. The ten cities fill in as they finish.'),
+    sc(city, p(), 'final', 'The final', 'Where to watch the final. The cities fill in as they finish.'),
   );
   return deck;
 }
@@ -88,9 +88,9 @@ function stepWords(s: SceneRow, step: number): string {
     case 'line': return ['Prototype', 'The line to Petabyte', 'A weekend project, a public company', 'Same experience, every stage'][step] ?? '';
     case 'deadline': return step ? 'Flip to the deadline' : 'You have the minutes';
     case 'rules': return step < RULES.length ? 'Rule ' + (step + 1) + ': ' + RULES[step].replace(/\.$/, '') : 'Who submits, who votes';
-    case 'prizes': return step ? 'The pick' : 'The city prize';
+    case 'prizes': return step ? 'The global prizes' : 'The city prize';
     case 'submit': return step ? 'On the web' : 'From ' + editorOf(s);
-    case 'top3': return step === 0 ? 'Three closed places' : ['', 'Reveal third', 'Reveal second', 'Reveal first'][step];
+    case 'top3': return step === 0 ? 'Three closed places' : ['', 'Call up third', 'Call up second', 'Call up first'][step];
     case 'tombola': return step ? 'Spin' : 'Ready to draw';
     default: return s.title;
   }

@@ -53,6 +53,8 @@ export type Link = 'local' | 'live' | 'connecting' | 'reconnecting' | 'off';
 export type StageSnap = { deck: SceneRow[]; row: StageRow; city: CityLive; link: Link; screens: number; can: { drive: boolean; super: boolean } };
 
 /* what a press asks for */
+/* where the wall was when a key was pressed: a press made on an old view (two remotes, a slow link) is refused */
+export type Seen = { scene: string | null; step: number };
 export type StageAction =
   | { t: 'next' } | { t: 'back' } | { t: 'jump'; i: number }
   | { t: 'blank' } | { t: 'qr' } | { t: 'chart' }

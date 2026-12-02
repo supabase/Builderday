@@ -152,8 +152,10 @@ export function FoldHow({ cfg, cities, mine, finalists, buildMin, date }: { cfg:
       if (!linked || !wide || !cols) { setLink([]); return; }
       const ol = g.querySelector<HTMLElement>('.how-board'), first = g.querySelector<HTMLElement>('[data-final-rank="0"]');
       if (!ol || !first) return;
-      const was = parseFloat(getComputedStyle(cols).paddingTop) || 0;
-      const natural = first.getBoundingClientRect().top - was, lift = Math.max(0, Math.min(240, Math.round(ol.getBoundingClientRect().top - natural)));
+      /* where the first row sits with no lowering, measured from its own column: a new city's column slides in from a
+         few pixels lower, and measuring that slide would shrink the lowering, and the page, until it lands */
+      const was = parseFloat(getComputedStyle(cols).paddingTop) || 0, col = first.closest<HTMLElement>('.how-col') ?? first;
+      const natural = cols.getBoundingClientRect().top + first.getBoundingClientRect().top - col.getBoundingClientRect().top, lift = Math.max(0, Math.min(240, Math.round(ol.getBoundingClientRect().top - natural)));
       if (lift !== was) cols.style.setProperty('--how-align', lift + 'px');
       const gb = g.getBoundingClientRect(), ob = ol.getBoundingClientRect(), out: { d: string; lane: number }[] = [];
       const ends: { x1: number; y1: number; x2: number; y2: number; y2b: number }[] = [];

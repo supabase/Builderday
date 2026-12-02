@@ -6,37 +6,37 @@ export type WheelFont = 'study' | 'geist';
 export type WheelMark = 'hack' | 'both' | 'name' | 'builder';
 /* spoke: the cells sit just before the active name and the link is in the bottom corner; column: the page's words, the
    cells and a Luma pill are one column on the left margin, with the cells on the active name's line */
-export type WheelLayout = 'spoke' | 'column';
+type WheelLayout = 'spoke' | 'column';
 /* glass: the glass ball with the land map in it; ascii: the turning world as frames of text (ascii-globe.ts); none:
    the names turn about an empty hub, moved off the right edge; rings: no spokes and no ball, the names run along
    rings that make a ball seen from a pole, each ring turning the other way (anthony lio's rings study in LW16) */
-export type WheelGlobe = 'glass' | 'ascii' | 'none' | 'rings';
+type WheelGlobe = 'glass' | 'ascii' | 'none' | 'rings';
 /* the text globe's modes; the first value of each is the plain one, today's globe */
-export type GlobeArrive = 'none' | 'sweep' | 'print';
-export type GlobeTurn = 'step' | 'wake';
-export type GlobeLand = 'plain' | 'hold';
-export type GlobeLight = 'none' | 'morning';
-export type GlobeMarks = 'one' | 'all' | 'tags';
-export type GlobePick = 'off' | 'on';
-export type GlobeRim = 'plain' | 'ticks';
-export type GlobeBlink = 'forever' | 'few';
-export type GlobeHandover = 'leave' | 'thin';
+type GlobeArrive = 'none' | 'sweep' | 'print';
+type GlobeTurn = 'step' | 'wake';
+type GlobeLand = 'plain' | 'hold';
+type GlobeLight = 'none' | 'morning';
+type GlobeMarks = 'one' | 'all' | 'tags';
+type GlobePick = 'off' | 'on';
+type GlobeRim = 'plain' | 'ticks';
+type GlobeBlink = 'forever' | 'few';
+type GlobeHandover = 'leave' | 'thin';
 /* the pick's prize on the preview page: lens, the globe over the end of the amount, the part
    of the last 0 inside it redrawn in the globe's cells; beside, the globe beside the amount; protected, no globe, a band
    of characters runs into and out of the digits; none, the digits step into place once */
-export type PrizeMode = 'beside' | 'lens' | 'protected' | 'none';
+type PrizeMode = 'beside' | 'lens' | 'protected' | 'none';
 /* how far the globe reaches into the amount: its edge through the last 0's open middle, or the whole 0 inside it */
-export type PrizeOverlap = 'edge' | 'whole';
+type PrizeOverlap = 'edge' | 'whole';
 /* the digit's cells: solid cells with a hairline between them, solid cells touching, or the densest character */
-export type PrizeCell = 'gap' | 'block' | 'char';
+type PrizeCell = 'gap' | 'block' | 'char';
 /* the band through the amount: none, the land's hatch, or a row of stars */
-export type PrizeBand = 'off' | 'hatch' | 'stars';
+type PrizeBand = 'off' | 'hatch' | 'stars';
 /* lens: the globe still, or one turn when the amount comes into view (then it rests facing the Americas) */
-export type PrizeTurn = 'still' | 'once' | 'loop';
+type PrizeTurn = 'still' | 'once' | 'loop';
 /* on a phone (the stage under 560 px): the globe raised so a third of the last 0 is inside it, the globe hanging under
    the amount with its rim clear of the digits, on the last 0 as on a wide screen (no globe under PRIZE_LENS_MIN), or no
    globe (the digits step in) */
-export type PrizePhone = 'raise' | 'clear' | 'lens' | 'none';
+type PrizePhone = 'raise' | 'clear' | 'lens' | 'none';
 /* the narrowest column, in CSS px, that keeps the globe on the last 0 (prize-text.css reads the same number) */
 export const PRIZE_LENS_MIN = 330;
 export type WheelCfg = {
@@ -132,7 +132,7 @@ export const WHEEL_BOUNDS: Record<string, [number, number, number]> = {
   ringCount: [1, 7, 1], ringLine: [1.4, 4, 0.05], ringHole: [0, 5, 0.1], ringFlat: [0.1, 1, 0.01], ringStagger: [0, 10, 0.1], ringGap: [0.4, 3, 0.05],
   lineAlpha: [0, 0.6, 0.01], linePeriod: [2, 6, 1], volume: [0, 2, 0.05],
 };
-export const WHEEL_TOGGLES = new Set(['sound', 'globeLeader', 'globeThin', 'globeStudy']);
+const WHEEL_TOGGLES = new Set(['sound', 'globeLeader', 'globeThin', 'globeStudy']);
 export const WHEEL_CHOICES: Record<string, string[]> = {
   font: ['study', 'geist'], mark: ['hack', 'both', 'name', 'builder'], layout: ['spoke', 'column'], globe: ['glass', 'ascii', 'none', 'rings'],
   globeArrive: ['none', 'sweep', 'print'], globeTurn: ['step', 'wake'], globeLand: ['plain', 'hold'], globeLight: ['none', 'morning'],

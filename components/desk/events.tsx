@@ -5,7 +5,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { DeskAct, DeskEvent, DeskState } from '@/lib/event/desk';
 import { PRESETS, formatLine } from '@/lib/event/format';
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
 import { Sec, Status, usePress, useUnsaved, clearUnsaved, IconGo } from './parts';
+import './event.css';
 
 export const dayText = (day: string) => new Date(day + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const PHASE: Record<DeskEvent['phase'], string> = { next: 'Coming up', live: 'Running now', done: 'Done' };
@@ -22,21 +24,23 @@ export function EventList({ s, now, act, open }: { s: DeskState; now: number; ac
       <div className="dk-top">
         <div>
           <h1 className="dk-h">Events</h1>
-          <p className="dk-p">{live.length ? live.length === 1 ? 'One event.' : live.length + ' events.' : 'No events yet.'} Open one to see its places, people and format.</p>
+          <p className="dk-p">{live.length ? (live.length === 1 ? 'One event.' : live.length + ' events.') + ' Open one to see its places, people and format.' : 'Nothing on the list yet.'}</p>
         </div>
         {s.me.super && !making ? <button ref={newRef} type="button" className="fm-b is-go" onClick={() => setMaking(true)}>New event</button> : null}
       </div>
       {making ? <NewEvent act={act} done={(id) => { setMaking(false); if (id) open(id, 'places'); }} /> : null}
-      {live.length ? <ul className="dk-evs">{live.map((e) => <EventRow key={e.id} e={e} open={open} />)}</ul> : null}
+      {live.length ? <ul className="dk-evs de-evs">{live.map((e) => <EventRow key={e.id} e={e} open={open} />)}</ul> : !making ? <div className="dk-empty"><b>No events yet</b>{s.me.super ? 'Make one with New event: a name, a day and how it is decided.' : 'A super admin makes events. Ask one to add you to an event.'}</div> : null}
       {old.length ? (
-        <details className="dk-more">
-          <summary>Archived ({old.length})</summary>
-          <ul className="dk-evs">{old.map((e) => <EventRow key={e.id} e={e} open={open} />)}</ul>
-        </details>
+        <Collapsible className="de-arch">
+          <CollapsibleTrigger className="de-arch-t">Archived <span className="de-tnum">({old.length})</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg></CollapsibleTrigger>
+          <CollapsiblePanel className="de-add-p" hiddenUntilFound>
+            <ul className="dk-evs de-evs">{old.map((e) => <EventRow key={e.id} e={e} open={open} />)}</ul>
+          </CollapsiblePanel>
+        </Collapsible>
       ) : null}
       {s.supers.length ? (
         <Sec title="Super admins" id="dk-supers" aside={String(s.supers.length)}>
-          <p className="dk-note" style={{ marginTop: 0 }}>They can do everything in every event, and make new ones. Add or remove them on any event’s People tab.</p>
+          <p className="dk-note">They can do everything in every event, and make new ones. Add or remove them on any event’s People tab.</p>
           <ul className="dk-list">
             {s.supers.map((p) => <li key={p.role} className="dk-row"><div className="dk-who"><b>{p.name || p.email}</b><span>{p.name ? p.email + ' · ' : ''}{p.signedIn ? 'Has signed in' : 'Not signed in yet'}</span></div></li>)}
           </ul>
@@ -56,7 +60,7 @@ function EventRow({ e, open }: { e: DeskEvent; open: (id: string) => void }) {
           <span className="dk-ev-f">{formatLine(e.f, e.places)}</span>
         </span>
         <span className="dk-ev-nums">
-          <span><b>{e.listed}</b> on the lists</span>
+          <span><b>{e.listed}</b> listed</span>
           <span><b>{e.entries}</b> {e.entries === 1 ? 'entry' : 'entries'}</span>
         </span>
         <span className={'dk-ev-phase is-' + (e.archived ? 'off' : e.phase)}>{e.archived ? 'Archived' : PHASE[e.phase]}</span>
@@ -80,13 +84,15 @@ function NewEvent({ act, done }: { act: DeskAct; done: (id: string | null) => vo
   };
   return (
     <Sec title="New event" id="dk-new">
-      <form className="dk-form" onSubmit={submit}>
+      <form className="dk-form de-new" onSubmit={submit}>
         <div className="dk-two">
-          <div className="dk-f"><label className="dk-l" htmlFor="dk-n-name">Name{' '}<small>As people will read it</small></label>
-            <input id="dk-n-name" className="fm-i" required minLength={2} maxLength={60} autoComplete="off" data-1p-ignore placeholder="Supabase Hack Lisbon" value={f.name}
-              onChange={(e) => { const name = e.target.value; setF((o) => ({ ...o, name, short: o.shortTouched ? o.short : shortOf(name) })); }} autoFocus /></div>
-          <div className="dk-f"><label className="dk-l" htmlFor="dk-n-short">Short name{' '}<small>For the desk and emails</small></label>
-            <input id="dk-n-short" className="fm-i" required minLength={2} maxLength={30} autoComplete="off" data-1p-ignore value={f.short} onChange={(e) => setF((o) => ({ ...o, short: e.target.value, shortTouched: true }))} /></div>
+          <div className="dk-f"><label className="dk-l" htmlFor="dk-n-name">Name</label>
+            <input id="dk-n-name" className="fm-i" aria-describedby="dk-n-name-h" required minLength={2} maxLength={60} autoComplete="off" data-1p-ignore placeholder="Supabase Hack Lisbon" value={f.name}
+              onChange={(e) => { const name = e.target.value; setF((o) => ({ ...o, name, short: o.shortTouched ? o.short : shortOf(name) })); }} autoFocus />
+            <p className="dk-hint" id="dk-n-name-h">As people will read it.</p></div>
+          <div className="dk-f"><label className="dk-l" htmlFor="dk-n-short">Short name</label>
+            <input id="dk-n-short" className="fm-i" aria-describedby="dk-n-short-h" required minLength={2} maxLength={30} autoComplete="off" data-1p-ignore value={f.short} onChange={(e) => setF((o) => ({ ...o, short: e.target.value, shortTouched: true }))} />
+            <p className="dk-hint" id="dk-n-short-h">For the desk and emails.</p></div>
           <div className="dk-f"><label className="dk-l" htmlFor="dk-n-day">Day</label>
             <input id="dk-n-day" className="fm-i" type="date" required value={f.day} onChange={(e) => setF((o) => ({ ...o, day: e.target.value }))} /></div>
         </div>
@@ -102,7 +108,7 @@ function NewEvent({ act, done }: { act: DeskAct; done: (id: string | null) => vo
         </fieldset>
         <div className="dk-acts-row">
           <button type="submit" className="fm-b is-go" disabled={busy === 'new'} aria-busy={busy === 'new'}>{busy === 'new' ? 'Making…' : 'Make the event'}</button>
-          <button type="button" className="fm-b" onClick={() => { clearUnsaved(); done(null); }}>Cancel</button>
+          <button type="button" className="fm-b is-quiet" onClick={() => { clearUnsaved(); done(null); }}>Cancel</button>
         </div>
         <Status said={said} k="new" />
       </form>

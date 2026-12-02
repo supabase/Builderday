@@ -24,11 +24,11 @@ export function mapCell(g: MapGrid, lat: number, lon: number): [number, number] 
   return [Math.max(0, Math.min(g.rows - 1, r)), Math.max(0, Math.min(g.cols - 1, c))];
 }
 /* a cell's middle as a place */
-export function cellPlace(g: MapGrid, r: number, c: number): [number, number] {
+function cellPlace(g: MapGrid, r: number, c: number): [number, number] {
   return [g.north - ((r + 0.5) / g.rows) * span(g), -180 + ((c + 0.5) / g.cols) * 360];
 }
 /* the row the equator lies in, or -1 when the crop leaves it out */
-export function equatorRow(g: MapGrid): number {
+function equatorRow(g: MapGrid): number {
   if (g.north <= 0 || g.south >= 0) return -1;
   return Math.min(g.rows - 1, Math.floor((g.north / span(g)) * g.rows));
 }
@@ -106,7 +106,7 @@ export function printedAt(g: MapGrid, t: number, seed: number): number {
   return Infinity;
 }
 
-export type MapLook = { ink: number; grid: number; markInk: number; green: string; font: string };
+type MapLook = { ink: number; grid: number; markInk: number; green: string; font: string };
 const grey = (v: number, a: number) => `rgba(${v}, ${v}, ${Math.max(0, v - 2)}, ${a})`;
 const units = new Map<string, number>();
 function sizeFor(ctx: CanvasRenderingContext2D, font: string, cell: number) {

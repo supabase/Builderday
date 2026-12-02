@@ -13,7 +13,6 @@ import type { WheelFact } from '@/components/wheel/wheel';
    model has no sign-ups yet. */
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-export { PLACE };
 
 /* opens and ends: the event's doors and end (Luma's); building has no set minute (the host starts it), so the
    countdown counts to the doors and says On now until the end */

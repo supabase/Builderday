@@ -5,7 +5,7 @@
 
    What is kept is the whole truth; what leaves for the public is publicCity/publicDay: while a city's counts are
    hidden (from the start of building until its event's show_at minutes in) no count leaves, worked out at the moment
-   of each answer, so no cache can carry a count into the hidden stretch or hold one back after it. citySnapshot/daySnapshot are the truth and only for the desk and the server's own checks. */
+   of each answer, so no cache can carry a count into the hidden stretch or hold one back after it. citySnapshot/daySnapshot are the truth and stay inside this file. */
 import { hiddenSpan, publicSnap, type CitySnap, type DaySnap, type SnapCity, type SnapEntry, type SnapStep } from '@/lib/event/snapshot';
 import { admin } from './supabase';
 import { EVENT } from '@/lib/day-data';
@@ -37,18 +37,78 @@ async function rulesOf(): Promise<Map<string, Rules>> {
 }
 const CITY_COLS = 'id, i, event, name, offset_min, venue, luma_url, editor_name, planned_start, build_min, vote_after, build_start, build_end, vote_end, submissions_paused, voting_paused';
 
-/* one read for all the cities' visible entries and votes, grouped per city */
-async function build(ids: string[] | null): Promise<CitySnap[]> {
+/* kept per city between reads (see build) */
+type Deep = { steps: SnapStep[]; who: string[]; upto: string | null; fullAt: number; reacts: Map<string, Record<string, number>>; reactAt: number };
+const deepKeep = new Map<string, Deep>();
+
+/* the votes of these entries after what is kept, oldest first, a judge's at its event's weight, as the tally counts it */
+async function readVotes(k: Deep, ent: string[], byId: Map<string, SnapEntry & { city: string }>, judgeWeight: number): Promise<void> {
+  const db = admin();
+  for (let c = 0; c < ent.length; c += 150) {
+    const chunk = ent.slice(c, c + 150);
+    for (let from = 0; ; from += 1000) {
+      let q = db.from('votes').select('entry, n, kind, created_at').in('entry', chunk);
+      if (k.upto) q = q.gt('created_at', k.upto);
+      const { data, error } = await q.order('created_at').order('id').range(from, from + 999);
+      if (error) throw new Error(error.message);
+      (data || []).forEach((v: Row) => {
+        const e = byId.get(v.entry as string); if (!e) return;
+        const judge = v.kind === 'judge', t = ms(v.created_at as string)!;
+        k.steps.push([e.no, t, (v.n as number) * (judge ? judgeWeight : 1), judge ? 1 : 0]); k.who.push(v.entry as string);
+        if (!k.upto || (v.created_at as string) > k.upto) k.upto = v.created_at as string;
+      });
+      if (!data || data.length < 1000) break;
+    }
+  }
+  /* the chunks were read one after another, so put the whole in time order */
+  const order = k.steps.map((_, i) => i).sort((x, y) => k.steps[x][1] - k.steps[y][1]);
+  k.steps = order.map((i) => k.steps[i]); k.who = order.map((i) => k.who[i]);
+}
+
+/* the reactions of these entries, counted by kind */
+async function readReacts(ent: string[]): Promise<Map<string, Record<string, number>>> {
+  const out = new Map<string, Record<string, number>>();
+  for (let c = 0; c < ent.length; c += 150) {
+    const chunk = ent.slice(c, c + 150);
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await admin().from('reactions').select('entry, kind').in('entry', chunk).order('entry').order('person').order('kind').range(from, from + 999);
+      if (error) throw new Error(error.message);
+      (data || []).forEach((r: Row) => { const m = out.get(r.entry as string) || {}; m[r.kind as string] = (m[r.kind as string] || 0) + 1; out.set(r.entry as string, m); });
+      if (!data || data.length < 1000) break;
+    }
+  }
+  return out;
+}
+
+const ENTRY_COLS = 'id, no, city, slug, name, pitch, url, repo, video, picture, favicon, clip, products, via, created_at, with_names, people!entries_owner_fkey(name), tie_rank, tally(votes, judge_votes, reached_at)';
+/* every visible entry, in pages: the API answers at most 1000 rows to one read, however high the limit asked for */
+async function entryRows(ids: string[] | null): Promise<Row[]> {
+  const out: Row[] = [];
+  for (let from = 0; ; from += 1000) {
+    let q = admin().from('entries').select(ENTRY_COLS).is('hidden_at', null);
+    /* this site's event only: another event's places (a run-through) are never served here */
+    q = (ids ? q.in('city', ids) : q).eq('event', EVENT.id);
+    const { data, error } = await q.order('id').range(from, from + 999);
+    if (error) throw new Error(error.message);
+    out.push(...((data || []) as unknown as Row[]));
+    if (!data || data.length < 1000) break;
+  }
+  return out;
+}
+
+/* one read for the cities' visible entries, grouped per city. Deep (a city's own page): with the vote steps and the
+   reactions. Shallow (the day, which the public gets without steps): entries and their tally only, so fourteen cities'
+   votes are never read just to be thrown away. */
+async function build(ids: string[] | null, deep = true): Promise<CitySnap[]> {
   const db = admin(), at = Date.now();
   let cq = db.from('cities').select(CITY_COLS).order('i');
+  /* all at once: this site's event only (another event's places, such as a run-through, are never in its day) */
   if (ids) cq = cq.in('id', ids);
-  let eq = db.from('entries').select('id, no, city, slug, name, pitch, url, repo, video, picture, via, created_at, with_names, people!entries_owner_fkey(name), tie_rank, tally(votes, judge_votes, reached_at)').is('hidden_at', null);
-  if (ids) eq = eq.in('city', ids);
-  const [cities, entries, rules] = await Promise.all([cq, eq, rulesOf()]);
+  cq = cq.eq('event', EVENT.id);
+  const [cities, entryList, rules] = await Promise.all([cq, entryRows(ids), rulesOf()]);
   if (cities.error) throw new Error(cities.error.message);
-  if (entries.error) throw new Error(entries.error.message);
   const byId = new Map<string, SnapEntry & { city: string }>();
-  (entries.data || []).forEach((e: Row) => {
+  entryList.forEach((e: Row) => {
     const t = (Array.isArray(e.tally) ? e.tally[0] : e.tally) as Row | null, p = e.people as Row | null;
     byId.set(e.id as string, {
       city: e.city as string, no: e.no as number, slug: e.slug as string, name: e.name as string, pitch: e.pitch as string, url: e.url as string,
@@ -56,26 +116,26 @@ async function build(ids: string[] | null): Promise<CitySnap[]> {
       via: e.via as 'editor' | 'web', created: ms(e.created_at as string)!,
       votes: (t?.votes as number) || 0, judge: (t?.judge_votes as number) || 0, reached: ms(t?.reached_at as string) || ms(e.created_at as string)!,
       tie: e.tie_rank == null ? null : Number(e.tie_rank),
+      favicon: (e.favicon as string) || null, clip: (e.clip as string) || null, products: (e.products as string[]) || [], reacts: {},
     });
   });
   /* a judge's vote at its event's weight, as the tally counts it */
   const weight = new Map<string, number>();
   (cities.data || []).forEach((c: Row) => weight.set(c.id as string, rules.get(c.event as string)?.judgeWeight || 1));
-  /* the vote steps, oldest first, for the visible entries only; paged, because a busy city has thousands */
+  /* the vote steps, oldest first, and the reactions, for a city's own page. A busy city has thousands of votes, and
+     this runs every two seconds on every server instance that has a reader: so the steps are kept and only the votes
+     after the last one seen are read; the whole is read again each minute (a vote taken back is dropped then), the
+     reactions every fifteen seconds. */
   const steps = new Map<string, SnapStep[]>();
-  const ent = Array.from(byId.keys());
-  for (let k = 0; k < ent.length; k += 150) {
-    const chunk = ent.slice(k, k + 150);
-    for (let from = 0; ; from += 1000) {
-      const { data, error } = await db.from('votes').select('entry, n, kind, created_at').in('entry', chunk).order('created_at').order('id').range(from, from + 999);
-      if (error) throw new Error(error.message);
-      (data || []).forEach((v: Row) => {
-        const e = byId.get(v.entry as string); if (!e) return;
-        const judge = v.kind === 'judge', n = (v.n as number) * (judge ? weight.get(e.city) || 1 : 1);
-        const list = steps.get(e.city) || []; list.push([e.no, ms(v.created_at as string)!, n, judge ? 1 : 0]); steps.set(e.city, list);
-      });
-      if (!data || data.length < 1000) break;
-    }
+  if (deep && ids && ids.length === 1) {
+    const key = ids[0], ent = Array.from(byId.keys());
+    let k = deepKeep.get(key);
+    if (!k || at - k.fullAt > 60_000) k = { steps: [], who: [], upto: null, fullAt: at, reacts: new Map(), reactAt: 0 };
+    await readVotes(k, ent, byId, weight.get(key) || 1);
+    if (at - k.reactAt > 15_000) { k.reacts = await readReacts(ent); k.reactAt = at; }
+    deepKeep.set(key, k);
+    steps.set(key, k.steps.filter((_, i) => byId.has(k!.who[i])));
+    k.reacts.forEach((r, id) => { const e = byId.get(id); if (e) e.reacts = { ...r }; });
   }
   return (cities.data || []).map((c: Row) => {
     const city = cityOf(c, rules);
@@ -87,9 +147,9 @@ async function build(ids: string[] | null): Promise<CitySnap[]> {
 
 const cache = new Map<string, { at: number; snap: CitySnap }>(), last = new Map<string, CitySnap>();
 const inflight = new Map<string, Promise<CitySnap[]>>();
-function once(key: string, ids: string[] | null): Promise<CitySnap[]> {
+function once(key: string, ids: string[] | null, deep = true): Promise<CitySnap[]> {
   let p = inflight.get(key);
-  if (!p) { p = build(ids).finally(() => inflight.delete(key)); inflight.set(key, p); }
+  if (!p) { p = build(ids, deep).finally(() => inflight.delete(key)); inflight.set(key, p); }
   return p;
 }
 
@@ -107,7 +167,7 @@ async function readCity(id: string): Promise<CitySnap | null> {
   return snap;
 }
 
-export async function citySnapshot(id: string): Promise<CitySnap | null> {
+async function citySnapshot(id: string): Promise<CitySnap | null> {
   const hit = cache.get(id);
   if (hit && Date.now() - hit.at < TTL) return hit.snap;
   const old = last.get(id);
@@ -122,16 +182,18 @@ export async function citySnapshot(id: string): Promise<CitySnap | null> {
 
 let dayHit: { at: number; snap: DaySnap } | null = null, dayLast: DaySnap | null = null;
 async function readDay(): Promise<DaySnap> {
-  const [cities, pk] = await Promise.all([once('day', null), admin().from('pick').select('entries(no, city)').eq('event', EVENT.id).maybeSingle()]);
+  /* the global 1st to 3rd, only once an admin has published them on the desk */
+  const [cities, pk, ev] = await Promise.all([once('day', null, false), admin().from('pick').select('place, entries(no, city)').eq('event', EVENT.id).order('place'), admin().from('events').select('picks_shown_at').eq('id', EVENT.id).maybeSingle()]);
   if (pk.error) throw new Error(pk.error.message);
   downAt = 0;
-  const pe = pk.data?.entries as unknown as { no: number; city: string } | null;
-  const snap: DaySnap = { at: Date.now(), cities, pick: pe ? { city: pe.city, no: pe.no } : null };
+  const shown = !!ev.data?.picks_shown_at;
+  const picks = shown ? (pk.data || []).map((r) => { const e = r.entries as unknown as { no: number; city: string }; return { place: r.place as number, city: e.city, no: e.no }; }) : [];
+  const first = picks.find((x) => x.place === 1);
+  const snap: DaySnap = { at: Date.now(), cities, pick: first ? { city: first.city, no: first.no } : null, picks };
   dayHit = { at: Date.now(), snap }; dayLast = snap;
-  cities.forEach((c) => { cache.set(c.city.id, { at: Date.now(), snap: c }); last.set(c.city.id, c); });
   return snap;
 }
-export async function daySnapshot(): Promise<DaySnap | null> {
+async function daySnapshot(): Promise<DaySnap | null> {
   if (dayHit && Date.now() - dayHit.at < TTL) return dayHit.snap;
   if (dayLast && isDown()) { quiet(readDay().catch((e) => { downAt = Date.now(); throw e; })); return { ...dayLast, stale: true }; }
   try {

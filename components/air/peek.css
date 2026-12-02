@@ -1,0 +1,23 @@
+/* the project preview (peek.tsx): the project sheet's poster, small. The page edge to edge on top, then the sheet's
+   lines in its sans: the name, the by line, the pitch (two lines at most), a hairline, the votes and what it was built
+   with. One raised ground and one hairline, no labels in capitals */
+.oa-peek { --oa-peek-w: 320px; position: absolute; z-index: 5; box-sizing: border-box; width: var(--oa-peek-w); display: block; margin: 0; overflow: hidden;
+  border: 1px solid var(--pf-rule, #3a3b3b); background: #141515; color: var(--pf-muted, #b4b4af); pointer-events: none;
+  font: 400 13px/1.4 var(--wh-sans, inherit); box-shadow: 0 16px 40px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.4); }
+.oa-peek-pic { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; background: #000; border-bottom: 1px solid var(--pf-hair, #2b2c2c); }
+.oa-peek-pic > :is(img, video, .oa-peek-img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.oa-peek-body { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px 14px; }
+.oa-peek-n { display: flex; align-items: center; gap: 8px; min-width: 0; font: 500 17px/1.25 var(--wh-sans, inherit); color: var(--pf-ink, #f4f4f2); }
+.oa-peek-n > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oa-peek-n .oa-fav { flex: none; width: 16px; height: 16px; }
+.oa-peek-by { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oa-peek-by .oa-tab { font-variant-numeric: tabular-nums; }
+.oa-peek-pitch { margin-top: 2px; color: var(--pf-soft, #c9c9c5); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: pretty; }
+.oa-peek-stat { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--pf-hair, #2b2c2c); color: var(--pf-ink, #f4f4f2); font-weight: 500; font-variant-numeric: tabular-nums; }
+.oa-peek-stat[data-hidden] { color: var(--pf-soft, #c9c9c5); font-weight: 400; }
+.oa-peek-built { font-size: 12px; }
+/* it comes in from a little under where it rests, quickly; it leaves at once (the pointer is already elsewhere) */
+@media (prefers-reduced-motion: no-preference) { .oa-peek { animation: oa-peek-in var(--dur-hover, 150ms) var(--ease-out, ease-out) both; } }
+@keyframes oa-peek-in { from { opacity: 0; translate: 0 4px; } }
+/* on the vote chart: beside its arrival dot, above it (below near the chart's top) */
+.oa-chart-peek { --oa-peek-w: 300px; }

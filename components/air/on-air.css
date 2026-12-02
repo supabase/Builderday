@@ -1,0 +1,84 @@
+/* The home's wheel on air (on-air.tsx). The wheel is the preview's (wheel.css); this only sets the words over it: the
+   bug, the event as the headline (one at a time, each entering from a little below), and Back to live. */
+
+.oa-air { position: relative; }
+.oa-air .wh-pin { --wh-gutter: var(--pf-edge, 66px); --wh-safe-top: 107px; }
+
+.oa-air-lead { display: flex; flex-direction: column; gap: 14px; }
+/* the bug keeps the height of Back to live, which sits on its line while the visitor has the wheel, so nothing moves */
+.oa-air .wh-lead p.oa-air-bug { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font: 500 13px/1 var(--wh-mono, ui-monospace, monospace); letter-spacing: 0.02em; text-transform: uppercase; color: var(--wh-ink); }
+.oa-air-utc { font-variant-numeric: tabular-nums; }
+.oa-air .wh-lead p.oa-air-bug { white-space: nowrap; flex-wrap: wrap; row-gap: 4px; }
+/* the score strip: the live cities as codes with their minute; the one on air underlined in green, the one the wheel
+   faces boxed, the last five minutes in green */
+.oa-strip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin-left: 6px; padding-left: 12px; border-left: 1px solid var(--pf-rule, #3a3b3b); line-height: 1; }
+.oa-strip-c { display: inline-flex; align-items: center; gap: 0.6ch; height: 24px; padding: 0 6px; border: 1px solid transparent; background: none; color: var(--wh-muted, #b4b4af); font: inherit; line-height: 1; letter-spacing: inherit; text-transform: inherit; cursor: pointer; transition: color var(--dur-hover, 150ms) var(--ease-out, ease-out), border-color var(--dur-hover, 150ms) var(--ease-out, ease-out); }
+.oa-strip-c b { font-weight: 500; color: var(--wh-ink, #f4f4f2); }
+.oa-strip-c { position: relative; }
+.oa-strip-c[data-on]::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: 0; height: 2px; background: var(--green, #3ecf8e); }
+.oa-strip-c[data-at] { border-color: var(--wh-ink, #f4f4f2); }
+.oa-strip-c[data-end], .oa-strip-c[data-end] b { color: var(--green, #3ecf8e); }
+.oa-strip-c:active { scale: var(--press, 0.97); }
+@media (hover: hover) and (pointer: fine) { .oa-strip-c:hover { color: var(--wh-ink, #f4f4f2); } }
+.oa-strip-c:focus-visible { outline: 2px solid var(--green, #3ecf8e); outline-offset: 2px; }
+@media (pointer: coarse) { .oa-strip-c { height: 40px; } }
+/* the way back to what is on air: "On air Peshawar ↩"; on a phone the city's three letters, so the line never wraps */
+.oa-bk-c { display: none; }
+@media (max-width: 640px) { .oa-bk-n { display: none; } .oa-bk-c { display: inline; } .oa-air-back { margin-left: 4px; padding: 0 10px; } }
+#oa-h:focus { outline: none; }
+.oa-air-back { max-width: 100%; }
+.oa-air-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--green, #3ecf8e); }
+.oa-air-bug[data-paused] .oa-air-dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--wh-muted); }
+.oa-air-bug[data-paused] { color: var(--wh-muted); }
+
+/* the event: about the size of the preview's headline's body, so a long project name still fits beside the wheel */
+.oa-air .wh-lead h1 { font-size: min(max(32px, min(var(--f) * 0.95, 5.2svh)), 54px); /* 32 at least: the headline stays above the ticket's own words where the wheel is small (about 1024) */ line-height: 1.12; letter-spacing: -0.025em; max-width: min(max(var(--wh-h1-max, 100vw), 9em), 15em); margin: 0; }
+.oa-air-words { display: block; }
+.oa-air-t { font-variant-numeric: tabular-nums; }
+/* name, then the countdown: two set lines, never balanced into others */
+.oa-air-words[data-soon] { text-wrap: nowrap; white-space: nowrap; }
+/* two lines of room always, the words sitting on the program under them */
+.oa-air .wh-lead h1#oa-h { display: flex; flex-direction: column; justify-content: flex-end; min-height: calc(2lh); }
+.oa-air-words[data-fit='1'] { font-size: 0.84em; }
+.oa-air-words[data-fit='2'] { font-size: 0.7em; }
+@media (prefers-reduced-motion: no-preference) {
+  .oa-air-words { animation: oa-air-in var(--dur-slide, 240ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both; }
+}
+@keyframes oa-air-in { from { opacity: 0; transform: translateY(8px); } }
+
+.oa-air-back { margin-left: 8px; min-height: 32px; font: 500 12px/1 var(--wh-mono, ui-monospace, monospace); letter-spacing: 0.02em; text-transform: uppercase; color: var(--wh-ink); background: none; border: 1px solid currentColor; padding: 0 12px; cursor: pointer; transition: background-color var(--dur-hover, 150ms) var(--ease-out), color var(--dur-hover, 150ms) var(--ease-out), scale var(--dur-press, 120ms) var(--ease-out); }
+@media (pointer: coarse) { .oa-air-back { min-height: 44px; margin-block: -6px; } }
+.oa-air-back:active { scale: var(--press, 0.97); }
+@media (hover: hover) and (pointer: fine) { .oa-air-back:hover { background: var(--wh-ink); color: var(--wh-paper, #0c0d0d); } }
+.oa-air-back:focus-visible { outline: 2px solid var(--green, #3ecf8e); outline-offset: 2px; }
+/* the chip comes in beside the clock (it only ever appears after a turn by the visitor); it leaves at once */
+@media (prefers-reduced-motion: no-preference) { .oa-air-back { animation: oa-bk-in var(--dur-hover, 150ms) var(--ease-out, ease-out) both; } }
+@keyframes oa-bk-in { from { opacity: 0; transform: translateX(-4px); } }
+
+@media (max-width: 640px) {
+  .oa-air .wh-pin { --wh-gutter: 20px; --wh-safe-top: 88px; }
+  .oa-air .wh-lead h1 { font-size: 24px; }
+}
+/* a phone: the ticket's words have about 130 px beside the stub, too little for "Vote in New York City" at one size.
+   The verb steps up as a small label over the name (as the preview's line dock sets it), so the name keeps its size
+   and the whole of it shows */
+.oa-air .wh-pin[data-dock] .wh-reg-line { position: relative; display: inline-block; max-width: 100%; }
+.oa-air .wh-pin[data-dock] .wh-reg-v { position: static; display: block; margin-bottom: 3px; font: 500 10px/1.2 var(--wh-mono, ui-monospace, monospace); letter-spacing: 0.04em; text-transform: uppercase; color: rgb(12 13 13 / 0.62); white-space: nowrap; }
+/* a name longer than the room (New York City, San Francisco) breaks onto a second line at the same size, never shrinks */
+.oa-air .wh-pin[data-dock] .en-reg-t { display: block; min-width: 0; }
+.oa-air .wh-pin[data-dock] .wh-reg-line { display: block; white-space: normal; }
+.oa-air .wh-pin[data-dock] .wh-reg-city { display: block; white-space: normal; line-height: 1.05; text-wrap: balance; overflow-wrap: anywhere; }
+
+/* a phone on its side: the room above the ticket is under a hundred pixels, so the words keep the clock and the headline
+   (smaller), and the program card waits for the window to be taller; the card under the ticket still names the project */
+@media (max-height: 520px) and (orientation: landscape) {
+  /* a short window: the strip keeps one line, codes only (each still says its time to a screen reader) */
+  .oa-air .wh-lead p.oa-air-bug { flex-wrap: nowrap; }
+  .oa-strip { flex-wrap: nowrap; }
+  .oa-strip-c .oa-air-t { display: none; }
+  .oa-strip-c { padding: 0 4px; }
+  .oa-air .oa-card-slot { display: none; }
+  .oa-air .wh-lead { gap: 6px; bottom: calc(100% + 22px); }
+  .oa-air .wh-lead p.oa-air-bug { min-height: 24px; }
+  .oa-air .wh-lead h1#oa-h { font-size: 20px; line-height: 1.15; }
+}

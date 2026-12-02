@@ -21,13 +21,13 @@ export type ClaimSent = { ok: true; wait: number } | { ok: false; error: string;
 export async function claimStart(p: Person, email: string, ip: string | null): Promise<ClaimSent> {
   const db = admin(), e = norm(email), since = new Date(Date.now() - HOUR).toISOString();
   if (e === norm(p.email)) return { ok: false, status: 400, error: 'That is the email you are signed in with. Type the one you registered with on Luma.' };
-  const mine = await passOf(p.id), there = await passByListEmail(e);
+  const [mine, there] = await Promise.all([passOf(p.id), passByListEmail(e)]);
   if (mine && there && mine.id === there.id) return { ok: false, status: 400, error: 'That place is already yours.' };
 
   const count = async (col: string, v: string) => (await db.from('claims').select('id', { count: 'exact', head: true }).eq(col, v).gte('created_at', since)).count || 0;
-  const [byIp, byEmail, byPerson] = await Promise.all([ip ? count('ip', ip) : 0, count('list_email', e), count('person', p.id)]);
+  const [byIp, byEmail, byPerson, { data: last }] = await Promise.all([ip ? count('ip', ip) : 0, count('list_email', e), count('person', p.id),
+    db.from('claims').select('created_at').eq('person', p.id).eq('list_email', e).order('created_at', { ascending: false }).limit(1)]);
   if (byIp >= LIMIT.ip || byEmail >= LIMIT.email || byPerson >= LIMIT.person) return { ok: false, status: 429, error: 'That is a lot of codes in an hour. Try again later, or ask your host to add you.' };
-  const { data: last } = await db.from('claims').select('created_at').eq('person', p.id).eq('list_email', e).order('created_at', { ascending: false }).limit(1);
   if (last && last.length) {
     const wait = Math.ceil((Date.parse(last[0].created_at) + RESEND_S * 1000 - Date.now()) / 1000);
     if (wait > 0) return { ok: false, status: 429, wait, error: 'We just sent a code. Send a new one in ' + wait + ' s.' };
@@ -51,14 +51,17 @@ export async function claimVerify(p: Person, email: string, code: string): Promi
   const c = rows?.[0];
   if (!c) return { ok: false, status: 410, field: 'code', error: 'That code has run out. Send a new one.' };
   if (c.tries >= TRIES) return { ok: false, status: 429, field: 'code', error: 'Five wrong codes. Send a new one.' };
+  /* the try is counted before the code is read, and only if nobody else counted one since this read: guesses sent at the
+     same moment cannot all be tried against the same count */
+  const counted = await db.from('claims').update({ tries: c.tries + 1 }).eq('id', c.id).eq('tries', c.tries).select('id');
+  if (!counted.data?.length) return { ok: false, status: 429, field: 'code', error: 'One try at a time. Try again.' };
   const want = Buffer.from(hash(c.id, String(code))), got = Buffer.from(c.code_hash);
   const right = !!c.pass && want.length === got.length && timingSafeEqual(want, got);
   if (!right) {
-    await db.from('claims').update({ tries: c.tries + 1 }).eq('id', c.id);
     return { ok: false, status: 400, field: 'code', error: c.tries + 1 >= TRIES ? 'That code does not match, and that was the fifth try. Send a new one.' : 'That code does not match. Check the email and try again.' };
   }
 
-  const place = await passByListEmail(e);
+  const [place, held] = await Promise.all([passByListEmail(e), passOf(p.id)]);
   if (!place || place.id !== c.pass) return { ok: false, status: 409, error: 'That place is no longer on the list. Ask your host.' };
   if (place.person !== p.id) {
     /* in use: the other account has an entry or has voted */
@@ -68,7 +71,6 @@ export async function claimVerify(p: Person, email: string, code: string): Promi
     ]);
     if ((entries || 0) > 0 || (votes || 0) > 0) return { ok: false, status: 409, error: 'That place is already in use. Ask your host.' };
   }
-  const held = await passOf(p.id);
   let replaced: string | null = null;
   if (held && held.id !== place.id) {
     replaced = await nameOfCity(held.city);

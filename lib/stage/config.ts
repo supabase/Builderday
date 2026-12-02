@@ -4,7 +4,7 @@
    read from the back of a room and its moves travel further than a page's. Pure. */
 
 export type StageDir = 'tube' | 'board' | 'plain' | 'cover' | 'orbit' | 'print';
-export const STAGE_DIRS: [StageDir, string][] = [['cover', 'Cover'], ['orbit', 'Orbit'], ['print', 'Print'], ['tube', 'Tube'], ['board', 'Board'], ['plain', 'Plain']];
+const STAGE_DIRS: [StageDir, string][] = [['cover', 'Cover'], ['orbit', 'Orbit'], ['print', 'Print'], ['tube', 'Tube'], ['board', 'Board'], ['plain', 'Plain']];
 /* the directions drawn on the Builder Day cover: the text globe behind, the mark, the cells, the hosted-by line */
 export const isCover = (d: StageDir) => d === 'cover' || d === 'orbit' || d === 'print';
 
@@ -38,7 +38,7 @@ export type StageCfg = {
   viewSec: number; pulseBin: number; barCells: number;
 };
 
-export const STAGE_DEF: StageCfg = {
+const STAGE_DEF: StageCfg = {
   dir: 'tube',
   lines: 0.26, pitch: 3, fringe: 1.6, grain: 0.035,
   safe: 0.05, ink2: 0.76,
@@ -52,7 +52,7 @@ export const STAGE_DEF: StageCfg = {
   viewSec: 12, pulseBin: 5, barCells: 30,
 };
 
-export const STAGE_BOUNDS: Record<string, [number, number, number]> = {
+const STAGE_BOUNDS: Record<string, [number, number, number]> = {
   lines: [0, 0.5, 0.01], pitch: [2, 6, 1], fringe: [0, 3, 0.1], grain: [0, 0.1, 0.005],
   safe: [0.03, 0.08, 0.005], ink2: [0.7, 0.86, 0.01],
   beam: [0.6, 4, 0.1], bright: [0.3, 2, 0.05],
@@ -88,6 +88,3 @@ export function stageVars(c: StageCfg): Record<string, string> {
     '--st-enter': c.enterMs + 'ms', '--st-draw': c.drawMs + 'ms', '--st-fold': c.foldMs + 'ms', '--st-line': c.lineMs + 'ms', '--st-glide': c.glideMs + 'ms',
   } as Record<string, string>;
 }
-
-/* the reduced-motion question, asked once where it is needed (the drawings and the spin read it each frame) */
-export const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -27,7 +27,9 @@ export type WheelFact = WheelCity & { id: string; code?: string; session: string
   /* Luma's places left: the ticket's stub prints it while the city is filling up */
   left?: number;
   /* a page's own press in place of the link (the preview: the person's own city opens their account) */
-  press?: () => void };
+  press?: () => void;
+  /* the day's own words: the ticket's state (in place of the registration state) and its link (in place of Register) */
+  label?: string; words?: string };
 /* hack: the mark alone; both: the Supabase mark beside it; name: the mark with the event's name written beside it;
    builder: the pixel globe from the Builder Day logo, with the name in the page's own face */
 export type MarkMode = WheelMark;
@@ -63,7 +65,11 @@ export const HERO = clampHero(heroSaved as Partial<HeroCfg>);
    The verbs are about one length, and the box keeps a slot as wide as the longest, so a change of state never moves
    the name (the stub already says the state in full) */
 const VERBS = ['Register for', 'Waitlist for', 'Sold out in', 'Coming to'];
-export function regWords(status: WheelStatus, name: string) {
+/* the day's verbs, picked to set about as wide as the preview's ("Register for"), so the ticket keeps one size and one
+   type size from the preview through the day: Live now in (building), Vote now in, Coming to (starts later), See top 3 in */
+export const AIR_VERBS = { live: 'Live now in', vote: 'Vote now in', next: 'Coming to', done: 'See top 3 in' } as const;
+const SLOT = [...VERBS, ...Object.values(AIR_VERBS).filter((v) => !VERBS.includes(v))];
+function regWords(status: WheelStatus, name: string) {
   return `${status === 'sold' ? VERBS[2] : status === 'full' ? VERBS[1] : status === 'soon' ? VERBS[3] : VERBS[0]} ${name}`;
 }
 
@@ -80,18 +86,22 @@ function Letters({ text, other }: { text: string; other: string }) {
   return <span className="wh-letters">{[...text].map((ch, i) => <span key={`${i}-${ch}`} className="wh-ch" data-still={still[i] ? '' : undefined} style={still[i] ? undefined : { '--i': next++ } as CSSProperties}>{ch}</span>)}</span>;
 }
 
-/* The box's words: the verb, set left against the globe, then the city's name. An unseen sizer under them keeps the
-   box's width: the longest verb (the mark that the engine measures, engine.ts) and, with fixed width, the longest name.
-   So a change of city or of state does not change the box's width or move the name line */
+/* The box's words: the verb, then the city's name. The verb sits in a slot as wide as the longest verb (the mark that
+   the engine measures, engine.ts), set against the name, so the name always starts at the mark's end: on the wheel's
+   name line, whatever the verb. Every verb the box can say is in the slot, so it never widens. An unseen sizer keeps the box's width, with
+   fixed width the longest name. So a change of city or of state does not change the box's width or move the name */
 function Words({ verb, name, names, fixed }: { verb: string; name: string; names: string[]; fixed: boolean }) {
-  const verbs = VERBS.includes(verb) ? VERBS : [...VERBS, verb];
+  const verbs = SLOT.includes(verb) ? SLOT : [...SLOT, verb];
   return (
     <>
-      <span>{verb + ' '}<span className="wh-reg-city">{name}</span></span>
-      <span className="wh-reg-sizer" aria-hidden="true">
-        <span className="wh-reg-mark">{verbs.map((v) => <span key={v}>{v + ' '}</span>)}</span>
-        {fixed ? <span className="wh-reg-names">{names.map((x) => <span key={x}>{x}</span>)}</span> : null}
+      <span className="wh-reg-line">
+        <span className="wh-reg-v">
+          <span className="wh-reg-mark" aria-hidden="true">{verbs.map((v) => <span key={v}>{v + ' '}</span>)}</span>
+          <span className="wh-reg-verb-t">{verb + ' '}</span>
+        </span>
+        <span className="wh-reg-city">{name}</span>
       </span>
+      {fixed ? <span className="wh-reg-sizer" aria-hidden="true"><span className="wh-reg-v"><span className="wh-reg-mark-s">{verbs.map((v) => <span key={v}>{v + ' '}</span>)}</span></span><span className="wh-reg-names">{names.map((x) => <span key={x}>{x}</span>)}</span></span> : null}
     </>
   );
 }
@@ -150,7 +160,7 @@ function Pill({ ref, href, press, text, name, names, dot, hero, hatch, lands: la
 }
 
 /* the hero's knobs as the page's own variables and switches */
-export function heroVars(h: HeroCfg): CSSProperties {
+function heroVars(h: HeroCfg): CSSProperties {
   /* the sizes are shares of the name size (--wh-f, which the engine sets from the wheel and the room); min and pull are
      read by the engine */
   return { '--hero-title-k': h.titleK, '--hero-body-k': h.bodyK, '--hero-cell-k': h.cellK, '--hero-stub-k': h.stubK, '--hero-gap-k': h.gapK, '--hero-lift-k': h.liftK,
@@ -203,7 +213,7 @@ type WheelProps = {
   cities: WheelFact[]; cfg: WheelCfg; start?: number; noGl?: boolean; cells?: boolean; mark?: MarkMode; date: string; caption: string; foot?: ReactNode;
   /* the page's words over the cells, in the column layout, and how that side is set (saved/hero.config.json by default) */
   lead?: ReactNode; hero?: HeroCfg;
-  engineRef?: RefObject<WheelEngine | null>; onCity?: (i: number) => void; children?: ReactNode; className?: string; flow?: WheelFlow;
+  engineRef?: RefObject<WheelEngine | null>; onCity?: (i: number, hand: boolean) => void; children?: ReactNode; className?: string; flow?: WheelFlow;
 };
 /* the engine places the cells element it was made with, and each layout has its own: a new layout is a new wheel */
 export function Wheel(props: WheelProps) { return <OneWheel key={props.cfg.layout} {...props} />; }
@@ -217,13 +227,16 @@ function OneWheel({ cities, cfg, start = 0, noGl = false, cells = true, mark = '
   const onCityRef = useRef(onCity);
   useEffect(() => { onCityRef.current = onCity; }, [onCity]);
   const first = useRef({ cfg, cities, start });
+  /* the city the wheel is on: a wheel made again (a new layout, a reload of the code) starts where the last one was */
+  const curRef = useRef(start);
+  useEffect(() => { curRef.current = cur; }, [cur]);
 
   useEffect(() => {
     if (!pin.current || !canvas.current) return;
     const e = createWheel({ pin: pin.current, canvas: canvas.current, cells: cellsEl.current, foot: footEl.current, grip: grip.current,
       /* read when used: the link and its lens are new elements when the city's press changes (a link or a button) */
       get lens() { return lens.current; }, get cta() { return cta.current; } },
-      { ...first.current, cfg: fitWheel(first.current.cfg, window.matchMedia(PHONE_WHEEL).matches), noGl, onCity: (i) => { setCur(i); onCityRef.current?.(i); }, flow: flowRef.current });
+      { ...first.current, start: curRef.current, cfg: fitWheel(first.current.cfg, window.matchMedia(PHONE_WHEEL).matches), noGl, onCity: (i, hand) => { setCur(i); onCityRef.current?.(i, hand); }, flow: flowRef.current });
     eng.current = e; if (engineRef) engineRef.current = e;
     return () => { e.destroy(); eng.current = null; if (engineRef) engineRef.current = null; };
   }, [noGl, engineRef]);
@@ -276,8 +289,8 @@ function OneWheel({ cities, cfg, start = 0, noGl = false, cells = true, mark = '
             {foot ? <div className="wh-col-foot">{foot}</div> : null}
           </div>
           {(() => {
-            const pill = <Pill ref={cta} lands hatch={hero.mode === 'ticket' && hero.reach === 'wheel' ? hatchOf(hero.seed, 'hatch') : undefined} href={city.href} press={city.press} dot={city} name={city.name} names={names} hero={hero} text={city.press ? city.action : regWords(city.status, city.name)} />;
-            const status = <><StatusIcon status={city.status} /><span>{STATUS_LABEL[city.status]}</span></>;
+            const pill = <Pill ref={cta} lands hatch={hero.mode === 'ticket' && hero.reach === 'wheel' ? hatchOf(hero.seed, 'hatch') : undefined} href={city.href} press={city.press} dot={city} name={city.name} names={names} hero={hero} text={city.press ? city.action : city.words ?? regWords(city.status, city.name)} />;
+            const status = <><StatusIcon status={city.status} /><span>{city.label ?? STATUS_LABEL[city.status]}</span></>;
             /* the row is paper and ink, not the screen: it takes the screen's lines only when the hero says all */
             const skipRow = hero.screen === 'all' ? undefined : '';
             if (hero.mode === 'ticket') return (

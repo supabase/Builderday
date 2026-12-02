@@ -18,7 +18,7 @@ const PAL: Record<Ground, { ground: Lch; ink: Lch; ink2: Lch; green: Lch; tagink
 /* each ground in sRGB hex, for the browser's own chrome (<meta name="theme-color">) */
 export const GROUND_HEX: Record<Ground, string> = { night: '#131413', paper: '#e6e8ea', mint: '#ccf3db' };
 
-export function isGround(g: unknown): g is Ground { return typeof g === 'string' && g in PAL; }
+function isGround(g: unknown): g is Ground { return typeof g === 'string' && g in PAL; }
 function c(a: Lch): string { return 'oklch(' + a[0] + ' ' + a[1] + ' ' + a[2] + ')'; }
 function m(a: Lch, b: Lch, t: number): Lch { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
 

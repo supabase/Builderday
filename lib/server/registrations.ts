@@ -10,6 +10,7 @@ import { dropLumaPass, ensurePass, ensurePerson, norm, type Pass } from './peopl
 import { eventOfCity } from './events';
 import { guestStatus, lumaOn } from './luma';
 import { forget } from './snapshot';
+import { EVENT } from '@/lib/day-data';
 
 export type CityLite = { id: string; name: string; planned_start: string; offset_min: number; luma_event_id?: string | null };
 export type Registration = { email: string; name?: string | null; id?: string | null; status: string; registeredAt?: string | null };
@@ -26,9 +27,16 @@ export async function applyGuest(city: CityLite, g: Registration, how: 'hook' | 
   if (!email || email.indexOf('@') < 1) return { result: 'none', pass: null };
   const say = (what: string, target?: string | null, data?: Record<string, unknown>) => db.from('log').insert({ who: opts.by || null, what, city: city.id, target: target || null, data: { how, ...(data || {}) } });
 
+  /* an update that does not say the status (a name changed) changes no place */
+  if (!g.status) return { result: 'none', pass: null };
   if (g.status !== 'approved') {
     const r = await dropLumaPass(email, city.id);
-    if (r === 'gone') { await say('off the list (Luma: ' + g.status + ')', null, { email }); forget(city.id); return { result: 'gone', pass: null }; }
+    if (r === 'gone') {
+      await say('off the list (Luma: ' + g.status + ')', null, { email }); forget(city.id);
+      /* registered in another city too: that place comes back from Luma */
+      if (how === 'hook') { try { await lookUpOnLuma(email); } catch (e) { console.error('Luma look-up after a cancel failed:', e instanceof Error ? e.message : e); } }
+      return { result: 'gone', pass: null };
+    }
     if (r === 'checked-in') {
       await db.from('passes').update({ luma_status: g.status }).eq('event', await eventOfCity(city.id)).eq('list_email', email);
       await say('kept on the list: checked in (Luma: ' + g.status + ')', null, { email });
@@ -54,7 +62,8 @@ export async function applyGuest(city: CityLite, g: Registration, how: 'hook' | 
    latest approved registration (registered minutes ago, the webhook not here yet). Only with LUMA_API_KEY. */
 export async function lookUpOnLuma(email: string): Promise<Pass | null> {
   if (!lumaOn()) return null;
-  const { data } = await admin().from('cities').select(CITY_COLS).not('luma_event_id', 'is', null);
+  /* only this site's event: a run-through and Builder Day share the database, and a person on both lists gets this one */
+  const { data } = await admin().from('cities').select(CITY_COLS).eq('event', EVENT.id).not('luma_event_id', 'is', null);
   const cities = (data || []) as CityLite[];
   if (!cities.length) return null;
   const found = await Promise.all(cities.map(async (c) => ({ c, g: await guestStatus(c.luma_event_id as string, email) })));

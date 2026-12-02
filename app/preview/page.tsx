@@ -6,7 +6,7 @@ import type { FoldCfg } from '@/components/preview/fold/config';
 import { FoldPreview } from '@/components/preview/fold/preview-page';
 import { BACK_SCRIPT } from '@/components/preview/fold/arrive';
 import { pageMeta } from '@/lib/meta';
-import { EVENT, CITY_WORD, CITY_WORD_CAP, USUAL_START, cityStartLocal } from '@/lib/day-data';
+import { EVENT, CITY_WORD, CITY_WORD_CAP, USUAL_START, cityStartLocal, CITY_NOUN } from '@/lib/day-data';
 import { backendOn } from '@/lib/server/env';
 import { signups } from '@/lib/server/signups';
 import { headers } from 'next/headers';
@@ -15,8 +15,8 @@ import { SITE_URL } from '@/lib/site';
 import { previewLd } from '@/lib/structured';
 import { FormsProvider } from '@/components/forms/forms-provider';
 
-const TITLE = `${EVENT.name}: ${CITY_WORD} cities, one day`;
-const DESCRIPTION = `${CITY_WORD_CAP} cities, east to west on 10 December 2026. Most build for 90 minutes from ${cityStartLocal({ start: USUAL_START })} local time. The top 3 in each city win prizes and go to the global final, for a MacBook Pro, a Mac mini or a MacBook Neo.`;
+const TITLE = `${EVENT.name}: ${CITY_WORD} ${CITY_NOUN}, one day`;
+const DESCRIPTION = `${CITY_WORD_CAP} ${CITY_NOUN}, east to west on ${EVENT.date}. Most build for 90 minutes from ${cityStartLocal({ start: USUAL_START })} local time. The top 3 in each city win prizes and go to the global final, for a MacBook Pro, a Mac mini or a MacBook Neo.`;
 /* one address for every ?city= and ?at= variant (the site's own, with no trailing slash: that one redirects); the share
    image is opengraph-image.tsx beside this file */
 const meta = pageMeta(TITLE, DESCRIPTION);
@@ -44,5 +44,5 @@ function whereFrom(h: Headers, at?: string) {
 export default async function PreviewPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams, here = whereFrom(await headers(), q.at), { cities, date, buildMin, regOpen } = ourWheel(backendOn() ? await signups() : undefined), ours = { cities, date, buildMin, regOpen };
   /* the line before the first paint that marks a return in the same tab, so the first screen plays its quiet arrival */
-  return <FormsProvider live={backendOn()}><script dangerouslySetInnerHTML={{ __html: BACK_SCRIPT }} /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: LD }} /><FoldPreview saved={saved as Partial<FoldCfg>} wheel={clampWheel({ ...wheel, ...pick(q) })} ours={ours} here={here} q={q} nowMs={requestTime()} /></FormsProvider>;
+  return <FormsProvider live={backendOn()} signin={saved.signin === 'on'}><script dangerouslySetInnerHTML={{ __html: BACK_SCRIPT }} /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: LD }} /><FoldPreview saved={saved as Partial<FoldCfg>} wheel={clampWheel({ ...wheel, ...pick(q) })} ours={ours} here={here} q={q} nowMs={requestTime()} /></FormsProvider>;
 }

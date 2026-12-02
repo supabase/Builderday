@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import saved from '@/saved/day-city.config.json';
+import fold from '@/saved/fold.config.json';
 import parts from '@/saved/parts.config.json';
 import { CITY_IDS, cityById, cityStartLocal, type City } from '@/lib/day-data';
 import { pageMeta } from '@/lib/meta';
@@ -45,7 +46,7 @@ export default async function City({ params, searchParams }: Props) {
   const live = on ? await pageSnaps(city) : undefined;
   return (
     <>
-      <FormsProvider live={on}><DayCity saved={saved as Partial<DayCityCfg>} parts={parts as Partial<PartsCfg>} q={q} page={{ nowMs: requestTime(), city }} live={live} /></FormsProvider>
+      <FormsProvider live={on} signin={fold.signin === 'on'}><DayCity saved={saved as Partial<DayCityCfg>} parts={parts as Partial<PartsCfg>} q={q} page={{ nowMs: requestTime(), city }} live={live} /></FormsProvider>
       <noscript><p className="m-0 p-8 text-lg text-ink-2">This page needs JavaScript to follow the clock and to vote.</p></noscript>
     </>
   );

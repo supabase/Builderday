@@ -14,7 +14,7 @@ import { githubOK, atCity } from './forms';
 export type Draft = { name: string; pitch: string; repo: string; demo: string; video: string; city: string; cityName: string; deadline: string };
 /* what the outside world says about the repository, when something has read it (the server); absent today */
 export type RepoFacts = { readable: boolean; createdAt?: string; fork?: boolean; dayStart?: string };
-export type Refusal = { check: string; say: string };
+type Refusal = { check: string; say: string };
 export type Verdict = {
   ok: boolean;
   /* blocks: the entry does not go in, and each says how to fix it */

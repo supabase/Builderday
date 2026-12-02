@@ -16,7 +16,7 @@ const KNOWN = ['.mcp.json', '.cursor/mcp.json', '.vscode/mcp.json', '.gemini/set
 const fake = () => process.env.HACKDAY_FAKE_GITHUB === '1' && /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(process.env.NEXT_PUBLIC_SUPABASE_URL || '');
 
 /* the paths that carry the key, [] when none does, null when the repository could not be read */
-export async function keyInRepo(repo: string, key: string): Promise<string[] | null> {
+async function keyInRepo(repo: string, key: string): Promise<string[] | null> {
   const m = /github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:\/|$)/i.exec(repo);
   if (!m) return null;
   if (fake()) return /leak/i.test(m[2]) ? ['.mcp.json'] : [];

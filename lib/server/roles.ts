@@ -6,10 +6,10 @@
    Signing in to the desk is a Supabase account (or the six-digit code while its switch is on): the signed hd_desk
    cookie, set only then, opens it (see keys.ts). */
 import { cookies } from 'next/headers';
-import { asUser } from './supabase';
+import { admin, asUser } from './supabase';
 import { DESK_COOKIE, deskMarkOk } from './keys';
-import { bootstrapSuper, ensurePerson, personByAuth, rolesOf, type Person, type Role } from './people';
-import { placeEvents } from './events';
+import { bootstrapSuper, rolesOf, type Person, type Role } from './people';
+import { events, placeEvents } from './events';
 
 export type Desk = {
   person: Person; roles: Role[]; super: boolean;
@@ -26,19 +26,23 @@ export type Desk = {
 /* the desk's person, or why not */
 export async function deskUser(): Promise<Desk | { error: string; status: number }> {
   const sb = await asUser();
-  const { data } = await sb.auth.getUser();
+  /* the sign-in and the map of places (cached) at once; then the person with their roles in one read */
+  const [{ data }, places, jar] = await Promise.all([sb.auth.getUser(), placeEvents(), cookies(), events()]);
   const u = data.user;
   if (!u || !u.email) return { error: 'Sign in to the desk with your email.', status: 401 };
-  if (!deskMarkOk(u.id, (await cookies()).get(DESK_COOKIE)?.value)) return { error: 'The desk needs a code from your email, even if you are signed in on this device.', status: 401 };
-  const p = (await personByAuth(u.id)) || (await ensurePerson(u.email));
-  await bootstrapSuper(p);
-  const roles = await rolesOf(p.id);
+  if (!deskMarkOk(u.id, jar.get(DESK_COOKIE)?.value)) return { error: 'The desk needs a code from your email, even if you are signed in on this device.', status: 401 };
+  const { data: row } = await admin().from('people').select('id, email, name, auth_user, roles!roles_person_fkey(id, role, event, city, budget)').eq('auth_user', u.id).maybeSingle();
+  /* only a sign-in this server checked links an Auth user to a person (auth.ts) */
+  if (!row) return { error: 'Sign in to the desk with your email.', status: 401 };
+  const p = { id: row.id, email: row.email, name: row.name, auth_user: row.auth_user } as Person;
+  let roles = (row.roles || []) as Role[];
+  if (await bootstrapSuper(p, roles)) roles = await rolesOf(p.id);
   if (!roles.length) return { error: 'This email has no role on the desk. Ask a super admin to add you.', status: 403 };
-  return deskOf(p, roles, await placeEvents());
+  return deskOf(p, roles, places);
 }
 
-/* the same rules, from the roles and the map of places to events (pure, so a test can build one) */
-export function deskOf(p: Person, roles: Role[], places: Map<string, string>): Desk {
+/* the same rules, from the roles and the map of places to events (pure) */
+function deskOf(p: Person, roles: Role[], places: Map<string, string>): Desk {
   const sup = roles.some((r) => r.role === 'super');
   const eventOf = (c: string) => places.get(c) || null;
   const admins = (ev: string) => sup || roles.some((r) => r.role === 'admin' && r.event === ev);

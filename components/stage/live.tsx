@@ -36,7 +36,7 @@ export function Building({ city, world, ranked, url, chart }: LiveProps) {
       </div>
       {/* the plan's Building has the QR and the code; the address is on Doors, Submit, Questions and the QR key */}
       <div className="st-build-door">
-        <Door url={url} code={city.room_code} addr={false} />
+        <Door url={url} addr={false} />
         <p className="st-l st-key">To submit: sign in with Supabase, get checked in at the door.</p>
       </div>
       <div className="st-build-b">
@@ -286,7 +286,7 @@ export function Top3({ step, world, now, talkEnds }: LiveProps) {
                     <span className="st-l st-2">{r.p.handle} · {unit(r.v)}</span>
                     {place === 1 && prize ? <span className="st-l st-g" data-g="">Wins {prize}.</span> : null}
                   </In>
-                ) : <span className="st-place-closed" aria-label="Not revealed yet" />}
+                ) : <span className="st-place-closed" aria-label="Not called up yet" />}
               </li>
             );
           })}

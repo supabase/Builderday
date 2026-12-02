@@ -9,7 +9,7 @@ import day from '@/saved/day.config.json';
 export type Override = 'auto' | 'open' | 'closed';
 export type Gate = { open: boolean; opensAt: number; override: Override; why: 'time' | 'desk' };
 
-export const LEAD_MIN = 180;
+const LEAD_MIN = 180;
 const cfg = day as { startHour?: number; schedule?: string };
 const startHour = typeof cfg.startHour === 'number' ? cfg.startHour : SCHED.startHour, schedule = cfg.schedule || SCHED.schedule;
 

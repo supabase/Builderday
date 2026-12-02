@@ -4,8 +4,16 @@ import { backendOn } from './env';
 export const ok = (body: unknown, init?: ResponseInit) => Response.json(body, init);
 export const no = (error: string, status = 400, extra?: Record<string, unknown>) => Response.json({ error, ...extra }, { status });
 
-/* the body as an object, or null */
+/* a request a browser sent from another site (or a sibling subdomain): the session cookie is Lax, and this is the second lock.
+   Callers that are not browsers (editors, tests, Luma's signed hook) send no Sec-Fetch-Site and pass. */
+export function crossSite(req: Request): boolean {
+  const s = req.headers.get('sec-fetch-site');
+  return !!s && s !== 'same-origin' && s !== 'none';
+}
+
+/* the body as an object, or null (also null for a cross-site browser request) */
 export async function body<T = Record<string, unknown>>(req: Request): Promise<T | null> {
+  if (crossSite(req)) return null;
   try { const j = await req.json(); return j && typeof j === 'object' && !Array.isArray(j) ? j as T : null; } catch { return null; }
 }
 

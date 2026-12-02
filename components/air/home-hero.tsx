@@ -4,11 +4,9 @@ import type { ReactNode } from 'react';
 import { CITIES, EVENT } from '@/lib/day-data';
 import type { HomeCity, HomeWorld } from '@/lib/home';
 import { hhmm } from '@/lib/format';
-import { Segment } from '@/components/board/segment';
 import { useSecond, type DayClock } from '@/components/board/clock';
 import { focusCity } from '@/components/board/day-model';
 import { finalCount } from '@/components/home/final-parts';
-import { LiveSegment } from '@/components/day/shared';
 import { Cells, FAMILY, Key } from '@/components/kit/kit';
 import { Picture } from '@/components/pictures/picture';
 import { slugOf } from '@/lib/city';
@@ -22,11 +20,11 @@ const and = (xs: ReactNode[]): ReactNode[] => xs.flatMap((x, i) => (i === 0 ? [x
 const ink = (xs: HomeCity[]) => and(xs.map((x) => <b key={x.id}>{x.name}</b>));
 
 /* the news, one or two sentences true now, cities in ink and the rest dimmed */
-export function homeNews(W: HomeWorld): ReactNode {
+function homeNews(W: HomeWorld): ReactNode {
   const next = W.cs.filter((x) => x.state === 'next').sort((a, b) => a.start - b.start)[0];
   const at = (x: HomeCity) => hhmm(x.start + x.city.offset);
   if (W.picked) return <><b>{W.final.p.name}</b> wins {EVENT.short}.</>;
-  if (W.allDone) return <>All {W.cs.length} cities are closed. The final pick is at <b>{hhmm(W.S.pickAt)} UTC</b>.</>;
+  if (W.allDone) return <>All {W.cs.length} cities are closed. <b>{W.cs.length * EVENT.finalists} projects</b> are in the final.</>;
   if (W.live.length) {
     const b = W.live.filter((x) => x.state === 'build'), v = W.live.filter((x) => x.state === 'vote');
     return (
@@ -41,12 +39,15 @@ export function homeNews(W: HomeWorld): ReactNode {
   return <>{W.done.length} of {CITIES.length} cities have closed. {next ? <><b>{next.name}</b> opens next, at {at(next)} local.</> : null}</>;
 }
 
-function PickClock({ clock, first, at }: { clock: DayClock; first: number; at: number }) {
-  const s = useSecond(clock, first), secs = at * 60 - s;
-  return <Segment className="oa-mix-seg" secs={secs} lit="CLOSED" label={'The pick is in ' + Math.max(1, Math.round(secs / 60)) + ' minutes.'} withSecs />;
+const hms = (min: number) => { const t = Math.max(0, Math.floor(min * 60)); return [Math.floor(t / 3600), Math.floor(t / 60) % 60, t % 60].map((n) => String(n).padStart(2, '0')).join(':'); };
+
+/* the time left as the city page says it: one number and what it counts down to (one block, so no stages) */
+function LeftLine({ clock, first, until, words }: { clock: DayClock; first: number; until: number; words: string }) {
+  const m = useSecond(clock, first) / 60;
+  return <p className="oa-mix-left" aria-live="off"><span className="oa-mix-left-n">{hms(until - m)}</span> <span className="oa-mix-left-k">{words}</span></p>;
 }
 
-export function HomeHero({ W, clock, first, href, segSecs, mine }: {
+export function HomeHero({ W, clock, first, href, mine }: {
   W: HomeWorld; clock: DayClock; first: number; href: (id: string) => string; segSecs: boolean; mine?: string | null;
 }) {
   const fx = focusCity(W), live = fx.state === 'build' || fx.state === 'vote';
@@ -59,7 +60,7 @@ export function HomeHero({ W, clock, first, href, segSecs, mine }: {
   const key = W.picked ? { words: 'See ' + W.final.p.name, href: unbase(projectVia(href(W.final.city.id), W.final.city.id, slugOf(W.final.p))), link: true }
     : W.allDone ? { words: 'Watch the final', href: '#final', link: false }
     : { words: fx.state === 'next' ? 'See ' + fx.name : early ? 'Watch ' + fx.name : 'Vote in ' + fx.name, href: href(fx.id), link: true };
-  const what = fx.state === 'next' ? 'doors open' : fx.state === 'build' ? 'entries close' : 'votes close';
+  const what = fx.state === 'next' ? 'opens' : 'closes';
   return (
     <div className="oa-hh">
       <p className="oa-face-k">{EVENT.date} · {CITIES.length} cities, east to west</p>
@@ -78,10 +79,10 @@ export function HomeHero({ W, clock, first, href, segSecs, mine }: {
         { k: 'Still to open', v: count('next') },
         { k: 'Finalists in', v: <>{fc.in}<span className="oa-hh-of"> of {fc.of}</span></> },
       ]} />}
-      {W.picked ? null : (
+      {W.picked || W.allDone ? null : (
         <div className="oa-hh-clock">
-          <p className="oa-hh-ck">{W.allDone ? 'The pick' : fx.state === 'next' && fx.held ? <>{fx.name} <span>building starts soon</span></> : <>{fx.name} <span>{what} at {hhmm((fx.state === 'next' ? fx.start : fx.state === 'build' ? fx.buildEnd : fx.end) + fx.city.offset)} local</span></>}</p>
-          {W.allDone ? <PickClock clock={clock} first={first} at={W.S.pickAt} /> : <LiveSegment className="oa-mix-seg" clock={clock} first={first} x={fx} withSecs={segSecs} name={fx.name} />}
+          <p className="oa-hh-ck">{fx.state === 'next' && fx.held ? <>{fx.name} <span>building starts soon</span></> : <>{fx.name} <span>{what} at {hhmm((fx.state === 'next' ? fx.start : fx.end) + fx.city.offset)} local</span></>}</p>
+          <LeftLine clock={clock} first={first} until={fx.state === 'next' ? fx.start : fx.end} words={fx.state === 'next' ? 'until it opens' : 'left to build and vote'} />
         </div>
       )}
       <div className="oa-face-acts">

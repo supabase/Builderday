@@ -5,8 +5,8 @@
    - all: every piece of text sits under the lines with the coloured edges.
    - none: no lines on our pages; they borrow the cells, the mark and the globe on a clean ground. */
 
-export type Depth = 'big' | 'all' | 'none';
-export type Ground = 'wheel' | 'site';
+type Depth = 'big' | 'all' | 'none';
+type Ground = 'wheel' | 'site';
 export type ScreenCfg = {
   depth: Depth; ground: Ground;
   lineAlpha: number; linePitch: number; fringe: number; fringeAlpha: number;
@@ -15,16 +15,16 @@ export type ScreenCfg = {
 /* lift: the site's faint ink (axis labels, the dash for no value) measures 5.4:1 on the wheel's ground; lifted, it
    measures 7:1 or better on both grounds */
 
-export const SCREEN_DEF: ScreenCfg = {
+const SCREEN_DEF: ScreenCfg = {
   depth: 'big', ground: 'wheel',
   lineAlpha: 0.34, linePitch: 3, fringe: 1.2, fringeAlpha: 0.5,
   grain: 0.045, grainCell: 1.5, corners: 0.45, bigFrom: 28, globe: 1, lift: 1,
 };
-export const SCREEN_BOUNDS: Record<string, [number, number, number]> = {
+const SCREEN_BOUNDS: Record<string, [number, number, number]> = {
   lineAlpha: [0, 0.6, 0.01], linePitch: [2, 6, 1], fringe: [0, 3, 0.1], fringeAlpha: [0, 1, 0.05],
   grain: [0, 0.12, 0.005], grainCell: [1, 4, 0.5], corners: [0, 0.9, 0.01], bigFrom: [18, 64, 1],
 };
-export const SCREEN_CHOICES: Record<string, string[]> = { depth: ['big', 'all', 'none'], ground: ['wheel', 'site'] };
+const SCREEN_CHOICES: Record<string, string[]> = { depth: ['big', 'all', 'none'], ground: ['wheel', 'site'] };
 
 export function clampScreen(c: Partial<ScreenCfg> | Record<string, unknown>): ScreenCfg {
   const o = { ...SCREEN_DEF } as Record<string, unknown>, src = c as Record<string, unknown>;

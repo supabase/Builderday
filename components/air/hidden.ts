@@ -4,7 +4,7 @@
    only draw it. A lab can force the rule with ?hidden=1, which this file plays from the seeded day. */
 
 /* only for the lab's forced view: the minute counts show */
-export const SHOW_AT_LAB = 60;
+const SHOW_AT_LAB = 60;
 
 type Hideable = { hidden?: boolean; showAt?: number | null };
 /* the model's word on a world (city or home city), read without trusting its shape */

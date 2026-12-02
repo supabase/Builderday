@@ -1,11 +1,11 @@
 /* The ending's config, saved in saved/ending.config.json and read by the preview page. The modes' first values in END_CHOICES are listed plain-first only where the plan names a plain one;
-   END_DEF holds the plan's picks and END_PLAIN today's ending. */
+   END_DEF holds the plan's picks. */
 
-export type EndEnd = 'flat' | 'ident' | 'cities' | 'board';
-export type EndOpen = 'none' | 'print' | 'unroll';
-export type EndMark = 'none' | 'small' | 'big';
-export type EndSign = 'line' | 'telex';
-export type EndLight = 'none' | 'morning';
+type EndEnd = 'flat' | 'ident' | 'cities' | 'board';
+type EndOpen = 'none' | 'print' | 'unroll';
+type EndMark = 'none' | 'small' | 'big';
+type EndSign = 'line' | 'telex';
+type EndLight = 'none' | 'morning';
 
 export type EndCfg = {
   /* flat: the world opened flat; ident: the text globe as a test card's circle, the cells round it; cities: the names
@@ -29,18 +29,16 @@ export type EndCfg = {
   imprint: number;
 };
 
-export const END_DEF: EndCfg = {
+const END_DEF: EndCfg = {
   end: 'flat', open: 'print', mark: 'small', signoff: 'line', light: 'none',
   rows: 16, north: 66, south: -50, cell: 64, reg: 2, tag: 1, rate: 600, seed: 7, imprint: 1,
 };
-/* today's ending: the end board, nothing printed, the big mark */
-export const END_PLAIN: Pick<EndCfg, 'end' | 'open' | 'mark' | 'signoff' | 'light'> = { end: 'board', open: 'none', mark: 'big', signoff: 'line', light: 'none' };
 
-export const END_CHOICES: Record<string, string[]> = {
+const END_CHOICES: Record<string, string[]> = {
   end: ['flat', 'ident', 'cities', 'board'], open: ['none', 'print', 'unroll'], mark: ['none', 'small', 'big'], signoff: ['line', 'telex'], light: ['none', 'morning'],
 };
 /* [min, max, step]; every value in between was looked at in the lab */
-export const END_BOUNDS: Record<string, [number, number, number]> = {
+const END_BOUNDS: Record<string, [number, number, number]> = {
   rows: [11, 24, 1], north: [50, 80, 1], south: [-66, -30, 1], cell: [48, 96, 2], reg: [1, 3, 0.25], tag: [0.8, 1.6, 0.05], rate: [200, 700, 20], seed: [1, 9999, 1], imprint: [0, 1, 1],
 };
 

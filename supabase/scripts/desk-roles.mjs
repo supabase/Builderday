@@ -52,7 +52,7 @@ await expect('host.berlin', host, { action: 'switch', city: 'berlin', votingPaus
 await expect('host.berlin', host, { action: 'clock.end', city: 'berlin', what: 'vote' }, 403);
 await expect('host.berlin', host, { action: 'role.add', email: 'x2@t.test', role: 'judge', roleCity: 'berlin' }, 403);
 await expect('host.berlin', host, { action: 'guest.add', city: 'berlin', email: 'guest.one@t.test', name: 'Guest One' }, 200);
-await expect('host.berlin', host, { action: 'import.preview', city: 'berlin', text: 'guest.one@t.test, new.a@t.test\nnope' }, 200);
+await expect('host.berlin', host, { action: 'guest.add', city: 'berlin', email: 'walk.in@t.test', name: 'Walk In', checkIn: true }, 200);
 await expect('judge.berlin', judge, { action: 'entry.hide', city: 'berlin', no: 1 }, 403);
 await expect('judge.berlin', judge, { action: 'guest.add', city: 'berlin', email: 'x3@t.test' }, 403);
 const [femi] = await rest(e, 'people?email=eq.femi%40builder.test&select=id');

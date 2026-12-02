@@ -10,7 +10,7 @@ import { at } from '@/lib/routes';
    ticks once a second (the one thing that moves at rest). The clock is the only part that reads the second, so nothing
    else draws again while it ticks. */
 
-export function Clock({ clock, first, offset = 0, zone }: { clock: DayClock; first: number; offset?: number; zone: string }) {
+function Clock({ clock, first, offset = 0, zone }: { clock: DayClock; first: number; offset?: number; zone: string }) {
   const s = useSecond(clock, first);
   const t = hms(s + offset * 60);
   return <span className="hr-clock"><time dateTime={t}>{t.slice(0, 5)}<span className="hr-sec">{t.slice(5)}</span></time><span className="sr-only">{zone}</span><span className="hr-zone" aria-hidden="true">{zone}</span><span className="hr-zs" aria-hidden="true">{zone.split(' · ').pop()}</span></span>;

@@ -7,7 +7,11 @@
 import { useMemo, useState } from 'react';
 import { FLAG_WORDS, type DeskAct, type DeskCity, type DeskEntry, type DeskState } from '@/lib/event/desk';
 import { BUILDER_DAY, maxScore, meanScore, publicVotes, rankValue, ranked, topTies, type Format } from '@/lib/event/format';
-import { ago, Sec, Status, usePress } from './parts';
+import { ago, IconOut, More, Seg, Status, usePress } from './parts';
+import { Toolbar, ToolbarButton } from '@ui-sdk/react/toolbar';
+import './lists.css';
+import { CheckPanel } from './check';
+import { waiting } from '@/lib/event/checks';
 import { EVENT } from '@/lib/day-data';
 import { at } from '@/lib/routes';
 const BUILDER_EVENT = EVENT.id;
@@ -16,7 +20,7 @@ const BUILDER_EVENT = EVENT.id;
 function numbers(e: DeskEntry, f: Format): { big: string; small: string } {
   const pub = publicVotes(e), plural = (n: number, w: string) => n + ' ' + w + (n === 1 ? '' : 's');
   if (f.decide === 'votes') return { big: String(pub), small: pub === 1 ? 'vote' : 'votes' };
-  if (f.decide === 'both') return { big: String(e.votes), small: e.judge ? 'votes · ' + e.judge + ' from judges' : 'votes' };
+  if (f.decide === 'both') return { big: String(e.votes), small: (e.votes === 1 ? 'vote' : 'votes') + (e.judge ? ' · ' + e.judge + ' from judges' : '') };
   const judged = f.judging === 'scores'
     ? { big: e.scoreN ? meanScore(e).toFixed(1) : '–', small: 'of ' + maxScore(f) + ' · ' + plural(e.scoreN, 'judge') }
     : { big: String(e.judge), small: 'judges’ votes' };
@@ -69,6 +73,9 @@ function Ties({ s, c, f, now, act }: { s: DeskState; c: DeskCity; f: Format; now
   );
 }
 
+
+type Show = 'all' | 'look' | 'cleared';
+
 export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: number; act: DeskAct }) {
   const { busy, said, run, say } = usePress(act);
   /* a score shows the moment it is pressed and saves behind it, so a judge can go down the criteria without waiting;
@@ -76,6 +83,7 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
   const [pend, setPend] = useState<Record<string, number | null>>({});
   const [flying, setFlying] = useState(0);
   const [seen, setSeen] = useState(s);
+  const [q, setQ] = useState(''), [show, setShow] = useState<Show>('all');
   if (seen !== s) { setSeen(s); if (!flying && Object.keys(pend).length) setPend({}); }
   const score = async (e: DeskEntry, crit: string, val: number | null) => {
     const key = e.no + ':' + crit;
@@ -91,70 +99,115 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
   const budget = j && 'budget' in j ? j : null, scores = j && 'scores' in j ? j.scores : null;
   const open = c.buildStart != null && now < (c.voteEnd ?? 0);
   const left = budget ? budget.budget - budget.used : 0;
-  const list = useMemo(() => s.entries.slice().sort((a, b) => Number(b.flags.length > 0) - Number(a.flags.length > 0) || b.created - a.created), [s.entries]);
-  const flagged = list.filter((e) => e.flags.length).length, hidden = list.filter((e) => e.hidden).length;
-  const aside = list.length + (list.length === 1 ? ' entry' : ' entries') + (flagged ? ', ' + flagged + ' flagged' : '') + (hidden ? ', ' + hidden + ' hidden' : '');
+  /* the ones a host has to check first (most likely first), then the rest, newest first */
+  const toCheck = (e: DeskEntry) => !!e.check && !e.hidden && waiting(e.check.standing);
+  const isCleared = (e: DeskEntry) => e.check?.standing === 'cleared';
+  const all = useMemo(() => s.entries.slice().sort((a, b) => Number(toCheck(b)) - Number(toCheck(a)) || (toCheck(a) ? b.check!.score - a.check!.score : 0) || b.created - a.created), [s.entries]);
+  const checking = all.filter(toCheck).length, hidden = all.filter((e) => e.hidden).length, cleared = all.filter(isCleared).length;
+  const many = all.length > 6;
+  const list = useMemo(() => {
+    if (!many) return all;
+    const k = q.trim().toLowerCase();
+    return all.filter((e) => (show === 'all' || (show === 'look' ? toCheck(e) : isCleared(e))) &&
+      (!k || e.name.toLowerCase().includes(k) || e.by.toLowerCase().includes(k) || e.byEmail.toLowerCase().includes(k)));
+  }, [all, many, q, show]);
+  const aside = all.length + (all.length === 1 ? ' entry' : ' entries') + (checking ? ', ' + checking + ' to check' : '') + (hidden ? ', ' + hidden + ' hidden' : '');
   return (
-    <Sec title={'Entries in ' + c.name} id="dk-ent" aside={aside}>
+    <section className="dk-sec" aria-labelledby="dk-ent">
+      <h2 className="dk-h2" id="dk-ent">{'Entries in ' + c.name}<small>{aside}</small></h2>
       <Ties s={s} c={c} f={f} now={now} act={act} />
-      {s.can.host ? null : <p className="dk-note">You can see flags here. Only a host can hide an entry.</p>}
+      {s.can.host ? null : <p className="dk-note">You can see the checks here. Only a host decides them or hides an entry.</p>}
+      {checking ? <p className="dk-judge-line"><b>{checking}</b> to check in the room. The checks found reasons to look; a host decides each one. While one is in the top 3, the stage will not call the top 3 up.</p> : null}
       {budget ? <p className={'dk-judge-line' + (left ? '' : ' is-out')}><b>{left}</b> of your {budget.budget} votes left{f.judgeWeight > 1 ? ', each worth ' + f.judgeWeight : ''}{open ? '. Put several on one project if it earns them; take them back while voting is open.' : c.buildStart == null ? '. Judging opens when building starts.' : '. Voting has closed.'}</p> : null}
       {scores ? <p className="dk-judge-line">Score every project 1 to 5 on each criterion{open ? '. Press a number again to take it back.' : c.buildStart == null ? '. Judging opens when building starts.' : '. Judging has closed.'}</p> : null}
+      {many ? (
+        <div className="dk-listhead">
+          <div className="dk-f">
+            <label className="sr-only" htmlFor="dk-eq">Find an entry</label>
+            <input id="dk-eq" className="fm-i" type="search" placeholder="Find by project or builder" autoComplete="off" spellCheck={false} value={q} onChange={(x) => setQ(x.target.value)} />
+          </div>
+          <div className="dl-seg">
+            <Seg label="Show" value={show} onPick={(v) => setShow(v as Show)} items={[
+              { value: 'all', label: 'All ' + all.length },
+              { value: 'look', label: 'Needs a look ' + checking },
+              { value: 'cleared', label: 'Cleared ' + cleared },
+            ]} />
+          </div>
+        </div>
+      ) : null}
       {list.length ? (
-        <ul className="dk-list">
+        <ul className="dl-ents">
           {list.map((e) => {
-            const k = 'e:' + e.no;
+            const k = 'e:' + e.no, n = numbers(e, f), mine = budget ? budget.per[String(e.no)] || 0 : 0;
+            const page = s.event === BUILDER_EVENT ? at('/city/' + c.id + '/p/' + e.slug) : null;
+            const links = [
+              page ? { href: page, label: 'City page', aria: 'Open ' + e.name + ' on the city page' } : null,
+              e.url && e.url !== e.repo ? { href: e.url, label: 'Live link', aria: e.name + '’s live link' } : null,
+              e.repo ? { href: e.repo, label: 'Repository', aria: e.name + '’s repository' } : null,
+            ].filter((x): x is { href: string; label: string; aria: string } => !!x);
             return (
-              <li key={e.no} className={'dk-row has-pic' + (e.hidden ? ' is-off' : '')}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {e.picture ? <img className="dk-pic" src={e.picture} alt="" loading="lazy" /> : <span className="dk-pic" aria-hidden="true" />}
-                <div className="dk-who">
-                  <b>{e.name}</b>
-                  <span>{e.by || 'No name'}{e.byEmail ? ' · ' + e.byEmail : ''}</span>
-                  <div className="dk-marks">
-                    <span>{ago(e.created, now)}</span>
-                    <span>{e.via === 'editor' ? 'From an editor' : 'From the web'}</span>
-                    {e.hidden ? <span className="dk-mark-box">Hidden</span> : null}
+              <li key={e.no} className={'dl-ent' + (e.hidden ? ' is-off' : '')}>
+                <div className="dl-ent-top">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {e.picture ? <img className="dl-pic" src={e.picture} alt="" loading="lazy" /> : <span className="dl-pic is-empty" aria-hidden="true">{(e.name.trim()[0] || '?').toUpperCase()}</span>}
+                  <div className="dl-ent-who">
+                    <b>{e.name}</b>
+                    <span>{e.by || 'No name'}{e.byEmail ? ' · ' + e.byEmail : ''}</span>
+                    <p className="dl-words">
+                      <span>{ago(e.created, now)}</span>
+                      <span>{e.via === 'editor' ? 'From an editor' : 'From the web'}</span>
+                      {e.hidden ? <span className="dk-mark-box">Hidden</span> : null}
+                    </p>
                   </div>
-                  {e.flags.length ? <ul className="dk-flags" aria-label="Flags">{e.flags.map((f) => <li key={f}>{FLAG_WORDS[f] || f}</li>)}</ul> : null}
-                  <Status said={said} k={k} />
+                  <p className="dl-num">{n.big}<small>{n.small}</small></p>
+                  {s.can.host ? (
+                    <div className="dl-ent-more">
+                      <More label={'More for ' + e.name} items={[
+                        !e.check && c.buildStart != null ? { label: 'Run the checks', off: busy === k, run: () => run(k, 'entry.check', { city: c.id, no: e.no }, () => 'Checked.') } : null,
+                        { label: 'Fetch the picture again', off: busy === k, run: () => run(k, 'entry.picture', { city: c.id, no: e.no }, () => 'The picture is fetched again from the project’s page.') },
+                        { label: e.hidden ? 'Show on the city page' : 'Hide from the city page', off: busy === k, run: () => run(k, e.hidden ? 'entry.show' : 'entry.hide', { city: c.id, no: e.no }, () => e.hidden ? 'Shown again on the city page.' : 'Hidden from the city page and the ranking.') },
+                      ]} />
+                    </div>
+                  ) : null}
                 </div>
-                {(() => { const n = numbers(e, f); return <p className="dk-num" style={{ margin: 0 }}>{n.big}<small>{n.small}</small></p>; })()}
+                {e.flags.length ? <ul className="dk-flags dl-flags" aria-label="Signs on the votes">{e.flags.map((fl) => <li key={fl}>{FLAG_WORDS[fl] || fl}</li>)}</ul> : null}
+                {e.check ? <CheckPanel e={e} c={c} now={now} act={act} host={s.can.host} sup={s.can.super} open={toCheck(e)} /> : null}
                 {budget && !e.hidden ? (
-                  <div className="dk-judge" role="group" aria-label={'Your votes on ' + e.name}>
-                    <span className="dk-judge-n"><b>{budget.per[String(e.no)] || 0}</b> yours</span>
-                    <button type="button" className="dk-t" disabled={!open || busy === k || !(budget.per[String(e.no)] > 0)} aria-label={'Take one vote back from ' + e.name} onClick={() => run(k, 'judge.vote', { city: c.id, no: e.no, delta: -1 })}>−1</button>
-                    <button type="button" className="dk-t" disabled={!open || busy === k || left < 1} aria-label={'Give ' + e.name + ' one vote'} onClick={() => run(k, 'judge.vote', { city: c.id, no: e.no, delta: 1 })}>+1</button>
-                    <button type="button" className="dk-t" disabled={!open || busy === k || left < 5} aria-label={'Give ' + e.name + ' five votes'} onClick={() => run(k, 'judge.vote', { city: c.id, no: e.no, delta: 5 })}>+5</button>
+                  <div className="dl-judge">
+                    <span className="dl-judge-n" id={'dk-jv-' + e.no}><b className="dl-n">{mine}</b> of yours</span>
+                    <Toolbar className="dl-judge-k" aria-label={'Your votes on ' + e.name}>
+                      <ToolbarButton className="fm-b" disabled={!open || busy === k || !(mine > 0)} aria-label={'Take one vote back from ' + e.name} onClick={() => run(k, 'judge.vote', { city: c.id, no: e.no, delta: -1 })}>−1</ToolbarButton>
+                      <ToolbarButton className="fm-b" disabled={!open || busy === k || left < 1} aria-label={'Give ' + e.name + ' one vote'} onClick={() => run(k, 'judge.vote', { city: c.id, no: e.no, delta: 1 })}>+1</ToolbarButton>
+                      <ToolbarButton className="fm-b" disabled={!open || busy === k || left < 5} aria-label={'Give ' + e.name + ' five votes'} onClick={() => run(k, 'judge.vote', { city: c.id, no: e.no, delta: 5 })}>+5</ToolbarButton>
+                    </Toolbar>
                   </div>
                 ) : null}
                 {scores && !e.hidden ? (
-                  <div className="dk-scores">
+                  <div className="dk-scores dl-scores">
                     {f.criteria.map((cr) => {
-                      const pk = e.no + ':' + cr.id, mine = pk in pend ? pend[pk] : scores[String(e.no)]?.[cr.id];
+                      const pk = e.no + ':' + cr.id, v0 = pk in pend ? pend[pk] : scores[String(e.no)]?.[cr.id];
                       return (
                         <div key={cr.id} className="dk-score" role="group" aria-label={cr.name + ' for ' + e.name}>
                           <span>{cr.name}</span>
-                          {[1, 2, 3, 4, 5].map((v) => <button key={v} type="button" aria-pressed={mine === v} className="dk-sc" disabled={!open} aria-label={cr.name + ': ' + v} onClick={() => score(e, cr.id, mine === v ? null : v)}>{v}</button>)}
+                          {[1, 2, 3, 4, 5].map((v) => <button key={v} type="button" aria-pressed={v0 === v} className="dk-sc" disabled={!open} aria-label={cr.name + ': ' + v} onClick={() => score(e, cr.id, v0 === v ? null : v)}>{v}</button>)}
                         </div>
                       );
                     })}
                   </div>
                 ) : null}
-                <div className="dk-acts">
-                  {s.can.host ? (
-                    <button type="button" className="dk-t" disabled={busy === k} aria-label={(e.hidden ? 'Show ' : 'Hide ') + e.name} onClick={() => run(k, e.hidden ? 'entry.show' : 'entry.hide', { city: c.id, no: e.no }, () => e.hidden ? 'Shown again on the city page.' : 'Hidden from the city page and the ranking.')}>{e.hidden ? 'Show' : 'Hide'}</button>
-                  ) : null}
-                  {s.can.host ? <button type="button" className="dk-t" disabled={busy === k} aria-label={'Refresh ' + e.name + '’s picture'} onClick={() => run(k, 'entry.picture', { city: c.id, no: e.no }, () => 'The picture is fetched again from the project’s page.')}>Refresh picture</button> : null}
-                  {s.event === BUILDER_EVENT ? <a className="dk-t" href={at('/city/' + c.id + '/p/' + e.slug)} target="_blank" rel="noreferrer" aria-label={'Open ' + e.name + ' on the city page'}>Open</a> : null}
-                  {e.url && e.url !== e.repo ? <a className="dk-t" href={e.url} target="_blank" rel="noreferrer" aria-label={e.name + '’s live link'}>Live link</a> : null}
-                  {e.repo ? <a className="dk-t" href={e.repo} target="_blank" rel="noreferrer" aria-label={e.name + '’s repository'}>Repository</a> : null}
-                </div>
+                {links.length ? (
+                  <div className="dl-links" role="group" aria-label={'Links for ' + e.name}>
+                    {links.map((l) => <a key={l.label} className="dl-link" href={l.href} target="_blank" rel="noreferrer" aria-label={l.aria + ' (opens in a new tab)'}>{l.label}<IconOut /></a>)}
+                  </div>
+                ) : null}
+                <Status said={said} k={k} />
               </li>
             );
           })}
         </ul>
-      ) : <p className="dk-note">No entries yet. They appear here the moment someone submits.</p>}
-    </Sec>
+      ) : all.length ? (
+        <div className="dk-empty"><b>Nothing matches</b>{show === 'look' ? 'No entry is waiting for a look.' : show === 'cleared' ? 'No entry has been cleared yet.' : 'No project or builder has “' + q + '”.'} <button type="button" className="dk-t" onClick={() => { setQ(''); setShow('all'); }}>Show every entry</button></div>
+      ) : <div className="dk-empty"><b>No entries yet</b>They appear here the moment someone submits, from the web or an editor.</div>}
+    </section>
   );
 }

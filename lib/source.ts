@@ -30,7 +30,7 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 /* a city's schedule: the live times once the host has started the clock; before that, the planned start (the doors,
    Luma's start), pushed to just after now once the doors have passed and the host has not started, so the page still
    says "next" (held: building starts when the host starts the clock, at no set minute) */
-export function schedOf(c: SnapCity, nowMin: number): Omit<CitySched, 'city'> {
+function schedOf(c: SnapCity, nowMin: number): Omit<CitySched, 'city'> {
   /* showAt: an answer without it keeps the event's default (show left out) */
   const hide = (start: number) => ({
     ...(c.showAt === undefined ? {} : { show: c.showAt == null ? null : start + c.showAt }),
@@ -43,7 +43,7 @@ export function schedOf(c: SnapCity, nowMin: number): Omit<CitySched, 'city'> {
   return { start, buildEnd: start + c.buildMin, end: start + c.buildMin + c.voteAfter, ...hide(start), ...(held ? { held } : {}) };
 }
 /* the day's schedule with every city's own times; cities without a snapshot keep the seeded schedule */
-export function liveSched(base: Sched, cities: SnapCity[], nowMin: number, pickAfter = 60): Sched {
+function liveSched(base: Sched, cities: SnapCity[], nowMin: number, pickAfter = 60): Sched {
   const cs = base.cs.map((x) => { const c = cities.find((y) => y.id === x.city.id); return c ? { city: x.city, ...schedOf(c, nowMin) } : x; });
   const first = Math.min(...cs.map((x) => x.start)), last = Math.max(...cs.map((x) => x.end));
   const pickAt = Math.ceil((last + pickAfter) / 15) * 15, winStart = Math.floor((first - 60) / 60) * 60;
@@ -53,13 +53,24 @@ export function liveSched(base: Sched, cities: SnapCity[], nowMin: number, pickA
 
 /* ---------------- entries ---------------- */
 function projectOf(e: SnapEntry): Project {
-  return { id: e.no, name: e.name, pitch: e.pitch, handle: e.by || '', repo: (e.repo || '').replace(/^https?:\/\//, ''), demo: e.url.replace(/^https?:\/\//, ''), image: e.picture || undefined, slug: e.slug };
+  return { id: e.no, name: e.name, pitch: e.pitch, handle: e.by || '', repo: (e.repo || '').replace(/^https?:\/\//, ''), demo: e.url.replace(/^https?:\/\//, ''), image: e.picture || undefined, slug: e.slug, favicon: e.favicon || undefined, clip: e.clip || undefined, products: e.products?.length ? e.products : undefined, reacts: e.reacts };
+}
+/* a snapshot's steps grouped by entry, in their own order, once per steps array (a snapshot is never changed once read) */
+const NO_STEPS: SnapStep[] = [];
+const byEntry = new WeakMap<SnapStep[], Map<number, SnapStep[]>>();
+function stepsOf(steps: SnapStep[], no: number): SnapStep[] {
+  let m = byEntry.get(steps);
+  if (!m) {
+    m = new Map();
+    for (const s of steps) { const a = m.get(s[0]); if (a) a.push(s); else m.set(s[0], [s]); }
+    byEntry.set(steps, m);
+  }
+  return m.get(no) ?? NO_STEPS;
 }
 /* the count after each of an entry's steps, oldest first, and its judges' presses as day-data's JudgeVote */
 function history(no: number, steps: SnapStep[]): { at: number[]; n: number[]; jv: JudgeVote[] } {
   const at: number[] = [], n: number[] = [], jv: JudgeVote[] = []; let cum = 0;
-  steps.forEach(([k, ms, d, judge]) => {
-    if (k !== no) return;
+  stepsOf(steps, no).forEach(([, ms, d, judge]) => {
     cum += d; at.push(minOf(ms)); n.push(cum);
     if (judge && d > 0) jv.push({ n: cum, c: d });
   });
@@ -77,10 +88,10 @@ function fit(T: number, a: number, x: Omit<CitySched, 'city'>, nowMin: number, h
   return { votes: fNow >= 1 ? T : T / Math.pow(fNow, e), e };
 }
 
-export type LiveCity = { sd: SeedCity; x: Omit<CitySched, 'city'>; ranked: SnapEntry[]; byNo: Map<number, Entry>; snap: CitySnap };
+type LiveCity = { sd: SeedCity; x: Omit<CitySched, 'city'>; ranked: SnapEntry[]; byNo: Map<number, Entry>; snap: CitySnap };
 /* One city's shapes from its snapshot: every entry at its real arrival minute, with its real presses when the
    snapshot has them (a city's own snapshot), else its count now on a fitted curve (the day snapshot). */
-export function liveCity(snap0: CitySnap, nowMin: number): LiveCity {
+function liveCity(snap0: CitySnap, nowMin: number): LiveCity {
   /* the server freezes what it sends; a snapshot read a moment before the freeze is frozen here by the visitor's clock,
      when it has the steps to do it (a city's own); the day's, without them, is shown as it came until the next read */
   const snap = snap0.steps.length ? publicSnap(snap0, EPOCH + nowMin * 60000) : snap0;
@@ -104,7 +115,7 @@ export function liveCity(snap0: CitySnap, nowMin: number): LiveCity {
 }
 
 /* one city's state at the minute, exact: the same fields cityState() gives the home row */
-export function liveState(L: LiveCity, city: CitySched['city'], nowMin: number): HomeCity {
+function liveState(L: LiveCity, city: CitySched['city'], nowMin: number): HomeCity {
   const { x, ranked, byNo } = L, N = L.snap.entries.length;
   const top: Top[] = nowMin < x.start ? [] : ranked.slice(0, EVENT.finalists).map((e, k) => ({ p: byNo.get(e.no)!.p, v: e.votes, j: e.judge, r: byNo.get(e.no)!, place: k + 1 }));
   const o: CityState = { i: city.i, id: city.id, name: city.name, city, start: x.start, buildEnd: x.buildEnd, end: x.end, entries: N, list: L.sd.list, sd: L.sd, state: 'done', top };
@@ -136,6 +147,7 @@ export function liveHome(base: HomeWorld, day: DaySnap, nowMin: number): HomeWor
   return {
     S, now: nowMin, cs, live, done, allDone: done.length === cs.length, picked: !!(pk && pt), archived: nowMin > S.winEnd, early: nowMin < S.winStart,
     pick: pc, total: cs.reduce((a, x) => a + x.entries, 0), finalists, final,
+    podium: (day.picks || []).flatMap((k) => { const c = cs.find((x) => x.id === k.city), t = c?.top.find((y) => y.p.id === k.no); return c && t ? [{ place: k.place, city: c, p: t.p }] : []; }),
   };
 }
 
@@ -151,7 +163,7 @@ export function liveCityWorld(base: CityWorld, snap: CitySnap, H: HomeWorld, now
   const hidden = !!st.hidden;
   /* an earlier minute (the pylon's ten minutes ago) is read from the steps; now is the tally itself */
   const past = nowMin < minOf(snap.at) - 0.05;
-  const count = (no: number) => { let n = 0, j = 0; for (const [k, ms, d, judge] of snap.steps) { if (k !== no) continue; if (minOf(ms) > nowMin) break; n += d; if (judge) j += d; } return { n, j }; };
+  const count = (no: number) => { let n = 0, j = 0; for (const [, ms, d, judge] of stepsOf(snap.steps, no)) { if (minOf(ms) > nowMin) break; n += d; if (judge) j += d; } return { n, j }; };
   const rows: Row[] = l.ranked.filter((e) => !past || minOf(e.created) <= nowMin).map((e) => {
     const r = l.byNo.get(e.no)!, id = String(e.no), c = past ? count(e.no) : { n: e.votes, j: e.judge };
     /* a press of yours the snapshot does not show yet (adj: +1 or -1 until the next snapshot) */
@@ -188,9 +200,10 @@ function order(l: LiveCity, o: Row): number { return l.ranked.findIndex((e) => e
 
 /* ---------------- reading the snapshots in the browser ---------------- */
 /* Polls the snapshots every few seconds while the tab is showing; never while hidden. On a failed read the last good
-   snapshot stays (the server marks a stale one). city: also the city's own snapshot, with its vote steps. */
+   snapshot stays (the server marks a stale one). city: also the city's own snapshot, with its vote steps.
+   primed: the server already handed the page its first snapshots, so the first read waits for the interval. */
 const EVERY = 4000;
-export function useSnapshots(on: boolean, city: string | null): { day: DaySnap | null; city: CitySnap | null } {
+export function useSnapshots(on: boolean, city: string | null, primed = false): { day: DaySnap | null; city: CitySnap | null } {
   const [s, setS] = useState<{ day: DaySnap | null; city: CitySnap | null }>({ day: null, city: null });
   const busy = useRef(false);
   useEffect(() => {
@@ -207,11 +220,11 @@ export function useSnapshots(on: boolean, city: string | null): { day: DaySnap |
         if (!dead) setS((o) => ({ day: d || o.day, city: c || o.city }));
       } finally { busy.current = false; }
     };
-    read();
+    if (!primed) read();
     const t = setInterval(read, EVERY);
     const vis = () => { if (document.visibilityState === 'visible') read(); };
     document.addEventListener('visibilitychange', vis);
     return () => { dead = true; clearInterval(t); document.removeEventListener('visibilitychange', vis); };
-  }, [on, city]);
+  }, [on, city, primed]);
   return s;
 }

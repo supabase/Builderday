@@ -1,10 +1,10 @@
 'use client';
+import dynamic from 'next/dynamic';
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import type { WheelCfg } from '@/components/wheel/config';
 import type { WheelEngine, WheelFlow } from '@/components/wheel/engine';
 import { HERO, Wheel, wheelVars } from '@/components/wheel/wheel';
 import type { HeroCfg } from '@/components/wheel/hero-config';
-import { PrizeBlock } from '@/components/day/explain';
 import { GetReady } from '@/components/day/get-ready';
 import { DayScreen } from '@/components/day/shared';
 import { DayFooter } from '@/components/day/footer';
@@ -22,6 +22,7 @@ import footSaved from '@/saved/footer.config.json';
 import endSaved from '@/saved/ending.config.json';
 import partsSaved from '@/saved/parts.config.json';
 import { CAPTION, useOurCities } from '../preview';
+import { useSigninOn } from '@/components/forms/supabase';
 import { nearestCity, type Here, type OurFacts } from '../facts';
 import { foldVars, type FoldCfg } from './config';
 import { FoldHeader, type Part } from './header';
@@ -30,11 +31,12 @@ import { FoldBoard, type BoardCity } from './board';
 import { FoldReady } from './ready';
 import { FoldList } from './checklist';
 import { FoldShort } from './short';
-import { FoldPodium } from './podium';
+/* the podium's sheet stays with the page: the how table's .pz tags are styled there */
+import './podium.css';
 import { FoldPrizeType } from './prize-type';
 import { FoldHow } from './how';
 import { Unroll } from './unroll';
-import { jumpTo, jumpTop, once, useConverge, useWrite } from './motion';
+import { jumpTo, jumpTop, once, useConverge, useLit, useWrite } from './motion';
 import { flapInto } from './flap';
 import { BACK_ATTR, arrivePlan } from './arrive';
 import { mountGlobes } from '@/components/screen/globe';
@@ -52,6 +54,11 @@ import type { Acct } from './header';
 import '@/components/board/board.css';
 import '@/components/day/explain.css';
 import './fold.css';
+
+/* the prizes as tubes or as a podium are the lab's other choices: the saved page shows the type, so their code (the
+   tubes' glass and the dithered photos) loads only when one of them is chosen */
+const PrizeBlock = dynamic(() => import('@/components/day/explain').then((m) => m.PrizeBlock));
+const FoldPodium = dynamic(() => import('./podium').then((m) => m.FoldPodium));
 
 /* The preview page without its sheet: the wheel as the first screen, then the day under the fold, as sections.
    - plain: the sheet's blocks stacked under the wheel at full width, nothing else;
@@ -99,18 +106,18 @@ export function FoldPage({ cfg, wheel, ours, forced, here = null, noGl, nowMs, e
   const choose = useCallback((i: number) => { setPick(i); eng.current?.go(i, true); }, []);
 
   /* the person, drawn after /api/me answers, so the first paint is the signed-out page */
-  const forms = useForms(), fs = useFormsState(), me = meNow();
+  const forms = useForms(), fs = useFormsState(), me = meNow(), signin = useSigninOn(cfg.signin);
   /* with signing in off, the page is the signed-out page for everyone */
-  const pass = cfg.signin === 'on' ? me?.pass ?? null : null, mine = pass ? cities.findIndex((c) => c.id === pass.city) : -1;
+  const pass = signin ? me?.pass ?? null : null, mine = pass ? cities.findIndex((c) => c.id === pass.city) : -1;
   /* the header's register cell is the person's own (a button, not the link): the dock is measured again when it changes */
-  const mineCell = !!forms && cfg.signin === 'on' && cfg.acct === 'merged' && cellState(fs.signedIn, me) === 'place';
+  const mineCell = !!forms && signin && cfg.acct === 'merged' && cellState(fs.signedIn, me) === 'place';
   const signIn = useMemo(() => (forms ? () => openAccount(forms) : undefined), [forms]);
   const acct: Acct | null = useMemo(() => {
-    if (!forms || hero || cfg.signin === 'off') return null;
+    if (!forms || hero || !signin) return null;
     const state = cellState(fs.signedIn, me);
     return { state, code: pass ? CODE[pass.city] || pass.city.slice(0, 3).toUpperCase() : '', cityName: pass?.cityName || '', merged: cfg.acct === 'merged', top: cfg.acctTop === 'both',
       open: signIn! };
-  }, [forms, hero, fs.signedIn, me, pass, cfg.acct, cfg.acctTop, cfg.signin, signIn]);
+  }, [forms, hero, fs.signedIn, me, pass, cfg.acct, cfg.acctTop, signin, signIn]);
   /* arriving signed in, the wheel turns to the person's city, once, and never after the visitor has turned it (an
      address with ?city= already says where to start) */
   /* the register links: for the person's own city they open the account instead ("Your place in Berlin"). No
@@ -127,7 +134,7 @@ export function FoldPage({ cfg, wheel, ours, forced, here = null, noGl, nowMs, e
   }, [mine, pick, forced, start]);
 
   /* the header: on once the wheel is mostly gone; the cell of the part on screen is lit */
-  const [on, setOn] = useState(false), [paper, setPaper] = useState(false), [lit, setLit] = useState<string | null>(null);
+  const [on, setOn] = useState(false), [paper, setPaper] = useState(false);
   const introOn = line && cfg.arrival !== 'none', introRan = useRef(false);
   const [intro, setIntro] = useState<'hold' | 'in' | 'done'>(introOn ? 'hold' : 'done'), [drawn, setDrawn] = useState(false);
   /* the arrival actually played: the saved one, or quiet when the page was reached with Back or Forward */
@@ -155,15 +162,9 @@ export function FoldPage({ cfg, wheel, ours, forced, here = null, noGl, nowMs, e
     /* the sentinels live in the wheel, which is a new one when the glass or reduced motion changes */
   }, [line, fixed, rm]);
   const main = useRef<HTMLElement>(null);
-  /* a header jump lights its target at once; the sections it passes on the way are not lit (until it lands) */
-  const litHold = useRef(0);
-  useEffect(() => {
-    const m = main.current; if (!m || !line) return;
-    /* the closing line and the end board are parts of no cell: there, no cell is lit */
-    const parts = Array.from((m.parentElement ?? m).querySelectorAll<HTMLElement>('[data-part]'));
-    const io = new IntersectionObserver((es) => { if (performance.now() < litHold.current) return; for (const e of es) if (e.isIntersecting) setLit((e.target as HTMLElement).dataset.part ?? null); }, { rootMargin: '-40% 0px -55% 0px' });
-    parts.forEach((p) => io.observe(p)); return () => io.disconnect();
-  }, [line, ord, cfg.cities, cfg.ready]);
+  /* a header jump lights its target at once and holds it; the sections it passes on the way are not lit. The closing
+     line and the end board are parts of no cell: there, no cell is lit */
+  const [lit, holdLit] = useLit(() => main.current?.parentElement ?? main.current, line);
 
   /* where the globe docks: the header's register lens, measured on resize; the header sticks after a short scroll */
   const dockAt = useRef<{ x: number; y: number; r: number; stick: number } | null>(null);
@@ -280,18 +281,16 @@ export function FoldPage({ cfg, wheel, ours, forced, here = null, noGl, nowMs, e
   const jump = useCallback((id: string, e: MouseEvent) => {
     e.preventDefault();
     const byKey = e.detail === 0;
-    if (id === 'top') { jumpTop(line ? cfg.jump : 'cut', { min: cfg.scrollMin, max: cfg.scrollMax, ease: cfg.scrollEase, byKey }); history.replaceState(null, '', location.pathname + location.search); return; }
+    if (id === 'top') { jumpTop(line ? cfg.jump : 'cut', { min: cfg.scrollMin, max: cfg.scrollMax, ease: cfg.scrollEase, byKey }); history.replaceState(null, '', location.pathname + location.search); holdLit(null); return; }
     /* a jump lands on a finished section: its rows and its heading are simply there */
     const part = document.getElementById(id)?.closest('.pf-part') ?? document.getElementById(id);
     part?.querySelectorAll('[data-pf-wait]').forEach((n) => n.removeAttribute('data-pf-wait'));
     /* the headings the roll passes are settled too */
     document.querySelectorAll('.pf [data-pf-conv]').forEach((n) => n.removeAttribute('data-pf-conv'));
-    /* the lit cell renders between frames: the first frame of the scroll is not held for it */
-    startTransition(() => setLit(id));
-    /* the lit cell holds on the target while the page passes the parts between */
+    /* the lit cell holds on the target while the page passes the parts between, and after it lands */
     const ms = jumpTo(id, line ? cfg.jump : 'cut', { ms: cfg.rollMs, bar: cfg.rollBar, ease: tokEase('--ease-out', 'cubic-bezier(0.23, 1, 0.32, 1)'), byKey, scroller: main.current, min: cfg.scrollMin, max: cfg.scrollMax, glide: cfg.scrollEase });
-    litHold.current = performance.now() + ms + 100;
-  }, [line, cfg.jump, cfg.rollMs, cfg.rollBar, cfg.scrollMin, cfg.scrollMax, cfg.scrollEase]);
+    startTransition(() => holdLit(id, ms));
+  }, [holdLit, line, cfg.jump, cfg.rollMs, cfg.rollBar, cfg.scrollMin, cfg.scrollMax, cfg.scrollEase]);
 
   const n = cities.length, g = PRIZES.global.what;
   const order: string[] = ord === 'prize-first' ? ['prizes', 'how', 'cities', 'ready'] : ord === 'how-first' ? ['how', 'prizes', 'cities', 'ready'] : ['cities', 'how', 'prizes', 'ready'];
@@ -303,7 +302,7 @@ export function FoldPage({ cfg, wheel, ours, forced, here = null, noGl, nowMs, e
     return c;
   }, [ours.date, ours.buildMin, n, ord, g]);
   const flap = useMemo(() => ({ flapMs: cfg.flapMs, flaps: line && cfg.arrive === 'tube' ? cfg.flaps : 0, stagger: cfg.flapStagger }), [cfg.flapMs, cfg.flaps, cfg.flapStagger, cfg.arrive, line]);
-  const lede = `${count(n)} cities, one day: ${ours.date}. Each city starts at its own local time and builds for ${ours.buildMin} minutes. Votes are shown from minute ${EVENT.showAt ?? 60}.`;
+  const lede = `${count(n)} ${n === 1 ? 'place' : 'cities'}, one day: ${ours.date}. Each city starts at its own local time and builds for ${ours.buildMin} minutes. Votes are shown from minute ${EVENT.showAt ?? 60}.`;
   const late = ord === 'prize-first';
   /* each row shows its own start, so the lede only says what picking does */
   const cityLede = 'Pick your city and every Register button switches to it.';
@@ -335,13 +334,13 @@ export function FoldPage({ cfg, wheel, ours, forced, here = null, noGl, nowMs, e
       case 'how': return <FoldHow key={id} cfg={cfg} cities={howCities} mine={cur} finalists={cities.length * EVENT.finalists} buildMin={ours.buildMin} date={ours.date} />;
       case 'cities': return (
         <section key={id} ref={boardRef} id="cities" className="pf-part pf-cities" data-part={id} aria-labelledby="cities-h">
-          <h2 id="cities-h" className="pf-h">{count(n)} cities, one day</h2>
+          <h2 id="cities-h" className="pf-h">{count(n)} {n === 1 ? 'place' : 'cities'}, one day</h2>
           <p className="pf-lede">{cityLede}</p>
           <FoldBoard cities={board} cur={cur} nearest={nearest} pick={choose} mode={line ? cfg.cities : 'board'} beltSpan={cfg.beltSpan} beltLead={cfg.beltLead} beltMs={cfg.beltMs} dot={cfg.dotSize}
             mine={mine} onMine={forms ? () => forms.account() : undefined} />
         </section>
       );
-      case 'ready': return line && cfg.ready === 'short' ? <FoldShort key={id} city={city.name} cityId={city.id} auto={cfg.arrive === 'tube'} step={cfg.dryStep} more={cfg.readyMore} signin={cfg.signin === 'on'} /> : line && cfg.ready === 'list' ? <FoldList key={id} city={city.name} cityId={city.id} auto={cfg.arrive === 'tube'} step={cfg.dryStep} /> : (
+      case 'ready': return line && cfg.ready === 'short' ? <FoldShort key={id} city={city.name} cityId={city.id} auto={cfg.arrive === 'tube'} step={cfg.dryStep} more={cfg.readyMore} signin={signin} /> : line && cfg.ready === 'list' ? <FoldList key={id} city={city.name} cityId={city.id} auto={cfg.arrive === 'tube'} step={cfg.dryStep} /> : (
         <div key={id} id="ready" className="pf-part" data-part={id}>
           {line ? <FoldReady city={city.name} cityId={city.id} mode={cfg.ready === 'list' || cfg.ready === 'short' ? 'steps' : cfg.ready} auto={!late && cfg.arrive === 'tube'} step={cfg.dryStep} hold={cfg.dryHold} onSignIn={signIn} /> : <GetReady city={city.name} cityId={city.id} id="ready" onSignIn={signIn} />}
         </div>
@@ -365,7 +364,7 @@ export function FoldPage({ cfg, wheel, ours, forced, here = null, noGl, nowMs, e
   ) : undefined;
   const words = line && !column && cfg.words === 'lede' ? (
     <div ref={wordsRef} className="pf-words">
-      <p className="pf-words-1"><span data-t={`Build for ${ours.buildMin} minutes.`}>Build for {ours.buildMin} minutes.</span> <span data-t={`${count(n)} cities, one day.`}>{count(n)} cities, one day.</span></p>
+      <p className="pf-words-1"><span data-t={`Build for ${ours.buildMin} minutes.`}>Build for {ours.buildMin} minutes.</span> <span data-t={`${count(n)} ${n === 1 ? 'place' : 'cities'}, one day.`}>{count(n)} {n === 1 ? 'place' : 'cities'}, one day.</span></p>
       <p className="pf-words-2">{LUMA_LIVE && ours.regOpen ? 'Registration is open.' : 'Registration opens soon.'}</p>
     </div>
   ) : null;

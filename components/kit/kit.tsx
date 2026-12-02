@@ -23,15 +23,10 @@ export function Key({ kind = 'primary', size, href, onClick, children, label, po
     : <button {...p} type="button" onClick={onClick} disabled={disabled} aria-haspopup={popup ? 'dialog' : undefined}>{children}</button>;
 }
 
-/* ---------- the Label ---------- */
-export function Label({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={'k-label' + (className ? ' ' + className : '')}>{children}</span>;
-}
-
 /* ---------- the Chip: one state, its glyph (the globe's mark) and its word. open: this is open to you now (the
    one mint). The words are one set for the three pages. ---------- */
 export type ChipState = MarkState | 'open' | 'soon' | 'full' | 'picked';
-export const CHIP_WORD: Record<ChipState, string> = {
+const CHIP_WORD: Record<ChipState, string> = {
   open: 'Open', soon: 'Opens soon', full: 'Waiting list', next: 'Not open yet', build: 'Building', vote: 'Last votes', hidden: 'Votes hidden', done: 'Closed', final: 'Finalists in', picked: 'Picked',
 };
 const GLYPH: Record<ChipState, string> = { ...MARK, open: '[+]', soon: '+', full: '[-]', picked: '[*]' };

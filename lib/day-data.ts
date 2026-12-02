@@ -19,7 +19,14 @@ export type City = { i: number; id: string; name: string; offset: number; rise: 
 function hm(s: string): number { const p = s.split(':'); return +p[0] * 60 + +p[1]; }
 /* id, name, December UTC offset, sunrise, sunset, the local start and end (the Luma event's, as read on 30 November;
    with the backend on, the pages follow Luma's own times: lib/server/signups.ts) */
-const C: [string, string, number, string, string, string, string][] = [
+/* A run-through: this site for another event on another date, set by NEXT_PUBLIC_RUN on that run's own deploy (and its
+   local dev server). The production site never sets it. 'internal': the internal Builder Day, Friday 4 December 2026,
+   one place from 14:00 to 16:30 UTC (its Luma event: supabase-o4ll), with its own row in the database. */
+export const RUN: 'internal' | null = process.env.NEXT_PUBLIC_RUN === 'internal' ? 'internal' : null;
+const RUN_C: [string, string, number, string, string, string, string][] = [
+  ['internal', 'Internal', 0, '07:59', '15:51', '14:00', '16:30'],
+];
+const DAY_C: [string, string, number, string, string, string, string][] = [
   ['seoul', 'Seoul', 540, '07:40', '17:15', '18:30', '22:00'],
   ['singapore', 'Singapore', 480, '06:59', '19:00', '18:00', '21:30'],
   ['peshawar', 'Peshawar', 300, '07:00', '17:05', '11:30', '15:00'],
@@ -35,6 +42,7 @@ const C: [string, string, number, string, string, string, string][] = [
   ['mexico-city', 'Mexico City', -360, '07:05', '18:00', '18:00', '21:00'],
   ['san-francisco', 'San Francisco', -480, '07:14', '16:51', '17:30', '21:30'],
 ];
+const C = RUN ? RUN_C : DAY_C;
 /* east to west, always (rule 1) */
 export const CITIES: City[] = C.map((r, i) => ({ i, id: r[0], name: r[1], offset: r[2], rise: hm(r[3]), set: hm(r[4]), start: hm(r[5]), ends: hm(r[6]) }));
 export const CITY_IDS: string[] = CITIES.map((c) => c.id);
@@ -51,15 +59,17 @@ const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'e
 export const CITY_COUNT = CITIES.length;
 export const CITY_WORD = WORDS[CITY_COUNT] ?? String(CITY_COUNT);
 export const CITY_WORD_CAP = CITY_WORD[0].toUpperCase() + CITY_WORD.slice(1);
+/* "cities", or "place" when there is one (a run-through) */
+export const CITY_NOUN = CITY_COUNT === 1 ? 'place' : 'cities';
 
 export const EVENT = {
   /* the event's row in the database (events.id): one event per site; a later event is a new row */
-  id: 'builder-day-2026',
-  date: '10 December 2026',
-  year: 2026, month: 12, day: 10,
+  id: RUN ? 'internal-2026' : 'builder-day-2026',
+  date: RUN ? '4 December 2026' : '10 December 2026',
+  year: 2026, month: 12, day: RUN ? 4 : 10,
   /* the name where it stands alone (tab title, share text, an email's subject), and where Supabase is already beside it */
-  name: 'Supabase Builder Day',
-  short: 'Builder Day',
+  name: RUN ? 'Supabase Internal Builder Day' : 'Supabase Builder Day',
+  short: RUN ? 'Internal Builder Day' : 'Builder Day',
   /* who picks the global 1st, 2nd and 3rd from the finalists (prize sheet, 2026-11-25) */
   pickers: 'the Supabase team',
   /* the top this many in each city go to the final */
@@ -87,7 +97,7 @@ export const EPOCH = Date.UTC(EVENT.year, EVENT.month - 1, EVENT.day);
 /* ---------------- the schedule ---------------- */
 /* luma: each city at its own Luma start, local; sun: every city at startHour local; same: every city at startHour UTC.
    startHour is also the usual local start (18:00, ten of the fourteen), which the drawings show as one line. */
-export type ScheduleKind = 'luma' | 'sun' | 'same';
+type ScheduleKind = 'luma' | 'sun' | 'same';
 /* showAt: minutes after a city's start when its counts are shown (hidden before); null never hidden; absent, the
    event's (EVENT.showAt). voteAfter: minutes of voting after building ends, 0 since 2026-11-25. */
 export type SchedCfg = { schedule: ScheduleKind | string; startHour: number; buildMin: number; voteAfter: number; pickAfter: number; showAt?: number | null };
@@ -113,14 +123,14 @@ export function hideMin(x: { start: number; show?: number | null }): number | nu
 /* the minute a city's counts are read at: the start while hidden, else m */
 export function countMin(x: { start: number; end: number; show?: number | null }, m: number): number { return hiddenAt(x, m) ? x.start : m; }
 /* a config's showAt: its own when it says (null: never hidden), else the event's */
-export function showAtOf(c: { showAt?: number | null }): number | null { return c.showAt === undefined ? EVENT.showAt : c.showAt == null ? null : Math.max(0, +c.showAt); }
+function showAtOf(c: { showAt?: number | null }): number | null { return c.showAt === undefined ? EVENT.showAt : c.showAt == null ? null : Math.max(0, +c.showAt); }
 export type Sched = { cs: CitySched[]; first: number; last: number; pickAt: number; winStart: number; winEnd: number };
 
 export const TA = 0.94;   /* home clock: t from 0 to TA runs the day's strip; from TA to 1 is the day after (archived) */
 export function mulberry32(a: number): () => number {
   return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-export function shuffle<T>(a: T[], R: () => number): T[] { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
+function shuffle<T>(a: T[], R: () => number): T[] { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 /* Minutes are UTC minutes from Dec 10, 00:00. Building runs buildMin; voting opens at publicAt and closes voteAfter
@@ -151,7 +161,7 @@ const HN = ['ana', 'bo', 'chidi', 'dana', 'emre', 'femi', 'gus', 'hana', 'ivo', 
 const HS = ['.dev', '_b', '.sh', '.codes', '.app', '', '.io', '_k'];
 export function slug(s: string): string { return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 
-export type TopEntry = { p: Project; votes: number; e: number };
+type TopEntry = { p: Project; votes: number; e: number };
 /* Judge votes: some of an entry's own votes, marked as a judge's. { n, c } says its votes numbered n - c + 1 to n were
    one judge's press (c votes at once), so they land when the entry reaches its n-th vote. They are carved out of the
    total, never added to it: every count and every winner is what it was before judges existed. */
@@ -163,9 +173,9 @@ export type Entry = TopEntry & { k: number; a: number; af: number; jv: JudgeVote
    real votes, at[i] the minute of a press and n[i] its count after it, oldest first. arrived: the minute it was
    submitted. When they are there, the functions below read them and nothing else: no curve is drawn between or past
    real presses. When they are not, every function reads the seeded curves exactly as before. */
-export type Steps = { at: number[]; n: number[] };
+type Steps = { at: number[]; n: number[] };
 /* the count after the last real press at or before minute m */
-export function stepsAt(s: Steps, m: number): number { let v = 0; for (let i = 0; i < s.at.length && s.at[i] <= m; i++) v = s.n[i]; return v; }
+function stepsAt(s: Steps, m: number): number { let v = 0; for (let i = 0; i < s.at.length && s.at[i] <= m; i++) v = s.n[i]; return v; }
 export type SeedCity = { i: number; entries: number; list: TopEntry[]; _all: Entry[] | null; seed: number };
 /* pick: the city index the Supabase team picks from (the home has always read it). final: the same city and the place of
    the picked finalist (1 to 3), so the pick is one of the thirty. */
@@ -204,7 +214,9 @@ export function seedData(seed: number): SeedDay {
   }); });
   /* the place of the picked finalist: its own generator, after every other draw */
   const place = 1 + Math.floor(mulberry32(seed * 7919 + 71)() * EVENT.finalists);
-  return (CACHE[seed] = { cities: out, pick, final: { city: pick, place } });
+  /* fewer cities than ten (a run-through has one): the pick wraps onto one that exists; with fourteen it never moves */
+  const pc = pick % CITIES.length;
+  return (CACHE[seed] = { cities: out, pick: pc, final: { city: pc, place } });
 }
 /* The full list for one city: the home's seven, the other thirteen sample projects, then generated entries up to the
    entry count. Every entry gets an arrival (a fraction of the build) and a vote curve. The tail is held under the
@@ -278,9 +290,9 @@ function judge(full: Entry[], sd: SeedCity) {
    entry's own fraction (0 when it can first be voted on, 1 when voting closes), so the final count is always r.votes,
    whatever the schedule. Whole numbers, so the trace
    steps. */
-export function votesAt(r: TopEntry, f: number): number { return f >= 1 ? r.votes : f <= 0 ? 0 : Math.round(r.votes * Math.pow(f, r.e)); }
+function votesAt(r: TopEntry, f: number): number { return f >= 1 ? r.votes : f <= 0 ? 0 : Math.round(r.votes * Math.pow(f, r.e)); }
 /* the fraction (as above) at which an entry reached its n-th vote: the inverse of votesAt */
-export function fOfVote(r: TopEntry, n: number): number { return n <= 0 ? 0 : Math.pow((n - 0.5) / r.votes, 1 / r.e); }
+function fOfVote(r: TopEntry, n: number): number { return n <= 0 ? 0 : Math.pow((n - 0.5) / r.votes, 1 / r.e); }
 export function countAt(N: number, f: number): number { return Math.max(1, Math.round(N * Math.pow(f, 0.85))); }
 /* x is one city's schedule (start, buildEnd, end). An entry's arrival minute, how many entries are in at minute m,
    and an entry's votes at minute m. */
@@ -291,13 +303,16 @@ export function inAt(sd: SeedCity, x: CitySched, m: number): number {
   return m < x.start || !sd.entries ? 0 : m >= x.buildEnd ? sd.entries : countAt(sd.entries, (m - x.start) / (x.buildEnd - x.start));
 }
 /* the first minute an entry can be voted on: its arrival, or when voting opens if that is later */
-export function voteFrom(r: Entry, x: CitySched): number { return Math.min(x.end - 1, Math.max(arriveAt(r, x), publicMin(x))); }
-export function votesAtMin(r: Entry, x: CitySched, m: number): number { if (r.steps) return stepsAt(r.steps, m); const a = voteFrom(r, x); return m >= x.end ? r.votes : m <= a ? 0 : votesAt(r, (m - a) / (x.end - a)); }
+function voteFrom(r: Entry, x: CitySched): number { return Math.min(x.end - 1, Math.max(arriveAt(r, x), publicMin(x))); }
+/* a judge's press lands whole: a count that falls inside one stays below it until all of it is in */
+function whole(r: Entry, v: number): number { for (const p of r.jv) if (p.n - p.c < v && v < p.n) return p.n - p.c; return v; }
+export function votesAtMin(r: Entry, x: CitySched, m: number): number { if (r.steps) return stepsAt(r.steps, m); const a = voteFrom(r, x); return m >= x.end ? r.votes : m <= a ? 0 : whole(r, votesAt(r, (m - a) / (x.end - a))); }
 /* the minute an entry reached its n-th vote (live: the minute of the press that took it there; not reached yet: its
    last press) */
 export function minOfVote(r: Entry, x: CitySched, n: number): number {
   if (r.steps) { const s = r.steps; if (n <= 0 || !s.at.length) return arriveAt(r, x); const i = s.n.findIndex((v) => v >= n); return i >= 0 ? s.at[i] : s.at[s.at.length - 1]; }
-  const a = voteFrom(r, x); return a + fOfVote(r, n) * (x.end - a);
+  /* a vote inside a judge's press landed with the press's last one */
+  const p = r.jv.find((q) => q.n - q.c < n && n < q.n), a = voteFrom(r, x); return a + fOfVote(r, p ? p.n : n) * (x.end - a);
 }
 /* how many of an entry's votes are judges' once it has v votes; at minute m */
 export function judgeOf(r: Entry, v: number): number { let j = 0; for (const x of r.jv) { if (x.n <= v) j += x.c; else if (x.n - x.c < v) j += v - (x.n - x.c); } return j; }
@@ -313,10 +328,10 @@ export function leader(sd: SeedCity, x: CitySched, m: number): Lead | null {
 export type Top = { p: Project; v: number; j: number; r: Entry; place: number };
 /* The top n at minute m among the entries already in, by votes; ties go to the earlier entry in the home's order, the
    leader's rule. (Not confirmed: the real tie rule at 3rd.) Before a city starts there is no ranking: empty. */
-export function topAt(sd: SeedCity, x: CitySched, m: number, n: number = EVENT.finalists): Top[] {
+function topAt(sd: SeedCity, x: CitySched, m: number, n: number = EVENT.finalists): Top[] {
   if (m < x.start) return [];
   const k = inAt(sd, x, m), out: Top[] = [];
-  all(sd).forEach((r) => { if (r.a < k) out.push({ p: r.p, v: votesAtMin(r, x, m), j: judgeAtMin(r, x, m), r, place: 0 }); });
+  all(sd).forEach((r) => { if (r.a < k) { const v = votesAtMin(r, x, m); out.push({ p: r.p, v, j: judgeOf(r, v), r, place: 0 }); } });
   out.sort((a, b) => b.v - a.v || a.r.k - b.r.k);
   return out.slice(0, n).map((t, i) => ({ ...t, place: i + 1 }));
 }
@@ -329,7 +344,7 @@ export function frozenOrder(sd: SeedCity, x: CitySched, m: number): Top[] {
   const cm = countMin(x, m), k = inAt(sd, x, m), kf = inAt(sd, x, cm), early: Top[] = [], late: Top[] = [];
   all(sd).forEach((r) => {
     if (r.a >= k) return;
-    if (r.a < kf) early.push({ p: r.p, v: votesAtMin(r, x, cm), j: judgeAtMin(r, x, cm), r, place: 0 });
+    if (r.a < kf) { const v = votesAtMin(r, x, cm); early.push({ p: r.p, v, j: judgeOf(r, v), r, place: 0 }); }
     else late.push({ p: r.p, v: 0, j: 0, r, place: 0 });
   });
   early.sort((a, b) => b.v - a.v || a.r.k - b.r.k);
@@ -337,7 +352,7 @@ export function frozenOrder(sd: SeedCity, x: CitySched, m: number): Top[] {
   return early.concat(late).map((t, i) => ({ ...t, place: i + 1 }));
 }
 
-export type CityStateName = 'next' | 'build' | 'vote' | 'done';
+type CityStateName = 'next' | 'build' | 'vote' | 'done';
 export type CityState = {
   i: number; id: string; name: string; city: City; start: number; buildEnd: number; end: number; entries: number; list: TopEntry[]; sd: SeedCity;
   state: CityStateName; held?: boolean; wait?: number; f?: number; n?: number; left?: number; lead?: { p: Project; v: number };
@@ -354,12 +369,14 @@ export const DAY_SHORT = new Date(Date.UTC(EVENT.year, EVENT.month - 1, EVENT.da
 /* one city's state at UTC minute now: the same fields the home row reads. 'build': entries arriving and voting open;
    'vote': building closed, the last minutes of voting. f is the fraction through the current phase (for the bars). */
 export function cityState(x: CitySched, sd: SeedCity, now: number): CityState {
-  const o: CityState = { i: x.city.i, id: x.city.id, name: x.city.name, city: x.city, start: x.start, buildEnd: x.buildEnd, end: x.end, entries: sd.entries, list: sd.list, sd, state: 'done', top: top3(sd, x, now) };
+  /* while hidden, top is the frozen order (below), so the ranking is not worked out first */
+  const hidden = hiddenAt(x, now);
+  const o: CityState = { i: x.city.i, id: x.city.id, name: x.city.name, city: x.city, start: x.start, buildEnd: x.buildEnd, end: x.end, entries: sd.entries, list: sd.list, sd, state: 'done', top: hidden ? [] : top3(sd, x, now) };
   if (now < x.start) { o.state = 'next'; o.wait = x.start - now; }
   else if (now < x.buildEnd) { o.state = 'build'; o.f = (now - x.start) / (x.buildEnd - x.start); o.n = inAt(sd, x, now); o.left = x.buildEnd - now; }
   else if (now < x.end) { o.state = 'vote'; o.f = (now - x.buildEnd) / (x.end - x.buildEnd); o.n = sd.entries; o.left = x.end - now; }
   else { o.state = 'done'; o.n = sd.entries; if (sd.entries) o.lead = { p: sd.list[0].p, v: sd.list[0].votes }; }
-  o.showAt = showMin(x); o.hidden = hiddenAt(x, now); o.publicAt = publicMin(x); o.judgeAt = judgeMin(x);
+  o.showAt = showMin(x); o.hidden = hidden; o.publicAt = publicMin(x); o.judgeAt = judgeMin(x);
   if (o.hidden) {
     const f = frozenOrder(sd, x, now); o.top = f.slice(0, EVENT.finalists);
     if (f.length) o.lead = { p: f[0].p, v: f[0].v };
@@ -373,9 +390,9 @@ export function cityState(x: CitySched, sd: SeedCity, now: number): CityState {
    along if Singapore holds the pick). San Francisco, the longest city name, is always there. Same seed, same draws:
    only those fields change. */
 export const LONG_NAME = 'Realtime Inventory Sync for Corner Shops';
-export const WORST = { long: [['seoul', 0], ['london', 1]] as [string, number][], many: 'rosario', manyN: 182, none: ['singapore', 'peshawar', 'manta'] };
+const WORST = { long: [['seoul', 0], ['london', 1]] as [string, number][], many: 'rosario', manyN: 182, none: ['singapore', 'peshawar', 'manta'] };
 const WCACHE: Record<number, SeedDay> = {};
-export function seedWorst(seed: number): SeedDay {
+function seedWorst(seed: number): SeedDay {
   if (WCACHE[seed]) return WCACHE[seed];
   const base = seedData(seed), idx = (id: string) => CITY_IDS.indexOf(id);
   const none = WORST.none.map(idx).find((i) => i !== base.pick)!;

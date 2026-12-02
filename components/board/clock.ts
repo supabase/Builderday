@@ -1,6 +1,5 @@
 'use client';
 import { useSyncExternalStore } from 'react';
-import { EPOCH } from '@/lib/day-data';
 
 /* The day's clock as one store. It ticks once a second, and only the clock reads the second: the rest of the page reads
    the minute, so at rest one thing changes on screen. The model's time is in minutes from EPOCH (Dec 10, 00:00 UTC).
@@ -63,8 +62,6 @@ export function useTick(c: DayClock, first: number, tick: number): number {
   const t = Math.max(1, tick), at = (s: number) => (Math.floor(s / t) * t) / 60;
   return useSyncExternalStore(c.subSec, () => at(c.sec()), () => at(first * 60));
 }
-/* the real minute now, for a page that follows the real day */
-export function realMinute(): number { return (Date.now() - EPOCH) / 60000; }
 
 /* 00:00:00 from seconds, wrapped to the day */
 export function hms(s: number): string {
