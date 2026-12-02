@@ -307,6 +307,9 @@ function backAgain() {
 }
 function liveOn(): boolean { return driver === (live as unknown as Driver); }
 export function meNow(): Me | null { return liveOn() ? me : null; }
+/* the same, for a component's render: null while the page hydrates (the server never knows who is signed in), then
+   the account, so the first client render matches the server's HTML */
+export function useMe(): Me | null { return useSyncExternalStore(subscribe, meNow, () => null); }
 /* the first /api/me has answered (always true for the stand-in) */
 export function meLoaded(): boolean { return !liveOn() || loaded; }
 /* every method goes to the driver in use */

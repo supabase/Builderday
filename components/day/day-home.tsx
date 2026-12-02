@@ -45,7 +45,7 @@ import { clampTower, TOWER_BOUNDS, TOWER_DEF } from '@/components/air/tower';
 import { sampleFirst } from './day-city';
 import { routes } from '@/lib/routes';
 import { slugOf } from '@/lib/city';
-import { meNow, store, useFormsState, useVotes } from '@/components/forms/store';
+import { store, useFormsState, useVotes, useMe } from '@/components/forms/store';
 import { useForms } from '@/components/forms/forms-provider';
 import { HomePass } from '@/components/air/city';
 import { useReacts } from '@/components/air/reacts';
@@ -173,7 +173,7 @@ export function DayHome({ saved, parts, q, page, live }: {
   const look: Look = { mark: P.mark, cardBars: P.cardBars, cardPalette: P.cardPalette, cards: P.cards, segSecs: P.segSecs, bugCorner: P.bugCorner, flap };
   /* subscribed, so the header's city follows the sign-in once /api/me answers */
   useFormsState();
-  const mine = meNow()?.pass?.city ?? null;
+  const mine = useMe()?.pass?.city ?? null;
   let cur = -1; ms.forEach((m, i) => { if (Math.abs(cfg.t - m[2]) < 0.6) cur = i; });
   const out = (k: string) => k === 't' ? hhmm(cfg.t) + ' UTC' + (cfg.t > S.winEnd ? ' (+7 d)' : '') : k === 'speed' ? cfg.speed + '×' : String((cfg as Record<string, unknown>)[k]);
   const bounds = { t: [Math.min(S.winStart, Math.floor(cfg.t)), Math.max(S.winEnd + 7 * 1440, Math.ceil(cfg.t)), 1] as [number, number, number], speed: [1, 120, 1] as [number, number, number], gSpeed: [1, 30, 1] as [number, number, number], gTurn: [400, 4000, 100] as [number, number, number], gDwell: [1, 12, 0.5] as [number, number, number], gWake: [0, 8, 1] as [number, number, number], gSize: [0.5, 1.6, 0.05] as [number, number, number], gBleed: [0, 0.45, 0.01] as [number, number, number], hold: DIRECTOR_BOUNDS.hold, recent: DIRECTOR_BOUNDS.recent, dwell: DIRECTOR_BOUNDS.dwell, quiet: DIRECTOR_BOUNDS.quiet, tRows: TOWER_BOUNDS.rows, tFeed: TOWER_BOUNDS.feed, lRows: [2, 5, 1] as [number, number, number] };
