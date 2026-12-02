@@ -1,5 +1,4 @@
 'use client';
-import clsx from 'clsx';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CHECKS, cityLabel, atCity, entryName, nameFrom, pitchFrom, withScheme, type FieldName } from '@/lib/forms';
 import { defaultTitle } from '@/lib/event/checks';
@@ -62,10 +61,9 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
   useEffect(() => { if (del === 'ask') delRef.current?.scrollIntoView({ block: 'nearest' }); }, [del]);
   const byRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null), headRef = useRef<HTMLHeadingElement>(null);
-  /* "Read the page again": the same save, with the name and pitch taken from the page once more */
-  const fromPage = useRef(false);
-  /* what is asked: the preview link and the repo (and the pledge); an edit also shows the name and pitch the page gave */
-  const names: FieldName[] = edit ? ['demo', 'repo', 'name', 'rules'] : ['demo', 'repo', 'rules'];
+  /* what is asked: the preview link and the repo (and the pledge). The name and pitch are always the page's title and
+     description, read again on every save; an edit shows them, never as fields */
+  const names: FieldName[] = ['demo', 'repo', 'rules'];
   /* the check-in step: shown first when needed, and again if the server says so; the form below keeps its values */
   const [room, setRoom] = useState(needRoom), [inNote, setInNote] = useState('');
   const [why, setWhy] = useState(look?.why ?? ''), [hostSaid, setHostSaid] = useState(look?.hostSaid ?? '');
@@ -117,15 +115,16 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
   const onSubmit = (e: FormEvent) => {
     e.preventDefault(); if (busyRef.current) return;
     let first: HTMLElement | null = null;
-    const again = fromPage.current; fromPage.current = false;
-    names.forEach((n) => { if (!(again && n === 'name') && !check(n, f[n]) && !first) first = (formRef.current?.elements.namedItem(n) as HTMLElement | null) || null; });
+    /* an edit's save reads the page again: a new title, description, screenshot and clip */
+    const again = edit;
+    names.forEach((n) => { if (!check(n, f[n]) && !first) first = (formRef.current?.elements.namedItem(n) as HTMLElement | null) || null; });
     if (askName && !by.trim()) { setByErr('Say your name as it should show beside your project.'); if (!first) first = byRef.current; }
     if (first) { (first as HTMLElement).focus(); return; }
     if (deadline && isPast(deadline)) { setClosed(true); headRef.current?.focus(); return; }
     busyRef.current = true; setBusy(true);
     /* live, the server names it from the page (an edit sends the name and pitch as typed); the stand-in names it here the same way */
-    const typed = edit && !again, guess = named || (edit ? mine!.name : entryName(1));
-    const fields = { name: typed ? f.name.trim() || guess : live ? '' : guess, pitch: typed ? f.pitch.trim() : live ? '' : pitchFrom(peek?.desc || '', 100), repo: withScheme(f.repo), demo: f.demo.trim() ? withScheme(f.demo) : '', video: f.video.trim() ? withScheme(f.video) : '', city: city || '', cityName: cityName || '', deadline: deadline ? new Date(deadline).toISOString() : '' };
+    const guess = named || (edit ? mine!.name : entryName(1));
+    const fields = { name: live ? '' : guess, pitch: live ? '' : pitchFrom(peek?.desc || '', 100), repo: withScheme(f.repo), demo: f.demo.trim() ? withScheme(f.demo) : '', video: f.video.trim() ? withScheme(f.video) : '', city: city || '', cityName: cityName || '', deadline: deadline ? new Date(deadline).toISOString() : '' };
     /* the same checks as the editor's way in (lib/submit.ts); the stand-in store saves */
     setFormErr('');
     submit(fields, { now: new Date(), hasEntry: edit, off: o.off }, (d) => store.saveEntry(who.handle, d, null, true, askName ? by.trim() : undefined, again)).catch((x: Error & { field?: string }) => {
@@ -208,10 +207,11 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
         {field('repo', 'GitHub repo', <input {...attrs('repo')} {...text('repo')} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://github.com/you/project" enterKeyHint="done" />,
           <small>Checked: public, made after the start</small>)}
         {edit ? <>
-          {field('name', 'Project name', <input {...attrs('name')} {...text('name')} type="text" maxLength={40} autoComplete="off" spellCheck={false} enterKeyHint="next" />, <small>From your page’s title</small>)}
-          {field('pitch', 'One-line pitch', <input {...attrs('pitch')} {...text('pitch')} type="text" maxLength={100} autoComplete="off" spellCheck enterKeyHint="next" />,
-            <span className={clsx('tabular-nums', f.pitch.length >= 100 ? 'text-ink' : 'text-ink-3')} id={id + '-ct'} aria-hidden="true">{f.pitch.length}/100</span>)}
-          {defaultTitle(f.name) ? <p className={FM_NOTE}>That is your page’s starter title. Give the page a real title, deploy, then press Read the page again.</p> : null}
+          <dl className="fm-from">
+            <dt>Name <small>your page’s title</small></dt><dd>{mine!.name}</dd>
+            <dt>Pitch <small>your page’s description</small></dt><dd>{mine!.pitch || <span className="text-ink-3">None yet</span>}</dd>
+          </dl>
+          <p className={FM_NOTE}>{defaultTitle(mine!.name) ? 'That is your page’s starter title. ' : ''}To change them, change your page, deploy, then save here.</p>
         </> : null}
         <div className={FM_F}>
           <label className="fm-chk"><input type="checkbox" name="rules" aria-describedby={id + '-e-rules'} aria-invalid={err.rules ? true : undefined} checked={f.rules}
@@ -221,7 +221,6 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
         </div>
         <ErrBox id={id + '-e-form'} msg={formErr} />
         <div className={FM_ACT}><button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? (edit ? 'Saving changes…' : 'Submitting project…') : (edit ? 'Save changes' : 'Submit project')}</button>
-          {edit && live ? <button className={FM_T} type="button" disabled={busy} onClick={() => { fromPage.current = true; formRef.current?.requestSubmit(); }}>Read the page again</button> : null}
         </div>
         {/* delete stands apart from saving, under a rule; once asked, it becomes a framed button with a way back */}
         {edit && live ? (
@@ -310,7 +309,7 @@ export function DoneView({ edit, entry, cityName, until: untilT, again, share }:
     <>
       <h2 ref={h} className={FM_H} id={id + '-h'} tabIndex={-1}>{edit ? 'Saved' : entry.name + ' is in'}</h2>
       <p className={FM_P}>{(edit ? 'Your entry is up to date' : 'It shows in ' + (cityName || 'the city') + '’s ranking now') + (untilT ? '. You can change it until ' + untilT + '.' : '.')}</p>
-      {store.isLive() && defaultTitle(entry.name) ? <p className={FM_NOTE}>{entry.name} is your page’s starter title. Give the page a real title, deploy, then Edit and Read the page again.</p> : null}
+      {store.isLive() && defaultTitle(entry.name) ? <p className={FM_NOTE}>{entry.name} is your page’s starter title. Give the page a real title, deploy, then Edit and Save.</p> : null}
       <div className={FM_DONE}><div className={FM_ACT}>
         <button className="fm-b g" type="button" data-share onClick={() => share(entry)}>Share</button>
         <button className="fm-b" type="button" data-again onClick={() => { close(); again(); }}>Edit</button>

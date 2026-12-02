@@ -199,6 +199,11 @@
 .fm-peek { display: flex; align-items: center; gap: var(--s-2); min-height: 1lh; margin: calc(var(--s-2) * -1) 0 0; font-size: var(--t-sm, 14px); line-height: 1.3; min-width: 0; }
 .fm-peek img { flex: none; width: 16px; height: 16px; object-fit: contain; }
 .fm-peek > span:not(.text-ink-3) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* an edit: the name and pitch the page gave, as text (never fields: they always come from the page) */
+.fm-from { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s-2) var(--s-4); margin: 0; font-size: var(--t-sm, 14px); line-height: 1.35; }
+.fm-from dt { color: var(--c-ink-2); }
+.fm-from dt small { display: block; font: inherit; color: var(--c-ink-3); }
+.fm-from dd { margin: 0; color: var(--c-ink); overflow-wrap: anywhere; }
 
 /* the checks, as the builder reads them in their entry: a ruled box, the reasons as a short list */
 .fm-check { display: grid; gap: var(--s-2); padding: var(--s-3) 0 var(--s-3) var(--s-3); border-left: 2px solid var(--c-ink); }

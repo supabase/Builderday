@@ -71,8 +71,6 @@ const TOOLS = [
       properties: {
         repo: { ...str, description: 'The public GitHub repository, made after building started: https://github.com/owner/name' },
         link: { ...str, description: 'The preview link where it runs (the deployed app)' },
-        name: { ...str, maxLength: 40, description: 'Optional: the project’s name. Left out, it is the page’s title, so give the page a real title' },
-        pitch: { ...str, maxLength: 140, description: 'Optional: one line on what it does. Left out, it is the page’s description' },
         by: { ...str, maxLength: 60, description: 'Your name as it should show beside the project; only asked once, when the city’s list has no name for you' },
       },
       required: ['repo', 'link'], additionalProperties: false,
