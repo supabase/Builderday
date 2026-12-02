@@ -11,6 +11,7 @@ import { NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup
 import { clockText, type DeskAct, type DeskState } from '@/lib/event/desk';
 import { formatLine, formatProblem, rankUnit, type Format } from '@/lib/event/format';
 import { EVENT } from '@/lib/day-data';
+import { productNames } from '@/lib/reactions';
 import { Sec, Status, usePress, useUnsaved, IconGo, More, type Ask } from './parts';
 import { dayText } from './events';
 import './event.css';
@@ -445,8 +446,10 @@ export function Final({ s, now, act, ask }: { s: DeskState; now: number; act: De
                   {list.map((e) => {
                     const k = 'p:' + c.id + ':' + e.no, has = placeOf(c.id, e.no);
                     return (
-                      <li key={e.no} className="dk-row">
+                      <li key={e.no} className="dk-row de-fin" onPointerEnter={(ev) => { if (ev.pointerType !== 'touch') clipPlay(ev.currentTarget, true); }} onPointerLeave={(ev) => clipPlay(ev.currentTarget, false)}>
+                        <FinPic e={e} />
                         <div className="dk-who"><b>{e.name}</b><span>{['First', 'Second', 'Third'][e.place - 1] || e.place + 'th'} in {c.name} · {e.by || 'No name'} · <span className="de-tnum">{e.value}</span> {e.value === 1 ? unit.replace(/s$/, '') : unit}</span>
+                          <FinLinks e={e} />
                           {has ? <div className="dk-marks"><span className="is-on">Global {PLACE_WORD[has - 1]}</span></div> : null}
                           <Status said={said} k={k} /></div>
                         <div className={'dk-acts dk-podium de-podium' + (closed ? '' : ' is-wait')} role="group" aria-label={'Enter ' + e.name + ' as'} aria-describedby={closed ? undefined : why}>
@@ -468,6 +471,35 @@ export function Final({ s, now, act, ask }: { s: DeskState; now: number; act: De
         </>
       )}
     </>
+  );
+}
+/* a finalist's page: its picture, and its scroll clip playing while a mouse is over the row (never under reduced motion;
+   leaving rewinds it), so the Supabase team can tell the projects apart before entering a place */
+type Fin = DeskState['finalists'][number];
+function clipPlay(row: HTMLElement, on: boolean) {
+  const v = row.querySelector('video'); if (!v) return;
+  if (on && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) { v.play().catch(() => {}); }
+  else { v.pause(); v.currentTime = 0; }
+}
+function FinPic({ e }: { e: Fin }) {
+  return (
+    <span className="de-fin-pic" aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element -- the entry's picture from our bucket */}
+      {e.picture ? <img src={e.picture} alt="" loading="lazy" /> : <span className="is-empty">{(e.name.trim()[0] || '?').toUpperCase()}</span>}
+      {e.clip ? <video src={e.clip} muted loop playsInline preload="none" poster={e.picture ?? undefined} tabIndex={-1} /> : null}
+    </span>
+  );
+}
+/* where to look: the live page and the code, each in a new tab, and what the page was built with */
+function FinLinks({ e }: { e: Fin }) {
+  const built = productNames(e.products);
+  const links = [e.url ? { href: e.url, label: 'Preview' } : null, e.repo ? { href: e.repo, label: 'GitHub' } : null].filter((x): x is { href: string; label: string } => !!x);
+  if (!links.length && !built.length) return null;
+  return (
+    <span className="de-fin-links">
+      {links.map((l) => <a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer">{l.label}<span aria-hidden="true"> ↗</span><span className="sr-only"> for {e.name} (opens in a new tab)</span></a>)}
+      {built.length ? <span className="de-fin-built">Built with {built.join(', ')}</span> : null}
+    </span>
   );
 }
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);

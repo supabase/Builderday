@@ -23,8 +23,7 @@
 /* the chart: the city page's, in a fixed slot */
 .oa-tw-chart { position: relative; height: var(--oa-tw-chart); display: grid; place-items: center stretch; overflow: hidden; }
 .oa-tw-chart .oa-chart, .oa-tw-chart .oa-chart-panel { min-height: 0; height: 100%; }
-.oa-tw-chart .oa-tape { min-height: 0; height: 100%; grid-template-rows: auto auto minmax(60px, 1fr); gap: 8px; }
-.oa-tw-chart .oa-tape > :nth-child(n + 4) { display: none; }
+.oa-tw-chart .oa-tape { min-height: 0; height: 100%; }
 .oa-tw-chart .oa-tape-big { font-size: 13px; }
 .oa-tw-chart > .oa-tw-empty { place-self: center; }
 

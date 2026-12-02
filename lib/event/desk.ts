@@ -22,6 +22,8 @@ export type DeskEntry = {
   tie?: number | null;
   /* what the outside world says about it (lib/server/checks.ts), and its votes without the flagged ones */
   check?: DeskCheck | null; votesClean?: number;
+  /* the page's scroll clip and the Supabase products it called (the capture) */
+  clip?: string | null; products?: string[];
 };
 /* an entry's checks, for the hosts: the score, the reasons, GitHub's pushes and the commit dates, what to do in the
    room, the builder's word, and the host's decision */
@@ -44,7 +46,7 @@ export type DeskEvent = {
 /* one place on the event's overview; entries, votes and leader come only with the standings (null and undefined until then) */
 type DeskPlace = { id: string; listed: number; inRoom: number; entries: number | null; votes: number | null; leader?: string | null; editors: number };
 /* a finalist: the top N of a place, by the event's format */
-type DeskFinalist = { no: number; name: string; city: string; by: string; value: number; place: number; picture: string | null; url: string };
+type DeskFinalist = { no: number; name: string; city: string; by: string; value: number; place: number; picture: string | null; url: string; repo: string; clip: string | null; products: string[] };
 export type DeskOutbox = { id: string; to: string; template: string; city: string | null; status: string; error: string; at: number; link: string; code: string };
 export type DeskLog = { id: number; what: string; city: string | null; target: string; at: number; who: string };
 export type DeskState = {

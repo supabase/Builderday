@@ -136,6 +136,38 @@ export function stepCells(c0: number, ys: number[]): { x: number; y: number; ch:
 const code3 = (name: string) => name.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase() || '···';
 const fit = (s: string, n: number) => (s.length <= n ? s.padEnd(n) : s.slice(0, Math.max(1, n - 1)) + '…');
 
+/* The chart's frame alone: the minutes it spans, its plot and label columns, its rows. One function for the chart and
+   for the vote tape, which draws on the same frame while counts hide so the hand-over moves nothing but the lines.
+   hidden: lay it out as the hidden chart would (span auto stops at the minute counts show); the tape asks for the
+   shown frame, so its ruler is the one the chart will have. */
+export function chartFrame(W: CityWorld, cfg: ChartCfg, cols: number, rows: number, phone: boolean, hidden: boolean) {
+  const mode = cfg.mode === 'globe' ? 'bump' : cfg.mode, calm = (cfg.look === 'calm' || cfg.look === 'how') && mode === 'lines';
+  const x = W.x, start = x.start, showAt = W.showAt ?? start;
+  /* once shown, the view starts where voting opened (or `tail` before the counts, if that is earlier) */
+  const auto = cfg.span === 'auto', a = auto ? (hidden || W.state === 'next' ? start : Math.max(start, Math.min(W.publicAt, showAt - cfg.tail))) : start + cfg.from;
+  const end = auto && (hidden || W.state === 'next') && showAt > start ? showAt : x.end;
+  const labW = phone ? Math.max(14, Math.floor(cols * 0.5)) : Math.min(cfg.chips === 'on' ? 36 : 30, Math.max(12, Math.floor(cols * (cfg.chips === 'on' ? 0.4 : 0.36))));
+  const plotX0 = mode === 'lines' ? 5 : 1, plotX1 = cols - labW - 2, plotW = Math.max(4, plotX1 - plotX0);
+  const top = calm ? 3 : 2, rulerY = rows - 2, stripH = cfg.strip, stripY = rulerY - stripH, plotY1 = stripY - (stripH ? 1 : 0) - 1;
+  const minCol = (m: number) => plotX0 + Math.round(((m - a) / (end - a)) * plotW);
+  /* a minute's x in cells, between columns (the strokes' and the hairlines' scale) */
+  const fcol = (m: number) => plotX0 + ((m - a) / (end - a)) * plotW + 0.5;
+  const ticks: number[] = []; for (let m = Math.ceil((a - start) / 15) * 15 + start; m <= end; m += 15) ticks.push(fcol(m));
+  return { a, end, labW, plotX0, plotX1, plotW, top, rulerY, stripH, stripY, plotY1, minCol, fcol, ticks };
+}
+
+/* calm and how: the ruler's times, every 30 minutes; the first and last always named, the ones between only where they
+   clear both neighbours */
+export function calmMarks(W: CityWorld, F: { a: number; end: number; plotX0: number; plotX1: number; minCol: (m: number) => number }) {
+  const start = W.x.start, marks: { cx: number; s: string }[] = [];
+  for (let m = Math.ceil((F.a - start) / 15) * 15 + start; m <= F.end; m += 15) { const s = hhmm(m + W.off), cx = Math.min(F.plotX1 - s.length + 1, Math.max(F.plotX0, F.minCol(m) - 2)); if ((m - start) % 30 === 0 || m === F.end) marks.push({ cx, s }); }
+  if (!marks.length) return marks;
+  const fin = marks[marks.length - 1], kept = [marks[0]];
+  for (const q of marks.slice(1, -1)) if (q.cx > kept[kept.length - 1].cx + 7 && q.cx + 7 < fin.cx) kept.push(q);
+  if (marks.length > 1 && fin.cx > kept[kept.length - 1].cx + 6) kept.push(fin);
+  return kept;
+}
+
 export function layoutChart(W: CityWorld, W10: CityWorld, cfg: ChartCfg, cols: number, rows: number, phone: boolean): Chart {
   const cells: (Cell | null)[] = new Array(cols * rows).fill(null), hits: Hit[] = [];
   const put = (x: number, y: number, ch: string, ink: Ink, id?: number) => { if (x >= 0 && y >= 0 && x < cols && y < rows) cells[y * cols + x] = { ch, ink, id }; };
@@ -156,13 +188,9 @@ export function layoutChart(W: CityWorld, W10: CityWorld, cfg: ChartCfg, cols: n
   /* the frame: a key row on top, the ruler (two rows) at the foot, the arrivals strip above it, the labels at the right */
   const x = W.x, start = x.start, now = Math.min(W.now, x.end);
   const showAt = W.showAt ?? start, hidden = W.hidden;
-  /* once shown, the view starts where voting opened (or `tail` before the counts, if that is earlier) */
-  const auto = cfg.span === 'auto', a = auto ? (hidden || W.state === 'next' ? start : Math.max(start, Math.min(W.publicAt, showAt - cfg.tail))) : start + cfg.from;
-  const end = auto && (hidden || W.state === 'next') && showAt > start ? showAt : x.end;
-  const labW = phone ? Math.max(14, Math.floor(cols * 0.5)) : Math.min(cfg.chips === 'on' ? 36 : 30, Math.max(12, Math.floor(cols * (cfg.chips === 'on' ? 0.4 : 0.36))));
-  const plotX0 = mode === 'lines' ? 5 : 1, plotX1 = cols - labW - 2, plotW = Math.max(4, plotX1 - plotX0);
-  const top = calm ? 3 : 2, rulerY = rows - 2, stripH = cfg.strip, stripY = rulerY - stripH, plotY1 = stripY - (stripH ? 1 : 0) - 1, plotH = Math.max(3, plotY1 - top + 1);
-  const colMin = (c: number) => a + ((c - plotX0) / plotW) * (end - a), minCol = (m: number) => plotX0 + Math.round(((m - a) / (end - a)) * plotW);
+  const { a, end, labW, plotX0, plotX1, plotW, top, rulerY, stripH, stripY, plotY1, minCol, fcol, ticks } = chartFrame(W, cfg, cols, rows, phone, hidden);
+  const plotH = Math.max(3, plotY1 - top + 1);
+  const colMin = (c: number) => a + ((c - plotX0) / plotW) * (end - a);
   const nowCol = W.state === 'next' ? plotX0 - 1 : Math.min(plotX1, minCol(now));
   const lab = (o: Row) => (cfg.label === 'code' ? code3(o.p.name) : o.p.name);
 
@@ -173,15 +201,11 @@ export function layoutChart(W: CityWorld, W10: CityWorld, cfg: ChartCfg, cols: n
   if (mode !== 'bars') {
     if (!how) for (let c = plotX0; c <= plotX1; c++) put(c, rulerY, '─', 'faint');
     let last = -99;
-    const marks: { cx: number; s: string }[] = [];
-    for (let m = Math.ceil((a - start) / 15) * 15 + start; m <= end; m += 15) { const c = minCol(m); if (!how) put(c, rulerY, '┴', 'faint'); const s = hhmm(m + W.off); const cx = Math.min(plotX1 - s.length + 1, Math.max(plotX0, c - 2)); if (calm) { if ((m - start) % 30 === 0 || m === end) marks.push({ cx, s }); } else if (cx > last + 1) { text(cx, rulerY + 1, s, 'faint'); last = cx + s.length - 1; } }
-    /* calm: the first and last times always named, the ones between only where they clear both neighbours */
-    if (calm && marks.length) {
-      const fin = marks[marks.length - 1], kept = [marks[0]];
-      for (const q of marks.slice(1, -1)) if (q.cx > kept[kept.length - 1].cx + 7 && q.cx + 7 < fin.cx) kept.push(q);
-      if (marks.length > 1 && fin.cx > kept[kept.length - 1].cx + 6) kept.push(fin);
-      for (const q of kept) text(q.cx, rulerY + 1, q.s, 'faint');
+    if (calm) {
+      if (!how) for (let m = Math.ceil((a - start) / 15) * 15 + start; m <= end; m += 15) put(minCol(m), rulerY, '┴', 'faint');
+      for (const q of calmMarks(W, { a, end, plotX0, plotX1, minCol })) text(q.cx, rulerY + 1, q.s, 'faint');
     }
+    else for (let m = Math.ceil((a - start) / 15) * 15 + start; m <= end; m += 15) { const c = minCol(m); if (!how) put(c, rulerY, '┴', 'faint'); const s = hhmm(m + W.off); const cx = Math.min(plotX1 - s.length + 1, Math.max(plotX0, c - 2)); if (cx > last + 1) { text(cx, rulerY + 1, s, 'faint'); last = cx + s.length - 1; } }
     const named: [number, string][] = how ? [] : calm ? (hidden ? [] : [[showAt, 'counts shown']]) : [[W.publicAt, 'vote'], [showAt, 'counts'], ...(end === x.end && end !== showAt ? [[end, 'close'] as [number, string]] : [])];
     for (const [m, w] of named) if (m >= a && m <= end && m > start) { const c = minCol(m); put(c, rulerY, '┼', 'mark'); for (let y = top; y <= plotY1; y += 2) if (!cells[y * cols + c]) put(c, y, '·', 'faint'); const cx = Math.min(plotX1 - w.length + 1, Math.max(plotX0, c - Math.floor(w.length / 2))); text(cx, top - 1, w, 'faint'); }
   }
@@ -386,8 +410,6 @@ export function layoutChart(W: CityWorld, W10: CityWorld, cfg: ChartCfg, cols: n
   if (lab2.length > 3) text(plotX1 + 2, ys[2] + (isChip(2) ? 2 : 1), cutWords, 'mark');
   if (you) { const e = ends.find((q) => q.o === you); if (e) { text(plotX1 + 2, Math.min(plotY1, e.y), fit('you, ' + you.rank + 'th · ' + you.v, labW), 'you', you.p.id); } }
   if (hidden) list.forEach((o, k) => labelAt(o, k, top + k));
-  const fcol = (m: number) => plotX0 + ((m - a) / (end - a)) * plotW + 0.5;
-  const ticks: number[] = []; for (let m = Math.ceil((a - start) / 15) * 15 + start; m <= end; m += 15) ticks.push(fcol(m));
   const deco: Deco | undefined = how && !hidden ? { ruler: { y: rulerY + 0.5, x0: plotX0, x1: plotX1 + 1, ticks, marks: [] }, grid, y0: top - 0.4, y1: plotY1 + 1, was: showAt > Math.max(a, W.publicAt) ? [fcol(Math.max(a, W.publicAt)), fcol(showAt)] : undefined, live: showAt >= a && showAt <= end ? fcol(showAt) : undefined, now: W.voting && now < x.end ? fcol(now) : undefined } : undefined;
   return { cols, rows, cells, hits, plotX0, plotX1, nowCol, label: bumpLabel(W, list, hidden), chips, traces: hidden ? [] : traces, c0, top, plotY1, t0: a, t1: end, deco, arr };
 }
