@@ -8,6 +8,7 @@ import { clampMotion, motionCss } from '@/lib/motion';
 import familyCfg from '@/saved/family.config.json';
 import { clampFamily, familyCss } from '@/lib/family';
 import { headScript } from '@/components/ground/head-script';
+import { meHeadScript } from '@/lib/session-cookie';
 import { SITE_URL } from '@/lib/site';
 import { EVENT } from '@/lib/day-data';
 import './globals.css';
@@ -24,6 +25,9 @@ const HEAD = headScript({
   day: { ground: dayCfg.ground, speed: dayCfg.speed, reduced: dayCfg.reduced },
   city: { ground: cityCfg.ground, speed: cityCfg.speed, reduced: cityCfg.reduced },
 });
+
+/* who is signed in: asked before first paint when there is a session cookie (lib/session-cookie.ts) */
+const ME = meHeadScript();
 
 /* the motion tokens, from the motion tuning page's saved config */
 const MOTION = motionCss(clampMotion(motionCfg));
@@ -45,6 +49,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" data-paper="night" className={geist.variable + ' ' + geistMono.variable + ' ' + manrope.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: HEAD }} />
+        <script dangerouslySetInnerHTML={{ __html: ME }} />
         <style dangerouslySetInnerHTML={{ __html: MOTION + FAMILY }} />
       </head>
       <body>{children}</body>

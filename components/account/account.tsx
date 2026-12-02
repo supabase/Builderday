@@ -73,7 +73,7 @@ export function AccountCell({ here, look, onOpen }: { here?: string; look?: { st
     if (forms) openAccount(forms, here);
   };
   return (
-    <button ref={btn} className="ac-cell" type="button" data-state={state} aria-label={aria} aria-haspopup="dialog" onClick={open}>
+    <button ref={btn} className="ac-cell" type="button" data-me-dep="" data-state={state} aria-label={aria} aria-haspopup="dialog" onClick={open}>
       <span key={state} className="ac-l"><Person on={state !== 'out'} /><span className={state === 'place' ? undefined : 'ac-w'}>{label}</span></span>
     </button>
   );

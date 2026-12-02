@@ -73,7 +73,7 @@ export function FoldHeader({ on, paper, parts, lit, reg, lens, jump, flap, plain
            reader meet each link once, in the cells */
         <div className="pf-tops" aria-hidden={on || !plainTop || undefined}>
           {topLink ? <a className="pf-top" href="#how" onClick={(e) => jump('how', e)} tabIndex={on || !plainTop ? -1 : undefined}>How it works</a> : null}
-          {acct?.top ? <button type="button" className="pf-top" data-acct={acct.state} aria-haspopup="dialog" tabIndex={on || !plainTop ? -1 : undefined} onClick={acct.open}><span className="pf-top-l">{acctWords(acct)}</span><span className="pf-top-s" aria-hidden="true">{acctShort(acct)}</span></button> : null}
+          {acct?.top ? <button type="button" className="pf-top" data-me-dep="" data-acct={acct.state} aria-haspopup="dialog" tabIndex={on || !plainTop ? -1 : undefined} onClick={acct.open}><span className="pf-top-l">{acctWords(acct)}</span><span className="pf-top-s" aria-hidden="true">{acctShort(acct)}</span></button> : null}
         </div>
       ) : null}
       {plainTop ? null : (
@@ -101,7 +101,7 @@ export function FoldHeader({ on, paper, parts, lit, reg, lens, jump, flap, plain
             </a>
           )}
           {acct && !mine ? (
-            <button type="button" className="pf-cell pf-acct" data-state={acct.state} style={{ ['--i' as string]: parts.length + 1 }} aria-haspopup="dialog" onClick={acct.open}
+            <button type="button" className="pf-cell pf-acct" data-me-dep="" data-state={acct.state} style={{ ['--i' as string]: parts.length + 1 }} aria-haspopup="dialog" onClick={acct.open}
               aria-label={acct.state === 'out' ? 'Sign in' : acct.state === 'place' ? acct.code + ', your account, on the list for ' + acct.cityName : 'Your account'}>
               <Person on={acct.state !== 'out'} /><span className="pf-acct-w">{acct.state === 'out' ? 'Sign in' : acct.state === 'place' ? acct.code : 'Account'}</span>
             </button>

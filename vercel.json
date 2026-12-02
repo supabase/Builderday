@@ -1,1 +1,1 @@
-{ "framework": "nextjs", "crons": [{ "path": "/builderday/api/checks", "schedule": "*/5 * * * *" }] }
+{ "framework": "nextjs", "regions": ["hnd1"], "crons": [{ "path": "/builderday/api/checks", "schedule": "*/5 * * * *" }] }
