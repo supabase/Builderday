@@ -13,7 +13,7 @@ import type { ArtSubject } from './art-config';
    in here at once, with no sheet (quickIn, called before the sheet opens; the sheet also finishes by itself when it
    finds the login); signed out there, it opens supabase.com's sign-in or sign-up: in the same tab, coming back to this
    page (SIGNIN_RETURN, lib/signin.ts), or else in a new tab, carrying on by itself the moment the login appears.
-   Under it, "Or sign in with your email": an email and a six-digit code (EMAIL_SIGNIN, on unless turned off). Off
+   Under it, "Or sign in with your email": an email and a six-digit code (EMAIL_SIGNIN, on only for a run). Off
    supabase.com, where the shared login cannot reach, the email is the way in; a dev server has a stand-in account. */
 export type SignInOpts = { label?: string; title?: string; reason?: string; verb?: string; city?: string; cityName?: string };
 export type Who = { handle: string; email: string };

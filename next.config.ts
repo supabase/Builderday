@@ -19,15 +19,16 @@ if (process.env.VERCEL_ENV === 'production' && !RUN && (!BASE || !process.env.SI
 
 /* The old static URLs keep working: /index.html is the home.
    /city.html?city=<id> is handled in proxy.ts, because a redirect here would keep ?city= in the new address. */
+const MAIL = process.env.EMAIL_SIGNIN === 'on' || process.env.EMAIL_SIGNIN === 'off' ? process.env.EMAIL_SIGNIN : RUN ? 'on' : 'off';
 const nextConfig: NextConfig = {
   devIndicators: false,
   /* a run: its base path and address, and the email code as well as the Supabase sign-in (a team email only), for
      whoever opens it off supabase.com */
   env: {
     NEXT_PUBLIC_RUN: RUN, NEXT_PUBLIC_BASE_PATH: BASE,
-    /* the email and six-digit code beside the Supabase sign-in, on the site and in an editor's sign-in (owner,
-       2026-12-02); EMAIL_SIGNIN=off on the host turns both off */
-    NEXT_PUBLIC_EMAIL_SIGNIN: process.env.EMAIL_SIGNIN === 'off' ? 'off' : 'on', EMAIL_SIGNIN: process.env.EMAIL_SIGNIN === 'off' ? 'off' : 'on',
+    /* the email and six-digit code beside the Supabase sign-in: Builder Day signs in with Supabase only (owner,
+       2026-12-02), a run keeps it for whoever opens it off supabase.com. EMAIL_SIGNIN=on or off on the host wins */
+    NEXT_PUBLIC_EMAIL_SIGNIN: MAIL, EMAIL_SIGNIN: MAIL,
     /* the one install line's address. Builder Day: supabase.com/builderday/mcp, whose sign-in documents live at SELF's
        root (lib/server/oauth.ts, the site door). A run keeps its own domain's root. Empty on a dev server or a preview:
        the page uses its own origin. */
