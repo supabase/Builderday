@@ -2,6 +2,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { away } from '@/lib/routes';
 import { EDITORS, RULES, SERVER, checkIt, lineFor } from '@/lib/hackday-server';
+import { useMcpUrl } from '@/components/shared/use-mcp-url';
 import { LUMA_LIVE, lumaHref } from '@/lib/luma';
 import { EVENT } from '@/lib/day-data';
 import { SupabaseMark } from '@/components/shared/supabase-mark';
@@ -141,9 +142,11 @@ export function EditorLine({ url, signedIn, onCopy }: { url: string | null; sign
   const [pick, setPick] = useState('claude'), ed = EDITORS.find((e) => e.id === pick) ?? EDITORS[0];
   const [copied, setCopied] = useState<'no' | 'yes' | 'sel'>('no'), [mac, setMac] = useState(true), back = useRef(0), code = useRef<HTMLElement>(null);
   useEffect(() => () => window.clearTimeout(back.current), []);
+  /* an editor that signs in through the browser gets the one public line, signed in or not; another needs the
+     person's own line, which comes with a place */
+  const pub = useMcpUrl(), open = !!pub && !!ed.signIn, address = open ? pub : url;
   if (!SERVER.live) return <p className="rd-off">The server isn’t open yet. Your line shows here when it is.</p>;
-  if (!url) return <p className="rd-off">{signedIn ? 'Your line comes with a place on a city’s list.' : 'Your own line shows here once you sign in.'}</p>;
-  const full = lineFor(ed, url, SERVER.name);
+  const full = address ? lineFor(ed, address, SERVER.name) : '';
   const LABEL = { no: 'Copy', yes: 'Copied', sel: mac ? 'Press ⌘C' : 'Press Ctrl+C' } as const;
   const copy = async () => {
     window.clearTimeout(back.current);
@@ -168,13 +171,14 @@ export function EditorLine({ url, signedIn, onCopy }: { url: string | null; sign
           </select>
         </label>
       </div>
-      <p className="rd-where">{ed.kind === 'command' ? 'Run this once in your terminal:' : 'Add this to ' + ed.where + ':'}</p>
+      {!address ? <p className="rd-off">{signedIn ? ed.name + ' needs your own line, and it comes with a place on a city’s list.' : ed.name + ' needs your own line: sign in and it shows here.'}</p> : <>
+      <p className="rd-where">{ed.kind === 'command' ? 'Run this once in your terminal:' : 'Add this to ' + ed.where + ':'}{open ? ' The first time, it opens your browser to sign in.' : ''}</p>
       <div className="rd-code">
         {/* a flag never splits at its hyphens: short arguments stay whole, so a line breaks between them; the address and
             the key are long, so they may still break anywhere */}
         <pre><code ref={code}>{full.split(' ').map((t, i) => <Fragment key={i}>{i ? ' ' : ''}{t.length > 24 ? t : <span className="rd-tok">{t}</span>}</Fragment>)}</code></pre>
         <div className="rd-code-k">
-          <span className="rd-priv">Private: it signs in as you.</span>
+          {open ? <span className="rd-priv">The same line for everyone.</span> : <span className="rd-priv">Private: it signs in as you.</span>}
           <button type="button" className="rd-copy" onClick={copy}>
             {/* every label in one cell, the widest holding the width, so the key never grows under the cursor */}
             {(['no', 'yes', 'sel'] as const).map((k) => <span key={k} data-on={copied === k ? '' : undefined} aria-hidden={copied !== k || undefined}>{LABEL[k]}</span>)}
@@ -182,6 +186,8 @@ export function EditorLine({ url, signedIn, onCopy }: { url: string | null; sign
           <span className="rd-vh" role="status">{copied === 'yes' ? 'Copied' : copied === 'sel' ? 'Selected. ' + LABEL.sel + ' to copy.' : ''}</span>
         </div>
       </div>
+      {open && url ? <details className="rd-own"><summary>Editor can’t sign in? Copy your own line</summary><pre className="rd-own-l"><code>{lineFor(ed, url, SERVER.name)}</code></pre></details> : null}
+      </>}
     </div>
   );
 }

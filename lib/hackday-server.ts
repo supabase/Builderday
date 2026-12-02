@@ -63,18 +63,26 @@ export const CHECKS: Check[] = [
    - Cline: one global settings file; --transport http and --header.
    - Goose: ~/.config/goose/config.yaml; its docs show no header for a remote extension, so its line carries the key
      in the address (/api/mcp/<key>). */
-export type Editor = { id: string; name: string; kind: 'command' | 'file'; where?: string; line: (base: string, name: string, key?: string | null) => string; docs: string; inAddress?: boolean };
+/* signIn: the editor signs in through the browser by itself (OAuth for remote servers), so it gets the one public line;
+   tested on these four (2026-12-02). The others get the person's own line until someone has tried them. */
+export type Editor = { id: string; name: string; kind: 'command' | 'file'; where?: string; line: (base: string, name: string, key?: string | null) => string; docs: string; inAddress?: boolean; signIn?: boolean };
 const bearer = (k: string) => 'Bearer ' + k;
 export const EDITORS: Editor[] = [
-  { id: 'claude', name: 'Claude Code', kind: 'command', line: (u, n, k) => `claude mcp add --transport http --scope user ${n} ${u}` + (k ? ` --header "Authorization: ${bearer(k)}"` : ''), docs: 'https://code.claude.com/docs/en/mcp' },
-  { id: 'cursor', name: 'Cursor', kind: 'file', where: '~/.cursor/mcp.json', line: (u, n, k) => `{\n  "mcpServers": {\n    "${n}": {\n      "url": "${u}"` + (k ? `,\n      "headers": { "Authorization": "${bearer(k)}" }` : '') + `\n    }\n  }\n}`, docs: 'https://cursor.com/docs/context/mcp' },
-  { id: 'vscode', name: 'VS Code', kind: 'file', where: 'your user mcp.json (run “MCP: Open User Configuration”)', line: (u, n, k) => `{\n  "servers": {\n    "${n}": {\n      "type": "http",\n      "url": "${u}"` + (k ? `,\n      "headers": { "Authorization": "${bearer(k)}" }` : '') + `\n    }\n  }\n}`, docs: 'https://code.visualstudio.com/docs/agents/reference/mcp-configuration' },
-  { id: 'codex', name: 'Codex', kind: 'file', where: '~/.codex/config.toml', line: (u, n, k) => `[mcp_servers.${n.replace(/-/g, '_')}]\nurl = "${u}"` + (k ? `\nhttp_headers = { "Authorization" = "${bearer(k)}" }` : ''), docs: 'https://learn.chatgpt.com/docs/extend/mcp' },
+  { signIn: true, id: 'claude', name: 'Claude Code', kind: 'command', line: (u, n, k) => `claude mcp add --transport http --scope user ${n} ${u}` + (k ? ` --header "Authorization: ${bearer(k)}"` : ''), docs: 'https://code.claude.com/docs/en/mcp' },
+  { signIn: true, id: 'cursor', name: 'Cursor', kind: 'file', where: '~/.cursor/mcp.json', line: (u, n, k) => `{\n  "mcpServers": {\n    "${n}": {\n      "url": "${u}"` + (k ? `,\n      "headers": { "Authorization": "${bearer(k)}" }` : '') + `\n    }\n  }\n}`, docs: 'https://cursor.com/docs/context/mcp' },
+  { signIn: true, id: 'vscode', name: 'VS Code', kind: 'file', where: 'your user mcp.json (run “MCP: Open User Configuration”)', line: (u, n, k) => `{\n  "servers": {\n    "${n}": {\n      "type": "http",\n      "url": "${u}"` + (k ? `,\n      "headers": { "Authorization": "${bearer(k)}" }` : '') + `\n    }\n  }\n}`, docs: 'https://code.visualstudio.com/docs/agents/reference/mcp-configuration' },
+  { signIn: true, id: 'codex', name: 'Codex', kind: 'file', where: '~/.codex/config.toml', line: (u, n, k) => `[mcp_servers.${n.replace(/-/g, '_')}]\nurl = "${u}"` + (k ? `\nhttp_headers = { "Authorization" = "${bearer(k)}" }` : ''), docs: 'https://learn.chatgpt.com/docs/extend/mcp' },
   { id: 'gemini', name: 'Gemini CLI', kind: 'command', line: (u, n, k) => `gemini mcp add --transport http --scope user` + (k ? ` --header "Authorization: ${bearer(k)}"` : '') + ` ${n} ${u}`, docs: 'https://geminicli.com/docs/tools/mcp-server/' },
   { id: 'zed', name: 'Zed', kind: 'file', where: 'your user settings.json', line: (u, n, k) => `"context_servers": {\n  "${n}": {\n    "url": "${u}"` + (k ? `,\n    "headers": { "Authorization": "${bearer(k)}" }` : '') + `\n  }\n}`, docs: 'https://zed.dev/docs/ai/mcp' },
   { id: 'cline', name: 'Cline', kind: 'command', line: (u, n, k) => `cline mcp add ${n} ${u} --transport http` + (k ? ` --header "Authorization: ${bearer(k)}"` : '') + ' --yes', docs: 'https://docs.cline.bot/mcp/connecting-to-a-remote-server' },
   { id: 'goose', name: 'Goose', kind: 'file', where: '~/.config/goose/config.yaml', inAddress: true, line: (u, n, k) => `extensions:\n  ${n}:\n    name: ${n}\n    type: streamable_http\n    uri: ${k ? u + '/' + k : u}\n    enabled: true`, docs: 'https://goose-docs.ai/docs/getting-started/using-extensions' },
 ];
+
+/* The one line for everyone: https://<host>/mcp, on a host whose root we serve (next.config.ts NEXT_PUBLIC_MCP_URL),
+   or the page's own origin on a dev server. The editor signs in through the browser the first time
+   (lib/server/oauth.ts). */
+export const PUBLIC_MCP = (process.env.NEXT_PUBLIC_MCP_URL || '').replace(/\/+$/, '');
+export const publicMcp = (origin?: string) => PUBLIC_MCP || (origin ? origin + '/mcp' : '');
 
 /* the person's own address, split into the server's base and their key (the key is the last part of the address) */
 function splitKey(address: string): { base: string; key: string | null } {

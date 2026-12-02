@@ -13,8 +13,8 @@ import type { ArtSubject } from './art-config';
    in here at once, with no sheet (quickIn, called before the sheet opens; the sheet also finishes by itself when it
    finds the login); signed out there, it opens supabase.com's sign-in or sign-up: in the same tab, coming back to this
    page (SIGNIN_RETURN, lib/signin.ts), or else in a new tab, carrying on by itself the moment the login appears.
-   Elsewhere: a stand-in account on a dev server, the email and six-digit code only while its emergency switch is on
-   (the internal run), and otherwise a line saying where signing in works. */
+   Under it, "Or sign in with your email": an email and a six-digit code (EMAIL_SIGNIN, on unless turned off). Off
+   supabase.com, where the shared login cannot reach, the email is the way in; a dev server has a stand-in account. */
 export type SignInOpts = { label?: string; title?: string; reason?: string; verb?: string; city?: string; cityName?: string };
 export type Who = { handle: string; email: string };
 
@@ -40,7 +40,10 @@ const useEmail = () => store.isLive() && EMAIL_FALLBACK && supa.mode() === 'away
 
 export function SignInSheet({ o, done }: { o: SignInOpts; done: (who: Who | null) => void }) {
   const result = useRef<Who | null>(null);
-  const [email] = useState(useEmail);
+  const [email, setEmail] = useState(useEmail);
+  /* beside the Supabase sign-in, the email and a code (owner, 2026-12-02), one press away */
+  const [mailToo] = useState(() => store.isLive() && EMAIL_FALLBACK);
+  useEffect(() => { if (email && mailToo) emRef.current?.focus(); }, [email, mailToo]);
   /* a code sent in the last ten minutes picks up where the person left off */
   const [start] = useState(() => { const sent = store.codeSent(); return sent && Date.now() - sent.at < 600000 ? { step: 'code' as const, email: sent.email } : { step: 'email' as const, email: store.lastEmail() || '' }; });
   const emRef = useRef<HTMLInputElement>(null), firstDigit = useRef<HTMLInputElement>(null), first = useRef<HTMLButtonElement | HTMLInputElement>(null);
@@ -48,6 +51,7 @@ export function SignInSheet({ o, done }: { o: SignInOpts; done: (who: Who | null
   return (
     <Sheet label={o.label || 'Sign in'} art={signInArt(o)} focusRef={email ? (start.step === 'code' ? firstDigit : emRef) : first} onDone={() => done(result.current)}>
       {email ? <EmailBody o={o} start={start} emRef={emRef} firstDigit={firstDigit} onSignedIn={onSignedIn} /> : <SignInBody o={o} firstRef={first} onSignedIn={onSignedIn} />}
+      {!email && mailToo ? <div className={FM_ACT + ' mt-3'}><button className={FM_T} type="button" onClick={() => setEmail(true)}>Or sign in with your email</button></div> : null}
     </Sheet>
   );
 }

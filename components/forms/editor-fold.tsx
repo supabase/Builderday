@@ -27,7 +27,7 @@ export function EditorFold({ city, label, connected, url, children, defaultOpen 
       <CollapsibleTrigger className="fm-fold-s"><span className="fm-fold-t">{label}</span>{connected || !/^or /i.test(label) ? <span className="fm-fold-k" data-on={connected ? '' : undefined}>{connected ? 'Connected' : 'Optional'}</span> : null}<span className="fm-fold-x" aria-hidden="true" /></CollapsibleTrigger>
       <CollapsiblePanel className="fm-fold-b" hiddenUntilFound>
         <div className="fm-fold-in">
-          <Picker live={SERVER.live || !!line} url={line || null} signedIn={forms.signedIn} />
+          <Picker live={SERVER.live || !!line} url={line || null} signedIn={forms.signedIn} ours />
           {children}
           <p className="ex-k fm-fold-h">To submit, say</p>
           <Say say={sayIt(city)} />

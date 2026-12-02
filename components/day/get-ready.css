@@ -93,3 +93,9 @@
 }
 button.gr-a { background: transparent; cursor: pointer; }
 .gr-two.gr-after { margin: 28px 0 0; }
+
+/* the person's own line, folded under the public one for an editor whose sign-in does not work */
+.gr-own { margin: 0; }
+.gr-own > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; font: 400 14px/1.5 var(--ex-sans); color: var(--ex-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; list-style: none; }
+.gr-own > summary::-webkit-details-marker { display: none; }
+.gr-own[open] > summary { margin-bottom: 6px; }

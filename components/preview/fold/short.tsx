@@ -70,13 +70,13 @@ export function FoldShort({ city, cityId, auto, step, more, signin = true }: { c
             <div><h4>Have your accounts</h4><p>No time for sign-ups on the day.</p></div>
             <p className="rd-links">{TOOLS.map((t) => <a key={t.id} href={t.href} {...away(t.href)}><span className="rd-links-t">{t.name.replace(' project', '')}</span><Away /><span className="rd-vh"> (opens in a new tab)</span></a>)}</p>
           </li>
-          {signin ? <li className="rd-extra-ed" style={{ ['--i' as string]: 2 }}>
-            <div><h4>Submit from your editor</h4><p>The browser needs nothing. To submit by asking your editor instead, add your line.</p></div>
+          <li className="rd-extra-ed" style={{ ['--i' as string]: signin ? 2 : 1 }}>
+            <div><h4>Submit from your editor</h4><p>The browser needs nothing. To submit by asking your editor instead, add the Builder Day server.</p></div>
             <div className="rd-extra-line">
               <EditorLine url={fs.editor} signedIn={signedIn} onCopy={() => setWaiting(true)} />
               {fs.editor ? <Live s={seen ? 'on' : waiting ? 'wait' : 'idle'} seen={seen} city={mine} /> : null}
             </div>
-          </li> : null}
+          </li>
         </ul></CollapsiblePanel>
       </Collapsible>
     </section>
