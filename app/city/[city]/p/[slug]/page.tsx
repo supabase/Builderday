@@ -48,7 +48,11 @@ export default async function Project({ params, searchParams }: Props) {
   /* ?demo: the seeded day, with nothing read from or sent to the backend */
   const on = backendOn() && !isDemo(q);
   const live = on ? await pageSnaps(city) : undefined;
-  if (live ? !live.city?.entries.some((e) => e.slug === s) : !projectOnDay(city, s, q, nowMs).row) notFound();
+  const has = (c: { entries: { slug: string }[] } | null | undefined) => !!c?.entries.some((e) => e.slug === s);
+  /* the kept snapshot can be up to a minute old: a project sent since then is read fresh before it counts as missing,
+     so a link opened or shared right after submitting never says not found */
+  if (live && !has(live.city)) live.city = await publicCity(city, nowMs);
+  if (live ? !has(live.city) : !projectOnDay(city, s, q, nowMs).row) notFound();
   return (
     <>
       <FormsProvider live={on} signin={fold.signin === 'on'}><DayCity saved={saved as Partial<DayCityCfg>} parts={parts as Partial<PartsCfg>} q={q} page={{ nowMs, city, slug: s }} live={live} /></FormsProvider>
