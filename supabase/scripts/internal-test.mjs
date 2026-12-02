@@ -40,7 +40,8 @@ const clean = async () => {
 };
 const setClock = (start, end) => rest(e, 'cities?id=eq.' + ID, { method: 'PATCH', body: JSON.stringify({ build_start: iso(start), build_end: iso(end), vote_end: iso(end) }) });
 const submit = (j, link, repo) => { const f = new FormData(); f.set('demo', link); f.set('repo', repo); return j.form('/api/entry', f); };
-const citySnap = async () => (await jar().go('/api/city/' + ID + '/snapshot')).body;
+/* the run's data is for the team: read as the host (a stranger is refused, checked below) */
+const citySnap = async () => (await host.go('/api/city/' + ID + '/snapshot')).body;
 
 const host = await bySupabase('owner@hackday.test');
 const desk = (a) => host.go('/api/desk', a);
@@ -149,6 +150,8 @@ try {
   check('signed-in people vote at minute 30', vs.every((r) => r.status === 200), JSON.stringify(vs.map((r) => r.status + ' ' + (r.body?.error || ''))));
   const own = await js.bo.go('/api/vote', { city: ID, entry: top.no, on: true });
   check('a builder votes for another entry', own.status === 200, JSON.stringify(own.body));
+  const stranger = await jar().go('/api/city/' + ID + '/snapshot');
+  check('the run’s data is closed to someone not signed in', stranger.status === 401, stranger.status);
   const hid = await citySnap();
   const shownVotes = (s) => (s?.entries || []).reduce((n, x) => n + (x.votes || 0), 0);
   check('at minute 30 the public counts are hidden', shownVotes(hid) === 0, JSON.stringify((hid?.entries || []).map((x) => x.votes)));
