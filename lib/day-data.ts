@@ -89,6 +89,12 @@ export const EVENT = {
      minutes all votes will be hidden then last 30 minutes all shown"). null: never hidden */
   showAt: 60 as number | null,
 } as const;
+/* a global final: Builder Day has one; a run-through (one place, no prizes) calls up its top 3 and ends there */
+export const HAS_FINAL = !RUN;
+export const toFinal = (done = false): string => HAS_FINAL ? (done ? 'went to the final' : 'go to the final') : (done ? 'were called up' : 'are called up at the close');
+/* "14 cities, east to west", or "1 city" */
+export const citiesLine = (n: number): string => n === 1 ? '1 city' : n + ' cities, east to west';
+
 /* how many go to the final: the top few in every city */
 export const FINALIST_COUNT = EVENT.finalists * CITIES.length;
 /* minute 0 of the model: Dec 10, 00:00 UTC */

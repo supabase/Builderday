@@ -47,13 +47,14 @@ export function Today({ s, c, now: now0, act, ask, go }: { s: DeskState; c: Desk
   const listed = s.counts?.listed ?? s.guests.length, inRoom = s.counts?.inRoom ?? s.guests.filter((g) => g.inRoom).length;
   const toCheck = s.entries.filter((e) => !e.hidden && e.check && waiting(e.check.standing)).length;
 
-  const press = () => {
-    if (next.key === 'door') return go('door');
-    if (next.key === 'start') return ask({
+  const start = () => ask({
       title: 'Start the clock for ' + c.name + '?',
       text: 'Building runs ' + c.buildMin + ' minutes from now and Submit appears on every phone in the room at once. This cannot be undone.',
       yes: 'Start building', danger: true, run: () => run('next', 'clock.start', { city: c.id }, () => 'The clock is running. Building ends in ' + c.buildMin + ' minutes.'),
-    });
+  });
+  const press = () => {
+    if (next.key === 'door') return go('door');
+    if (next.key === 'start') return start();
   };
   const add5 = () => ask({
     title: 'Add 5 minutes to building in ' + c.name + '?',
@@ -123,9 +124,13 @@ export function Today({ s, c, now: now0, act, ask, go }: { s: DeskState; c: Desk
             {next.key === 'rank' || next.key === 'top3' ? (
               <a className="dk-key" href={remote}>{next.label}<IconGo /></a>
             ) : next.key === 'door' ? (
-              <button type="button" className="dk-key" onClick={press}>
-                <span className="dd-keyw">Go to Check-in<small>{inRoom} of {listed} in the room</small></span><IconGo />
-              </button>
+              <>
+                <button type="button" className="dk-key" onClick={press}>
+                  <span className="dd-keyw">Go to Check-in<small>{inRoom} of {listed} in the room</small></span><IconGo />
+                </button>
+                {/* earlier than planned (a rehearsal, a room that is ready): the same confirm as at the time */}
+                <button type="button" className="dk-t dd-early" onClick={start} disabled={busy === 'next'}>Start building now</button>
+              </>
             ) : next.key === 'start' ? (
               <button type="button" className="dk-key" onClick={press} disabled={busy === 'next'} aria-busy={busy === 'next'}>
                 {busy === 'next' ? 'One moment…' : next.label}<IconGo />
@@ -139,15 +144,10 @@ export function Today({ s, c, now: now0, act, ask, go }: { s: DeskState; c: Desk
             ) : <p className="dk-note">{next.hint}</p>}
             {said0('next')}{said0('add5')}
           </div>
-        ) : s.can.judge && !ours ? (
+        ) : s.can.judge ? (
           <div className="dd-next">
             <button type="button" className="dk-key is-plain" onClick={() => go('entries')}>Judge the entries<IconGo /></button>
             <p className="dk-note">{f.judging === 'scores' ? 'Score every project 1 to 5 on each criterion, under Entries.' : 'Your votes are under Entries: several on one project if it earns them.'} Flags on entries are there too.</p>
-          </div>
-        ) : s.can.judge ? (
-          <div className="dd-next">
-            <a className="dk-key is-plain" href={at('/city/' + c.id)} target="_blank" rel="noreferrer">Judge on the {c.name} page<IconOut /></a>
-            <p className="dk-note">You vote on the city page: {s.me.roles.find((r) => r.role === 'judge')?.budget ?? f.judgeBudget} votes{f.judgeWeight > 1 ? ', each worth ' + f.judgeWeight : ''}{f.judgeAt ? ', from minute ' + f.judgeAt : ''}, several on one project if you like. Flags on entries are under Entries.</p>
           </div>
         ) : null}
 

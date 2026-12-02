@@ -1,4 +1,5 @@
 'use client';
+import { HAS_FINAL } from '@/lib/day-data';
 import type { CSSProperties, ReactNode, Ref } from 'react';
 import familySaved from '@/saved/family.config.json';
 import { clampFamily, type FamilyCfg } from '@/lib/family';
@@ -27,7 +28,7 @@ export function Key({ kind = 'primary', size, href, onClick, children, label, po
    one mint). The words are one set for the three pages. ---------- */
 export type ChipState = MarkState | 'open' | 'soon' | 'full' | 'picked';
 const CHIP_WORD: Record<ChipState, string> = {
-  open: 'Open', soon: 'Opens soon', full: 'Waiting list', next: 'Not open yet', build: 'Building', vote: 'Last votes', hidden: 'Votes hidden', done: 'Closed', final: 'Finalists in', picked: 'Picked',
+  open: 'Open', soon: 'Opens soon', full: 'Waiting list', next: 'Not open yet', build: 'Building', vote: 'Last votes', hidden: 'Votes hidden', done: 'Closed', final: HAS_FINAL ? 'Finalists in' : 'Top 3 in', picked: 'Picked',
 };
 const GLYPH: Record<ChipState, string> = { ...MARK, open: '[+]', soon: '+', full: '[-]', picked: '[*]' };
 const QUIET = new Set<ChipState>(['next', 'soon', 'done']);

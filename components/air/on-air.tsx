@@ -12,7 +12,7 @@ import type { CityWorld, Row } from '@/lib/city';
 import { ago, featured, justIn } from '@/lib/broadcast';
 import { JustInRail, OnAirCard, Tower, type TowerCfg } from './tower';
 import { Ledger } from './ledger';
-import { EVENT } from '@/lib/day-data';
+import { EVENT, citiesLine } from '@/lib/day-data';
 import { CODE, PLACE } from '@/lib/places';
 import { hhmm } from '@/lib/format';
 import { zoneText } from '@/components/preview/facts';
@@ -240,7 +240,7 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
       onFocusCapture={(ev) => { const t = ev.target as HTMLElement; if (t.matches(':focus-visible') && !('quiet' in t.dataset) && t !== headRef.current) setFocusIn(true); }}
       onBlurCapture={(ev) => { const to = ev.relatedTarget as Node | null; if (!to || !ev.currentTarget.contains(to)) setFocusIn(false); }}
       style={{ '--oa-air-hold': director.hold * 1000 + 'ms' } as CSSProperties}>
-      <Wheel cities={cities} cfg={wcfg} mark={wheel.mark} engineRef={eng} start={startAt} date={EVENT.date} caption={`The ${W.cs.length} cities, east to west`} lead={lead} hero={HERO} flow={flow} onCity={onCity} foot={ledger} />
+      <Wheel cities={cities} cfg={wcfg} mark={wheel.mark} engineRef={eng} start={startAt} date={EVENT.date} caption={'The ' + citiesLine(W.cs.length)} lead={lead} hero={HERO} flow={flow} onCity={onCity} foot={ledger} />
       {ledger ? <div className="oa-lg-narrow">{ledger}</div> : null}
       {tower?.column && mode === 'float' ? <Tower worlds={tower.worlds} on={shown} W10={tower.ago10} feed={[]} lit={prog?.p.id ?? null} cfg={tower.cfg} clock={clock} first={first} link={tower.link} open={tower.open} float /> : null}
       {tower?.column && mode !== 'tower' && railOn ? <JustInRail feed={justIn(tower.worlds, tower.cfg.feed)} worlds={tower.worlds} on={W.cs[target]?.id} now={tower.worlds[shown]?.now ?? W.now} link={tower.link} open={tower.open} /> : null}

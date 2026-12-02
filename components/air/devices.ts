@@ -1,3 +1,4 @@
+import { HAS_FINAL } from '@/lib/day-data';
 /* The live devices of the day pages, in the text globe's language. Each is a pure function of its input and its
    knobs, so the parts lab, the home and the city page draw the same thing.
    - D1 change is a glyph: ▲ ▼ = against the previous reading;
@@ -87,7 +88,7 @@ export type MarkState = 'next' | 'build' | 'vote' | 'done' | 'final' | 'hidden';
 /* + not open yet, [+] building, [:] last votes, [.] closed with nothing in, [3] finalists in; while its counts are
    hidden a city keeps its bracket with a dot in it */
 export const MARK: Record<MarkState, string> = { next: '+', build: '[+]', vote: '[:]', done: '[.]', final: '[3]', hidden: '[·]' };
-export const MARK_WORD: Record<MarkState, string> = { next: 'Not open yet', build: 'Building', vote: 'Last votes', done: 'Closed', final: 'Finalists in', hidden: 'Votes hidden' };
+export const MARK_WORD: Record<MarkState, string> = { next: 'Not open yet', build: 'Building', vote: 'Last votes', done: 'Closed', final: HAS_FINAL ? 'Finalists in' : 'Top 3 in', hidden: 'Votes hidden' };
 export function markOf(state: 'next' | 'build' | 'vote' | 'done', entries: number, hidden = false): MarkState {
   if (state === 'done') return entries > 0 ? 'final' : 'done';
   if (hidden && (state === 'build' || state === 'vote')) return 'hidden';

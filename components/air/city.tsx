@@ -7,7 +7,7 @@ import type { Day } from '@/components/board/day-model';
 import type { Item } from '@/components/board/announce';
 import { slugOf, type CityWorld, type Row } from '@/lib/city';
 import type { HomeWorld } from '@/lib/home';
-import { EPOCH, EVENT } from '@/lib/day-data';
+import { EPOCH, EVENT, HAS_FINAL, toFinal } from '@/lib/day-data';
 import { CODE, PLACE } from '@/lib/places';
 import { hhmm, ord, tz, plural } from '@/lib/format';
 import { routes, at } from '@/lib/routes';
@@ -21,7 +21,7 @@ import { Sheet, FM_H, FM_P, useSheetId } from '@/components/forms/sheet';
 import { fallbackCopy } from '@/components/forms/share-sheet';
 import { useArtLook } from '@/components/forms/sheet-art';
 import type { ArtSubject, ProjectLook } from '@/components/forms/art-config';
-import { meNow } from '@/components/forms/store';
+import { meNow, useVoteSaid } from '@/components/forms/store';
 import { tokMs } from '@/components/shared/motion';
 import '@/components/day/rank-view.css';
 import endSaved from '@/saved/ending.config.json';
@@ -99,7 +99,7 @@ export function AirCity(c: Ctx) {
   const action: Act = W.state === 'next' ? (mine ? { words: 'Your place in ' + W.city.name, short: 'You · ' + code, href: '#ready' } : { words: 'Register on Luma', short: 'Register', href: lumaHref(W.city.id) })
     : W.state === 'build' && mine && c.submit ? { words: entered ? 'Edit your project' : 'Submit your project', short: entered ? 'Edit' : 'Submit', press: c.submit }
     : W.voting ? (gate.can ? { words: 'Vote in ' + W.city.name, short: 'Vote ' + code, href: '#ranking' } : { words: 'See the entries', short: 'Entries', href: '#ranking' })
-    : { words: 'See the final', short: 'Final', href: c.homeHref + '#final' };
+    : HAS_FINAL ? { words: 'See the final', short: 'Final', href: c.homeHref + '#final' } : { words: 'See the result', short: 'Result', href: '#ranking' };
 
   const wireLabel = 'The wire in ' + W.city.name, wireEmpty = 'Nothing yet. ' + W.city.name + ' opens at ' + hhmm(W.x.start + W.off) + ' local.';
   const end = useMemo(() => clampEnd(endSaved as Partial<EndCfg>), []);
@@ -299,6 +299,9 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
   const top = W.ranked[0]?.v ?? 0, scale = barScaleFor(air.barScale, hidden ? Math.max(...W.ranked.map((o) => o.v), 0) : top, air.barCells);
   const third = W.ranked[2], fourth = W.ranked[3];
   const voted = W.rows.filter((o) => o.mine > 0).length;
+  /* why the last vote did not go through, for a few seconds */
+  const said = useVoteSaid(), [gone, setGone] = useState(0), sayIt = said && said.at !== gone ? said.text : '';
+  useEffect(() => { if (!said) return; const t = window.setTimeout(() => setGone(said.at), 6000); return () => window.clearTimeout(t); }, [said]);
 
   /* idea 20: the docked line while your own entry's row is off screen */
   const youRow = useRef<HTMLLIElement>(null), [dock, setDock] = useState(false);
@@ -308,7 +311,7 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
     return () => io.disconnect();
   }, [cfg.you, W.you, all]);
   const y = W.you && W.arrived.includes(W.you) ? W.you : null;
-  const dockText = y ? (hidden ? `You · votes hidden · ${voted} of yours in` : `You, ${ord(y.rank)} · ${third && y.rank > 3 ? plural(third.v - y.v + 1, 'vote') + ' to the final' : 'in the top 3'}`) : '';
+  const dockText = y ? (hidden ? `You · votes hidden · ${voted} of yours in` : `You, ${ord(y.rank)} · ${third && y.rank > 3 ? plural(third.v - y.v + 1, 'vote') + (HAS_FINAL ? ' to the final' : ' to the top 3') : 'in the top 3'}`) : '';
   const rank = W.state === 'next' ? null : (
     <>
       <div className="oa-tools">
@@ -329,6 +332,7 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
       {W.state === 'done' && W.ranked.some((o) => o.tie === 'open') ? <p className="oa-told">A tie on votes decides a top-{EVENT.finalists} place. The host settles it here soon.</p>
         : W.state === 'done' && W.ranked.some((o) => o.tie === 'settled') ? <p className="oa-rule">A tie on votes for a top-{EVENT.finalists} place was settled by the host.</p> : null}
       {podium ? <Podium mode={podium} rows={rows.slice(0, 3)} W={W} before={before} voting={gate.can} vote={vote} show={show} pick={pick} /> : null}
+      <p className="oa-told" role="status" hidden={!sayIt}>{sayIt}</p>
       <p className="oa-empty" role="status" hidden={!(filtered && shown.length === 0 && W.arrived.length > 0)}>{filtered && shown.length === 0 ? <>No entries match “{q.trim()}”.</> : null}</p>
       {W.arrived.length === 0 ? <p className="oa-empty">No entries yet. They show up here as they come in.</p> : (
         <ol className="oa-rank" data-reveal={phase === 'idle' ? undefined : phase} aria-label="Entries, ranked by votes" style={{ ['--oa-step' as string]: Math.min(40, 900 / Math.max(1, shown.length)) + 'ms' } as CSSProperties}>
@@ -340,7 +344,7 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
             const need = cfg.gauge === 'on' && !hidden && !filtered && fourth && third && o === fourth && W.voting ? third.v - fourth.v + 1 : null;
             return (
               <RowLi key={o.p.id} li={isYou ? youRow : undefined} o={o} k={k} up={shown.length - 1 - k0} tr={tr} isPick={isPick} isNew={hidden && o.late} came={hidden ? hhmm(o.arrive + W.off) : null} hidden={hidden || o.votes == null}
-                v10={before.get(o.p.id)} scale={scale} air={air} bars={cfg.bars} voting={gate.can} vote={vote} reacts={reacts} products={productsOf(o, reacts)} show={show} need={need} three={!filtered && o.rank <= 3 && W.state === 'done' && phase !== 'counts' && phase !== 'order'}
+                v10={before.get(o.p.id)} scale={scale} air={air} bars={cfg.bars} voting={gate.can} vote={vote} yours={W.you?.p.id === o.p.id} reacts={reacts} products={productsOf(o, reacts)} show={show} need={need} three={!filtered && o.rank <= 3 && W.state === 'done' && phase !== 'counts' && phase !== 'order'}
                 cut={cutAfter ? (cfg.cut === 'equator' ? 'equator' : 'rule') : null} done={W.state === 'done'} />
             );
           })}
@@ -356,7 +360,7 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
       <div className="oa-rank-main">
         <h2 id="ranking-h" className="pf-h">{W.state === 'done' ? 'The results' : 'The ranking'}</h2>
         <p className="pf-lede">{W.state === 'next' ? (W.publicAt <= W.x.start ? `Entries and votes open at ${hhmm(W.x.start + W.off)} local.` : `Entries show up here from ${hhmm(W.x.start + W.off)} local. Voting opens at ${hhmm(W.publicAt + W.off)}.`) : W.state === 'done' ? `The top ${EVENT.finalists} by votes went to the final. Judges’ votes counted ${W.judgeWeight} each.`
-          : `The top ${EVENT.finalists} by votes go to the final. From ${hhmm(W.judgeAt + W.off)} judges vote too, with ${EVENT.judgeVotes} votes each worth ${W.judgeWeight}. Voting closes at ${hhmm(W.x.end + W.off)} local.`}</p>
+          : `The top ${EVENT.finalists} by votes ${toFinal()}. From ${hhmm(W.judgeAt + W.off)} judges vote too, with ${EVENT.judgeVotes} votes each worth ${W.judgeWeight}. Voting closes at ${hhmm(W.x.end + W.off)} local.`}</p>
         {rank}
       </div>
       {pylon}
@@ -371,7 +375,7 @@ function Podium({ mode, rows, W, before, voting, vote, show, pick }: {
 }) {
   const done = W.state === 'done';
   return (
-    <div className="oa-pod" data-mode={mode} role="list" aria-label={done ? 'The top 3, in the final' : 'The top 3 as it stands'}>
+    <div className="oa-pod" data-mode={mode} role="list" aria-label={done ? (HAS_FINAL ? 'The top 3, in the final' : 'The top 3') : 'The top 3 as it stands'}>
       {rows.map((o, k) => (
         <article key={o.p.id} role="listitem" className="oa-pod-card" data-k={k} data-pick={pick?.id === o.p.id ? '' : undefined}>
           <button type="button" className="oa-pod-pic" onClick={() => show(o)} aria-haspopup="dialog" aria-label={'Open ' + o.p.name}><Thumb p={o.p} cls="oa-pod-img" /></button>
@@ -381,27 +385,27 @@ function Podium({ mode, rows, W, before, voting, vote, show, pick }: {
             <p className="oa-pod-h">@{o.p.handle}</p>
             <div className="oa-pod-foot">
               <p className="oa-pod-v"><span className="oa-tab">{o.votes ?? o.v}</span> votes{o.judges ? <span className="oa-pod-j"> · {o.judges} from judges</span> : null}{voting ? <Delta now={o.v} before={before.get(o.p.id)} hidden={false} /> : null}</p>
-              {voting ? <Toggle className="oa-vote" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{o.mine ? 'Voted' : 'Vote'}</Toggle> : null}
+              {voting ? (W.you?.p.id === o.p.id ? <span className="oa-vote" data-still="">Yours</span> : <Toggle className="oa-vote" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{o.mine ? 'Voted' : 'Vote'}</Toggle>) : null}
             </div>
           </div>
         </article>
       ))}
-      <p className="oa-pod-cut" aria-hidden="true">{done ? 'The top 3 went to the final' : 'The top 3 go to the final'}</p>
+      <p className="oa-pod-cut" aria-hidden="true">{'The top 3 ' + toFinal(done)}</p>
     </div>
   );
 }
 
-function RowLi({ li, o, k, up, tr, isPick, isNew, came, hidden, v10, scale, air, bars, voting, vote, reacts, products, show, need, three, cut, done }: {
+function RowLi({ li, o, k, up, tr, isPick, isNew, came, hidden, v10, scale, air, bars, voting, vote, reacts, products, show, need, three, cut, done, yours }: {
   li?: React.Ref<HTMLLIElement>; o: Row; k: number; up: number; tr: string; isPick: boolean; isNew: boolean; came: string | null; hidden: boolean; v10: number | undefined; scale: number; air: AirParts; bars: AirCityCfg['bars'];
-  voting: boolean; vote: (id: number) => void; reacts?: Reacts; products: string[]; show: (r: Row) => void; need: number | null; three: boolean; cut: 'equator' | 'rule' | null; done?: boolean;
+  voting: boolean; vote: (id: number) => void; reacts?: Reacts; products: string[]; show: (r: Row) => void; need: number | null; three: boolean; cut: 'equator' | 'rule' | null; done?: boolean; yours?: boolean;
 }) {
   const joined = FAMILY.voteBox === 'joined';
   const count = <Count v={hidden ? null : o.votes ?? o.v} hidden={hidden} />;
   /* joined: the count and the Vote key are one box at the far right (count over key, a fixed width); your vote fills it */
   const box = joined
-    ? (voting
+    ? (voting && !yours
       ? <Toggle className="oa-vb" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{count}<span className="oa-vb-k" aria-hidden="true">{o.mine ? 'Voted' : 'Vote'}</span></Toggle>
-      : <span className="oa-vb" data-still="">{count}<span className="oa-vb-k" aria-hidden="true">votes</span></span>)
+      : <span className="oa-vb" data-still="">{count}<span className="oa-vb-k" aria-hidden="true">{yours ? 'yours' : 'votes'}</span></span>)
     : null;
   return (
     <>
@@ -419,9 +423,9 @@ function RowLi({ li, o, k, up, tr, isPick, isNew, came, hidden, v10, scale, air,
         <Bar v={o.v} scale={scale} cells={air.barCells} mode={bars} dim={hidden} />
         {joined ? null : count}
         {voting ? <Delta now={o.v} before={v10} hidden={hidden} /> : <span className="oa-d" />}
-        {joined ? box : voting ? <Toggle className="oa-vote" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{o.mine ? 'Voted' : 'Vote'}</Toggle> : <span />}
+        {joined ? box : voting && yours ? <span className="oa-vote" data-still="">Yours</span> : voting ? <Toggle className="oa-vote" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{o.mine ? 'Voted' : 'Vote'}</Toggle> : <span />}
       </li>
-      {cut ? <li className="oa-cut" aria-hidden="true">{cut === 'equator' ? (done ? 'The top 3 went to the final' : 'The top 3 go to the final') : ''}</li> : null}
+      {cut ? <li className="oa-cut" aria-hidden="true">{cut === 'equator' ? 'The top 3 ' + toFinal(done) : ''}</li> : null}
     </>
   );
 }
@@ -493,13 +497,13 @@ function PassVote({ o, W, vote, hidden, big }: { o: Row; W: CityWorld; vote: (id
   const side = hidden ? (W.showAt != null ? 'Counts show at ' + hhmm(W.showAt + W.off) : 'Counts hidden') : place ? ord(place) + ' of ' + n : '';
   const closed = W.state === 'done';
   const said = big && place && !hidden;
-  const line = closed && said ? (place! <= EVENT.finalists ? 'In the final' : 'Final') + (votes != null ? ' · ' + votes + (votes === 1 ? ' vote' : ' votes') : '')
-    : closed ? (place ? (place <= EVENT.finalists ? 'In the final · ' : 'Final · ') + ord(place) + ' of ' + n + (votes != null ? ' · ' + votes + (votes === 1 ? ' vote' : ' votes') : '') : 'Voting has closed')
+  const line = closed && said ? (place! <= EVENT.finalists ? (HAS_FINAL ? 'In the final' : 'Top 3') : 'Final') + (votes != null ? ' · ' + votes + (votes === 1 ? ' vote' : ' votes') : '')
+    : closed ? (place ? (place <= EVENT.finalists ? (HAS_FINAL ? 'In the final · ' : 'Top 3 · ') : 'Final · ') + ord(place) + ' of ' + n + (votes != null ? ' · ' + votes + (votes === 1 ? ' vote' : ' votes') : '') : 'Voting has closed')
     : !gate.can ? 'Voting opens at ' + gate.from : '';
   return (
     <div className="oa-pv-row" data-big={big ? '' : undefined}>
       {big && place && !hidden ? <p className="oa-pv-big"><b className="oa-tab">{ord(place)}</b><span>of {n} in {W.city.name}</span></p> : null}
-      {gate.can ? <>
+      {gate.can && W.you?.p.id === o.p.id ? <p className="oa-pv-side">Your project{votes != null ? ' · ' + plural(votes, 'vote') : ''}</p> : gate.can ? <>
         <Toggle className="oa-pv" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name + (votes != null ? ', ' + votes + ' votes' : '')}>
           <span aria-hidden="true">{o.mine ? 'Voted' : 'Vote'}</span>{votes != null ? <span className="oa-pv-n oa-tab" aria-hidden="true">{votes}</span> : null}
         </Toggle>

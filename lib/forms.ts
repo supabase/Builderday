@@ -13,7 +13,7 @@ export function urlOK(v: string): boolean { try { const u = new URL(withScheme(v
 export function githubOK(v: string): boolean { try { const u = new URL(withScheme(v)); return /^(www\.)?github\.com$/i.test(u.hostname) && /^\/[\w.-]+\/[\w.-]+/.test(u.pathname); } catch { return false; } }
 /* a time in the city's own clock with UTC beside it, as the page around the sheet says it; UTC alone without an offset */
 export function atCity(d: Date | string | number, off?: number): string {
-  const x = d instanceof Date ? d : new Date(d); if (isNaN(x.getTime()) || off == null) return utc(d);
+  const x = d instanceof Date ? d : new Date(d); if (isNaN(x.getTime()) || off == null || off === 0) return utc(d);
   const m = ((x.getUTCHours() * 60 + x.getUTCMinutes() + off) % 1440 + 1440) % 1440;
   return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') + ' (' + utc(x) + ')';
 }

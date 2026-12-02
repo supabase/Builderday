@@ -5,10 +5,10 @@ import type { DayClock } from '@/components/board/clock';
 import { useSecond } from '@/components/board/clock';
 import type { Day } from '@/components/board/day-model';
 import type { HomeCity, HomeWorld } from '@/lib/home';
-import { EPOCH, EVENT } from '@/lib/day-data';
+import { EPOCH, EVENT, HAS_FINAL, citiesLine } from '@/lib/day-data';
 import { slugOf } from '@/lib/city';
 import { CODE, PLACE } from '@/lib/places';
-import { hhmm, ord, plural } from '@/lib/format';
+import { hhmm, ord, plural, pluralN } from '@/lib/format';
 import { at, projectVia } from '@/lib/routes';
 import { Picture } from '@/components/pictures/picture';
 import { DayHow, DayPrizes } from './fold-parts';
@@ -255,7 +255,7 @@ function NowCell({ x, v, now, action, zone }: { x: HomeCity; v: ReturnType<typeo
       <p className="oa-now-c"><span className="oa-code">{CODE[x.id]}</span> <span className="oa-now-n">{x.name}</span></p>
       <StateCell s={v.s} word={v.word} />
       <p className="oa-now-l">{lead ? <>{x.state === 'done' ? '1st' : 'Leading'}: <b>{lead.p.name}</b>{v.hidden ? null : <span className="oa-tab"> · {plural(lead.v, 'vote')}</span>}</> : x.state === 'next' ? 'No entries yet' : 'No entries'}</p>
-      <p className="oa-now-l oa-tab">{entriesOf(x)} entries · {when}</p>
+      <p className="oa-now-l oa-tab">{pluralN(entriesOf(x), 'entry', 'entries')} · {when}</p>
       <a className="oa-act" href={at(action.href)}>{action.words}</a>
     </div>
   );
@@ -268,7 +268,7 @@ function CitiesPart({ W, views, href, zone, you }: { W: HomeWorld; views: Return
   const nowAt = FAMILY.nowLine === 'on' && W.cs.some((x) => W.now < x.start) && W.cs.some((x) => W.now >= x.start) ? W.cs.findIndex((x) => W.now < x.start) : -1;
   return (
     <section id="cities" className="pf-part oa-part" data-part="cities" aria-labelledby="cities-h">
-      <h2 id="cities-h" className="k-h2 pf-h">{W.cs.length} cities, east to west</h2>
+      <h2 id="cities-h" className="k-h2 pf-h">{citiesLine(W.cs.length)}</h2>
       <table className="k-table oa-board">
         <caption className="sr-only">Each city’s start, state, leader and entries</caption>
         <thead><tr><th scope="col">City</th><th scope="col">Starts</th><th scope="col">State</th><th scope="col">Leading</th><th scope="col" className="k-r">Entries</th></tr></thead>
@@ -326,6 +326,8 @@ function podiumLine(W: HomeWorld): string | null {
   return cap(EVENT.pickers) + ' picked ' + p.map((k) => k.p.name + ' from ' + k.city.name + ' (' + ord(k.place) + ')').join(', ') + '.';
 }
 function FinalGrid({ W, href, wait }: { W: HomeWorld; href: (id: string) => string; wait: 'seats' | 'next' | 'line' }) {
+  /* a run-through has no global final: its top 3 are called up on its own page */
+  if (!HAS_FINAL) return null;
   const done = W.cs.filter((x) => x.state === 'done').sort((a, b) => (W.picked ? +(b.i === W.final.city.i) - +(a.i === W.final.city.i) : 0) || a.end - b.end);
   const open = W.cs.filter((x) => x.state !== 'done').sort((a, b) => a.end - b.end), next = open[0];
   const total = finalCount(W).of, inN = W.finalists.length, PICK = cap(EVENT.pickers);

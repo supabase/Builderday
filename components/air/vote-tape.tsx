@@ -151,7 +151,7 @@ export function VoteTape({ W, clock, first, cfg }: { W: CityWorld; clock: DayClo
       <canvas ref={cv} aria-hidden="true" />
       <p className="oa-tape-big" ref={big} aria-live="off" style={{ top: (F.top + 1) * rh + 6, left: F.plotX0 * cw, maxWidth: (F.plotX1 - F.plotX0) * cw }}>
         <span className="oa-tape-n">{fmt(cast)}</span>
-        <span className="oa-tape-u"><span>votes cast</span> · <span>{entries} entries</span><span className="oa-tape-last"> · <span>{lastMin} in the last minute</span></span></span>
+        <span className="oa-tape-u"><span>votes cast</span> · <span>{entries} {entries === 1 ? 'entry' : 'entries'}</span><span className="oa-tape-last"> · <span>{lastMin} in the last minute</span></span></span>
       </p>
       <ol className="oa-tape-lines" aria-hidden="true" style={{ top: F.top * rh - 2, left: (F.plotX1 + 2) * cw, width: (F.labW - 1) * cw }}>
         {tape.map((e) => (

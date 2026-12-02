@@ -110,7 +110,7 @@ export function nextThing(c: DeskCity, now: number, w: DayWords = BD_WORDS): Nex
   }
   if (now < (c.buildEnd ?? 0)) return { key: 'add5', label: 'Add 5 minutes', hint: 'Only if the room needs it: the minutes cannot be taken back.' };
   if (now < (c.voteEnd ?? 0)) return { key: 'rank', label: w.vote === 'Voting' ? 'Show the ranking' : 'Show what was built', hint: 'Building is closed. ' + w.vote + ' closes ' + clockText(c.voteEnd!, c.offset) + '.' };
-  return { key: 'top3', label: 'Call up ' + w.top, hint: w.vote + ' is closed and ' + w.top + ' are set. Call them up on the stage, third to first' + (w.final ? ', then hand over to the final.' : '.') };
+  return { key: 'top3', label: 'Call up ' + w.top, hint: w.vote + ' is closed and ' + w.top + (/^the top /.test(w.top) ? ' are set. Call them up on the stage, third to first' : ' is set. Call it up on the stage, third to first') + (w.final ? ', then hand over to the final.' : '.') };
 }
 export function clockText(ms: number, offset: number): string {
   const d = new Date(ms + offset * 60000);
