@@ -15,7 +15,7 @@ export type Session = { email: string; handle: string; voter: boolean };
 /* what the live driver knows about the person (GET /api/me) */
 export type Me = {
   signedIn: true; email: string; name: string | null;
-  pass: { city: string; cityName: string; source: string; checkedIn: boolean; editorSeen?: string | null; listedAs?: string | null; start?: string; offset?: number } | null;
+  pass: { city: string; cityName: string; source: string; checkedIn: boolean; editorSeen?: string | null; listedAs?: string | null; start?: string; offset?: number; buildStart?: string; buildEnd?: string } | null;
   roles: { id: string; role: 'super' | 'host' | 'judge'; city: string | null; budget: number }[];
   entry: (Entry & { no: number; url: string; pictureFrom: string | null; hidden: boolean }) | null;
   votes: Record<string, number[]>;
@@ -175,7 +175,11 @@ const live = {
   /* signing out here leaves supabase.com signed in, so this browser stops following that login until Sign in is pressed */
   signOut() {
     const was = me?.email || null;
-    return call('/api/auth/out', 'POST').then(() => { me = null; write('code', null); write('via', null); if (was) write('out-of', was); emit(); });
+    return call('/api/auth/out', 'POST').then(() => {
+      me = null; write('code', null); write('via', null); if (was) write('out-of', was); emit();
+      /* a run for the team only: signed out, the page goes back behind its wall (the server draws it) */
+      if (RUN) location.reload();
+    });
   },
 
   entryFor(handle: string | null): Entry | null { void handle; return me ? me.entry : null; },

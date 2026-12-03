@@ -147,12 +147,20 @@ export function DayCity({ saved, parts, q, page, live }: {
   const [more, setMore] = useState(false);
   /* live: the snapshots; your own press shows at once and until the next snapshot counts it (adj) */
   const snaps = useSnapshots(!!live, cfg.city, !!(live?.day && live?.city)), dSnap = snaps.day || live?.day || null, cSnap = snaps.city || live?.city || null;
+  /* a press: [+1 or -1, the count the snapshot had when you pressed]. It stays until a snapshot's count has moved past
+     that (a snapshot read that started before the vote was written carries a newer stamp and the old count, and the
+     browser's clock is not the server's), or until your vote is no longer what the press said (a refused vote) */
   const [presses, setPresses] = useState<Record<string, [number, number]>>({});
   const adj = useMemo(() => {
     const a: Record<string, number> = {};
-    if (cSnap) Object.entries(presses).forEach(([id, [d, t]]) => { if (t > cSnap.at) a[id] = d; });
+    if (cSnap) Object.entries(presses).forEach(([id, [d, base]]) => {
+      if ((d > 0) !== !!voted[id]) return;
+      const n = cSnap.entries.find((e) => String(e.no) === id)?.votes ?? base;
+      if (d > 0 ? n <= base : n >= base) a[id] = d;
+    });
     return a;
-  }, [cSnap, presses]);
+  }, [cSnap, presses, voted]);
+  const countNow = (id: number) => cSnap?.entries.find((e) => e.no === id)?.votes ?? 0;
   /* the worlds at the board's minute and ten minutes before, built once a tick (or a snapshot, or a vote), so the parts
      that memoise on them (the vote chart, the pylon) keep their work between ticks */
   const lD = live ? dSnap : null, lC = live ? cSnap : null;
@@ -163,8 +171,8 @@ export function DayCity({ saved, parts, q, page, live }: {
   const vote = (id: number) => {
     if (!W.voting) return;
     const mine = store.votes(voteKey);
-    if (mine[id]) { const n = { ...mine }; delete n[id]; setPresses((o) => ({ ...o, [id]: [-1, Date.now()] })); store.setVotes(voteKey, n); step(P.sound === 'steps'); return; }
-    (forms ? forms.ensureVoter() : Promise.resolve(true)).then((ok) => { if (ok) { setPresses((o) => ({ ...o, [id]: [1, Date.now()] })); store.setVotes(voteKey, { ...store.votes(voteKey), [id]: 1 }); step(P.sound === 'steps'); } });
+    if (mine[id]) { const n = { ...mine }; delete n[id]; setPresses((o) => ({ ...o, [id]: [-1, countNow(id)] })); store.setVotes(voteKey, n); step(P.sound === 'steps'); return; }
+    (forms ? forms.ensureVoter() : Promise.resolve(true)).then((ok) => { if (ok) { setPresses((o) => ({ ...o, [id]: [1, countNow(id)] })); store.setVotes(voteKey, { ...store.votes(voteKey), [id]: 1 }); step(P.sound === 'steps'); } });
   };
   /* reactions: the same sign-in as a vote; counts hidden with the vote counts */
   const ensure = useCallback(() => (forms ? forms.ensureVoter() : Promise.resolve(true)), [forms]);

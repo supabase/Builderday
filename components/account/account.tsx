@@ -36,6 +36,14 @@ function localStart(p: NonNullable<Me['pass']>): string {
   const d = new Date(t + (p.offset || 0) * 60000);
   return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
 }
+/* where the person's city is on its clock: before (the planned start), building (closes at), or closed */
+function cityNow(p: NonNullable<Me['pass']>): { state: 'before' | 'build' | 'closed'; at: string } {
+  const s = Date.parse(p.buildStart || ''), e = Date.parse(p.buildEnd || ''), now = Date.now();
+  const hm = (t: number) => { const d = new Date(t + (p.offset || 0) * 60000); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
+  if (isNaN(s) || s > now) return { state: 'before', at: localStart(p) };
+  if (!isNaN(e) && e <= now) return { state: 'closed', at: hm(e) };
+  return { state: 'build', at: isNaN(e) ? '' : hm(e) };
+}
 function clockOf(iso: string | null | undefined): string {
   const t = Date.parse(iso || '');
   if (isNaN(t)) return '';
@@ -149,16 +157,20 @@ export function AccountBody({ me, email, here, onSignOut, onSignIn, claimLook, m
     </>
   );
 
-  const start = localStart(p), other = here && here !== p.city;
+  const start = localStart(p), other = here && here !== p.city, cn = cityNow(p);
   return (
     <>
       <h2 ref={head} id={hid} className={FM_H} tabIndex={-1} aria-describedby={moved ? id + '-mv' : undefined}>You’re in {p.cityName}</h2>
       {moved ? <p id={id + '-mv'} className={FM_P + ' mt-2'} role="status">Your {moved.cityName} place is on this account now.{moved.replaced ? <> It replaces {moved.replaced}.</> : null}</p> : null}
       {/* the day in three rows to scan, not one sentence to read */}
       <dl className="ac-facts">
-        <div><dt>Day</dt><dd>{DAY}</dd></div>
-        {start ? <div><dt>Building starts</dt><dd><span className="oa-tab">{start}</span> {p.cityName} time</dd></div> : null}
-        <div><dt>Check-in</dt><dd data-on={p.checkedIn ? '' : undefined}>{p.checkedIn ? 'Done' : 'At the door, on the day'}</dd></div>
+        {cn.state === 'before' ? <>
+          <div><dt>Day</dt><dd>{DAY}</dd></div>
+          {start ? <div><dt>Building starts</dt><dd><span className="oa-tab">{start}</span> local time</dd></div> : null}
+        </> : cn.state === 'build'
+          ? <div><dt>Building</dt><dd>Now{cn.at ? <>, closes at <span className="oa-tab">{cn.at}</span></> : null}</dd></div>
+          : <div><dt>Building</dt><dd>Closed at <span className="oa-tab">{cn.at}</span></dd></div>}
+        <div><dt>Check-in</dt><dd data-on={p.checkedIn ? '' : undefined}>{p.checkedIn ? 'Done' : cn.state === 'build' ? 'Not yet: ask a host at the door' : cn.state === 'closed' ? 'Not checked in' : 'At the door, on the day'}</dd></div>
         {p.listedAs ? <div><dt>Luma email</dt><dd>{p.listedAs}</dd></div> : null}
       </dl>
       {me?.open && (other || !here) ? <p className={FM_P}><a className="underline-link inline-flex min-h-11 items-center" href={at('/city/' + p.city)}>Go to {p.cityName}’s page</a></p> : null}
