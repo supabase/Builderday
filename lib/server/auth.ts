@@ -102,10 +102,10 @@ async function afterSignIn(email: string, authId: string, via: 'supabase' | 'cod
 }
 
 /* ---------------- the six-digit code ---------------- */
-export type CodeResult = { ok: true; wait: number } | { ok: false; error: string; wait?: number };
+export type CodeResult = { ok: true; wait: number } | { ok: false; error: string; wait?: number; status?: number };
 export async function sendCode(email: string, req: Request, next?: string): Promise<CodeResult> {
   const e = norm(email), db = admin();
-  if (refused(e)) return { ok: false, error: STAFF_ONLY };
+  if (refused(e)) return { ok: false, status: 403, error: STAFF_ONLY };
   /* one code each RESEND_S seconds per address, counted from the outbox */
   const since = new Date(Date.now() - RESEND_S * 1000).toISOString();
   const { data: recent } = await db.from('outbox').select('created_at').eq('to_email', e).eq('template', 'code').gte('created_at', since).order('created_at', { ascending: false }).limit(1);
