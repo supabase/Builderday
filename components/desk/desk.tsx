@@ -238,8 +238,8 @@ function HeadClock({ c, now: now0 }: { c: DeskCity; now: number }) {
       : now < (c.voteEnd ?? 0) ? { word: 'Voting', time: left(c.voteEnd! - now) + ' left', state: 'on' }
         : { word: 'Closed', time: '', state: 'off' };
   return (
-    <span className="dk-clock" data-state={t.state} role="timer" aria-label={t.word + (t.time ? ', ' + t.time : '')}>
-      <span className="dk-clock-w">{t.word}</span>{t.time ? <b>{t.time}</b> : null}
+    <span className="dk-hclock" data-state={t.state} role="timer" aria-label={t.word + (t.time ? ', ' + t.time : '')}>
+      <span className="dk-hclock-w">{t.word}</span>{t.time ? <b>{t.time}</b> : null}
     </span>
   );
 }
