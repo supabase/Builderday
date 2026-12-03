@@ -3,6 +3,7 @@
    the event scenes can be hidden, never deleted. At most twelve words on an intro scene. The wording says "your
    editor"; a city may set the tool's name in its deck data (`editor`). Pure. */
 
+import { HAS_FINAL } from '@/lib/day-data';
 import type { SceneData, SceneKind, SceneRow } from './types';
 
 /* the seven needs: what an app needs behind it, and what you would otherwise wire yourself */
@@ -48,7 +49,7 @@ export function defaultDeck(city: string, sample = false): SceneRow[] {
     sc(city, p(), 'line', 'Prototype to Petabyte', 'Tonight is the prototype. The same backend goes all the way.'),
     sc(city, p(), 'deadline', 'The deadline', 'The second press turns the wall to the deadline. Nobody has been told yet.'),
     sc(city, p(), 'rules', 'The rules', 'One rule per press. The last press sets the two apart: submitting needs a place on the Luma list and a check-in at the door; voting is open to anyone signed in.'),
-    sc(city, p(), 'prizes', 'The prizes', 'First the city prize, then the global 1st, 2nd and 3rd.'),
+    sc(city, p(), 'prizes', 'The prizes', 'First the city prize, then the global 1st, 2nd and 3rd.', {}, !HAS_FINAL),
     sc(city, p(), 'submit', 'How to submit', 'The editor line, then the web. Both need a check-in at the door before Submit works. Not on the list: a host adds them on the desk; they can vote meanwhile.'),
     sc(city, p(), 'questions', 'Questions?', 'Then go to Building and start the clock.'),
     sc(city, p(), 'building', 'Building', 'Start the clock from here. Add minutes if the room needs them. The counts show from minute 60: put the chart up then.'),
@@ -56,7 +57,9 @@ export function defaultDeck(city: string, sample = false): SceneRow[] {
     sc(city, p(), 'showcase', 'What was built', 'Off by default. The entries in turn, one a board tick: picture, name, who built it, the pitch. Leave it on while people vote or eat.', {}, true),
     sc(city, p(), 'top3', 'The top 3', 'One press per place, third first. Start the talk timer as each one presents.'),
     sc(city, p(), 'tombola', 'Tombola', 'Off by default. A draw among everyone outside the top 3. Ask for a drum roll.', {}, true),
-    sc(city, p(), 'final', 'The final', 'Where to watch the final. The cities fill in as they finish.'),
+    HAS_FINAL
+      ? sc(city, p(), 'final', 'The final', 'Where to watch the final. The cities fill in as they finish.')
+      : sc(city, p(), 'final', 'The winner', 'Names the 1st once voting has closed. No final after this run.'),
   );
   return deck;
 }

@@ -2,7 +2,7 @@
    keep reading EVENT and PRIZES from the code (`bd` is true and every scene takes its old branch); a place of another
    event reads its own name, format and prizes from here. Pure. */
 
-import { EVENT } from '@/lib/day-data';
+import { EVENT, HAS_FINAL } from '@/lib/day-data';
 import { PRIZES } from '@/lib/prizes';
 import { BUILDER_DAY, type Decide, type Format, type Judging } from '@/lib/event/format';
 
@@ -16,8 +16,9 @@ export type WallEvent = {
 
 export const BD_WALL: WallEvent = {
   id: EVENT.id, bd: true, name: EVENT.name, short: EVENT.short,
-  decide: BUILDER_DAY.decide, judging: BUILDER_DAY.judging, finalOn: true, finalists: EVENT.finalists, pickers: EVENT.pickers,
-  prize: PRIZES.global.what ?? '', placePrize: PRIZES.city.what ?? '', places: 10,
+  decide: BUILDER_DAY.decide, judging: BUILDER_DAY.judging, finalOn: HAS_FINAL, finalists: EVENT.finalists, pickers: EVENT.pickers,
+  /* a run-through (one place, no prizes) has neither */
+  prize: HAS_FINAL ? PRIZES.global.what ?? '' : '', placePrize: HAS_FINAL ? PRIZES.city.what ?? '' : '', places: 10,
 };
 
 /* the wall's event from the event's record; Builder Day's record gives Builder Day's wall as it has always been */
@@ -31,7 +32,7 @@ export function wallEvent(e: { id: string; name: string; short: string; f: Forma
 }
 
 /* a final across places: on, and more than one place to draw from */
-export const hasFinal = (e: WallEvent) => e.bd || (e.finalOn && e.places > 1);
+export const hasFinal = (e: WallEvent) => e.bd ? HAS_FINAL : e.finalOn && e.places > 1;
 /* a public vote: everywhere but where judges decide alone */
 export const hasVote = (e: WallEvent) => e.decide !== 'judges';
 

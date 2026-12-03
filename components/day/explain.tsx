@@ -1,5 +1,5 @@
 'use client';
-import { CITIES, EVENT, CITY_WORD, SCHED, CITY_NOUN } from '@/lib/day-data';
+import { CITIES, EVENT, PICKERS, CITY_WORD, SCHED, CITY_NOUN } from '@/lib/day-data';
 import { PRIZES } from '@/lib/prizes';
 import { CODE } from '@/lib/places';
 import savedScope from '@/saved/explain.config.json';
@@ -76,7 +76,7 @@ export function PrizeBlock({ compact = false, id = 'prize', winner, scope, f, da
       <div className="ex-top"><H level={level} id={id + '-h'}>Prizes</H></div>
       <p className="ex-k ex-dk-k">Global 1st</p>
       <dl className="ex-dk">
-        <div><dt>Prize</dt><dd className="ex-dk-big">{amount}</dd></div><div><dt>To whom</dt><dd>{winner ? winner : 'Three of the ' + fin + ' finalists'}</dd></div><div><dt>Picked by</dt><dd>{EVENT.pickers}</dd></div>
+        <div><dt>Prize</dt><dd className="ex-dk-big">{amount}</dd></div><div><dt>To whom</dt><dd>{winner ? winner : 'Three of the ' + fin + ' finalists'}</dd></div><div><dt>Picked by</dt><dd>{PICKERS}</dd></div>
       </dl>
       <p className="ex-k ex-dk-k">City prize</p>
       <dl className="ex-dk">

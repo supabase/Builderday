@@ -5,7 +5,7 @@ import type { DayClock } from '@/components/board/clock';
 import { useSecond } from '@/components/board/clock';
 import type { Day } from '@/components/board/day-model';
 import type { HomeCity, HomeWorld } from '@/lib/home';
-import { EPOCH, EVENT, HAS_FINAL, citiesLine } from '@/lib/day-data';
+import { EPOCH, EVENT, PICKERS, HAS_FINAL, citiesLine } from '@/lib/day-data';
 import { slugOf } from '@/lib/city';
 import { CODE, PLACE } from '@/lib/places';
 import { hhmm, ord, plural, pluralN } from '@/lib/format';
@@ -175,7 +175,7 @@ export function AirHome({ W, day, clock, first, bm, href, cfg, air, wheel, live,
 
   /* the lede: one sentence true now */
   const live0 = W.live[0], nextUp = W.cs.filter((x) => x.state === 'next').sort((a, b) => a.start - b.start)[0];
-  const now1 = W.picked ? (podiumLine(W) || `${EVENT.pickers} picked ${W.final.p.name}, from ${W.final.city.name}.`)
+  const now1 = W.picked ? (podiumLine(W) || `${PICKERS} picked ${W.final.p.name}, from ${W.final.city.name}.`)
     : W.allDone ? 'Every city has closed. The final is next.'
     : live0 ? liveSentence(W.live)
     : nextUp ? `${nextUp.name} opens first, at ${hhmm(nextUp.start + nextUp.city.offset)} local.` : '';

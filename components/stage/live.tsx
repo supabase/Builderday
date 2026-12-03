@@ -1,10 +1,9 @@
 'use client';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { CITIES, EVENT, SCHED, EPOCH, sched } from '@/lib/day-data';
+import { CITIES, EVENT, HAS_FINAL, PICKERS, SCHED, EPOCH, sched } from '@/lib/day-data';
 import { CODE } from '@/lib/places';
 import { placeTime } from '@/lib/stage/rows';
 import { TO_VOTE } from '@/lib/stage/deck';
-import { PRIZES } from '@/lib/prizes';
 import type { Project } from '@/lib/data';
 import { drawOf, type Ranked, type World } from '@/lib/stage/world';
 import { click, unlock } from '@/components/wheel/click';
@@ -253,7 +252,7 @@ export function Top3({ step, world, now, talkEnds }: LiveProps) {
   const top = world.ranking.slice(0, EVENT.finalists), shown = Math.min(step, 3);
   /* what the places are and what first wins: Builder Day's as always; another event's from its format */
   const apart = !ev.bd && ev.decide === 'apart', judged = !ev.bd && ev.decide === 'judges';
-  const prize = ev.bd ? PRIZES.city.what : apart ? null : ev.placePrize || null;
+  const prize = ev.bd ? ev.placePrize || null : apart ? null : ev.placePrize || null;
   const unit = (v: number) => judged ? v + (v === 1 ? ' judge’s vote' : ' judges’ votes') : v + (v === 1 ? ' vote' : ' votes');
   const title = apart ? (world.phase === 'done' ? 'The people’s choice' : 'The people’s choice so far') : world.phase === 'done' ? 'The top 3' : 'The top 3 so far';
   /* where the judges decide and their result is not on the wall (scores, or before the close): the host reads it */
@@ -352,7 +351,7 @@ export const wakeSound = () => unlock();
 /* 18. The final: thirty finalists, one pick; when and where to watch; the ten cities' top threes as they finish */
 export function Final(props: LiveProps) {
   const { ev } = useWall();
-  return ev.bd ? <BuilderFinal {...props} /> : <EventFinal />;
+  return ev.bd ? (HAS_FINAL ? <BuilderFinal {...props} /> : <RunFinal {...props} />) : <EventFinal />;
 }
 /* another event's last scene: with a final across places, how many go and who picks (the other places' boards are
    Builder Day's, so none here); with no final, the winner is named in this room */
@@ -362,7 +361,7 @@ function EventFinal() {
     <div className="st-sc st-mid">
       <h1 className="st-d2"><Words v={ev.places * ev.finalists + ' finalists. One pick.'} /></h1>
       <p className="st-h st-2">The top {ev.finalists} of each of the {ev.places} places go to the final.</p>
-      {ev.pickers ? <p className="st-b st-2">{ev.pickers} pick one{ev.prize ? ', who wins ' + ev.prize : ''}.</p> : null}
+      {ev.pickers ? <p className="st-b st-2">{ev.pickers[0].toUpperCase() + ev.pickers.slice(1)} pick one{ev.prize ? ', who wins ' + ev.prize : ''}.</p> : null}
     </div>
   );
   return (
@@ -370,6 +369,16 @@ function EventFinal() {
       <h1 className="st-d2"><Words v="The winner" /></h1>
       <p className="st-h st-2">{ev.decide === 'votes' ? 'The most votes wins, named here.' : 'The judges name the winner here.'}</p>
       {ev.placePrize ? <p className="st-b st-g" data-g="">1st wins {ev.placePrize}.</p> : null}
+    </div>
+  );
+}
+/* a run-through's last scene: no final, so the room's 1st is named here once voting has closed */
+function RunFinal({ world }: LiveProps) {
+  const w = world.phase === 'done' ? world.ranking[0] : null;
+  return (
+    <div className="st-sc st-mid">
+      <h1 className="st-d2"><Words v={w ? w.p.name : 'The winner'} /></h1>
+      <p className="st-h st-2">{w ? 'By ' + w.p.handle + ', with ' + w.v + (w.v === 1 ? ' vote' : ' votes') + ', judges’ included.' : 'The most votes at the close wins, judges’ votes included.'}</p>
     </div>
   );
 }
@@ -386,7 +395,7 @@ function BuilderFinal({ city, world, url }: LiveProps) {
   return (
     <div className="st-sc st-final">
       <h1 className="st-d3"><Words v={n + ' finalists. One pick.'} /></h1>
-      <p className="st-b st-2">{EVENT.pickers} pick one at {placeTime(city, pickMs)}. Watch at {bare(url).split('/')[0]}.</p>
+      <p className="st-b st-2">{PICKERS} pick one at {placeTime(city, pickMs)}. Watch at {bare(url).split('/')[0]}.</p>
       <ul className="st-ten">
         {blocks.map((b) => (
           <li key={b.id} className="st-ten-c" data-here={b.id === city.id ? '' : undefined} data-done={b.names ? '' : undefined}>

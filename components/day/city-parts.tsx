@@ -1,7 +1,7 @@
 'use client';
 import { lumaHref } from '@/lib/luma';
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { EVENT, HAS_FINAL, toFinal, votesAtMin } from '@/lib/day-data';
+import { EVENT, PICKERS, HAS_FINAL, toFinal, votesAtMin } from '@/lib/day-data';
 import type { CityWorld, Row } from '@/lib/city';
 import { slugOf, projectPath } from '@/lib/city';
 import type { HomeCity } from '@/lib/home';
@@ -57,8 +57,8 @@ export function CityHero({ W, hx, clock, first, look, onSubmit, mon = true, pick
   const doing = W.state === 'next' ? <><a className="ch2-btn" href={lumaHref(c.id)} target="_blank" rel="noreferrer">Register on Luma<span className="sr-only"> (opens in a new tab)</span></a><span className="bd-k">Opens {hhmm(W.x.start + W.off)} local</span></>
     : W.state === 'build' ? <>{onSubmit ? <button type="button" className="ch2-btn" onClick={onSubmit}>Submit your project</button> : null}{W.arrived.length && W.publicOpen ? <a className="ch2-btn" href={at(jump)}>Vote below</a> : null}<span className="bd-k">{W.publicOpen ? 'Submit and vote until ' + hhmm(W.x.end + W.off) : 'Building is on. Voting opens at ' + hhmm(W.publicAt + W.off) + '; everything closes at ' + hhmm(W.x.end + W.off)}</span></>
     : W.state === 'vote' ? (W.arrived.length ? <><a className="ch2-btn" href={at(jump)}>Vote below</a><span className="bd-k">Entries are closed; votes close at {hhmm(W.x.end + W.off)}</span></> : <span className="bd-k">Entries are closed. No projects came in.</span>)
-    : pick ? <span className="ch2-pick">{EVENT.pickers} picked {pick.name}, {ord(pick.place)} here, from the {EVENT.finalists * 10} finalists.</span>
-    : <span className="bd-k">{W.ranked.length ? (elsewhere ? 'Voting has closed and the top ' + EVENT.finalists + ' went to the final. ' + EVENT.pickers + ' picked ' + elsewhere.name + ', from ' + elsewhere.city + '.' : 'Voting has closed. The top ' + EVENT.finalists + ' go to the final.') : 'No projects came in.'}</span>;
+    : pick ? <span className="ch2-pick">{PICKERS} picked {pick.name}, {ord(pick.place)} here, from the {EVENT.finalists * 10} finalists.</span>
+    : <span className="bd-k">{W.ranked.length ? (elsewhere ? 'Voting has closed and the top ' + EVENT.finalists + ' went to the final. ' + PICKERS + ' picked ' + elsewhere.name + ', from ' + elsewhere.city + '.' : 'Voting has closed. The top ' + EVENT.finalists + ' go to the final.') : 'No projects came in.'}</span>;
   return (
     <section className="ch2" aria-labelledby="ch2-h" data-mon={mon ? undefined : 'none'}>
       <div className="ch2-text">

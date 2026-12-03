@@ -2,7 +2,7 @@
 import { away } from '@/lib/routes';
 import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import { CITIES, EPOCH, EVENT, CITY_WORD, CITY_NOUN } from '@/lib/day-data';
+import { CITIES, EPOCH, EVENT, PICKERS, CITY_WORD, CITY_NOUN } from '@/lib/day-data';
 import type { HomeWorld } from '@/lib/home';
 import { hhmm } from '@/lib/format';
 import { LUMA_LIVE, lumaHref } from '@/lib/luma';
@@ -234,7 +234,7 @@ function EndMark({ W }: { W: HomeWorld }) {
     const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { wipe(el, dur, 0, tokEase('--ease-out', 'ease-out')); el.removeAttribute('data-wait'); io.disconnect(); } }, { threshold: 0.4 });
     io.observe(el); return () => { io.disconnect(); el.removeAttribute('data-wait'); };
   }, []);
-  const slate: [string, ReactNode][] = [['Event', EVENT.name], ['Date', DATE], ['Cities', CITIES.length + ', east to west'], ['Prizes', globalPrizeName() + ' and ' + cityPrizeName() + ' ×' + CITIES.length], ['Picked by', W.picked ? EVENT.pickers + ': ' + W.final.p.name : EVENT.pickers], ['Made with', 'Supabase']];
+  const slate: [string, ReactNode][] = [['Event', EVENT.name], ['Date', DATE], ['Cities', CITIES.length + ', east to west'], ['Prizes', globalPrizeName() + ' and ' + cityPrizeName() + ' ×' + CITIES.length], ['Picked by', W.picked ? PICKERS + ': ' + W.final.p.name : PICKERS], ['Made with', 'Supabase']];
   return (
     <div className="ft-endb">
       <div ref={ref} className="ft-endb-mark"><BuilderLogo /></div>
