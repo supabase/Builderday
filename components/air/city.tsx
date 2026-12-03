@@ -5,7 +5,7 @@ import type { WheelCfg } from '@/components/wheel/config';
 import { useSecond, type DayClock } from '@/components/board/clock';
 import type { Day } from '@/components/board/day-model';
 import type { Item } from '@/components/board/announce';
-import { slugOf, type CityWorld, type Row } from '@/lib/city';
+import { slugOf, type CityWorld, type Row, countsIn } from '@/lib/city';
 import type { HomeWorld } from '@/lib/home';
 import { EPOCH, EVENT, PICKERS, HAS_FINAL, toFinal } from '@/lib/day-data';
 import { CODE, PLACE } from '@/lib/places';
@@ -501,7 +501,7 @@ export function PassBody({ o, W, vote, hidden, reacts, more, look = 'poster' }: 
 function PassVote({ o, W, vote, hidden, big }: { o: Row; W: CityWorld; vote: (id: number) => void; hidden: boolean; big?: boolean }) {
   const gate = useGate(W), me = useMe(), n = W.ranked.length, votes = hidden || o.votes == null ? null : o.votes;
   const place = hidden ? null : o.rank;
-  const side = hidden ? (W.showAt != null ? 'Counts show at ' + hhmm(W.showAt + W.off) : 'Counts hidden') : place ? ord(place) + ' of ' + n : '';
+  const side = hidden ? (W.showAt != null ? countsIn(W.showAt, W.now) : 'Counts hidden') : place ? ord(place) + ' of ' + n : '';
   const closed = W.state === 'done';
   const said = big && place && !hidden;
   const line = closed && said ? (place! <= EVENT.finalists ? (HAS_FINAL ? 'In the final' : 'Top 3') : 'Final') + (votes != null ? ' · ' + votes + (votes === 1 ? ' vote' : ' votes') : '')
