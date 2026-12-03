@@ -714,3 +714,10 @@ html:has(.dk) { scroll-padding-top: 120px; scroll-padding-bottom: 80px; }
   .dk-live-t { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; }
 }
 }
+
+/* the place's clock in the head */
+.dk-clock { margin-left: auto; flex: none; display: inline-flex; align-items: baseline; gap: var(--s-2); padding: 4px 10px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--c-line); font-size: var(--t-sm); white-space: nowrap; }
+.dk-clock-w { color: var(--c-ink-2); }
+.dk-clock b { font-weight: var(--w-semibold); font-variant-numeric: tabular-nums; color: var(--c-ink); }
+.dk-clock + .dk-live { margin-left: 0; }
+@media (max-width: 559px) { .dk-clock { padding: 3px 8px; font-size: var(--t-xs); } .dk-clock-w { display: none; } .dk-clock[data-state='wait'] .dk-clock-w, .dk-clock[data-state='off'] .dk-clock-w { display: inline; } .dk-clock + .dk-live .dk-live-t { display: none; } }
