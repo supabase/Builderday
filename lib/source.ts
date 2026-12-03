@@ -164,7 +164,9 @@ export function liveCityWorld(base: CityWorld, snap: CitySnap, H: HomeWorld, now
   const hidden = !!st.hidden;
   /* an earlier minute (the pylon's ten minutes ago) is read from the steps; now is the tally itself. The day's snapshot
      has no steps (the home's tower): there the tally stands for a minute a few seconds behind it, never zeros */
-  const past = snap.steps.length > 0 && nowMin < minOf(snap.at) - 0.05;
+  /* past: a look back (the pylon's ten minutes ago, the admin's clock). The board's own minute trails the snapshot by up
+     to its tick (30 s on the city), and that is now, not the past: else the counts lag and a press of yours never shows */
+  const past = snap.steps.length > 0 && nowMin < minOf(snap.at) - 1;
   const count = (no: number) => { let n = 0, j = 0; for (const [, ms, d, judge] of stepsOf(snap.steps, no)) { if (minOf(ms) > nowMin) break; n += d; if (judge) j += d; } return { n, j }; };
   const rows: Row[] = l.ranked.filter((e) => !past || minOf(e.created) <= nowMin).map((e) => {
     const r = l.byNo.get(e.no)!, id = String(e.no), c = past ? count(e.no) : { n: e.votes, j: e.judge };

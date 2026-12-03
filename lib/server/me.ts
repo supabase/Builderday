@@ -18,7 +18,7 @@ export type Me = {
   signedIn: true; email: string; name: string | null;
   /* checkedIn: a host checked them in at the door (rule 7c); editorSeen: the last call from their editor ("editor connected");
      listedAs: the address the place is listed under, when it is not the one signed in (a claimed place) */
-  pass: { city: string; cityName: string; source: string; checkedIn: boolean; editorSeen: string | null; listedAs: string | null; start: string; offset: number } | null;
+  pass: { city: string; cityName: string; source: string; checkedIn: boolean; editorSeen: string | null; listedAs: string | null; start: string; offset: number; buildStart?: string; buildEnd?: string } | null;
   roles: Role[];
   entry: MyEntry | null;
   votes: Record<string, number[]>;
@@ -72,9 +72,10 @@ export async function meOf(p: Person, req?: Request): Promise<Me> {
   ]);
   let passOut: Me['pass'] = null;
   if (pass) {
-    const { data: c } = await db.from('cities').select('name, planned_start, offset_min').eq('id', pass.city).single();
+    const { data: c } = await db.from('cities').select('name, planned_start, offset_min, build_start, build_end').eq('id', pass.city).single();
     passOut = { city: pass.city, cityName: c?.name || pass.city, source: pass.source, checkedIn: !!pass.checked_in_at, editorSeen: pass.editor_seen_at,
-      listedAs: pass.list_email && pass.list_email !== p.email ? pass.list_email : null, start: iso(c?.planned_start || null), offset: c?.offset_min ?? 0 };
+      listedAs: pass.list_email && pass.list_email !== p.email ? pass.list_email : null, start: iso(c?.planned_start || null), offset: c?.offset_min ?? 0,
+      ...(c?.build_start ? { buildStart: iso(c.build_start), buildEnd: iso(c.build_end || null) } : {}) };
   }
   const mine: Record<string, number[]> = {}, judged: Record<string, Record<string, number>> = {}, used: Record<string, number> = {};
   let usedAll = 0;
