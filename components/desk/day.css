@@ -42,6 +42,8 @@
 .dd-links .dk-t { gap: 6px; }
 .dd-links svg { color: var(--c-ink-3); }
 .dd-of { font-size: var(--t-md); font-weight: var(--w-regular); letter-spacing: 0; color: var(--c-ink-2); }
+/* a second fact about a number goes under it, so the numbers of a row stay on one line */
+.dd-sub { display: block; margin-top: var(--s-1); font-size: var(--t-xs); font-weight: var(--w-regular); letter-spacing: 0; color: var(--c-ink-2); white-space: nowrap; }
 @media (max-width: 559px) { .dd-mark-w { display: none; } .dd-ticks { min-height: 1.4em; } .dd-big { font-size: 52px; } .dd-hero { padding: var(--s-4); } .dd-now { margin-left: 0; } }
 
 /* ---------- Check-in ---------- */

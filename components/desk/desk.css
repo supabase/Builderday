@@ -248,7 +248,10 @@ html:has(.dk) { scroll-padding-top: 120px; scroll-padding-bottom: 80px; }
 /* ---------- many events: the path in the header, the list of events, an event's screens ---------- */
 @layer components {
 /* the path: Events / the event / the place; each part is a key or a switcher */
-.dk-path { gap: var(--s-2); overflow-x: auto; scrollbar-width: none; }
+.dk-path { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; gap: var(--s-2); overflow-x: auto; scrollbar-width: none; }
+.dk-nav > :not(.dk-path) { flex: none; }
+/* a phone shows the step you are on, whole, and not the way there cut short */
+@media (max-width: 559px) { .dk-path > :not(:last-child) { display: none; } .dk-path > .dk-pick { flex: 0 1 auto; min-width: 0; } .dk .dk-path .dk-sw-t { max-width: 100%; } }
 .dk-crumb { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--c-ink-2); font: var(--w-regular) var(--t-sm)/1 var(--font-sans); cursor: pointer; white-space: nowrap; }
 .dk-crumb[aria-current="page"], .dk-crumb.is-still { color: var(--c-ink); font-weight: var(--w-medium); cursor: default; }
 @media (hover: hover) and (pointer: fine) { button.dk-crumb:not([aria-current="page"]):hover { color: var(--c-ink); } }
@@ -260,6 +263,9 @@ html:has(.dk) { scroll-padding-top: 120px; scroll-padding-bottom: 80px; }
 /* a screen's own head: its title and, on the right, its one main key */
 .dk-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s-4); margin-bottom: var(--s-6); }
 .dk .fm-b.is-go { background: var(--c-ink); color: var(--c-ground); box-shadow: none; }
+/* switched off looks switched off, also for the main key and for toolbar keys (aria-disabled, they stay focusable) */
+.dk .fm-b:is(:disabled, [aria-disabled='true']):not([aria-busy='true']) { color: var(--c-tint-3); box-shadow: inset 0 0 0 var(--line-thin) var(--c-tint-3); background: none; cursor: default; }
+.dk .fm-b[aria-disabled='true']:active { transform: none; }
 @media (hover: hover) and (pointer: fine) { .dk .fm-b.is-go:not(:disabled):hover { background: color-mix(in oklch, var(--c-ink) 86%, var(--c-ground)); } }
 
 /* the events: one wide key each */
