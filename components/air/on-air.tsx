@@ -195,7 +195,7 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
     <div className="oa-air-lead">
       <p className="oa-air-bug" data-paused={W.live.length ? undefined : ''}>
         {/* Live only while a city is: before the first opens and between cities the broadcast waits for the next */}
-        <span className="oa-air-dot" aria-hidden="true" />{W.picked ? 'Picked' : W.allDone ? 'The final' : W.live.length ? 'Live' : 'Up next'} <span className="oa-air-utc">{utc} UTC</span>
+        {W.picked ? 'Picked' : W.allDone ? 'The final' : W.live.length ? 'Live' : 'Up next'} <span className="oa-air-utc">{utc} UTC</span>
         {/* the score strip: every live city, east to west, with its minute (or, in its last five, the time left); a press turns
             the wheel there, the city on air is lit */}
         {W.live.length ? <span className="oa-strip" role="group" aria-label="Live cities">{[...W.live].sort((a, b) => a.i - b.i).map((c) => {
