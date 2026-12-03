@@ -89,7 +89,7 @@ export function Today({ s, c, now: now0, act, ask, go }: { s: DeskState; c: Desk
     if (key === 'editors') return counts.editors != null ? <div className="dk-cell" key={key}><dt>Editors connected</dt><dd>{counts.editors}</dd></div> : null;
     if (key === 'in') return <div className="dk-cell" key={key}><dt>In the room</dt><dd>{counts.inRoom}<small className="dd-of"> of {counts.listed}</small></dd></div>;
     if (key === 'entries') return <div className="dk-cell" key={key}><dt>Entries</dt><dd>{counts.entries}</dd></div>;
-    if (key === 'votes') return hasVotes(f) ? <div className="dk-cell" key={key}><dt>Votes</dt><dd>{counts.votes}</dd></div> : null;
+    if (key === 'votes') return hasVotes(f) ? <div className="dk-cell" key={key}><dt>Votes</dt><dd>{counts.votes}{counts.judge ? <small className="dd-of"> {counts.judge} from judges</small> : null}</dd></div> : null;
     return null;
   };
   const order = started ? ['in', 'entries', 'votes', 'listed', 'signed', 'editors'] : ['listed', 'signed', 'editors', 'in', 'entries', 'votes'];

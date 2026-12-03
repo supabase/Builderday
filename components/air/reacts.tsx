@@ -14,7 +14,8 @@ export type Reacts = {
   mine: (no: number) => ReactKind[];
   count: (o: Row, k: ReactKind) => number | null;
   top: (o: Row) => readonly (readonly [ReactKind, number])[];
-  press: (no: number, k: ReactKind) => void;
+  /* base: the snapshot's count for it at the press */
+  press: (no: number, k: ReactKind, base: number) => void;
   hidden: boolean;
   /* the sample day (no backend): counts and products are seeded */
   sample: boolean;
@@ -24,9 +25,11 @@ const KEY = 'hackday-reacts-';
 const read = (k: string): Mine => { try { return JSON.parse(localStorage.getItem(k) || '{}') as Mine; } catch { return {}; } };
 const write = (k: string, m: Mine) => { try { localStorage.setItem(k, JSON.stringify(m)); } catch { /* private mode: kept for this visit only */ } };
 
-export function useReacts({ city, live, hidden, snapAt, ensure }: { city: string; live: boolean; hidden: boolean; snapAt: number | null; ensure: () => Promise<boolean> }): Reacts {
+export function useReacts({ city, live, hidden, ensure }: { city: string; live: boolean; hidden: boolean; snapAt?: number | null; ensure: () => Promise<boolean> }): Reacts {
   const [mine, setMine] = useState<Mine>({});
-  /* presses since the snapshot was made: +1 or -1 per entry and kind, with the time */
+  /* presses not yet seen in a snapshot: +1 or -1 per entry and kind, with the count shown when it was pressed. A
+     snapshot's time says when it was sent, not when its counts were read (a kept one can be a minute older), so a press
+     counts until the snapshot's own count has caught up with it, never by time */
   const [since, setSince] = useState<Record<string, [number, number]>>({});
   useEffect(() => {
     let on = true;
@@ -37,10 +40,13 @@ export function useReacts({ city, live, hidden, snapAt, ensure }: { city: string
   }, [city, live]);
 
   const has = useCallback((no: number, k: ReactKind) => (mine[no] || []).includes(k), [mine]);
-  const press = useCallback((no: number, k: ReactKind) => {
+  const press = useCallback((no: number, k: ReactKind, base: number) => {
     const on = !has(no, k);
     const flip = (m: Mine, to: boolean): Mine => { const now = (m[no] || []).filter((x) => x !== k); return { ...m, [no]: to ? [...now, k] : now }; };
-    const apply = (to: boolean) => { setMine((m) => { const n = flip(m, to); if (!live) write(KEY + city, n); return n; }); setSince((s) => ({ ...s, [no + ':' + k]: [to ? 1 : -1, Date.now()] })); };
+    const apply = (to: boolean) => {
+      setMine((m) => { const n = flip(m, to); if (!live) write(KEY + city, n); return n; });
+      setSince((s) => { const key = no + ':' + k, was = s[key]; if (was && was[0] === (to ? -1 : 1)) { const n = { ...s }; delete n[key]; return n; } return { ...s, [key]: [to ? 1 : -1, base] }; });
+    };
     if (!live) { apply(on); return; }
     (on ? ensure() : Promise.resolve(true)).then((ok) => {
       if (!ok) return;
@@ -53,22 +59,25 @@ export function useReacts({ city, live, hidden, snapAt, ensure }: { city: string
   const count = useCallback((o: Row, k: ReactKind): number | null => {
     if (hidden) return null;
     if (!live) return (sampleReacts(o.p.id, o.v)[k] ?? 0) + (has(o.p.id, k) ? 1 : 0);
-    const base = o.p.reacts?.[k] ?? 0, s = since[o.p.id + ':' + k];
-    return Math.max(0, base + (s && snapAt != null && s[1] > snapAt ? s[0] : 0));
-  }, [hidden, live, has, since, snapAt]);
+    const key = o.p.id + ':' + k, base = o.p.reacts?.[k] ?? 0, s = since[key];
+    if (!s) return base;
+    /* pressed: at least one more than when pressed; taken back: at most one fewer */
+    const want = s[1] + s[0];
+    return Math.max(0, s[0] > 0 ? Math.max(base, want) : Math.min(base, want));
+  }, [hidden, live, has, since]);
   const top = useCallback((o: Row) => (hidden ? [] : topReacts(Object.fromEntries(REACTS.map(([k]) => [k, count(o, k) ?? 0])))), [hidden, count]);
   return { mine: (no) => mine[no] || [], count, top, press, hidden, sample: !live };
 }
 
 /* the picker: six toggles, each with its count (or none while hidden); a pressed one is yours */
-export function ReactPicker({ o, r, label, done }: { o: Row; r: Reacts; label: string; done?: () => void }) {
+export function ReactPicker({ o, r, label, done, own }: { o: Row; r: Reacts; label: string; done?: () => void; own?: boolean }) {
   const mine = r.mine(o.p.id);
   return (
     <div className="oa-reacts" role="group" aria-label={'React to ' + label}>
       {REACTS.map(([k, g, w]) => {
         const n = r.count(o, k), on = mine.includes(k);
         return (
-          <Toggle key={k} className="oa-react" pressed={on} onPressedChange={() => { r.press(o.p.id, k); done?.(); }}
+          <Toggle key={k} className="oa-react" pressed={on} disabled={own} onPressedChange={() => { r.press(o.p.id, k, o.p.reacts?.[k] ?? 0); done?.(); }}
             aria-label={w + (n == null ? '' : ', ' + n)}>
             <span className="oa-react-g" aria-hidden="true">{g}</span>
             {n == null ? null : <span className="oa-react-n" aria-hidden="true">{n}</span>}
@@ -83,7 +92,8 @@ export function ReactPicker({ o, r, label, done }: { o: Row; r: Reacts; label: s
    each a toggle pressed in place, in the picker's order so a press never moves one; the add key at the end opens all
    six in a popover (a sheet from the bottom on a small touch screen), and a pick closes it. A kind nobody has given any
    more goes: taking back the only reaction of a kind removes its chip, and focus moves to the add key */
-export function RowReacts({ o, r, label }: { o: Row; r: Reacts; label: string }) {
+/* own: the builder's own project shows its reactions but cannot add to them (the server refuses it too) */
+export function RowReacts({ o, r, label, own }: { o: Row; r: Reacts; label: string; own?: boolean }) {
   const [open, setOpen] = useState(false), line = useRef<HTMLSpanElement>(null), refocus = useRef(false);
   const mine = r.mine(o.p.id);
   const shown = REACTS.map(([k, g, w]) => ({ k, g, w, n: r.count(o, k), on: mine.includes(k) })).filter((x) => x.on || (x.n ?? 0) > 0);
@@ -95,11 +105,11 @@ export function RowReacts({ o, r, label }: { o: Row; r: Reacts; label: string })
   return (
     <span className="oa-rr-line" ref={line} role="group" aria-label={'Reactions to ' + label}>
       {shown.map(({ k, g, w, n, on }) => (
-        <Toggle key={k} className="oa-rr" pressed={on} onPressedChange={() => { if (on && (n ?? 1) <= 1) refocus.current = true; r.press(o.p.id, k); }} aria-label={w + (n == null ? '' : ', ' + n)}>
+        <Toggle key={k} className="oa-rr" pressed={on} disabled={own} title={own ? 'You cannot react to your own project' : undefined} onPressedChange={() => { if (on && (n ?? 1) <= 1) refocus.current = true; r.press(o.p.id, k, o.p.reacts?.[k] ?? 0); }} aria-label={w + (n == null ? '' : ', ' + n)}>
           <span className="oa-rr-g" aria-hidden="true">{g}</span>{n == null ? null : <span className="oa-rr-n" aria-hidden="true">{n}</span>}
         </Toggle>
       ))}
-      {shown.length < REACTS.length ? <Popover open={open} onOpenChange={setOpen} presentation="auto">
+      {own ? null : shown.length < REACTS.length ? <Popover open={open} onOpenChange={setOpen} presentation="auto">
         <PopoverTrigger className="oa-rr oa-rr-add" aria-label={'Add a reaction to ' + label}><span aria-hidden="true">+</span></PopoverTrigger>
         <PopoverContent className="oa-rr-pop" aria-label={'React to ' + label} side="bottom" align="start" sideOffset={8} collisionPadding={16}>
           <p className="oa-rr-h" aria-hidden="true">React to {label}</p>

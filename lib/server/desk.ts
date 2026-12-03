@@ -200,7 +200,7 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
     const stuffed = slices.indexOf('votes') >= 0 ? stuffing((votesRes.data || []) as Row[]) : undefined;
     state.entries = ((placeEntries.data || []) as Row[]).map((e) => entryOfRow(e, host, stuffed));
     const r = per.get(cur);
-    state.counts = { listed: n(r, 'listed'), signedIn: n(r, 'signed_in'), inRoom: n(r, 'in_room'), editors: n(r, 'editors'), entries: state.entries.filter((e) => !e.hidden).length, votes: state.entries.reduce((a, e) => a + publicVotes(e), 0) };
+    state.counts = { listed: n(r, 'listed'), signedIn: n(r, 'signed_in'), inRoom: n(r, 'in_room'), editors: n(r, 'editors'), entries: state.entries.filter((e) => !e.hidden).length, votes: state.entries.reduce((a, e) => a + e.votes, 0), judge: state.entries.reduce((a, e) => a + e.judge, 0) };
   }
   if (judge) {
     if (ev.f.judging === 'scores') {
