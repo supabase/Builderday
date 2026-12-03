@@ -22,8 +22,8 @@ export type DeskEntry = {
   tie?: number | null;
   /* what the outside world says about it (lib/server/checks.ts), and its votes without the flagged ones */
   check?: DeskCheck | null; votesClean?: number;
-  /* the page's scroll clip and the Supabase products it called (the capture) */
-  clip?: string | null; products?: string[];
+  /* the page's scroll clip, its icon and the Supabase products it called (the capture) */
+  clip?: string | null; favicon?: string | null; products?: string[];
 };
 /* an entry's checks, for the hosts: the score, the reasons, GitHub's pushes and the commit dates, what to do in the
    room, the builder's word, and the host's decision */

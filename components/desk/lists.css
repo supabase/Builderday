@@ -69,27 +69,40 @@
 .dl-ents { display: grid; gap: var(--s-3); margin: var(--s-3) 0 0; padding: 0; list-style: none; }
 .dk-listhead + .dl-ents { margin-top: var(--s-1); }
 .dl-ent { display: grid; gap: var(--s-3); padding: var(--s-4); border-radius: var(--dk-r); background: var(--dk-surf); box-shadow: inset 0 0 0 1px var(--c-line);
-  content-visibility: auto; contain-intrinsic-size: auto 160px; }
+  content-visibility: auto; contain-intrinsic-size: auto 260px; }
 .dl-ent.is-off > :not(.dl-links):not(.dk-status) { opacity: 0.7; }
 .dl-ent > .dk-status:empty { display: none; }
 .dl-ent > .dk-status { margin: 0; }
-.dl-ent-top { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto auto; align-items: start; gap: var(--s-4); }
-.dl-pic { display: block; width: 96px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: var(--dk-surf-2); box-shadow: inset 0 0 0 1px var(--c-line); }
-.dl-pic.is-empty { display: grid; place-items: center; color: var(--c-ink-2); font: var(--w-semibold) var(--t-lg)/1 var(--font-sans); }
+.dl-ent-top { display: grid; grid-template-columns: 240px minmax(0, 1fr) auto auto; align-items: start; gap: var(--s-4) var(--s-5); }
+.dl-pic { position: relative; display: block; width: 240px; aspect-ratio: 16 / 10; overflow: hidden; padding: 0; border: 0; border-radius: 8px; background: var(--dk-surf-2); box-shadow: inset 0 0 0 1px var(--c-line); color: inherit; font: inherit; }
+.dl-pic > img, .dl-pic > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.dl-pic > video { opacity: 0; transition: opacity var(--dur-hover) var(--ease-out); }
+.dl-pic.is-on > video { opacity: 1; }
+.dl-pic > .is-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--c-ink-2); font: var(--w-semibold) var(--t-xl)/1 var(--font-sans); }
+.dl-pic.has-clip { cursor: pointer; }
+.dl-pic.has-clip:focus-visible { outline: 2px solid var(--c-ink); outline-offset: 2px; }
+.dl-play { position: absolute; left: var(--s-2); bottom: var(--s-2); padding: 2px 6px; border-radius: 4px; background: rgb(0 0 0 / 0.66); color: #fff; font-size: var(--t-xs); line-height: 1.4; pointer-events: none; }
 .dl-ent-who { min-width: 0; }
-.dl-ent-who > b { display: block; font-weight: var(--w-medium); overflow-wrap: anywhere; }
+.dl-ent-who > b { display: flex; align-items: center; gap: var(--s-2); font-weight: var(--w-medium); font-size: var(--t-lg); overflow-wrap: anywhere; }
+.dl-icon { flex: none; width: 20px; height: 20px; border-radius: 4px; object-fit: contain; }
+.dl-pitch { margin: var(--s-2) 0 0; max-width: 60ch; font-size: var(--t-sm); color: var(--c-ink); text-wrap: pretty; overflow-wrap: anywhere; }
+.dl-built { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); margin: var(--s-2) 0 0; font-size: var(--t-xs); color: var(--c-ink-2); }
+.dl-built > span:first-child { margin-right: var(--s-1); }
+.dl-prod { padding: 2px 6px; border-radius: 4px; color: var(--c-ink); box-shadow: inset 0 0 0 1px var(--c-line); }
 .dl-ent-who > span { display: block; font-size: var(--t-sm); color: var(--c-ink-2); overflow-wrap: anywhere; }
 .dl-num { margin: 0; text-align: right; font: var(--w-semibold) var(--t-xl)/1 var(--font-sans); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dl-num small { display: block; margin-top: var(--s-1); font: var(--w-regular) var(--t-xs)/1.2 var(--font-sans); letter-spacing: 0; color: var(--c-ink-2); white-space: normal; }
 .dl-ent-more { margin: -6px -8px 0 calc(-1 * var(--s-2)); }
 .dl-flags { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .dl-pic > video { transition: none; } }
 @media (max-width: 559px) {
   .dl-ent { padding: var(--s-3); }
-  .dl-ent-top { grid-template-columns: 64px minmax(0, 1fr) auto; gap: var(--s-2) var(--s-3); }
-  .dl-pic { width: 64px; }
-  .dl-num { grid-column: 2; grid-row: 2; text-align: left; font-size: var(--t-lg); }
+  .dl-ent-top { grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-2) var(--s-3); }
+  .dl-pic { grid-column: 1 / -1; width: 100%; }
+  .dl-ent-who { grid-column: 1; grid-row: 2; }
+  .dl-num { grid-column: 1; grid-row: 3; text-align: left; font-size: var(--t-lg); }
   .dl-num small { display: inline; margin: 0 0 0 var(--s-1); }
-  .dl-ent-more { grid-column: 3; grid-row: 1; }
+  .dl-ent-more { grid-column: 2; grid-row: 2; }
 }
 
 /* a judge's votes: the count, then one group of keys */
