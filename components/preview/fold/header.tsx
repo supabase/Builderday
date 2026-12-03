@@ -23,7 +23,9 @@ const acctShort = (a: Acct) => (a.state === 'place' ? 'You’re in ' + a.code : 
 export type Part = { id: string; label: string };
 /* the day pages: the cell's one action in place of Register (Vote in Rosario, Submit to London, The final) */
 export type HeaderAction = { words: string; short: string; href?: string; press?: () => void };
-export function FoldHeader({ on, paper, parts, lit, reg, lens, jump, flap, plainTop, topLink = true, globe, dot, mirror, acct, mark = 'name', action, aside, ticker }: {
+export function FoldHeader({ on, paper, parts, lit, reg, lens, jump, flap, plainTop, topLink = true, globe, dot, mirror, acct, mark = 'name', action, aside, ticker, home }: {
+  /* the home's address: given on every page but the home, where the mark goes there instead of to the top */
+  home?: string;
   on: boolean; paper?: boolean; parts: Part[]; lit: string | null;
   reg: { href: string; city: string; waiting: boolean };
   lens: RefObject<HTMLSpanElement | null>; jump: (id: string, e: MouseEvent) => void; flap: FlapOpts;
@@ -65,7 +67,7 @@ export function FoldHeader({ on, paper, parts, lit, reg, lens, jump, flap, plain
     : <span ref={lens} className="pf-reg-lens" aria-hidden="true" {...(globe ? { 'data-globe': '', 'data-lat': globe.lat, 'data-lon': globe.lon } : {})}>{globe ? null : <canvas ref={mirror} className="pf-reg-mirror" />}</span>;
   return (
     <header className="pf-hdr" style={{ ['--pf-n' as string]: parts.length + (plainTop ? 0 : 1) + (acct && !mine ? 1 : 0) }} data-on={on ? '' : undefined} data-paper={paper ? '' : undefined} data-acct={acct ? '' : undefined}>
-      <p className="wh-wordmark pf-mark" data-mark={mark === 'builder' ? 'builder' : 'name'}><a href="#top" aria-label={EVENT.name} onClick={(e) => jump('top', e)}><MarkFace mark={mark === 'builder' ? 'builder' : 'name'} /></a></p>
+      <p className="wh-wordmark pf-mark" data-mark={mark === 'builder' ? 'builder' : 'name'}>{home ? <a href={at(home)} aria-label={EVENT.name + ', home'}><MarkFace mark={mark === 'builder' ? 'builder' : 'name'} /></a> : <a href="#top" aria-label={EVENT.name} onClick={(e) => jump('top', e)}><MarkFace mark={mark === 'builder' ? 'builder' : 'name'} /></a>}</p>
       {aside ? <div className="pf-aside">{aside}</div> : null}
       {ticker ?? null}
       {topLink || acct?.top ? (

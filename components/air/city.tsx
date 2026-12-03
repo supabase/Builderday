@@ -113,7 +113,7 @@ export function AirCity(c: Ctx) {
   const parts = [...(W.state === 'next' ? [{ id: 'ready', label: 'Get ready' }] : [{ id: 'ranking', label: 'Ranking' }]), { id: 'how', label: 'How it works' }, { id: 'prizes', label: 'Prizes' }, { id: 'questions', label: 'Questions' }];
 
   return (
-    <AirShell plain={cfg.first === 'mix'} wire={air.wireAt !== 'page' && air.wireAt !== 'off' ? { items: c.wire, rate: air.wireRate, hold: air.wireHold, at: air.wireAt, ch: air.wireCh, label: wireLabel, empty: wireEmpty, paused: !c.live } : null} wheel={wheel} parts={parts} action={action} near={{ lat, lon }} label={W.city.name + ', ' + EVENT.name}
+    <AirShell plain={cfg.first === 'mix'} wire={air.wireAt !== 'page' && air.wireAt !== 'off' ? { items: c.wire, rate: air.wireRate, hold: air.wireHold, at: air.wireAt, ch: air.wireCh, label: wireLabel, empty: wireEmpty, paused: !c.live } : null} home={c.homeHref} wheel={wheel} parts={parts} action={action} near={{ lat, lon }} label={W.city.name + ', ' + EVENT.name}
       foot={<Ending cfg={end} wheel={wheel} cities={endCities} start={W.i} last={lastLine(H)} date={EVENT.date} sound links={{ how: '#how', prizes: '#prizes', questions: '#questions' }} markMode={wheel.mark} states={states} label="Open a city" />}>
       {cfg.first === 'mix' ? <Mix {...c} hidden={hidden} action={action} gate={gate} /> : <Facing {...c} hidden={hidden} action={action} onVote={scrollTo('ranking')} />}
       {W.state === 'next' ? null : <Results {...c} hidden={hidden} />}
