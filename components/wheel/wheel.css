@@ -415,7 +415,10 @@ button.wh-cta { appearance: none; margin: 0; padding: 0; border: 0; background: 
 /* docked, the name stands apart from the wheel: the verb hugs it, with no slot */
 .wh-pin[data-dock] .wh-reg-mark { display: none; }
 /* a narrow phone (360): the stub gives up width and the words step down, so the longest city still fits its line */
-@media (max-width: 380px) { .wh-pin[data-dock] .wh-ticket { --stub: 128px; } .wh-pin[data-dock] .wh-reg { font-size: 18px; } .wh-pin[data-dock] .wh-stub { padding-right: 10px; } }
+@media (max-width: 380px) { .wh-pin[data-dock] .wh-ticket { --stub: 128px; } .wh-pin[data-dock] .wh-reg { font-size: 18px; } .wh-pin[data-dock] .wh-stub { padding-right: 10px; }
+  /* the hours with "local" need ~117px of the stub's 104: show them without it (the full line stays for screen readers) */
+  .wh-pin[data-dock] .wh-stub-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .wh-pin[data-dock] .wh-stub-t-short { display: block; } }
 .wh-stub-t-short { display: none; }
 /* ...or, docked on its line (data-hero-dock='line'): the words stay under the header, but the ticket stays on the active
    name's line and takes the wheel's name, as on a wide screen. It undoes the foot (--wh-row-dock: 0, --wh-lands: 1) and
