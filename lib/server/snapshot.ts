@@ -132,6 +132,16 @@ async function build(ids: string[] | null, deep = true): Promise<CitySnap[]> {
     let k = deepKeep.get(key);
     if (!k || at - k.fullAt > 60_000) k = { steps: [], who: [], upto: null, fullAt: at, reacts: new Map(), reactAt: 0 };
     await readVotes(k, ent, byId, weight.get(key) || 1);
+    /* what is kept must add up to the tally. It falls short when a vote landed with an earlier time than the last one
+       seen (two commits out of order, or data loaded with past times): read the whole again, at most every 5 s */
+    if (at - k.fullAt > 5_000) {
+      const sum = new Map<string, number>();
+      k.steps.forEach((s, i) => sum.set(k!.who[i], (sum.get(k!.who[i]) || 0) + s[2]));
+      if (Array.from(byId.entries()).some(([id, e]) => (sum.get(id) || 0) !== e.votes)) {
+        k = { steps: [], who: [], upto: null, fullAt: at, reacts: k.reacts, reactAt: k.reactAt };
+        await readVotes(k, ent, byId, weight.get(key) || 1);
+      }
+    }
     if (at - k.reactAt > 15_000) { k.reacts = await readReacts(ent); k.reactAt = at; }
     deepKeep.set(key, k);
     steps.set(key, k.steps.filter((_, i) => byId.has(k!.who[i])));
