@@ -123,3 +123,13 @@ export function world(c: CityCfg, voted: Votes, judged?: Readonly<Record<string,
 export function slugOf(p: Project): string { return p.slug || slug(p.name); }
 
 export function projectPath(city: string, slug: string): string { return '/city/' + city + '/p/' + slug; }
+
+/* when the counts show, said relative to now ("in 42 min", "in 1 h 5 min"): the same in every time zone, where a clock
+   time would be the city's and could be read as the visitor's own */
+export function countsIn(showAt: number, now: number): string {
+  const m = Math.ceil(showAt - now);
+  if (m <= 0) return 'Counts show any moment';
+  if (m < 60) return 'Counts show in ' + m + ' min';
+  const h = Math.floor(m / 60), r = m % 60;
+  return 'Counts show in ' + h + ' h' + (r ? ' ' + r + ' min' : '');
+}
