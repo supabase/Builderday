@@ -176,6 +176,11 @@ export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0, live }: {
             </>
           ) : c && ev && ev.places > 1 ? <><span className="dk-sep" aria-hidden="true">/</span><span className="dk-crumb is-still">{c.name}</span></> : null}
           {c ? <HeadClock c={c} now={now} /> : null}
+          {c && s.judging && 'budget' in s.judging ? (
+            <span className="dk-hvotes" data-out={s.judging.budget - s.judging.used <= 0 ? '' : undefined} aria-label={(s.judging.budget - s.judging.used) + ' of your ' + s.judging.budget + ' judge votes left in ' + c.name}>
+              <b>{Math.max(0, s.judging.budget - s.judging.used)}</b><span>/{s.judging.budget} votes left</span>
+            </span>
+          ) : null}
           {live ? <LiveMark on={live.on} blip={live.blip} /> : null}
           <Account name={s.me.name || ''} email={s.me.email} role={role} onSignOut={onSignOut} />
         </nav>
