@@ -34,9 +34,9 @@
 .dl-fold-t:focus-visible { outline-offset: -2px; }
 @media (hover: hover) and (pointer: fine) { .dl-fold-t:hover i { color: var(--c-ink); } }
 @media (max-width: 559px) { .dl-fold-t { grid-template-columns: minmax(0, 1fr) 12px; } .dl-fold-t small { display: none; } }
-.dl-fold-b, .dl-ck-b { overflow: clip; overflow-clip-margin: 4px; height: var(--collapsible-panel-height); transition: height 240ms var(--ease-out); }
+.dl-fold-b, .dl-ck-b { overflow: clip; overflow-clip-margin: 4px; height: var(--collapsible-panel-height); transition: height var(--dur-panel) var(--ease-out); }
 .dl-fold-b[data-starting-style], .dl-fold-b[data-ending-style], .dl-ck-b[data-starting-style], .dl-ck-b[data-ending-style] { height: 0; }
-.dl-fold-b[data-ending-style], .dl-ck-b[data-ending-style] { transition-duration: 180ms; transition-timing-function: var(--ease-exit, ease-in); }
+.dl-fold-b[data-ending-style], .dl-ck-b[data-ending-style] { transition-duration: var(--dur-panel-exit); transition-timing-function: var(--ease-exit, ease-in); }
 .dl-fold-b > .dk-form { padding: 0 var(--s-4) var(--s-4); }
 .dl-fold-b .dk-status:empty { display: none; }
 

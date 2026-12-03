@@ -50,7 +50,7 @@
 
 /* the day's order: a code each, a dot for its state; the one on the wheel is boxed, the next to open underlined */
 .oa-sch { display: flex; flex-wrap: wrap; gap: 0 2px; margin: 0 -6px; padding: 0; list-style: none; }
-.oa-sch-c { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 6px; border: 1px solid transparent; border-radius: 0; background: none; color: var(--pf-muted, #b4b4af); font: 500 12px/1 var(--oa-mono); letter-spacing: 0.02em; cursor: pointer; transition: color 150ms ease, border-color 150ms ease; }
+.oa-sch-c { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 6px; border: 1px solid transparent; border-radius: 0; background: none; color: var(--pf-muted, #b4b4af); font: 500 12px/1 var(--oa-mono); letter-spacing: 0.02em; cursor: pointer; transition: color var(--dur-hover) var(--ease-out), border-color var(--dur-hover) var(--ease-out); }
 .oa-sch-c i { width: 6px; height: 6px; border-radius: 50%; border: 1px solid currentColor; box-sizing: border-box; }
 .oa-sch-c[data-s='live'] { color: var(--wh-ink, #f4f4f2); }
 .oa-sch-c[data-s='live'] i { border-color: var(--oa-green); background: var(--oa-green); }
@@ -79,13 +79,13 @@
 .oa-lg-more[data-open] { grid-template-rows: 1fr; }
 .oa-lg-more[data-open] > ol { visibility: visible; }
 @media (prefers-reduced-motion: no-preference) {
-  .oa-lg-more { transition: grid-template-rows 240ms var(--ease-out, cubic-bezier(0.32, 0.72, 0, 1)); }
-  .oa-lg-more > ol { transition: visibility 0s linear 240ms; }
+  .oa-lg-more { transition: grid-template-rows var(--dur-slide) var(--ease-out, cubic-bezier(0.32, 0.72, 0, 1)); }
+  .oa-lg-more > ol { transition: visibility 0s linear var(--dur-slide); }
   .oa-lg-more[data-open] > ol { transition-delay: 0s; }
 }
 .oa-lg .oa-tw-row[data-compact] { grid-template-columns: 3.5ch minmax(0, 1fr) 4ch; min-height: 32px; padding: 4px 0; gap: 10px; }
 .oa-lg .oa-tw-row[data-compact] .oa-tw-n { flex-direction: row; align-items: baseline; gap: 8px; }
-.oa-lg-toggle { flex: none; margin: 0 0 0 auto; min-height: 32px; padding: 0; border: 0; background: none; color: var(--pf-soft, #c9c9c5); font: 500 12px/1 var(--oa-mono); letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; transition: color 150ms ease; }
+.oa-lg-toggle { flex: none; margin: 0 0 0 auto; min-height: 32px; padding: 0; border: 0; background: none; color: var(--pf-soft, #c9c9c5); font: 500 12px/1 var(--oa-mono); letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; transition: color var(--dur-hover) var(--ease-out); }
 .oa-lg-foot > .oa-lg-toggle:first-child { margin-left: 0; }
 @media (hover: hover) and (pointer: fine) { .oa-lg-toggle:hover { color: var(--wh-ink, #f4f4f2); text-decoration: underline; text-underline-offset: 4px; } }
 .oa-lg-toggle:focus-visible { outline: 2px solid var(--wh-ink, #f4f4f2); outline-offset: 3px; }

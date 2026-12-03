@@ -75,9 +75,9 @@
   font: var(--w-semibold) var(--t-md)/1.3 var(--font-sans); cursor: pointer; box-shadow: inset 0 -1px 0 var(--c-line); }
 .dd-coll-t svg { width: 16px; height: 16px; fill: none; stroke: var(--c-ink-2); stroke-width: 1.75; transition: rotate var(--dur-hover) var(--ease-out); }
 .dd-coll-t[data-open] svg { rotate: 180deg; }
-.dd-coll-p { overflow: hidden; height: var(--collapsible-panel-height); transition: height 200ms var(--ease-out); }
+.dd-coll-p { overflow: hidden; height: var(--collapsible-panel-height); transition: height var(--dur-panel) var(--ease-out); }
 .dd-coll-p[data-starting-style], .dd-coll-p[data-ending-style] { height: 0; }
-.dd-coll-p[data-ending-style] { transition-timing-function: var(--ease-exit, ease-in); transition-duration: 160ms; }
+.dd-coll-p[data-ending-style] { transition-timing-function: var(--ease-exit, ease-in); transition-duration: var(--dur-panel-exit); }
 @media (prefers-reduced-motion: reduce) { .dd-coll-p, .dd-coll-t svg { transition: none; } }
 
 /* ---------- the poster's steps ---------- */
