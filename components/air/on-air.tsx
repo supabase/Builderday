@@ -60,7 +60,9 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
   const [focusIn, setFocusIn] = useState(false);
   const focusRef = useRef(false), moreRef = useRef(false);
   useEffect(() => { focusRef.current = focusIn; });
-  const still = focusIn || hold;
+  /* a mouse resting on the words or the card holds them too, so nothing is swapped under the pointer */
+  const [hoverIn, setHoverIn] = useState(false);
+  const still = focusIn || hold || hoverIn;
   /* the desk (director.ts) moves on once a second of the broadcast's clock */
   const [desk, setDesk] = useState(() => deskStart(W, events, sec, director));
   if (desk.sec !== sec) setDesk(deskStep(desk, W, events, sec, director, still));
@@ -171,11 +173,20 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
   /* the last five minutes say who leads now, not who led when they began (the card under them shows the live order) */
   const lastWords = () => { const Wc = tower?.worlds[e.i] ?? null, lead = Wc && !Wc.hidden && Wc.votesOn ? Wc.ranked[0] : null;
     return `Last five minutes in ${x.name}.` + (lead && lead.votes ? ` ${lead.p.name} leads with ${lead.votes}.` : ''); };
-  const words = (e.kind === 'stand' || e.kind === 'next') && x ? standWords(x) : e.kind === 'last' && x && x.state !== 'done' ? lastWords() : e.kind === 'now' && liveWords ? liveWords : (late && !own ? 'Earlier: ' : '') + e.text;
+  /* the counts and a new lead stay on air for minutes: they say the count as it is now, never the one from when they came */
+  const leadWords = () => { const Wc = tower?.worlds[e.i] ?? null, l = Wc && !Wc.hidden && Wc.votesOn ? Wc.ranked[0] : null;
+    if (!l || !l.votes) return null;
+    return e.kind === 'counts' ? `The counts are in: ${l.p.name} leads ${x.name} with ${l.votes}.`
+      : l.p.name === e.who ? `${l.p.name} takes the lead in ${x.name}, with ${l.votes}.` : `${l.p.name} leads ${x.name} with ${l.votes}.`; };
+  const liveLead = (e.kind === 'counts' || e.kind === 'lead') && x && x.state !== 'done' ? leadWords() : null;
+  const words = (e.kind === 'stand' || e.kind === 'next') && x ? standWords(x) : e.kind === 'last' && x && x.state !== 'done' ? lastWords() : e.kind === 'now' && liveWords ? liveWords : liveLead ?? (late && !own ? 'Earlier: ' : '') + e.text;
   /* a city not open yet reads as its name, then a line for the countdown: the name fills the room above the ticket, and
      the ticking seconds (fixed-width figures) can never rewrap the line */
   const soon = !!x && x.state === 'next' && (e.kind === 'next' || e.kind === 'stand');
-  const said = soon && x ? <>{x.name}<br />opens in <span className="oa-air-t">{hms(x.start * 60 - sec)}</span>.</> : words;
+  /* a new entry reads as two lines: where it came in, then its name */
+  const cut = e.kind === 'entry' && words.endsWith(e.text) ? e.text.indexOf(': ') : -1;
+  const said = soon && x ? <>{x.name}<br />opens in <span className="oa-air-t">{hms(x.start * 60 - sec)}</span>.</>
+    : cut > 0 ? <>{words.slice(0, words.length - e.text.length)}{e.text.slice(0, cut + 1)}<br />{e.text.slice(cut + 2)}</> : words;
   /* measured again only when the words change, not each second of a countdown */
   const fitKey = soon && x ? 'soon:' + x.id : words;
   /* the headline keeps two lines: one that would take three is set a step smaller, measured before it paints, so the words
@@ -192,7 +203,7 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
     }
   }, [fitKey]);
   const lead = (
-    <div className="oa-air-lead">
+    <div className="oa-air-lead" onPointerEnter={(ev) => { if (ev.pointerType === 'mouse') setHoverIn(true); }} onPointerLeave={() => setHoverIn(false)}>
       <p className="oa-air-bug" data-paused={W.live.length ? undefined : ''}>
         {/* Live only while a city is: before the first opens and between cities the broadcast waits for the next */}
         {W.picked ? 'Picked' : W.allDone ? 'The final' : W.live.length ? 'Live' : 'Up next'} <span className="oa-air-utc">{utc} UTC</span>
@@ -240,7 +251,7 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
       onFocusCapture={(ev) => { const t = ev.target as HTMLElement; if (t.matches(':focus-visible') && !('quiet' in t.dataset) && t !== headRef.current) setFocusIn(true); }}
       onBlurCapture={(ev) => { const to = ev.relatedTarget as Node | null; if (!to || !ev.currentTarget.contains(to)) setFocusIn(false); }}
       style={{ '--oa-air-hold': director.hold * 1000 + 'ms' } as CSSProperties}>
-      <Wheel cities={cities} cfg={wcfg} mark={wheel.mark} engineRef={eng} start={startAt} date={EVENT.date} caption={'The ' + citiesLine(W.cs.length)} lead={lead} hero={HERO} flow={flow} onCity={onCity} foot={ledger} />
+      <Wheel cities={cities} cfg={wcfg} mark={wheel.mark} engineRef={eng} start={startAt} date={EVENT.date} caption={'The ' + citiesLine(W.cs.length)} lead={lead} hero={HERO} flow={flow} onCity={onCity} foot={ledger} label="Cities on air" />
       {ledger ? <div className="oa-lg-narrow">{ledger}</div> : null}
       {tower?.column && mode === 'float' ? <Tower worlds={tower.worlds} on={shown} W10={tower.ago10} feed={[]} lit={prog?.p.id ?? null} cfg={tower.cfg} clock={clock} first={first} link={tower.link} open={tower.open} float /> : null}
       {tower?.column && mode !== 'tower' && railOn ? <JustInRail feed={justIn(tower.worlds, tower.cfg.feed)} worlds={tower.worlds} on={W.cs[target]?.id} now={tower.worlds[shown]?.now ?? W.now} link={tower.link} open={tower.open} /> : null}

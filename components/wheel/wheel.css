@@ -420,6 +420,8 @@ button.wh-cta { appearance: none; margin: 0; padding: 0; border: 0; background: 
   .wh-pin[data-dock] .wh-stub-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .wh-pin[data-dock] .wh-stub-t-short { display: block; } }
 .wh-stub-t-short { display: none; }
+/* the narrowest phones (320): the small globe makes room so a one-word city (Nouakchott) never breaks inside the word */
+@media (max-width: 340px) { .wh-pin[data-dock] .wh-ticket .wh-reg .en-lens { display: none; } .wh-pin[data-dock] .wh-ticket .wh-reg-city { overflow-wrap: normal; } }
 /* ...or, docked on its line (data-hero-dock='line'): the words stay under the header, but the ticket stays on the active
    name's line and takes the wheel's name, as on a wide screen. It undoes the foot (--wh-row-dock: 0, --wh-lands: 1) and
    slims down so the box's name starts where the wheel's names start: a narrow stub (the code, the hours, the state; no
