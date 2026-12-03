@@ -7,7 +7,7 @@ import type { Day } from '@/components/board/day-model';
 import type { Item } from '@/components/board/announce';
 import { slugOf, type CityWorld, type Row } from '@/lib/city';
 import type { HomeWorld } from '@/lib/home';
-import { EPOCH, EVENT, HAS_FINAL, toFinal } from '@/lib/day-data';
+import { EPOCH, EVENT, PICKERS, HAS_FINAL, toFinal } from '@/lib/day-data';
 import { CODE, PLACE } from '@/lib/places';
 import { hhmm, ord, tz, plural } from '@/lib/format';
 import { routes, at } from '@/lib/routes';
@@ -151,7 +151,7 @@ function Facing({ W, H, clock, first, wheel, pick, elsewhere, hidden, action, on
           <div><dt>Local time</dt><dd className="oa-tab">{hhmm(s + W.off)}</dd></div>
         </dl>
         <p className="oa-face-t" aria-live="off">{time}</p>
-        {pick ? <p className="oa-face-lead"><b>{EVENT.pickers} picked {pick.name}</b>, {ord(pick.place)} here.</p>
+        {pick ? <p className="oa-face-lead"><b>{PICKERS} picked {pick.name}</b>, {ord(pick.place)} here.</p>
           : lead ? (
             <p className="oa-face-lead"><Thumb p={lead.p} cls="oa-pic" /><span>{W.state === 'done' ? '1st' : 'Leading'}: <b>{lead.p.name}</b>{hidden || lead.votes == null ? null : <span className="oa-tab">, {plural(lead.votes, 'vote')}</span>}</span></p>
           ) : <p className="oa-face-lead">{W.state === 'next' ? 'No entries until it opens.' : 'No entries yet.'}</p>}

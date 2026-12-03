@@ -89,6 +89,8 @@ export const EVENT = {
      minutes all votes will be hidden then last 30 minutes all shown"). null: never hidden */
   showAt: 60 as number | null,
 } as const;
+/* who picks, at the start of a sentence */
+export const PICKERS = EVENT.pickers[0].toUpperCase() + EVENT.pickers.slice(1);
 /* a global final: Builder Day has one; a run-through (one place, no prizes) calls up its top 3 and ends there */
 export const HAS_FINAL = !RUN;
 export const toFinal = (done = false): string => HAS_FINAL ? (done ? 'went to the final' : 'go to the final') : (done ? 'were called up' : 'are called up at the close');

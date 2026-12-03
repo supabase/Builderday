@@ -1,7 +1,7 @@
 'use client';
 import { Fragment } from 'react';
 import clsx from 'clsx';
-import { EVENT, type Top } from '@/lib/day-data';
+import { EVENT, PICKERS, type Top } from '@/lib/day-data';
 import { dur, fmtN, hhmm, ord } from '@/lib/format';
 import { cityHref, localSpan, type HomeCity, type HomeWorld } from '@/lib/home';
 import { PRIZES, globalPrize } from '@/lib/prizes';
@@ -33,10 +33,10 @@ export function finalCount(W: HomeWorld): { in: number; of: number } {
 /* the final's one sentence, at the moment */
 export function finalLine(W: HomeWorld): string {
   const f = W.final, c = finalCount(W);
-  if (W.picked) return EVENT.pickers + ' picked ' + f.p.name + ', ' + ord(f.place) + ' in ' + f.city.name + '.';
-  if (W.allDone) return 'All ' + c.of + ' finalists are in. ' + EVENT.pickers + ' pick one at ' + hhmm(W.S.pickAt) + ' UTC.';
-  if (!c.in) return 'The top 3 in each city go to the final. ' + EVENT.pickers + ' pick one at ' + hhmm(W.S.pickAt) + ' UTC.';
-  return c.in + ' of ' + c.of + ' finalists are in. ' + EVENT.pickers + ' pick one at ' + hhmm(W.S.pickAt) + ' UTC.';
+  if (W.picked) return PICKERS + ' picked ' + f.p.name + ', ' + ord(f.place) + ' in ' + f.city.name + '.';
+  if (W.allDone) return 'All ' + c.of + ' finalists are in. ' + PICKERS + ' pick one at ' + hhmm(W.S.pickAt) + ' UTC.';
+  if (!c.in) return 'The top 3 in each city go to the final. ' + PICKERS + ' pick one at ' + hhmm(W.S.pickAt) + ' UTC.';
+  return c.in + ' of ' + c.of + ' finalists are in. ' + PICKERS + ' pick one at ' + hhmm(W.S.pickAt) + ' UTC.';
 }
 /* a city's state in a few words, for the column beside its name */
 function cityNote(x: HomeCity): string {

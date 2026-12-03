@@ -8,7 +8,7 @@
    The events come from the same seeded data both pages read (day-data.ts), so the wire never says anything a row
    does not show. A lead change is said once the new leader has held it for LEAD_HOLD minutes, the way a live page
    would have to wait to be sure; nothing leads before LEAD_MIN votes. Pure, and memoised per city and schedule. */
-import { EVENT, hiddenAt, inAt, leader, top3, votesAtMin, all, type CitySched, type SeedCity } from './day-data';
+import { EVENT, PICKERS, hiddenAt, inAt, leader, top3, votesAtMin, all, type CitySched, type SeedCity } from './day-data';
 import { dur, fmtN, hhmm, ord } from './format';
 import type { HomeCity, HomeWorld } from './home';
 
@@ -64,7 +64,7 @@ function list(a: string[]): string { return a.length < 2 ? a.join('') : a.slice(
 export function wire(W: HomeWorld, n: number, city?: number): WireEvent[] {
   let ev: WireEvent[] = [];
   W.cs.forEach((x, i) => { if (city != null && city !== i) return; ev = ev.concat(cityEvents(x.sd, W.S.cs[i]).filter((e) => e.m <= W.now)); });
-  if (W.picked && city == null) ev.push({ m: W.S.pickAt, city: null, kind: 'pick', text: EVENT.pickers + ' pick ' + W.final.p.name + ', ' + ord(W.final.place) + ' in ' + W.final.city.name + '.' });
+  if (W.picked && city == null) ev.push({ m: W.S.pickAt, city: null, kind: 'pick', text: PICKERS + ' pick ' + W.final.p.name + ', ' + ord(W.final.place) + ' in ' + W.final.city.name + '.' });
   return ev.sort((a, b) => b.m - a.m || kindOrder(b.kind) - kindOrder(a.kind)).slice(0, n);
 }
 /* at the same minute, the bigger news goes first */
@@ -74,8 +74,8 @@ function kindOrder(k: WireKind): number { return ['votes', 'entries', 'lead', 'o
 export function sentence(W: HomeWorld): string {
   /* three per city, or fewer from a city that closed with fewer entries */
   const n = W.finalists.length, total = W.cs.reduce((t, x) => t + (x.state === 'done' ? Math.min(EVENT.finalists, x.entries) : EVENT.finalists), 0);
-  if (W.picked) return EVENT.pickers + ' picked ' + W.final.p.name + ', ' + ord(W.final.place) + ' in ' + W.final.city.name + '.';
-  if (W.allDone) return 'All ' + total + ' finalists are in. ' + EVENT.pickers + ' pick one at ' + hhmm(W.S.pickAt) + ' UTC.';
+  if (W.picked) return PICKERS + ' picked ' + W.final.p.name + ', ' + ord(W.final.place) + ' in ' + W.final.city.name + '.';
+  if (W.allDone) return 'All ' + total + ' finalists are in. ' + PICKERS + ' pick one at ' + hhmm(W.S.pickAt) + ' UTC.';
   const next = W.cs.filter((x) => x.state === 'next').sort((a, b) => a.start - b.start)[0];
   if (!W.live.length && !W.done.length) return next.name + ' opens first, in ' + dur(next.wait!) + '.';
   const live = W.live;

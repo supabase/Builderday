@@ -78,7 +78,7 @@ function wireOf(W: HomeWorld, n: number, city?: number): WireEvent[] {
   let ev: WireEvent[] = [];
   W.cs.forEach((x, i) => { if (city != null && city !== i) return; ev = ev.concat(eventsOf(x.sd, W.S.cs[i]).filter((e) => e.m <= W.now)); });
   /* the pick is the day's news: it reaches every city's line, as ALL */
-  if (W.picked) ev.push({ m: W.S.pickAt, city: null, kind: 'pick', text: EV.pickers + ' pick ' + W.final.p.name + ', ' + ordOf(W.final.place) + ' in ' + W.final.city.name + '.' });
+  if (W.picked) ev.push({ m: W.S.pickAt, city: null, kind: 'pick', text: EV.pickers[0].toUpperCase() + EV.pickers.slice(1) + ' pick ' + W.final.p.name + ', ' + ordOf(W.final.place) + ' in ' + W.final.city.name + '.' });
   return ev.sort((a, b) => b.m - a.m || kindOrder(b.kind) - kindOrder(a.kind)).slice(0, n);
 }
 
