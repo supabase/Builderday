@@ -14,6 +14,7 @@ import { CheckPanel } from './check';
 import { waiting } from '@/lib/event/checks';
 import { EVENT } from '@/lib/day-data';
 import { at } from '@/lib/routes';
+import { productNames } from '@/lib/reactions';
 const BUILDER_EVENT = EVENT.id;
 
 /* the entry's numbers, in the event's terms */
@@ -148,16 +149,18 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
             return (
               <li key={e.no} className={'dl-ent' + (e.hidden ? ' is-off' : '')}>
                 <div className="dl-ent-top">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {e.picture ? <img className="dl-pic" src={e.picture} alt="" loading="lazy" /> : <span className="dl-pic is-empty" aria-hidden="true">{(e.name.trim()[0] || '?').toUpperCase()}</span>}
+                  <EntPic e={e} />
                   <div className="dl-ent-who">
-                    <b>{e.name}</b>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- the page's icon from our bucket */}
+                    <b>{e.favicon ? <img className="dl-icon" src={e.favicon} alt="" width={20} height={20} loading="lazy" /> : null}{e.name}</b>
                     <span>{e.by || 'No name'}{e.byEmail ? ' · ' + e.byEmail : ''}</span>
                     <p className="dl-words">
                       <span>{ago(e.created, now)}</span>
                       <span>{e.via === 'editor' ? 'From an editor' : 'From the web'}</span>
                       {e.hidden ? <span className="dk-mark-box">Hidden</span> : null}
                     </p>
+                    {e.pitch ? <p className="dl-pitch">{e.pitch}</p> : null}
+                    {productNames(e.products).length ? <p className="dl-built"><span>Built with</span> {productNames(e.products).map((n) => <span key={n} className="dl-prod">{n}</span>)}</p> : null}
                   </div>
                   <p className="dl-num">{n.big}<small>{n.small}</small></p>
                   {s.can.host ? (
@@ -209,5 +212,30 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
         <div className="dk-empty"><b>Nothing matches</b>{show === 'look' ? 'No entry is waiting for a look.' : show === 'cleared' ? 'No entry has been cleared yet.' : 'No project or builder has “' + q + '”.'} <button type="button" className="dk-t" onClick={() => { setQ(''); setShow('all'); }}>Show every entry</button></div>
       ) : <div className="dk-empty"><b>No entries yet</b>They appear here the moment someone submits, from the web or an editor.</div>}
     </section>
+  );
+}
+
+/* the entry's picture, and its scroll clip: played while a mouse is over the picture (leaving rewinds it), a tap or
+   Enter plays and stops it; never on its own under reduced motion */
+function EntPic({ e }: { e: DeskEntry }) {
+  const [on, setOn] = useState(false);
+  const play = (box: HTMLElement, go: boolean) => {
+    const v = box.querySelector('video'); if (!v) return;
+    if (go) { v.play().catch(() => {}); setOn(true); } else { v.pause(); v.currentTime = 0; setOn(false); }
+  };
+  const still = e.picture
+    // eslint-disable-next-line @next/next/no-img-element -- the entry's picture from our bucket
+    ? <img src={e.picture} alt="" loading="lazy" />
+    : <span className="is-empty">{(e.name.trim()[0] || '?').toUpperCase()}</span>;
+  if (!e.clip) return <span className="dl-pic" aria-hidden="true">{still}</span>;
+  return (
+    <button type="button" className={'dl-pic has-clip' + (on ? ' is-on' : '')} aria-label={(on ? 'Stop ' : 'Play ') + e.name + '’s page clip'} aria-pressed={on}
+      onPointerEnter={(x) => { if (x.pointerType === 'mouse' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) play(x.currentTarget, true); }}
+      onPointerLeave={(x) => { if (x.pointerType === 'mouse') play(x.currentTarget, false); }}
+      onClick={(x) => { if (!(x.nativeEvent as PointerEvent).pointerType || (x.nativeEvent as PointerEvent).pointerType !== 'mouse') play(x.currentTarget, !on); }}>
+      {still}
+      <video src={e.clip} muted loop playsInline preload="none" poster={e.picture ?? undefined} tabIndex={-1} />
+      <span className="dl-play" aria-hidden="true">{on ? 'Playing' : 'Clip'}</span>
+    </button>
   );
 }
