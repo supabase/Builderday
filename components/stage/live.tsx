@@ -378,7 +378,7 @@ function RunFinal({ world }: LiveProps) {
   return (
     <div className="st-sc st-mid">
       <h1 className="st-d2"><Words v={w ? w.p.name : 'The winner'} /></h1>
-      <p className="st-h st-2">{w ? 'By ' + w.p.handle + ', with ' + w.v + (w.v === 1 ? ' vote' : ' votes') + ', judges’ included.' : 'The most votes at the close wins, judges’ votes included.'}</p>
+      <p className="st-h st-2">{w ? 'By ' + w.p.handle + ', with ' + w.v + (w.v === 1 ? ' vote' : ' votes') + ', the judges’ included.' : 'The most votes at the close wins, judges’ votes included.'}</p>
     </div>
   );
 }
