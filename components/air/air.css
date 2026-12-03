@@ -794,6 +794,8 @@ html[data-sk-depth='big'] .oa-mix[data-chart]:not([data-chart='globe']) .oa-mix-
 .oa-rr-pop[data-presentation='sheet'] .oa-rr-h { display: block; }
 .oa-rr-pop .oa-reacts { display: flex; gap: 4px; margin: 0; }
 .oa-rr-pop .oa-react { min-width: 56px; min-height: 40px; padding: 0 10px; }
+/* a narrow phone: three by two, each key a full 44 px */
+@media (max-width: 420px) { .oa-rr-pop .oa-reacts { display: grid; grid-template-columns: repeat(3, 56px); gap: 6px; } .oa-rr-pop .oa-react { min-height: 44px; } }
 .oa-rr-pop[data-presentation='sheet'] { width: 100%; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); border-width: 1px 0 0; scale: 1; transition: none; --sheet-backdrop: rgb(0 0 0 / 0.5); }
 .oa-rr-pop[data-presentation='sheet'] .oa-reacts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .oa-rr-pop[data-presentation='sheet'] .oa-react { min-height: 52px; }

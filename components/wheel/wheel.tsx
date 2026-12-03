@@ -284,7 +284,7 @@ function OneWheel({ cities, cfg, start = 0, noGl = false, cells = true, mark = '
       {/* the text globe is a picture of its own: one image, named by the city it is turned to */}
       <canvas key={noGl ? '2d' : 'gl'} ref={canvas} className="wh-canvas" {...(text ? { role: 'img', 'aria-label': `The world drawn in characters, turned to ${city.name}` } : { 'aria-hidden': true })} />
       {flow ? null : <h1 className="wh-wordmark" data-mark={mark}><MarkFace mark={mark} /></h1>}
-      {flow ? <span ref={grip} className="wh-grip" role="slider" tabIndex={0} aria-label="City wheel: the left and right arrows turn it" aria-valuemin={1} aria-valuemax={cities.length} aria-valuenow={cur + 1} aria-valuetext={city.name} /> : null}
+      {flow ? <span ref={grip} className="wh-grip" role="slider" tabIndex={-1} aria-label="City wheel: the left and right arrows turn it" aria-valuemin={1} aria-valuemax={cities.length} aria-valuenow={cur + 1} aria-valuetext={city.name} /> : null}
       {column ? (
         /* the column: the page's words, on the left margin (wheel.css places it). The cells and the Luma box are one row
            apart from it: the engine puts the row on the active name's line, the box's name on the wheel's own. */

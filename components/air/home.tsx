@@ -358,7 +358,7 @@ function FinalGrid({ W, href, wait, onOpen }: { W: HomeWorld; href: (id: string)
   const total = finalCount(W).of, inN = W.finalists.length, PICK = cap(EVENT.pickers);
   const local = (x: HomeCity) => hhmm(x.end + x.city.offset);
   /* what a city still to close says beside its seats */
-  const when = (x: HomeCity) => x === next && x.state !== 'next' ? <>closes {local(x)} local · <span className="oa-seat-in">in <Left x={x} now={W.now} /></span></> : <>closes {local(x)} local</>;
+  const when = (x: HomeCity) => x === next && x.state !== 'next' ? <>closes {local(x)} local · <span className="oa-seat-in oa-tab"><Left x={x} now={W.now} /> left</span></> : <>closes {local(x)} local</>;
   const head = (x: HomeCity, meta: ReactNode) => <p className="oa-fin-h"><span className="oa-code">{CODE[x.id]}</span> <a href={at(href(x.id))}>{x.name}</a> <span className="oa-muted">{meta}</span></p>;
   const doneRow = (x: HomeCity) => (
     <li key={x.id} className="oa-fin-c" data-s="done">

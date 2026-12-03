@@ -146,7 +146,8 @@ export function chartFrame(W: CityWorld, cfg: ChartCfg, cols: number, rows: numb
   /* once shown, the view starts where voting opened (or `tail` before the counts, if that is earlier) */
   const auto = cfg.span === 'auto', a = auto ? (hidden || W.state === 'next' ? start : Math.max(start, Math.min(W.publicAt, showAt - cfg.tail))) : start + cfg.from;
   const end = auto && (hidden || W.state === 'next') && showAt > start ? showAt : x.end;
-  const labW = phone ? Math.max(14, Math.floor(cols * 0.5)) : Math.min(cfg.chips === 'on' ? 36 : 30, Math.max(12, Math.floor(cols * (cfg.chips === 'on' ? 0.4 : 0.36))));
+  /* a narrow phone (under ~44 columns) gives the plot more of the width: half for the names left it about 90 px */
+  const labW = phone ? (cols < 44 ? Math.max(12, Math.floor(cols * 0.4)) : Math.max(14, Math.floor(cols * 0.5))) : Math.min(cfg.chips === 'on' ? 36 : 30, Math.max(12, Math.floor(cols * (cfg.chips === 'on' ? 0.4 : 0.36))));
   const plotX0 = mode === 'lines' ? 5 : 1, plotX1 = cols - labW - 2, plotW = Math.max(4, plotX1 - plotX0);
   const top = calm ? 3 : 2, rulerY = rows - 2, stripH = cfg.strip, stripY = rulerY - stripH, plotY1 = stripY - (stripH ? 1 : 0) - 1;
   const minCol = (m: number) => plotX0 + Math.round(((m - a) / (end - a)) * plotW);
@@ -195,7 +196,7 @@ export function layoutChart(W: CityWorld, W10: CityWorld, cfg: ChartCfg, cols: n
   const lab = (o: Row) => (cfg.label === 'code' ? code3(o.p.name) : o.p.name);
 
   /* the key */
-  text(0, 0, (hidden ? 'Latest entries, newest first' : mode === 'bars' ? 'Votes now' : mode === 'bump' ? 'Places over time' : 'Votes over time') + ' · top ' + n + (hidden || phone || W.state === 'done' ? '' : ' · +N in the last 10 min'), 'mark');
+  text(0, 0, (hidden ? 'Latest entries, newest first' : mode === 'bars' ? 'Votes now' : mode === 'bump' ? 'Places over time' : 'Votes over time') + ' · top ' + Math.min(n, Math.max(1, W.ranked.length)) + (hidden || phone || W.state === 'done' ? '' : ' · +N in the last 10 min'), 'mark');
 
   /* the ruler: a baseline with ticks every 15 minutes, the three minutes of the block named under it */
   if (mode !== 'bars') {

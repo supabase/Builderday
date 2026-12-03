@@ -80,7 +80,7 @@ export function ReactPicker({ o, r, label, done, own }: { o: Row; r: Reacts; lab
           <Toggle key={k} className="oa-react" pressed={on} disabled={own} onPressedChange={() => { r.press(o.p.id, k, o.p.reacts?.[k] ?? 0); done?.(); }}
             aria-label={w + (n == null ? '' : ', ' + n)}>
             <span className="oa-react-g" aria-hidden="true">{g}</span>
-            {n == null ? null : <span className="oa-react-n" aria-hidden="true">{n}</span>}
+            {!n ? null : <span className="oa-react-n" aria-hidden="true">{n}</span>}
           </Toggle>
         );
       })}
@@ -90,7 +90,8 @@ export function ReactPicker({ o, r, label, done, own }: { o: Row; r: Reacts; lab
 
 /* a ranking row's reactions (and the project sheet's): every kind given so far (yours too, while counts are hidden),
    each a toggle pressed in place, in the picker's order so a press never moves one; the add key at the end opens all
-   six in a popover (a sheet from the bottom on a small touch screen), and a pick closes it. A kind nobody has given any
+   six in a popover (also on a phone: six keys fit, and the library's bottom sheet slides on its own clock, slow and
+   deaf to reduced motion), and a pick closes it. A kind nobody has given any
    more goes: taking back the only reaction of a kind removes its chip, and focus moves to the add key */
 /* own: the builder's own project shows its reactions but cannot add to them (the server refuses it too) */
 export function RowReacts({ o, r, label, own }: { o: Row; r: Reacts; label: string; own?: boolean }) {
@@ -109,7 +110,7 @@ export function RowReacts({ o, r, label, own }: { o: Row; r: Reacts; label: stri
           <span className="oa-rr-g" aria-hidden="true">{g}</span>{n == null ? null : <span className="oa-rr-n" aria-hidden="true">{n}</span>}
         </Toggle>
       ))}
-      {own ? null : shown.length < REACTS.length ? <Popover open={open} onOpenChange={setOpen} presentation="auto">
+      {own ? null : shown.length < REACTS.length ? <Popover open={open} onOpenChange={setOpen} presentation="popover">
         <PopoverTrigger className="oa-rr oa-rr-add" aria-label={'Add a reaction to ' + label}><span aria-hidden="true">+</span></PopoverTrigger>
         <PopoverContent className="oa-rr-pop" aria-label={'React to ' + label} side="bottom" align="start" sideOffset={8} collisionPadding={16}>
           <p className="oa-rr-h" aria-hidden="true">React to {label}</p>
