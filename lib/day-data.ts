@@ -91,8 +91,9 @@ export const EVENT = {
 } as const;
 /* who picks, at the start of a sentence */
 export const PICKERS = EVENT.pickers[0].toUpperCase() + EVENT.pickers.slice(1);
-/* a global final: Builder Day has one; a run-through (one place, no prizes) calls up its top 3 and ends there */
-export const HAS_FINAL = !RUN;
+/* the global final: on for the internal run too (owner, 2026-12-03: the run is a copy of the day, so it looks and works
+   the same, prizes and the global pick included) */
+export const HAS_FINAL = true;
 export const toFinal = (done = false): string => HAS_FINAL ? (done ? 'went to the final' : 'go to the final') : (done ? 'were called up' : 'are called up at the close');
 /* "14 cities, east to west", or "1 city" */
 export const citiesLine = (n: number): string => n === 1 ? '1 city' : n + ' cities, east to west';
