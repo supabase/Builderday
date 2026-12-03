@@ -294,7 +294,8 @@ export function layoutChart(W: CityWorld, W10: CityWorld, cfg: ChartCfg, cols: n
   }
 
   /* the series, minute by column, from the minute voting opened to now (drawn only once the counts show) */
-  const series = (o: Row) => { const v: number[] = []; for (let c = c0; c <= nowCol; c++) v.push(votesAtMin(o.r, x, Math.min(colMin(c), now))); return v; };
+  /* the last column reads now exactly, so a line and its label end on the count shown */
+  const series = (o: Row) => { const v: number[] = []; for (let c = c0; c <= nowCol; c++) v.push(votesAtMin(o.r, x, c === nowCol ? now : Math.min(colMin(c), now))); return v; };
   const drawn = you ? [...list, you] : list;
 
   if (mode === 'bump') {

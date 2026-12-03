@@ -408,7 +408,9 @@ button.pf-go { padding: 0; border: 0; background: none; font: inherit; cursor: p
   .pf-board td:not(:last-child) { grid-column: 1 / -1; }
   .pf-city { text-wrap: balance; }
   /* a stacked row has no line to keep: only a row with a tag shows one */
-  .pf-you[data-none] { visibility: hidden; }
+  .pf-you[data-none] { display: none; }
+  /* a lone dash under the facts says nothing on a phone */
+  .pf-board td.pf-people-off { display: none; }
   .pf-you { margin: 2px 0 6px; }
   .pf-for { min-width: 0; }
   .pf-board td:nth-child(3)::before { content: 'For you: '; color: var(--pf-muted); }

@@ -956,3 +956,10 @@ button:is(.oa-rr, .oa-react):disabled { cursor: not-allowed; opacity: 0.55; scal
 }
 /* touch: the row's reaction keys as large as the project sheet's */
 @media (pointer: coarse) { .oa .oa-row .oa-rr { height: 36px; min-width: 36px; } }
+
+/* a key that says Vote, then Voted: both words sit in one cell, so the key keeps the width of the longer and nothing
+   beside it moves on a press */
+.oa-kw { display: inline-grid; }
+.oa-kw > span { grid-area: 1 / 1; }
+.oa-kw > span:not([data-on]) { visibility: hidden; }
+.oa-vb-k.oa-kw { justify-items: center; }
