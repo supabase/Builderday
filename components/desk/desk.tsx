@@ -8,6 +8,7 @@
    - A place: Today, Guests, Entries, Stage, Check-in for its hosts (Today and Entries for a judge), and Place (its
      settings and clock) for the event's admins. An event with one place opens straight on it, with the event's own
      tabs after a rule. */
+import { EVENT } from '@/lib/day-data';
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DeskAct, DeskState } from '@/lib/event/desk';
@@ -45,7 +46,8 @@ function tabsFor(s: DeskState): { place: Tab[]; event: Tab[] } {
     /* what the day needs most comes first, so it stays in view on a phone's tab row; setup after */
     ...(s.city && !many ? [] : [{ id: 'overview', label: 'Overview' }]),
     { id: 'switches', label: 'Switches' },
-    ...(ev?.f.finalOn && many ? [{ id: 'final', label: 'Final' }] : []),
+    /* the site's own event keeps its final with one place too: the internal run is a copy of the day */
+    ...(ev?.f.finalOn && (many || ev.id === EVENT.id) ? [{ id: 'final', label: 'Final' }] : []),
     { id: 'places', label: 'Places' }, { id: 'people', label: 'People' }, { id: 'format', label: 'Format' }, { id: 'log', label: 'Log' },
   ] : s.overview.length ? [{ id: 'overview', label: 'Overview' }] : [];
   if (!s.city) return { place: [], event: admin };
