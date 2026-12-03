@@ -49,7 +49,7 @@ export function lastLine(W: HomeWorld): string {
     return open + (next ? next.name + ' opens next, at ' + at + '.' : 'It is the last city of the day.');
   }
   if (!W.done.length) return 'The day has not started. ' + (next ? next.name : CITIES[0].name) + ' opens first, at ' + at + ' on ' + DATE + '.';
-  return W.done.length + ' of ' + CITIES.length + ' cities have closed. ' + (next ? next.name + ' opens next, at ' + at + '.' : '');
+  return (CITIES.length === 1 ? CITIES[0].name + (W.done.length ? ' has closed. ' : ' is still to close. ') : W.done.length + ' of ' + CITIES.length + ' cities have closed. ') + (next ? next.name + ' opens next, at ' + at + '.' : '');
 }
 
 /* true once the page has loaded in a browser: the local times wait for it */
