@@ -38,7 +38,8 @@ function schedOf(c: SnapCity, nowMin: number): Omit<CitySched, 'city'> {
     ...(c.publicAt === undefined ? {} : { pub: start + (c.publicAt ?? 0) }),
     ...(c.judgeAt === undefined ? {} : { jud: start + (c.judgeAt ?? c.publicAt ?? 0) }),
   });
-  if (c.buildStart != null) { const start = minOf(c.buildStart); return { start, buildEnd: minOf(c.buildEnd!), end: minOf(c.voteEnd!), ...hide(start) }; }
+  /* a start without its ends (a row set by hand) keeps the planned length, rather than reading as closed long ago */
+  if (c.buildStart != null) { const start = minOf(c.buildStart), be = c.buildEnd != null ? minOf(c.buildEnd) : start + c.buildMin; return { start, buildEnd: be, end: c.voteEnd != null ? minOf(c.voteEnd) : be + c.voteAfter, ...hide(start) }; }
   const held = minOf(c.planned) <= nowMin, start = held ? Math.ceil(nowMin) + 1 : minOf(c.planned);
   return { start, buildEnd: start + c.buildMin, end: start + c.buildMin + c.voteAfter, ...hide(start), ...(held ? { held } : {}) };
 }

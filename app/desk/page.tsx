@@ -17,8 +17,11 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
   const q = await searchParams;
   const one = (v: string | string[] | undefined) => (typeof v === 'string' && /^[a-z0-9-]{1,60}$/.test(v) ? v : null);
   const event = one(q.event), city = one(q.city), tab = one(q.tab);
-  return <DeskLive event={event} city={city} tab={tab || undefined} mail={mailDriver()} initial={await first(event, city, tab)} />;
+  return <DeskLive event={event} city={city} tab={tab || undefined} mail={mailDriver()} initial={await first(event, city, tab)} drawnAt={drawnAt()} />;
 }
+
+/* when the server drew the page (the desk's first render counts minutes from it) */
+function drawnAt() { return Date.now(); }
 
 async function first(event: string | null, city: string | null, tab: string | null): Promise<Load> {
   if (offline()) return { kind: 'loading' };

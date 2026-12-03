@@ -109,36 +109,52 @@
 @media (hover: hover) and (pointer: fine) { .dl-link:hover { box-shadow: inset 0 0 0 1px var(--dk-edge); } }
 @media (pointer: coarse) { .dl-link { min-height: 44px; } }
 
-/* ---------- an entry's checks: a band across the card ---------- */
-.dl-ck { border-radius: var(--dk-r-s); background: var(--c-ground); box-shadow: inset 0 0 0 1px var(--c-line); }
-.dl-ck.is-check, .dl-ck.is-likely { box-shadow: inset 0 0 0 1px var(--dk-edge), inset 3px 0 0 var(--c-ink); }
-.dl-ck-head { display: flex; align-items: center; gap: var(--s-2); padding-right: var(--s-2); }
-.dl-ck-t { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s-3); min-height: 48px; padding: var(--s-2) var(--s-3); border: 0; border-radius: var(--dk-r-s);
-  background: none; color: var(--c-ink-2); font: var(--w-regular) var(--t-sm)/1.3 var(--font-sans); text-align: left; cursor: pointer; align-content: center; }
-.dl-ck-t:focus-visible { outline-offset: -2px; }
+/* ---------- an entry's checks: a rule down the left in the standing's colour, one labelled row per part ---------- */
+.dl-ck { --ck: var(--c-ink-3); padding-left: var(--s-3); box-shadow: inset 2px 0 0 var(--ck); }
+.dl-ck.is-check { --ck: #e5a54b; }
+.dl-ck.is-likely { --ck: #ff8a8d; }
+.dl-ck.is-cleared { --ck: var(--c-ink-2); }
+.dl-ck-head { display: flex; align-items: center; gap: var(--s-2); }
+.dl-ck-t { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s-2); min-height: 44px; padding: var(--s-1) 0; border: 0; border-radius: var(--dk-r-s);
+  background: none; color: var(--c-ink-2); font: var(--w-regular) var(--t-sm)/1.3 var(--font-sans); text-align: left; cursor: pointer; }
+.dl-ck-t:focus-visible { outline-offset: 2px; }
+.dl-ck-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ck); }
 .dl-ck-tier { font-weight: var(--w-semibold); color: var(--c-ink); }
-.dl-ck-pct { font-variant-numeric: tabular-nums; color: var(--c-ink); }
 .dl-ck-at { color: var(--c-ink-2); }
-.dl-chev { margin-left: auto; align-self: center; }
+.dl-chev { position: relative; flex: none; width: 10px; height: 10px; margin-left: var(--s-1); color: var(--c-ink-2); }
 .dl-chev::before { content: ''; position: absolute; left: 2px; top: 1px; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; transition: rotate var(--dur-hover) var(--ease-out), translate var(--dur-hover) var(--ease-out); }
 .dl-ck-t[data-open] .dl-chev::before { rotate: 225deg; translate: 0 3px; }
-@media (hover: hover) and (pointer: fine) { .dl-ck-t:hover .dl-chev { color: var(--c-ink); } }
-.dl-ck > .dk-status { margin: 0 var(--s-3) var(--s-2); }
+@media (hover: hover) and (pointer: fine) { .dl-ck-t:hover .dl-chev, .dl-ck-t:hover .dl-ck-at { color: var(--c-ink); } }
+.dl-ck > .dk-status { margin: 0 0 var(--s-2); }
 .dl-ck > .dk-status:empty { display: none; }
-.dl-ck-body { display: grid; gap: var(--s-3); padding: var(--s-1) var(--s-3) var(--s-3); }
+.dl-ck-body { display: grid; gap: var(--s-4); padding: var(--s-2) 0 var(--s-3); }
 .dl-ck-body > .dk-status:empty { display: none; }
-.dl-ck-body .dk-ck-why li, .dl-ck-body .dk-ck-notes li { display: flex; align-items: baseline; gap: var(--s-3); }
-.dl-ck-body .dk-ck-notes li::before { content: none; }
-.dl-ck-body .dk-ck-why li > span, .dl-ck-body .dk-ck-notes li > span { flex: 1; min-width: 0; text-wrap: pretty; }
+.dl-ck-row { display: grid; gap: var(--s-1); min-width: 0; }
+@media (min-width: 720px) { .dl-ck-row { grid-template-columns: 9rem minmax(0, 1fr); gap: var(--s-4); } }
+.dl-ck-row > h4 { margin: 0; padding-top: 1px; font: var(--w-medium) var(--t-xs)/1.5 var(--font-sans); color: var(--c-ink-2); overflow-wrap: anywhere; }
+.dl-ck-row > div { display: grid; gap: var(--s-2); min-width: 0; }
+.dl-ck-why, .dl-ck-steps { display: grid; gap: var(--s-1); margin: 0; padding: 0; font-size: var(--t-sm); line-height: 1.45; }
+.dl-ck-why { list-style: none; }
+.dl-ck-why li { display: flex; align-items: baseline; gap: var(--s-3); color: var(--c-ink); }
+.dl-ck-why li > span { flex: 1; min-width: 0; text-wrap: pretty; }
+.dl-ck-why.is-notes li { color: var(--c-ink-2); }
+.dl-ck-steps { padding-left: 1.3em; list-style: decimal; color: var(--c-ink); }
+.dl-ck-steps li { padding-left: 2px; text-wrap: pretty; }
+.dl-ck-steps li::marker { color: var(--c-ink-2); font-variant-numeric: tabular-nums; }
+.dl-ck-quiet { margin: 0; font-size: var(--t-xs); line-height: 1.45; color: var(--c-ink-2); }
+.dl-ck-quote { margin: 0; padding-left: var(--s-3); box-shadow: inset 2px 0 0 var(--dk-edge); font-size: var(--t-sm); line-height: 1.5; color: var(--c-ink); text-wrap: pretty; overflow-wrap: anywhere; }
+.dl-ck-quote::before { content: '“'; } .dl-ck-quote::after { content: '”'; }
 .dk-t.dl-look { flex: none; gap: 4px; min-height: 0; }
 @media (pointer: coarse) { .dk-t.dl-look { position: relative; } .dk-t.dl-look::before { content: ''; position: absolute; inset: -12px -8px; } }
-.dl-ck-room { display: grid; gap: var(--s-2); }
-.dl-ck-body .dk-ck-steps { list-style: decimal; }
-.dl-ck-body .dk-ck-steps li::marker { color: var(--c-ink-2); font-variant-numeric: tabular-nums; }
-.dl-ck-done { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); }
-.dl-ck-done .dk-hint b { color: var(--c-ink); font-weight: var(--w-medium); }
-.dl-ck-decide { display: grid; gap: var(--s-2); max-width: 40rem; padding-top: var(--s-3); box-shadow: inset 0 1px 0 var(--c-line); }
+.dl-ck-done { justify-items: start; font-size: var(--t-sm); }
+.dl-ck-done p { margin: 0; color: var(--c-ink-2); }
+.dl-ck-done b { color: var(--c-ink); font-weight: var(--w-semibold); }
+.dl-ck-decide { padding-top: var(--s-4); box-shadow: inset 0 1px 0 var(--c-line); }
+.dl-ck-decide > h4 label { cursor: pointer; }
+.dl-ck-decide > div { max-width: 40rem; }
+.dl-ck-decide .dk-ck-note { width: 100%; }
 .dl-ck-decide .dk-acts-row { margin-top: var(--s-1); }
+.dk .dl-ck .fm-b.dl-ck-rm { color: #ff8a8d; }
 
 /* the timeline: full width of the band; on a phone the key stacks and the caption keeps to its four slots */
 .dl-tl { max-width: none; }
@@ -174,3 +190,5 @@
   .dl-fold-b, .dl-ck-b, .dl-fold-t i::after, .dl-chev::before, .dl-step, .dl-link, .dl-judge-k .fm-b, .dk .fm-b.dl-quiet { transition: none; }
 }
 }
+/* a quiet key in the decision row lines its word up with the text above it */
+.dk .dl-ck-done .fm-b.dl-quiet, .dk .dl-ck-decide .fm-b.dl-ck-rm { margin-left: calc(var(--s-3) * -1 + var(--s-2)); }

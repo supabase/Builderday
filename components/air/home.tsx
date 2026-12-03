@@ -1,5 +1,5 @@
 'use client';
-import { Fragment, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, createContext, useContext, useMemo, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import type { WheelCfg } from '@/components/wheel/config';
 import type { DayClock } from '@/components/board/clock';
 import { useSecond } from '@/components/board/clock';
@@ -58,6 +58,18 @@ const entriesOf = (x: HomeCity) => (x.state === 'next' ? 0 : x.state === 'build'
 const leftOf = (x: HomeCity, now: number) => Math.max(0, Math.ceil((x.state === 'build' ? x.buildEnd : x.end) - now));
 const mmss = (min: number) => { const s = Math.max(0, Math.round(min * 60)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 
+/* the time left as a running clock: the board's minute alone would print mm:00 for a whole minute. The seconds are for
+   the eye; a reader hears whole minutes, so a live region around it does not speak every second. */
+const Tick = createContext<{ clock: DayClock; first: number } | null>(null);
+function Left({ x, now }: { x: HomeCity; now: number }) {
+  const t = useContext(Tick);
+  return t ? <LeftRun x={x} t={t} /> : <>{mmss(leftOf(x, now))}</>;
+}
+function LeftRun({ x, t }: { x: HomeCity; t: { clock: DayClock; first: number } }) {
+  const sec = useSecond(t.clock, t.first), left = Math.max(0, (x.state === 'build' ? x.buildEnd : x.end) * 60 - sec);
+  return <><span aria-hidden="true">{mmss(left / 60)}</span><span className="oa-sr">{Math.ceil(left / 60)} min</span></>;
+}
+
 /* who is live, in one sentence: "Rosario is building now.", "Rosario and Santiago are building now.",
    "Lima is building and Quito is in its last votes." */
 const andList = (xs: string[]) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
@@ -88,7 +100,14 @@ export type BoardMix = {
   air?: ReactNode; shown?: number | null;
 };
 
-export function AirHome({ W, day, clock, first, bm, href, cfg, air, wheel, live, forceHidden, wire, board, children }: {
+/* a plain press on a project in the lists opens it over the home (the hero's sheet); a press with a modifier, or the
+   middle button, still follows the link to its page */
+export type OpenProject = (city: string, no: number) => void;
+const pressOpen = (open: OpenProject | undefined, city: string, no: number) => (e: MouseEvent<HTMLAnchorElement>) => {
+  if (!open || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault(); open(city, no);
+};
+export function AirHome({ W, day, clock, first, bm, href, cfg, air, wheel, live, forceHidden, wire, board, children, open }: {
   W: HomeWorld; day: Day; clock: DayClock; first: number; bm: number; href: (id: string) => string; cfg: AirHomeCfg; air: AirParts; wheel: WheelCfg;
   /* the clock runs (the wire types only then) */
   live: boolean; forceHidden: boolean | null; wire: Item[];
@@ -96,7 +115,9 @@ export function AirHome({ W, day, clock, first, bm, href, cfg, air, wheel, live,
   board?: BoardMix | null;
   /* the lab's own over the page */
   children?: ReactNode;
+  open?: OpenProject;
 }) {
+  const tick = useMemo(() => ({ clock, first }), [clock, first]);
   /* subscribed to the forms' store, so the visitor's city follows the sign-in once /api/me answers */
   useFormsState();
   const off = useOffset(), zone = useZone(), me = useMe();
@@ -171,8 +192,8 @@ export function AirHome({ W, day, clock, first, bm, href, cfg, air, wheel, live,
     [W, href, me]);
 
   const sections: Record<string, ReactNode> = {
-    cities: board && board.list === 'board' ? <div key="cities" id="cities" className="pf-part oa-part oa-db" data-part="cities">{board.table}</div> : <CitiesPart key="cities" W={W} views={views} href={href} zone={zone} you={you} chips={board ? day : null} />,
-    final: <FinalGrid key="final" W={W} href={href} wait={cfg.finWait ?? 'seats'} />,
+    cities: board && board.list === 'board' ? <div key="cities" id="cities" className="pf-part oa-part oa-db" data-part="cities">{board.table}</div> : <CitiesPart key="cities" W={W} views={views} href={href} zone={zone} you={you} chips={board ? day : null} open={open} />,
+    final: <FinalGrid key="final" W={W} href={href} wait={cfg.finWait ?? 'seats'} onOpen={open} />,
     how: <DayHow key="how" cities={W.cs} mine={you} />,
     questions: <DayQuestions key="questions" finalists={dayFinalOf(W).finalists} />,
     prizes: <DayPrizes key="prizes" cities={W.cs.length} />,
@@ -182,6 +203,7 @@ export function AirHome({ W, day, clock, first, bm, href, cfg, air, wheel, live,
   const lineOn = cfg.startLine === 'on' && W.cs.some((x) => W.now < x.start);
 
   return (
+    <Tick.Provider value={tick}>
     <AirShell plain wait wheel={wheel} parts={parts} action={action}
       wire={cfg.wire !== 'off' && air.wireAt !== 'page' && air.wireAt !== 'off' ? { items: wire, rate: air.wireRate, hold: air.wireHold, at: air.wireAt, ch: air.wireCh, label: 'The day’s wire', empty: WIRE_EMPTY, paused: !live } : null} near={{ lat: PLACE[W.cs[acts].id][0], lon: PLACE[W.cs[acts].id][1] }} label={EVENT.name + ' on the day'}
       foot={<Ending cfg={end} wheel={wheel} cities={endCities} start={you} last={lastLine(W)} date={EVENT.date} sound links={{ how: '#how', prizes: '#prizes', questions: '#questions' }} markMode={wheel.mark} states={cities.map((c) => ({ mark: c.mark, ink: c.ink }))} label="Open a city" />}>
@@ -218,6 +240,7 @@ export function AirHome({ W, day, clock, first, bm, href, cfg, air, wheel, live,
       {shown.map((id) => sections[id])}
       {children}
     </AirShell>
+    </Tick.Provider>
   );
 }
 
@@ -249,7 +272,7 @@ function MapKey({ line }: { line: number | null }) {
 function NowCell({ x, v, now, action, zone }: { x: HomeCity; v: ReturnType<typeof cityView>; now: number; action: { words: string; href: string }; zone: string }) {
   const lead = leadOf(x);
   const when = x.state === 'next' ? (x.held ? 'Building starts soon' : `Doors open ${hhmm(x.start + x.city.offset)} local${zone ? ', ' + inZone(x.start, zone) + ' your time' : ''}`)
-    : x.state === 'build' ? `${mmss(leftOf(x, now))} left to build${x.publicAt != null && now < x.publicAt ? ` · voting opens at ${hhmm(x.publicAt + x.city.offset)}` : ''}` : x.state === 'vote' ? `${mmss(leftOf(x, now))} of votes left` : `Closed at ${hhmm(x.end + x.city.offset)} local`;
+    : x.state === 'build' ? <><Left x={x} now={now} /> left to build{x.publicAt != null && now < x.publicAt ? ` · voting opens at ${hhmm(x.publicAt + x.city.offset)}` : ''}</> : x.state === 'vote' ? <><Left x={x} now={now} /> of votes left</> : `Closed at ${hhmm(x.end + x.city.offset)} local`;
   return (
     <div className="oa-now" aria-live="polite" aria-atomic="true">
       <p className="oa-now-c"><span className="oa-code">{CODE[x.id]}</span> <span className="oa-now-n">{x.name}</span></p>
@@ -262,8 +285,8 @@ function NowCell({ x, v, now, action, zone }: { x: HomeCity; v: ReturnType<typeo
 }
 
 /* Cities: the board, east to west, a fixed order; only the cells change */
-function CitiesPart({ W, views, href, zone, you }: { W: HomeWorld; views: ReturnType<typeof cityView>[]; href: (id: string) => string; zone: string; you: number;
-  chips?: Day | null }) {
+function CitiesPart({ W, views, href, zone, you, open }: { W: HomeWorld; views: ReturnType<typeof cityView>[]; href: (id: string) => string; zone: string; you: number;
+  chips?: Day | null; open?: OpenProject }) {
   /* the now line (family): the day read as a list, the line under the last city that has started */
   const nowAt = FAMILY.nowLine === 'on' && W.cs.some((x) => W.now < x.start) && W.cs.some((x) => W.now >= x.start) ? W.cs.findIndex((x) => W.now < x.start) : -1;
   return (
@@ -282,8 +305,8 @@ function CitiesPart({ W, views, href, zone, you }: { W: HomeWorld; views: Return
                 <tr data-you={i === you ? '' : undefined}>
                   <th scope="row"><a href={at(href(x.id))}><span className="oa-code">{CODE[x.id]}</span> {x.name}</a></th>
                   <td className="oa-tab">{hhmm(x.start + x.city.offset)}<span className="oa-muted">{zone ? ' · ' + inZone(x.start, zone) + ' yours' : ''}</span></td>
-                  <td><Chip s={v.s} word={v.word} />{live ? <span className="oa-muted oa-tab oa-left"> {mmss(leftOf(x, W.now))} left</span> : null}</td>
-                  <td className="oa-lead">{lead ? <a className="oa-lead-row" href={projectVia(href(x.id), x.id, slugOf(lead.p))}><Picture p={lead.p} cls="oa-pic oa-pic-s" /><span className="oa-lead-n">{lead.p.name}</span>{v.hidden ? null : <span className="oa-muted oa-tab oa-lead-v">· {lead.v}</span>}</a> : <span className="oa-muted">–</span>}</td>
+                  <td><Chip s={v.s} word={v.word} />{live ? <span className="oa-muted oa-tab oa-left"> <Left x={x} now={W.now} /> left</span> : null}</td>
+                  <td className="oa-lead">{lead ? <a className="oa-lead-row" href={projectVia(href(x.id), x.id, slugOf(lead.p))} onClick={pressOpen(open, x.id, lead.p.id)} aria-haspopup={open ? 'dialog' : undefined}><Picture p={lead.p} cls="oa-pic oa-pic-s" /><span className="oa-lead-n">{lead.p.name}</span>{v.hidden ? null : <span className="oa-muted oa-tab oa-lead-v">· {lead.v}</span>}</a> : <span className="oa-muted">–</span>}</td>
                   <td className="k-r oa-tab">{x.state === 'next' ? <span className="oa-muted">–</span> : entriesOf(x)}</td>
                 </tr>
               </Fragment>
@@ -325,7 +348,7 @@ function podiumLine(W: HomeWorld): string | null {
   if (p.length < 2) return null;
   return cap(EVENT.pickers) + ' picked ' + p.map((k) => k.p.name + ' from ' + k.city.name + ' (' + ord(k.place) + ')').join(', ') + '.';
 }
-function FinalGrid({ W, href, wait }: { W: HomeWorld; href: (id: string) => string; wait: 'seats' | 'next' | 'line' }) {
+function FinalGrid({ W, href, wait, onOpen }: { W: HomeWorld; href: (id: string) => string; wait: 'seats' | 'next' | 'line'; onOpen?: OpenProject }) {
   /* a run-through has no global final: its top 3 are called up on its own page */
   if (!HAS_FINAL) return null;
   const done = W.cs.filter((x) => x.state === 'done').sort((a, b) => (W.picked ? +(b.i === W.final.city.i) - +(a.i === W.final.city.i) : 0) || a.end - b.end);
@@ -333,7 +356,7 @@ function FinalGrid({ W, href, wait }: { W: HomeWorld; href: (id: string) => stri
   const total = finalCount(W).of, inN = W.finalists.length, PICK = cap(EVENT.pickers);
   const local = (x: HomeCity) => hhmm(x.end + x.city.offset);
   /* what a city still to close says beside its seats */
-  const when = (x: HomeCity) => x === next && x.state !== 'next' ? <>closes {local(x)} local · <span className="oa-seat-in">in {mmss(leftOf(x, W.now))}</span></> : <>closes {local(x)} local</>;
+  const when = (x: HomeCity) => x === next && x.state !== 'next' ? <>closes {local(x)} local · <span className="oa-seat-in">in <Left x={x} now={W.now} /></span></> : <>closes {local(x)} local</>;
   const head = (x: HomeCity, meta: ReactNode) => <p className="oa-fin-h"><span className="oa-code">{CODE[x.id]}</span> <a href={at(href(x.id))}>{x.name}</a> <span className="oa-muted">{meta}</span></p>;
   const doneRow = (x: HomeCity) => (
     <li key={x.id} className="oa-fin-c" data-s="done">
@@ -344,7 +367,7 @@ function FinalGrid({ W, href, wait }: { W: HomeWorld; href: (id: string) => stri
             const placed = W.podium?.find((k) => k.city.i === x.i && k.p.id === t.p.id), picked = placed ? true : W.picked && W.final.city.i === x.i && W.final.p.id === t.p.id;
             return (
               <li key={t.p.id} data-picked={picked ? '' : undefined}>
-                <a href={projectVia(href(x.id), x.id, slugOf(t.p))}>
+                <a href={projectVia(href(x.id), x.id, slugOf(t.p))} onClick={pressOpen(onOpen, x.id, t.p.id)} aria-haspopup={onOpen ? 'dialog' : undefined}>
                   <Picture p={t.p} cls="oa-just-pic" />
                   <span className="oa-just-n">{picked ? <b className="oa-fin-pick">{placed ? 'Global ' + ord(placed.place) : 'Picked'} · </b> : null}{t.p.name}</span>
                   <span className="oa-just-k">{ord(t.place)} · {plural(t.v, 'vote')} · @{t.p.handle}</span>

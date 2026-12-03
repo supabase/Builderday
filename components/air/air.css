@@ -910,3 +910,14 @@ html[data-sk-depth='big'] .oa-mix[data-chart]:not([data-chart='globe']) .oa-mix-
 /* nothing given yet: the add key says what it does */
 .oa-pass-rr .oa-rr-add:only-child { width: auto; padding: 0 14px; gap: 8px; }
 .oa-pass-rr .oa-rr-add:only-child::after { content: 'React'; font: 500 13px/1 var(--wh-sans, var(--font-sans, sans-serif)); }
+
+/* your own project: the Vote key and the reactions stay in place, disabled (you cannot vote or react to your own) */
+button:is(.oa-vb, .oa-vote, .oa-pv):disabled { border-style: dashed; border-color: var(--pf-hair); background: none; color: var(--pf-muted); cursor: not-allowed; scale: 1; }
+button:is(.oa-vb, .oa-vote, .oa-pv):disabled :is(.oa-vb-k, .oa-n, .oa-pv-n) { color: var(--pf-muted); }
+button:is(.oa-rr, .oa-react):disabled { cursor: not-allowed; opacity: 0.55; scale: 1; }
+@media (hover: hover) and (pointer: fine) {
+  button:is(.oa-vb, .oa-vote, .oa-pv):disabled:hover { background: none; }
+  .oa .oa-row button.oa-rr:disabled:hover { border-color: var(--pf-hair); background-color: transparent; color: inherit; }
+}
+/* words for a screen reader only (the running clock's whole minutes) */
+.oa-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }

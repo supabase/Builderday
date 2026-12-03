@@ -390,7 +390,7 @@ function Podium({ mode, rows, W, before, voting, vote, show, pick }: {
             <p className="oa-pod-h">@{o.p.handle}</p>
             <div className="oa-pod-foot">
               <p className="oa-pod-v"><span className="oa-tab">{o.votes ?? o.v}</span> votes{o.judges ? <span className="oa-pod-j"> · {o.judges} from judges</span> : null}{voting ? <Delta now={o.v} before={before.get(o.p.id)} hidden={false} /> : null}</p>
-              {voting ? (isYours(W, o, me) ? <span className="oa-vote" data-still="">Yours</span> : <Toggle className="oa-vote" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{o.mine ? 'Voted' : 'Vote'}</Toggle>) : null}
+              {voting ? (isYours(W, o, me) ? <button type="button" className="oa-vote" disabled title={'Your own project: you cannot vote for it'} aria-label={'Vote for ' + o.p.name + ', your own project'}>Vote</button> : <Toggle className="oa-vote" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{o.mine ? 'Voted' : 'Vote'}</Toggle>) : null}
             </div>
           </div>
         </article>
@@ -410,7 +410,9 @@ function RowLi({ li, o, k, up, tr, isPick, isNew, came, hidden, v10, scale, air,
   const box = joined
     ? (voting && !yours
       ? <Toggle className="oa-vb" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{count}<span className="oa-vb-k" aria-hidden="true">{o.mine ? 'Voted' : 'Vote'}</span></Toggle>
-      : <span className="oa-vb" data-still="">{count}<span className="oa-vb-k" aria-hidden="true">{yours ? 'yours' : 'votes'}</span></span>)
+      : voting && yours
+        ? <button type="button" className="oa-vb" disabled title={'Your own project: you cannot vote for it'} aria-label={'Vote for ' + o.p.name + ', your own project'}>{count}<span className="oa-vb-k" aria-hidden="true">Vote</span></button>
+        : <span className="oa-vb" data-still="">{count}<span className="oa-vb-k" aria-hidden="true">votes</span></span>)
     : null;
   return (
     <>
@@ -424,11 +426,11 @@ function RowLi({ li, o, k, up, tr, isPick, isNew, came, hidden, v10, scale, air,
           <span className="oa-row-m">@{o.p.handle}{!hidden && o.judges ? <span className="oa-row-j">{'\u00a0· '}{o.judges}{'\u00a0'}from judges</span> : null}{products.length ? <span className="oa-row-s"><span aria-hidden="true">{'\u00a0· '}</span><span className="sr-only">, uses </span>{tagLine(products)}</span> : null}</span>
           {need ? <span className="oa-need">{need} vote{need === 1 ? '' : 's'} to the final</span> : null}
         </span>
-        {reacts ? <RowReacts o={o} r={reacts} label={o.p.name} /> : null}
+        {reacts ? <RowReacts o={o} r={reacts} label={o.p.name} own={yours} /> : null}
         <Bar v={o.v} scale={scale} cells={air.barCells} mode={bars} dim={hidden} />
         {joined ? null : count}
         {voting ? <Delta now={o.v} before={v10} hidden={hidden} /> : <span className="oa-d" />}
-        {joined ? box : voting && yours ? <span className="oa-vote" data-still="">Yours</span> : voting ? <Toggle className="oa-vote" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{o.mine ? 'Voted' : 'Vote'}</Toggle> : <span />}
+        {joined ? box : voting && yours ? <button type="button" className="oa-vote" disabled title={'Your own project: you cannot vote for it'} aria-label={'Vote for ' + o.p.name + ', your own project'}>Vote</button> : voting ? <Toggle className="oa-vote" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{o.mine ? 'Voted' : 'Vote'}</Toggle> : <span />}
       </li>
       {cut ? <li className="oa-cut" aria-hidden="true">{cut === 'equator' ? 'The top 3 ' + toFinal(done) : ''}</li> : null}
     </>
@@ -466,7 +468,7 @@ export function HomePass({ W, o, close, vote, reacts, cityHref }: { W: CityWorld
   );
 }
 export function PassBody({ o, W, vote, hidden, reacts, more, look = 'poster' }: { o: Row; W: CityWorld; vote: (id: number) => void; hidden: boolean; reacts?: Reacts; more?: { href: string; words: string }; look?: ProjectLook }) {
-  const id = useSheetId(), [copied, setCopied] = useState<null | boolean>(null), tm = useRef(0), products = productsOf(o, reacts);
+  const id = useSheetId(), [copied, setCopied] = useState<null | boolean>(null), tm = useRef(0), products = productsOf(o, reacts), me = useMe(), own = isYours(W, o, me);
   useEffect(() => () => window.clearTimeout(tm.current), []);
   const copy = () => {
     const after = (ok: boolean) => { setCopied(ok); window.clearTimeout(tm.current); tm.current = window.setTimeout(() => setCopied(null), 1600); };
@@ -490,7 +492,7 @@ export function PassBody({ o, W, vote, hidden, reacts, more, look = 'poster' }: 
         <button type="button" className="oa-link" aria-live="polite" onClick={copy}>{copied == null ? 'Copy link' : copied ? 'Link copied' : 'Copy failed'}</button>
         {more ? <a className="oa-link" href={at(more.href)}>{more.words}</a> : null}
       </div>
-      {reacts ? <div className="oa-pass-rr"><RowReacts o={o} r={reacts} label={o.p.name} /></div> : null}
+      {reacts ? <div className="oa-pass-rr"><RowReacts o={o} r={reacts} label={o.p.name} own={own} /></div> : null}
       {products.length ? <p className="oa-built">Built with {productNames(products).join(', ')}</p> : null}
     </div>
   );
@@ -508,7 +510,12 @@ function PassVote({ o, W, vote, hidden, big }: { o: Row; W: CityWorld; vote: (id
   return (
     <div className="oa-pv-row" data-big={big ? '' : undefined}>
       {big && place && !hidden ? <p className="oa-pv-big"><b className="oa-tab">{ord(place)}</b><span>of {n} in {W.city.name}</span></p> : null}
-      {gate.can && isYours(W, o, me) ? <p className="oa-pv-side">Your project{votes != null ? ' · ' + plural(votes, 'vote') : ''}</p> : gate.can ? <>
+      {gate.can && isYours(W, o, me) ? <>
+        <button type="button" className="oa-pv" disabled title={'Your own project: you cannot vote for it'} aria-label={'Vote for ' + o.p.name + ', your own project'}>
+          <span aria-hidden="true">Vote</span>{votes != null ? <span className="oa-pv-n oa-tab" aria-hidden="true">{votes}</span> : null}
+        </button>
+        <span className="oa-pv-side">Your project{side ? ' · ' + side : ''}</span>
+      </> : gate.can ? <>
         <Toggle className="oa-pv" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name + (votes != null ? ', ' + votes + ' votes' : '')}>
           <span aria-hidden="true">{o.mine ? 'Voted' : 'Vote'}</span>{votes != null ? <span className="oa-pv-n oa-tab" aria-hidden="true">{votes}</span> : null}
         </Toggle>
