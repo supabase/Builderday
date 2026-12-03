@@ -32,7 +32,7 @@ function cityEvents(c: HomeCity, x: CitySched, now: number): AirEvent[] {
   if (now < x.start) return ev;
   const name = c.name;
   ev.push({ kind: 'open', i: c.i, at: x.start, text: `${name} is open: building and voting start now.` });
-  all(c.sd).forEach((r) => { const a = arriveAt(r, x); if (a <= now && a < x.end) ev.push({ kind: 'entry', i: c.i, at: a, text: `${r.p.name} was just entered in ${name}.`, who: r.p.name }); });
+  all(c.sd).forEach((r) => { const a = arriveAt(r, x); if (a <= now && a < x.end) ev.push({ kind: 'entry', i: c.i, at: a, text: `New in ${name}: ${r.p.name}.`, who: r.p.name }); });
   const show = showMin(x), upto = Math.min(now, x.end);
   if (show != null && show <= upto && show < x.end) {
     const l = leader(c.sd, x, show);

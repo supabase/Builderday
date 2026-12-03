@@ -192,3 +192,8 @@
 }
 /* a quiet key in the decision row lines its word up with the text above it */
 .dk .dl-ck-done .fm-b.dl-quiet, .dk .dl-ck-decide .fm-b.dl-ck-rm { margin-left: calc(var(--s-3) * -1 + var(--s-2)); }
+/* the head keeps the chevron on the first line: the meta wraps inside itself */
+.dl-ck-t { flex-wrap: nowrap; }
+.dl-ck-tier { flex: none; }
+.dl-ck-at { flex: 0 1 auto; min-width: 0; }
+@media (max-width: 559px) { .dl-ck-t { flex-wrap: wrap; } .dl-ck-at { flex-basis: calc(100% - 40px); order: 3; padding-left: 16px; } .dl-chev { order: 2; } }
