@@ -1,8 +1,7 @@
 'use client';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { CITIES, EVENT, HAS_FINAL, PICKERS, SCHED, EPOCH, sched } from '@/lib/day-data';
+import { CITIES, EVENT, HAS_FINAL, PICKERS, PICK_WHEN } from '@/lib/day-data';
 import { CODE } from '@/lib/places';
-import { placeTime } from '@/lib/stage/rows';
 import { TO_VOTE } from '@/lib/stage/deck';
 import type { Project } from '@/lib/data';
 import { drawOf, type Ranked, type World } from '@/lib/stage/world';
@@ -383,7 +382,7 @@ function RunFinal({ world }: LiveProps) {
   );
 }
 function BuilderFinal({ city, world, url }: LiveProps) {
-  const S = sched(SCHED), pickMs = EPOCH + S.pickAt * 60000, n = CITIES.length * EVENT.finalists;
+  const n = CITIES.length * EVENT.finalists;
   const mine = world.phase === 'done' ? world.ranking.slice(0, 3).map((r) => r.p) : null;
   const blocks = CITIES.map((c) => {
     if (c.id === city.id) return { id: c.id, code: CODE[c.id], names: mine?.map((p) => p.name) ?? null, word: world.phase === 'before' ? 'Not started' : world.phase === 'build' ? 'Building' : 'Voting' };
@@ -395,7 +394,7 @@ function BuilderFinal({ city, world, url }: LiveProps) {
   return (
     <div className="st-sc st-final">
       <h1 className="st-d3"><Words v={n + ' finalists. One pick.'} /></h1>
-      <p className="st-b st-2">{PICKERS} pick one at {placeTime(city, pickMs)}. Watch at {bare(url).split('/')[0]}.</p>
+      <p className="st-b st-2">{PICKERS} announces the global 1st, 2nd and 3rd {PICK_WHEN}. Watch at {bare(url).split('/')[0]}.</p>
       <ul className="st-ten">
         {blocks.map((b) => (
           <li key={b.id} className="st-ten-c" data-here={b.id === city.id ? '' : undefined} data-done={b.names ? '' : undefined}>

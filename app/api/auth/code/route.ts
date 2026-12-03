@@ -14,5 +14,5 @@ export async function POST(req: Request) {
   /* a code costs an email: a few an hour for one address, and a loose net for one connection */
   const lim = await limited(req, 'code', { email }, { person: [6, 3600], ip: [300, 3600] }); if (lim) return lim;
   const r = await sendCode(email, req, next.startsWith('/') ? next : undefined);
-  return r.ok ? ok({ sent: true, wait: r.wait }) : no(r.error, r.wait ? 429 : 502, { wait: r.wait });
+  return r.ok ? ok({ sent: true, wait: r.wait }) : no(r.error, r.status ?? (r.wait ? 429 : 502), { wait: r.wait });
 }

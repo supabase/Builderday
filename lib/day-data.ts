@@ -89,6 +89,8 @@ export const EVENT = {
      minutes all votes will be hidden then last 30 minutes all shown"). null: never hidden */
   showAt: 60 as number | null,
 } as const;
+/* when the global 1st, 2nd and 3rd are announced (prize sheet, 2026-11-25): not on the day */
+export const PICK_WHEN = 'at the end of Launch Week';
 /* who picks, at the start of a sentence */
 export const PICKERS = EVENT.pickers[0].toUpperCase() + EVENT.pickers.slice(1);
 /* the global final: on for the internal run too (owner, 2026-12-03: the run is a copy of the day, so it looks and works

@@ -1,8 +1,8 @@
 'use client';
 import { Fragment } from 'react';
 import clsx from 'clsx';
-import { EVENT, PICKERS, type Top } from '@/lib/day-data';
-import { dur, fmtN, hhmm, ord } from '@/lib/format';
+import { EVENT, PICKERS, PICK_WHEN, type Top } from '@/lib/day-data';
+import { dur, fmtN, ord } from '@/lib/format';
 import { cityHref, localSpan, type HomeCity, type HomeWorld } from '@/lib/home';
 import { PRIZES, globalPrize } from '@/lib/prizes';
 import { LABEL } from '@/components/shared/page-parts';
@@ -34,9 +34,9 @@ export function finalCount(W: HomeWorld): { in: number; of: number } {
 export function finalLine(W: HomeWorld): string {
   const f = W.final, c = finalCount(W);
   if (W.picked) return PICKERS + ' picked ' + f.p.name + ', ' + ord(f.place) + ' in ' + f.city.name + '.';
-  if (W.allDone) return 'All ' + c.of + ' finalists are in. ' + PICKERS + ' pick one at ' + hhmm(W.S.pickAt) + ' UTC.';
-  if (!c.in) return 'The top 3 in each city go to the final. ' + PICKERS + ' pick one at ' + hhmm(W.S.pickAt) + ' UTC.';
-  return c.in + ' of ' + c.of + ' finalists are in. ' + PICKERS + ' pick one at ' + hhmm(W.S.pickAt) + ' UTC.';
+  if (W.allDone) return 'All ' + c.of + ' finalists are in. ' + PICKERS + ' announces the global 1st, 2nd and 3rd ' + PICK_WHEN + '.';
+  if (!c.in) return 'The top 3 in each city go to the final. ' + PICKERS + ' announces the global 1st, 2nd and 3rd ' + PICK_WHEN + '.';
+  return c.in + ' of ' + c.of + ' finalists are in. ' + PICKERS + ' announces the global 1st, 2nd and 3rd ' + PICK_WHEN + '.';
 }
 /* a city's state in a few words, for the column beside its name */
 function cityNote(x: HomeCity): string {
@@ -85,7 +85,7 @@ export function PickBlock({ cls, big, bare }: { cls?: string; big?: boolean; bar
           <p className="text-sm text-ink-2">{ord(f.place)} in {f.city.name} · {fmtN(f.v)} votes</p>
         </>
       ) : (
-        <p className={clsx('leading-[1.1] tracking-snug text-ink-2', big ? 'text-h1' : 'text-h2')}>One of {finalCount(W).of}, at {hhmm(W.S.pickAt)} UTC</p>
+        <p className={clsx('leading-[1.1] tracking-snug text-ink-2', big ? 'text-h1' : 'text-h2')}>One of {finalCount(W).of}, announced {PICK_WHEN}</p>
       )}
       <p className="text-sm text-ink-2">{globalPrize(W.picked)}</p>
     </div>

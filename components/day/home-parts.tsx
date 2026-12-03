@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { EVENT, CITY_WORD, CITY_WORD_CAP, CITY_NOUN } from '@/lib/day-data';
+import { EVENT, PICK_WHEN, CITY_WORD, CITY_WORD_CAP, CITY_NOUN } from '@/lib/day-data';
 import type { HomeCity, HomeWorld } from '@/lib/home';
 import { dur, fmtN, hhmm, ord } from '@/lib/format';
 import { StateChip } from '@/components/screen/chip';
@@ -66,7 +66,7 @@ export function Hero({ W, day, clock, first, href, segSecs, globe, mine, childre
 }) {
   const fx = focusCity(W), n = nextOf(fx, W);
   const early = (fx.state === 'build' || fx.state === 'vote') && fx.publicAt != null && W.now < fx.publicAt && mine !== fx.id;
-  const now = W.picked ? null : W.allDone ? { k: 'The final', t: 'The pick is at ' + hhmm(W.S.pickAt) + ' UTC' }
+  const now = W.picked ? null : W.allDone ? { k: 'The final', t: 'Announced ' + PICK_WHEN }
     : { k: fx.name, t: n.what + ' at ' + hhmm(n.at) + ' local' };
   return (
     <section className="dh" aria-labelledby="dh-h" data-hero-globe={globe ?? 'none'}>
