@@ -15,7 +15,8 @@ import type { DeskAct, DeskState } from '@/lib/event/desk';
 import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/react/menu';
 import { Announcer, Pick, Toasts, unsavedNow, useAsk } from './parts';
-import { Today } from './today';
+import { Today, useSecond, left } from './today';
+import type { DeskCity } from '@/lib/event/desk';
 import { Guests } from './guests';
 import { Entries } from './entries';
 import { Deck } from './deck';
@@ -34,6 +35,8 @@ const Overview = dynamic(() => import('./event').then((m) => m.Overview));
 const Places = dynamic(() => import('./event').then((m) => m.Places));
 const FormatTab = dynamic(() => import('./event').then((m) => m.FormatTab));
 const Final = dynamic(() => import('./event').then((m) => m.Final));
+/* the tabs drawn by the screens above */
+const LAZY = new Set(['place', 'log', 'people', 'switches', 'overview', 'places', 'format', 'final', 'events']);
 
 type Tab = { id: string; label: string };
 const HOST: Tab[] = [{ id: 'today', label: 'Today' }, { id: 'door', label: 'Check-in' }, { id: 'guests', label: 'Guests' }, { id: 'entries', label: 'Entries' }, { id: 'stage', label: 'Stage' }];
@@ -61,9 +64,10 @@ export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0, live }: {
 }) {
   const { place, event } = useMemo(() => tabsFor(s), [s]);
   /* someone who can open those screens has them fetched now, so their first press shows the screen at once */
-  const seesMore = s.can.admin || s.overview.length > 0 || s.events.length > 1;
-  useEffect(() => { if (seesMore) { void import('./admin'); void import('./event'); void import('./events'); } }, [seesMore]);
   const all = useMemo(() => place.concat(event), [place, event]);
+  /* (judges included: their Overview is one of these, and an unloaded screen showed the bare ground for a moment) */
+  const seesMore = s.can.admin || s.overview.length > 0 || s.events.length > 1 || all.some((t) => LAZY.has(t.id));
+  useEffect(() => { if (seesMore) { void import('./admin'); void import('./event'); void import('./events'); } }, [seesMore]);
   const [want, setTab] = useState(tab0 || ''), [was, setWas] = useState(tab0);
   if (was !== tab0) { setWas(tab0); if (tab0) setTab(tab0); }
   const tab = all.some((t) => t.id === want) ? want : all[0]?.id || '';
@@ -171,6 +175,7 @@ export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0, live }: {
               </span>
             </>
           ) : c && ev && ev.places > 1 ? <><span className="dk-sep" aria-hidden="true">/</span><span className="dk-crumb is-still">{c.name}</span></> : null}
+          {c ? <HeadClock c={c} now={now} /> : null}
           {live ? <LiveMark on={live.on} blip={live.blip} /> : null}
           <Account name={s.me.name || ''} email={s.me.email} role={role} onSignOut={onSignOut} />
         </nav>
@@ -221,5 +226,20 @@ function Account({ name, email, role, onSignOut }: { name: string; email: string
         {onSignOut ? <><MenuSeparator className="dk-msep" /><MenuItem className="dk-mi" onSelect={onSignOut}>Sign out of the desk</MenuItem></> : null}
       </MenuContent>
     </Menu>
+  );
+}
+
+/* the place's clock in the head, on every tab: what is running and how long it has left, to the second */
+function HeadClock({ c, now: now0 }: { c: DeskCity; now: number }) {
+  const now = useSecond(now0);
+  const t = c.buildStart == null
+    ? (c.planned > now ? { word: 'Starts in', time: left(c.planned - now), state: 'wait' } : { word: 'Not started', time: '', state: 'wait' })
+    : now < (c.buildEnd ?? 0) ? { word: 'Building', time: left(c.buildEnd! - now) + ' left', state: 'on' }
+      : now < (c.voteEnd ?? 0) ? { word: 'Voting', time: left(c.voteEnd! - now) + ' left', state: 'on' }
+        : { word: 'Closed', time: '', state: 'off' };
+  return (
+    <span className="dk-clock" data-state={t.state} role="timer" aria-label={t.word + (t.time ? ', ' + t.time : '')}>
+      <span className="dk-clock-w">{t.word}</span>{t.time ? <b>{t.time}</b> : null}
+    </span>
   );
 }

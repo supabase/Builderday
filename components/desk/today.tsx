@@ -11,7 +11,7 @@ import { waiting } from '@/lib/event/checks';
 import './day.css';
 
 /* a second hand for the countdown, held while the tab is hidden; the desk's own clock ticks slower */
-function useSecond(now: number) {
+export function useSecond(now: number) {
   const [t, setT] = useState(now);
   useEffect(() => {
     const tick = () => { if (document.visibilityState === 'visible') setT(Date.now()); };
@@ -23,7 +23,7 @@ function useSecond(now: number) {
   return Math.max(t, now);
 }
 /* 41:05 or 1:20:05 */
-function left(ms: number): string {
+export function left(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
   const p = (n: number) => String(n).padStart(2, '0');
   return h ? h + ':' + p(m) + ':' + p(x) : p(m) + ':' + p(x);
