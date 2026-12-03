@@ -75,7 +75,7 @@ function Ties({ s, c, f, now, act }: { s: DeskState; c: DeskCity; f: Format; now
 }
 
 
-type Show = 'all' | 'look' | 'cleared';
+type Show = 'all' | 'look' | 'cleared' | 'voted';
 
 export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: number; act: DeskAct }) {
   const { busy, said, run, say } = usePress(act);
@@ -103,15 +103,21 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
   /* the ones a host has to check first (most likely first), then the rest, newest first */
   const toCheck = (e: DeskEntry) => !!e.check && !e.hidden && waiting(e.check.standing);
   const isCleared = (e: DeskEntry) => e.check?.standing === 'cleared';
+  /* a judge's own: what they put votes on, or scored */
+  const given = (e: DeskEntry) => budget ? budget.per[String(e.no)] || 0 : scores && scores[String(e.no)] ? Object.keys(scores[String(e.no)]).length : 0;
+  const judging = !!(budget || scores);
   const all = useMemo(() => s.entries.slice().sort((a, b) => Number(toCheck(b)) - Number(toCheck(a)) || (toCheck(a) ? b.check!.score - a.check!.score : 0) || b.created - a.created), [s.entries]);
-  const checking = all.filter(toCheck).length, hidden = all.filter((e) => e.hidden).length, cleared = all.filter(isCleared).length;
+  const checking = all.filter(toCheck).length, hidden = all.filter((e) => e.hidden).length, cleared = all.filter(isCleared).length, voted = judging ? all.filter((e) => given(e) > 0).length : 0;
   const many = all.length > 6;
   const list = useMemo(() => {
     if (!many) return all;
     const k = q.trim().toLowerCase();
-    return all.filter((e) => (show === 'all' || (show === 'look' ? toCheck(e) : isCleared(e))) &&
+    const out = all.filter((e) => (show === 'all' || (show === 'look' ? toCheck(e) : show === 'voted' ? given(e) > 0 : isCleared(e))) &&
       (!k || e.name.toLowerCase().includes(k) || e.by.toLowerCase().includes(k) || e.byEmail.toLowerCase().includes(k)));
-  }, [all, many, q, show]);
+    /* the ones you gave most first */
+    return show === 'voted' ? out.sort((a, b) => given(b) - given(a)) : out;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- given reads the judging, which comes with the state
+  }, [all, many, q, show, s.judging]);
   const aside = all.length + (all.length === 1 ? ' entry' : ' entries') + (checking ? ', ' + checking + ' to check' : '') + (hidden ? ', ' + hidden + ' hidden' : '');
   return (
     <section className="dk-sec" aria-labelledby="dk-ent">
@@ -132,7 +138,7 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
               { value: 'all', label: 'All ' + all.length },
               { value: 'look', label: 'Needs a look ' + checking },
               { value: 'cleared', label: 'Cleared ' + cleared },
-            ]} />
+            ].concat(judging ? [{ value: 'voted', label: (scores ? 'Scored ' : 'Voted ') + voted }] : [])} />
           </div>
         </div>
       ) : null}
@@ -209,7 +215,7 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
           })}
         </ul>
       ) : all.length ? (
-        <div className="dk-empty"><b>Nothing matches</b>{show === 'look' ? 'No entry is waiting for a look.' : show === 'cleared' ? 'No entry has been cleared yet.' : 'No project or builder has “' + q + '”.'} <button type="button" className="dk-t" onClick={() => { setQ(''); setShow('all'); }}>Show every entry</button></div>
+        <div className="dk-empty"><b>Nothing matches</b>{show === 'look' ? 'No entry is waiting for a look.' : show === 'cleared' ? 'No entry has been cleared yet.' : show === 'voted' ? (scores ? 'You have not scored a project yet.' : 'You have not put votes on a project yet.') : 'No project or builder has “' + q + '”.'} <button type="button" className="dk-t" onClick={() => { setQ(''); setShow('all'); }}>Show every entry</button></div>
       ) : <div className="dk-empty"><b>No entries yet</b>They appear here the moment someone submits, from the web or an editor.</div>}
     </section>
   );
