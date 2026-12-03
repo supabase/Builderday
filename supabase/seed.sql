@@ -1,11 +1,30 @@
 -- Local seed. Safe to run on a stack that already has cities (every insert skips what is there): the places the tests
--- build in (Tokyo and Berlin, beside the event's own places), each place's default deck and stage row, a few people with
+-- build in (Tokyo and Berlin), the day's fourteen places, each place's default deck and stage row, a few people with
 -- roles, and sample entries with votes in Berlin and London. Every person and entry here is made up; addresses end in
 -- .test. Never load it into the cloud project.
 
 insert into public.cities (id, i, name, zone, offset_min, planned_start, event) values
   ('tokyo',  200, 'Tokyo',  'Asia/Tokyo',    540, '2026-12-10 09:00+09', 'builder-day-2026'),
   ('berlin', 201, 'Berlin', 'Europe/Berlin',  60, '2026-12-10 09:00+01', 'builder-day-2026')
+on conflict (id) do nothing;
+
+-- the day's fourteen places, as lib/day-data.ts has them, each at its Luma start (supabase/scripts/day-seed.mjs moves
+-- them to any moment of the day for trying the site out)
+insert into public.cities (id, i, name, zone, offset_min, planned_start, event) values
+  ('seoul',          0, 'Seoul',          'Asia/Seoul',                540, '2026-12-10 18:30+09', 'builder-day-2026'),
+  ('singapore',      1, 'Singapore',      'Asia/Singapore',            480, '2026-12-10 18:00+08', 'builder-day-2026'),
+  ('peshawar',       2, 'Peshawar',       'Asia/Karachi',              300, '2026-12-10 11:30+05', 'builder-day-2026'),
+  ('nouakchott',     3, 'Nouakchott',     'Africa/Nouakchott',           0, '2026-12-10 11:00+00', 'builder-day-2026'),
+  ('london',         4, 'London',         'Europe/London',               0, '2026-12-10 18:00+00', 'builder-day-2026'),
+  ('rosario',        5, 'Rosario',        'America/Argentina/Cordoba', -180, '2026-12-10 18:00-03', 'builder-day-2026'),
+  ('santiago',       6, 'Santiago',       'America/Santiago',         -180, '2026-12-10 18:00-03', 'builder-day-2026'),
+  ('manta',          7, 'Manta',          'America/Guayaquil',        -300, '2026-12-10 10:00-05', 'builder-day-2026'),
+  ('new-york',       8, 'New York City',  'America/New_York',         -300, '2026-12-10 18:00-05', 'builder-day-2026'),
+  ('toronto',        9, 'Toronto',        'America/Toronto',          -300, '2026-12-10 16:00-05', 'builder-day-2026'),
+  ('san-salvador',  10, 'San Salvador',   'America/El_Salvador',      -360, '2026-12-10 16:00-06', 'builder-day-2026'),
+  ('austin',        11, 'Austin',         'America/Chicago',          -360, '2026-12-10 17:30-06', 'builder-day-2026'),
+  ('mexico-city',   12, 'Mexico City',    'America/Mexico_City',      -360, '2026-12-10 18:00-06', 'builder-day-2026'),
+  ('san-francisco', 13, 'San Francisco',  'America/Los_Angeles',      -480, '2026-12-10 17:30-08', 'builder-day-2026')
 on conflict (id) do nothing;
 
 -- the default deck, as lib/stage/deck.ts writes it (no sample slides); the event's scenes can be hidden, not deleted
