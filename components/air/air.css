@@ -301,8 +301,9 @@ a.oa-name { color: var(--pf-ink); text-decoration: none; }
 .oa-fin-wait { margin: 20px 0 0; color: var(--pf-ink); line-height: 1.8; }
 .oa-left { white-space: nowrap; margin-left: 12px; }
 @media (max-width: 640px) {
-  .oa-fin-r { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 72%; overflow-x: auto; scroll-snap-type: x mandatory; margin-inline: calc(-1 * var(--pf-gutter)); padding-inline: var(--pf-gutter); scroll-padding-inline: var(--pf-gutter); }
+  .oa-fin-r { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 72%; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory; margin-inline: calc(-1 * var(--pf-gutter)); padding-inline: var(--pf-gutter); scroll-padding-inline: var(--pf-gutter); }
   .oa-fin-r li { scroll-snap-align: start; }
+  .oa-fin-r::-webkit-scrollbar { display: none; }
 }
 .oa-fin-r li a { min-width: 0; }
 @media (hover: hover) and (pointer: fine) { .oa-fin-r a:hover .oa-just-n { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; } }
@@ -921,3 +922,25 @@ button:is(.oa-rr, .oa-react):disabled { cursor: not-allowed; opacity: 0.55; scal
 }
 /* words for a screen reader only (the running clock's whole minutes) */
 .oa-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* a phone (up to 560): each project stacked as one card, the picture the full width. The place (or when it came in) on
+   top, then the picture, then the name, the pitch and who; reactions on the left and the count and Vote on the right
+   of one line under it. More room for the picture and the words than three columns side by side. */
+@media (max-width: 560px) {
+  .oa-row, .oa-row[data-box], .oa-row[data-box][data-rest] {
+    grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: none;
+    grid-template-areas: 'place place place' 'pic pic pic' 'name name name' 'rx n vote';
+    gap: 10px 12px; align-items: center; min-height: 0; padding: 16px 0 18px;
+  }
+  .oa-row > :not(.oa-place, .oa-pic, .oa-row-n, .oa-rr-line, .oa-n, .oa-vote, .oa-vb) { display: none; }
+  .oa-row .oa-place { grid-area: place; flex-direction: row; align-items: baseline; gap: 6px; padding: 0; white-space: pre; font-size: 13px; color: var(--pf-muted); }
+  .oa-row .oa-pic, .oa-row[data-box] .oa-pic, .oa-row[data-box][data-rest] .oa-pic { grid-area: pic; width: 100%; max-width: none; aspect-ratio: 16 / 10; }
+  .oa-row .oa-row-n { grid-area: name; gap: 4px; }
+  .oa-row-n a, .oa-row-n button { font-size: 18px; white-space: normal; }
+  .oa-row-n .oa-row-p { max-width: none; }
+  .oa-row .oa-rr-line { grid-area: rx; position: relative; z-index: 1; min-width: 0; }
+  .oa-row .oa-n { grid-area: n; text-align: right; font-size: 14px; }
+  .oa-row .oa-vote, .oa-row[data-box] .oa-vb { grid-area: vote; justify-self: end; align-self: center; min-height: 44px; }
+  .oa-row[data-box] .oa-vb { display: inline-flex; align-items: center; gap: 10px; width: auto; padding: 0 14px; }
+  .oa-row[data-box] .oa-vb[data-still] { padding: 0; border: 0; min-height: 0; }
+}
