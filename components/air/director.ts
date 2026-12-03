@@ -75,7 +75,8 @@ export function dayEvents(W: HomeWorld): AirEvent[] {
 function pool(events: AirEvent[], now: number, recent: number, stay = 1): AirEvent[][] {
   const by = new Map<number, AirEvent[]>();
   for (const e of events) if (e.at > now - recent && e.kind !== 'pick') { const l = by.get(e.i) ?? []; l.push(e); by.set(e.i, l); }
-  return [...by.values()].map((l) => l.slice(-stay)).sort((a, b) => a[a.length - 1].at - b[b.length - 1].at || a[0].i - b[0].i);
+  /* a closed city's story is settled: only its result airs, never the leads and the countdown from before */
+  return [...by.values()].map((l) => (l[l.length - 1].kind === 'close' ? l.slice(-1) : l.slice(-stay))).sort((a, b) => a[a.length - 1].at - b[b.length - 1].at || a[0].i - b[0].i);
 }
 
 /* what is on air at broadcast second `sec` (any running count of seconds; one event a hold); events: dayEvents(W) */
@@ -87,7 +88,7 @@ export function onAir(W: HomeWorld, events: AirEvent[], sec: number, cfg: Pick<D
     const n = Math.floor(Math.max(0, sec) / cfg.hold), seg = Math.floor(n / stay) % p.length, l = p[seg];
     return { e: l[Math.min(n % stay, l.length - 1)], slot: seg, of: p.length };
   }
-  if (W.allDone) return { e: { kind: 'final', i: W.final.city.i, at: W.now, text: `All ${W.cs.length} cities have closed. ${W.finalists.length} projects are in the final.` }, slot: 0, of: 1 };
+  if (W.allDone) return { e: { kind: 'final', i: W.final.city.i, at: W.now, text: (W.cs.length === 1 ? `${W.cs[0].name} has closed.` : `All ${W.cs.length} cities have closed.`) + ` ${W.finalists.length} projects are in the final.` }, slot: 0, of: 1 };
   /* a city is live and nothing new has come in: rest on the live city that closes first, never on one that has not opened.
      The words are the page's (they count down); `at` stays 0 so the headline does not replay each minute */
   const going = [...W.live].sort((a, b) => a.end - b.end || a.i - b.i)[0];

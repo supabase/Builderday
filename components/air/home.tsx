@@ -3,6 +3,7 @@ import { Fragment, createContext, useContext, useMemo, useState, useSyncExternal
 import type { WheelCfg } from '@/components/wheel/config';
 import type { DayClock } from '@/components/board/clock';
 import { useSecond } from '@/components/board/clock';
+import { useHashLand } from '@/components/shared/hash-land';
 import type { Day } from '@/components/board/day-model';
 import type { HomeCity, HomeWorld } from '@/lib/home';
 import { EPOCH, EVENT, PICKERS, HAS_FINAL, citiesLine } from '@/lib/day-data';
@@ -118,6 +119,7 @@ export function AirHome({ W, day, clock, first, bm, href, cfg, air, wheel, live,
   open?: OpenProject;
 }) {
   const tick = useMemo(() => ({ clock, first }), [clock, first]);
+  useHashLand();
   /* subscribed to the forms' store, so the visitor's city follows the sign-in once /api/me answers */
   useFormsState();
   const off = useOffset(), zone = useZone(), me = useMe();
