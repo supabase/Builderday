@@ -108,7 +108,8 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
   const judging = !!(budget || scores);
   const all = useMemo(() => s.entries.slice().sort((a, b) => Number(toCheck(b)) - Number(toCheck(a)) || (toCheck(a) ? b.check!.score - a.check!.score : 0) || b.created - a.created), [s.entries]);
   const checking = all.filter(toCheck).length, hidden = all.filter((e) => e.hidden).length, cleared = all.filter(isCleared).length, voted = judging ? all.filter((e) => given(e) > 0).length : 0;
-  const many = all.length > 6;
+  /* the search and the filters once the list is long, and always for a judge (Voted is their list) */
+  const many = all.length > 6 || (judging && all.length > 1);
   const list = useMemo(() => {
     if (!many) return all;
     const k = q.trim().toLowerCase();
@@ -123,8 +124,9 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
     <section className="dk-sec" aria-labelledby="dk-ent">
       <h2 className="dk-h2" id="dk-ent">{'Entries in ' + c.name}<small>{aside}</small></h2>
       <Ties s={s} c={c} f={f} now={now} act={act} />
-      {s.can.host ? null : <p className="dk-note">You can see the checks here. Only a host decides them or hides an entry.</p>}
-      {checking ? <p className="dk-judge-line"><b>{checking}</b> to check in the room. The checks found reasons to look; a host decides each one. While one is in the top 3, the stage will not call the top 3 up.</p> : null}
+      {/* a judge only needs to know a host is on it; the host gets the whole rule */}
+      {checking && !s.can.host ? <p className="dk-note"><b>{checking}</b> flagged for a host to look at. You can vote on every entry.</p> : null}
+      {checking && s.can.host ? <p className="dk-judge-line"><b>{checking}</b> to check in the room. The checks found reasons to look; a host decides each one. While one is in the top 3, the stage will not call the top 3 up.</p> : null}
       {budget ? <p className={'dk-judge-line' + (left ? '' : ' is-out')}><b>{left}</b> of your {budget.budget} votes left{f.judgeWeight > 1 ? ', each worth ' + f.judgeWeight : ''}{open ? '. Put several on one project if it earns them; take them back while voting is open.' : c.buildStart == null ? '. Judging opens when building starts.' : '. Voting has closed.'}</p> : null}
       {scores ? <p className="dk-judge-line">Score every project 1 to 5 on each criterion{open ? '. Press a number again to take it back.' : c.buildStart == null ? '. Judging opens when building starts.' : '. Judging has closed.'}</p> : null}
       {many ? (

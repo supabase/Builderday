@@ -139,6 +139,9 @@
 .oa-card-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* the maker, city, place and votes: up to two lines, so the votes are never the part cut off */
 .oa-card-m { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; text-wrap: pretty; }
+/* each item stays whole, so a line never starts with a dot; a phone leaves the handle out so the line stays one and clear of the wheel's names */
+.oa-card-m > span { white-space: nowrap; }
+@media (max-width: 640px) { .oa-air .oa-card-h { display: none; } }
 .oa-card-n { display: block; }
 .oa-card-n .oa-fav { display: inline-block; vertical-align: -2px; margin-right: 8px; }
 

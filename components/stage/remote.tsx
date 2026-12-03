@@ -123,7 +123,7 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
   }, []);
 
   const status = !go ? (snap.link === 'off' ? 'Not connected. Keys are off.' : 'Reconnecting… Keys are off.')
-    : snap.screens > 0 ? (snap.screens === 1 ? 'Screen connected' : snap.screens + ' screens connected') : 'Connected';
+    : snap.screens > 0 ? (snap.screens === 1 ? 'Screen connected' : snap.screens + ' screens connected') : 'Remote connected';
   const nextLabel = s ? nextWords(snap.deck, s.id, step, started(c)) : '';
 
   return (

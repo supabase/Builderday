@@ -114,12 +114,13 @@ export function Deck({ s, c, act, ask }: { s: DeskState; c: DeskCity; act: DeskA
           {s.scenes.map((sc, i) => {
             const k = 's:' + sc.id, kind = KIND[sc.kind] || sc.kind, line = sub(sc);
             return (
-              <li key={sc.id} className={'dl-sl' + (sc.hidden ? ' is-off' : '')}>
+              <li key={sc.id} className={'dl-sl' + (sc.hidden ? ' is-off' : '')} data-on={s.onStage === sc.id ? '' : undefined} aria-current={s.onStage === sc.id ? 'step' : undefined}>
                 <span className="dl-sl-no" aria-hidden="true">{i + 1}</span>
                 <div className="dl-sl-who">
                   <b><span className="sr-only">{'Slide ' + (i + 1) + ': '}</span>{sc.title}</b>
                   <p className="dl-words">
-                    <span>{sc.event ? 'Event slide · ' + kind : kind}</span>
+                    {s.onStage === sc.id ? <span className="dl-onstage">On stage now</span> : null}
+                    {sc.event ? (kind.toLowerCase() === sc.title.toLowerCase() ? null : <span>{kind}</span>) : <span>{kind}</span>}
                     {line && !sc.event ? <span className="dl-sl-sub">{line}</span> : null}
                     {sc.hidden ? <span className="dk-mark-box">Hidden</span> : null}
                   </p>

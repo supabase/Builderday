@@ -408,7 +408,9 @@ button.pf-go { padding: 0; border: 0; background: none; font: inherit; cursor: p
   .pf-board td:not(:last-child) { grid-column: 1 / -1; }
   .pf-city { text-wrap: balance; }
   /* a stacked row has no line to keep: only a row with a tag shows one */
-  .pf-you[data-none] { visibility: hidden; }
+  .pf-you[data-none] { display: none; }
+  /* a lone dash under the facts says nothing on a phone */
+  .pf-board td.pf-people-off { display: none; }
   .pf-you { margin: 2px 0 6px; }
   .pf-for { min-width: 0; }
   .pf-board td:nth-child(3)::before { content: 'For you: '; color: var(--pf-muted); }
@@ -846,10 +848,10 @@ button.pf-go { padding: 0; border: 0; background: none; font: inherit; cursor: p
 
 /* the checks, the same in both */
 .sw-checks { list-style: none; display: grid; gap: 4px; margin: 4px 0 0; padding: 0; font: 400 12px/1.5 var(--wh-mono); }
-.sw-checks li { display: grid; grid-template-columns: 3ch auto minmax(0, 1fr); gap: 8px; color: #6d6e6b; transition: color var(--dur-hover) var(--ease-out); }
-.sw-checks .ck { color: #6d6e6b; letter-spacing: 0.06em; }
+.sw-checks li { display: grid; grid-template-columns: 3ch auto minmax(0, 1fr); gap: 8px; color: #818280; transition: color var(--dur-hover) var(--ease-out); }
+.sw-checks .ck { color: #818280; letter-spacing: 0.06em; }
 .sw-checks .w { white-space: nowrap; }
-.sw-checks .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; font-size: 11px; color: #5d5e5c; white-space: nowrap; }
+.sw-checks .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; font-size: 11px; color: var(--pf-muted); white-space: nowrap; }
 .sw-checks li[data-run] { color: var(--pf-soft); }
 .sw-checks li[data-ok] { color: var(--pf-ink); } .sw-checks li[data-ok] .ck { color: var(--how-1); } .sw-checks li[data-ok] .n { color: var(--pf-muted); }
 

@@ -214,17 +214,21 @@ type WheelProps = {
   /* the page's words over the cells, in the column layout, and how that side is set (saved/hero.config.json by default) */
   lead?: ReactNode; hero?: HeroCfg;
   engineRef?: RefObject<WheelEngine | null>; onCity?: (i: number, hand: boolean) => void; children?: ReactNode; className?: string; flow?: WheelFlow;
+  /* the region's name for a screen reader (the day home's wheel is a broadcast, not a choice) */
+  label?: string;
 };
 /* the engine places the cells element it was made with, and each layout has its own: a new layout is a new wheel */
 export function Wheel(props: WheelProps) { return <OneWheel key={props.cfg.layout} {...props} />; }
 
-function OneWheel({ cities, cfg, start = 0, noGl = false, cells = true, mark = 'hack', date, caption, engineRef, onCity, foot, lead, hero = HERO, children, className, flow }: WheelProps) {
+function OneWheel({ cities, cfg, start = 0, noGl = false, cells = true, mark = 'hack', date, caption, engineRef, onCity, foot, lead, hero = HERO, children, className, flow, label = 'Choose your city' }: WheelProps) {
   const pin = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), cellsEl = useRef<HTMLDListElement & HTMLDivElement>(null);
   const footEl = useRef<HTMLDivElement>(null), grip = useRef<HTMLSpanElement>(null), flowRef = useRef(flow);
   useEffect(() => { if (flowRef.current && flow) Object.assign(flowRef.current, flow); }, [flow]);
   const lens = useRef<HTMLSpanElement>(null), cta = useRef<HTMLAnchorElement & HTMLButtonElement>(null), eng = useRef<WheelEngine | null>(null);
   const [cur, setCur] = useState(start), [said, setSaid] = useState('');
   const onCityRef = useRef(onCity);
+  /* whether the last turn was the visitor's: a turn the page makes on its own (the day home's broadcast) is not announced */
+  const handRef = useRef(true);
   useEffect(() => { onCityRef.current = onCity; }, [onCity]);
   const first = useRef({ cfg, cities, start });
   /* the city the wheel is on: a wheel made again (a new layout, a reload of the code) starts where the last one was */
@@ -236,7 +240,7 @@ function OneWheel({ cities, cfg, start = 0, noGl = false, cells = true, mark = '
     const e = createWheel({ pin: pin.current, canvas: canvas.current, cells: cellsEl.current, foot: footEl.current, grip: grip.current,
       /* read when used: the link and its lens are new elements when the city's press changes (a link or a button) */
       get lens() { return lens.current; }, get cta() { return cta.current; } },
-      { ...first.current, start: curRef.current, cfg: fitWheel(first.current.cfg, window.matchMedia(PHONE_WHEEL).matches), noGl, onCity: (i, hand) => { setCur(i); onCityRef.current?.(i, hand); }, flow: flowRef.current });
+      { ...first.current, start: curRef.current, cfg: fitWheel(first.current.cfg, window.matchMedia(PHONE_WHEEL).matches), noGl, onCity: (i, hand) => { handRef.current = hand; setCur(i); onCityRef.current?.(i, hand); }, flow: flowRef.current });
     eng.current = e; if (engineRef) engineRef.current = e;
     return () => { e.destroy(); eng.current = null; if (engineRef) engineRef.current = null; };
   }, [noGl, engineRef]);
@@ -268,18 +272,19 @@ function OneWheel({ cities, cfg, start = 0, noGl = false, cells = true, mark = '
   useLayoutEffect(() => { eng.current?.measure(); }, [cur, cities, cells, cfg.font, cfg.layout, mark, foot, lead, hero]);
   /* a screen reader hears the city after the wheel comes to rest, not each city on the way */
   useEffect(() => {
+    if (!handRef.current) return;
     const t = window.setTimeout(() => setSaid([city.name, city.session, city.people == null || showPeople(FAMILY, city.people) ? city.count : '', STATUS_LABEL[city.status]].filter(Boolean).join(', ')), cfg.statusDelay);
     return () => window.clearTimeout(t);
   }, [city, cfg.statusDelay]);
 
   return (
-    <div ref={pin} role="region" aria-label="Choose your city" className={'wh-pin' + (flow ? ' wh-flow' + (flow.fixed ? ' wh-fixed' : '') : '') + (className ? ' ' + className : '')}
+    <div ref={pin} role="region" aria-label={label} className={'wh-pin' + (flow ? ' wh-flow' + (flow.fixed ? ' wh-fixed' : '') : '') + (className ? ' ' + className : '')}
       data-hero={column ? hero.mode : undefined} data-hero-words={column ? hero.words : undefined} data-hero-state={column ? hero.state : undefined} data-hero-reach={column ? hero.reach : undefined} data-hero-dock={column ? hero.dock : undefined}
       style={{ ...wheelVars(cfg), ...(column ? heroVars(hero) : {}), ...(flow ? { '--wh-peek': flow.peek + 'px' } : {}) } as CSSProperties}>
       {/* the text globe is a picture of its own: one image, named by the city it is turned to */}
       <canvas key={noGl ? '2d' : 'gl'} ref={canvas} className="wh-canvas" {...(text ? { role: 'img', 'aria-label': `The world drawn in characters, turned to ${city.name}` } : { 'aria-hidden': true })} />
       {flow ? null : <h1 className="wh-wordmark" data-mark={mark}><MarkFace mark={mark} /></h1>}
-      {flow ? <span ref={grip} className="wh-grip" role="slider" tabIndex={0} aria-label="City wheel: the left and right arrows turn it" aria-valuemin={1} aria-valuemax={cities.length} aria-valuenow={cur + 1} aria-valuetext={city.name} /> : null}
+      {flow ? <span ref={grip} className="wh-grip" role="slider" tabIndex={-1} aria-label="City wheel: the left and right arrows turn it" aria-valuemin={1} aria-valuemax={cities.length} aria-valuenow={cur + 1} aria-valuetext={city.name} /> : null}
       {column ? (
         /* the column: the page's words, on the left margin (wheel.css places it). The cells and the Luma box are one row
            apart from it: the engine puts the row on the active name's line, the box's name on the wheel's own. */

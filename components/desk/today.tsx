@@ -28,6 +28,12 @@ export function left(ms: number): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return h ? h + ':' + p(m) + ':' + p(x) : p(m) + ':' + p(x);
 }
+/* a span for the big countdown, with its units so it never reads as a clock: 1 h 05 min, 12 min 07 s */
+function span(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  const p = (n: number) => String(n).padStart(2, '0');
+  return h ? h + ' h ' + p(m) + ' min' : m + ' min ' + p(x) + ' s';
+}
 function inWords(ms: number): string {
   const m = Math.round(ms / 60000);
   if (m < 1) return 'under a minute';
@@ -69,15 +75,16 @@ export function Today({ s, c, now: now0, act, ask, go }: { s: DeskState; c: Desk
   const voting = started && !building && now < (c.voteEnd ?? 0);
   const showAt = started && words.show ? c.buildStart! + words.show * 60000 : null;
   const judgeAt = started && words.judge ? c.buildStart! + words.judge * 60000 : null;
+  /* the big figure is never a time of day (the place's clock is beside it): a span with its units, or a word */
   const clock = !started
     ? now < c.planned
-      ? { big: left(c.planned - now), what: 'until building starts at ' + clockText(c.planned, c.offset) }
-      : { big: clockText(now, c.offset), what: 'Planned start was ' + clockText(c.planned, c.offset) + '. Start when the room is ready.' }
-    : building ? { big: left(c.buildEnd! - now), what: 'left to build. Closes at ' + clockText(c.buildEnd!, c.offset) }
-      : voting ? { big: left(c.voteEnd! - now), what: 'left to vote. Closes at ' + clockText(c.voteEnd!, c.offset) }
-        : { big: clockText(now, c.offset), what: words.vote + ' closed at ' + clockText(c.voteEnd ?? c.buildEnd ?? now, c.offset) };
-  const span = started ? Math.max(c.voteEnd ?? 0, c.buildEnd ?? 0) - c.buildStart! : 0;
-  const pct = (t: number) => Math.min(100, Math.max(0, ((t - c.buildStart!) / span) * 100));
+      ? { big: span(c.planned - now), what: 'until building starts at ' + clockText(c.planned, c.offset) }
+      : { big: 'Not started', what: 'Planned for ' + clockText(c.planned, c.offset) + '. Start when the room is ready.' }
+    : building ? { big: span(c.buildEnd! - now), what: 'left to build. Closes at ' + clockText(c.buildEnd!, c.offset) }
+      : voting ? { big: span(c.voteEnd! - now), what: 'left to vote. Closes at ' + clockText(c.voteEnd!, c.offset) }
+        : { big: 'Closed', what: words.vote + ' closed at ' + clockText(c.voteEnd ?? c.buildEnd ?? now, c.offset) + '.' };
+  const total = started ? Math.max(c.voteEnd ?? 0, c.buildEnd ?? 0) - c.buildStart! : 0;
+  const pct = (t: number) => Math.min(100, Math.max(0, ((t - c.buildStart!) / total) * 100));
   const mark = showAt ?? judgeAt;
   const markWord = mark == null ? '' : showAt && judgeAt === showAt ? 'counts show, judges vote' : showAt ? 'counts show' : 'judges vote';
 
@@ -89,7 +96,7 @@ export function Today({ s, c, now: now0, act, ask, go }: { s: DeskState; c: Desk
     if (key === 'editors') return counts.editors != null ? <div className="dk-cell" key={key}><dt>Editors connected</dt><dd>{counts.editors}</dd></div> : null;
     if (key === 'in') return <div className="dk-cell" key={key}><dt>In the room</dt><dd>{counts.inRoom}<small className="dd-of"> of {counts.listed}</small></dd></div>;
     if (key === 'entries') return <div className="dk-cell" key={key}><dt>Entries</dt><dd>{counts.entries}</dd></div>;
-    if (key === 'votes') return hasVotes(f) ? <div className="dk-cell" key={key}><dt>Votes</dt><dd>{counts.votes}{counts.judge ? <small className="dd-of"> {counts.judge} from judges</small> : null}</dd></div> : null;
+    if (key === 'votes') return hasVotes(f) ? <div className="dk-cell" key={key}><dt>Votes</dt><dd>{counts.votes}{counts.judge ? <small className="dd-sub">{counts.judge} from judges</small> : null}</dd></div> : null;
     return null;
   };
   const order = started ? ['in', 'entries', 'votes', 'listed', 'signed', 'editors'] : ['listed', 'signed', 'editors', 'in', 'entries', 'votes'];
@@ -99,9 +106,9 @@ export function Today({ s, c, now: now0, act, ask, go }: { s: DeskState; c: Desk
       <section className="dk-sec dd-today" aria-labelledby="dk-today">
         <h2 className="sr-only" id="dk-today">Today in {c.name}</h2>
         <div className="dd-hero" data-phase={building ? 'build' : voting ? 'vote' : started ? 'closed' : 'before'}>
-          <p className="dd-phase"><span className="dd-dot" aria-hidden="true" />{ph.word}<span className="dd-now">{c.name} {clockText(now, c.offset)}</span></p>
+          <p className="dd-phase"><span className="dd-dot" aria-hidden="true" />{clock.big === ph.word ? null : ph.word}<span className="dd-now">{c.name} {clockText(now, c.offset)}</span></p>
           <p className="dd-clock"><span className="dd-big" role="timer" aria-live="off" suppressHydrationWarning>{clock.big}</span><span className="dd-what">{clock.what}</span></p>
-          {started && span > 0 ? (
+          {started && total > 0 ? (
             <div className="dd-track">
               <div className="dd-bar" aria-hidden="true">
                 <i style={{ transform: 'scaleX(' + pct(now) / 100 + ')' }} suppressHydrationWarning />
@@ -110,13 +117,13 @@ export function Today({ s, c, now: now0, act, ask, go }: { s: DeskState; c: Desk
               <div className="dd-ticks">
                 <span>{clockText(c.buildStart!, c.offset)} start</span>
                 {mark != null ? <span className="dd-mark" style={{ left: pct(mark) + '%' }} data-past={now >= mark ? '' : undefined}>{clockText(mark, c.offset)}<span className="dd-mark-w"> {markWord}</span></span> : null}
-                <span>{clockText(c.buildStart! + span, c.offset)} close</span>
+                <span>{clockText(c.buildStart! + total, c.offset)} close</span>
               </div>
             </div>
           ) : null}
           {started && mark != null && building ? (
             <p className="dd-moment">{now < mark ? <>In {inWords(mark - now)}, at minute {Math.round((mark - c.buildStart!) / 60000)}: the {markWord}.</> : <>Since {clockText(mark, c.offset)}: the {markWord}.</>}</p>
-          ) : !started || !building ? <p className="dk-p dd-line">{ph.line}</p> : null}
+          ) : (!started && now < c.planned) || voting ? <p className="dk-p dd-line">{ph.line}</p> : null}
         </div>
 
         {host ? (
@@ -151,7 +158,7 @@ export function Today({ s, c, now: now0, act, ask, go }: { s: DeskState; c: Desk
           </div>
         ) : null}
 
-        {toCheck ? (
+        {toCheck && host ? (
           <div className="dd-tasks" role="group" aria-labelledby="dd-tasks-h">
             <h3 className="dd-tasks-h" id="dd-tasks-h">To do</h3>
             <ul>

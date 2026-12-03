@@ -200,7 +200,8 @@ export function OnAirCard({ o, W, link, open, clip }: { o: Row; W: CityWorld; li
       </span>
       <span className="oa-card-t">
         <span className="oa-card-n"><Fav p={o.p} />{o.p.name}</span>
-        <span className="oa-card-m">@{o.p.handle} · {W.city.name}{counts ? ' · ' + ord(o.rank) + ' · ' + plural(o.votes ?? 0, 'vote') : ''}</span>
+        <span className="oa-card-m"><span className="oa-card-h">@{o.p.handle} ·</span> <span>{W.city.name}{counts ? ' ·' : ''}</span>
+          {counts ? <> <span>{ord(o.rank)} ·</span> <span>{plural(o.votes ?? 0, 'vote')}</span></> : null}</span>
       </span>
     </a>
   );

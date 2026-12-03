@@ -42,6 +42,8 @@
 .dd-links .dk-t { gap: 6px; }
 .dd-links svg { color: var(--c-ink-3); }
 .dd-of { font-size: var(--t-md); font-weight: var(--w-regular); letter-spacing: 0; color: var(--c-ink-2); }
+/* a second fact about a number goes under it, so the numbers of a row stay on one line */
+.dd-sub { display: block; margin-top: var(--s-1); font-size: var(--t-xs); font-weight: var(--w-regular); letter-spacing: 0; color: var(--c-ink-2); white-space: nowrap; }
 @media (max-width: 559px) { .dd-mark-w { display: none; } .dd-ticks { min-height: 1.4em; } .dd-big { font-size: 52px; } .dd-hero { padding: var(--s-4); } .dd-now { margin-left: 0; } }
 
 /* ---------- Check-in ---------- */
@@ -73,9 +75,9 @@
   font: var(--w-semibold) var(--t-md)/1.3 var(--font-sans); cursor: pointer; box-shadow: inset 0 -1px 0 var(--c-line); }
 .dd-coll-t svg { width: 16px; height: 16px; fill: none; stroke: var(--c-ink-2); stroke-width: 1.75; transition: rotate var(--dur-hover) var(--ease-out); }
 .dd-coll-t[data-open] svg { rotate: 180deg; }
-.dd-coll-p { overflow: hidden; height: var(--collapsible-panel-height); transition: height 200ms var(--ease-out); }
+.dd-coll-p { overflow: hidden; height: var(--collapsible-panel-height); transition: height var(--dur-panel) var(--ease-out); }
 .dd-coll-p[data-starting-style], .dd-coll-p[data-ending-style] { height: 0; }
-.dd-coll-p[data-ending-style] { transition-timing-function: var(--ease-exit, ease-in); transition-duration: 160ms; }
+.dd-coll-p[data-ending-style] { transition-timing-function: var(--ease-exit, ease-in); transition-duration: var(--dur-panel-exit); }
 @media (prefers-reduced-motion: reduce) { .dd-coll-p, .dd-coll-t svg { transition: none; } }
 
 /* ---------- the poster's steps ---------- */

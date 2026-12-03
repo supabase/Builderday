@@ -163,7 +163,7 @@ export function FoldBoard({ cities, cur, nearest, pick, mode, beltSpan, beltLead
               </th>
               <td className="pf-num">{c.session}</td>
               <td className="pf-num pf-for">{forYou ? forYou[i] : '\u00a0'}</td>
-              {anyPeople ? (c.people == null || showPeople(FAMILY, c.people) ? <td className="pf-num pf-people">{c.count.replace(/ (people|person)$/, '')}</td> : <td className="pf-num" aria-label="Not shown yet">–</td>) : null}
+              {anyPeople ? (c.people == null || showPeople(FAMILY, c.people) ? <td className="pf-num pf-people">{c.count.replace(/ (people|person)$/, '')}</td> : <td className="pf-num pf-people-off" aria-label="Not shown yet">–</td>) : null}
               <td><span className="pf-state" data-status={c.status}><StatusIcon status={c.status} />{STATUS_LABEL[c.status]}</span></td>
               <td>{i === mine && onMine
                 ? <button type="button" className="pf-go" aria-haspopup="dialog" onClick={onMine}>Your place<span className="sr-only"> in {c.name}: your account</span></button>

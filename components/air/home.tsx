@@ -305,7 +305,7 @@ function CitiesPart({ W, views, href, zone, you, open }: { W: HomeWorld; views: 
               <Fragment key={x.id}>
                 {i === nowAt ? <tr className="k-now" aria-hidden="true"><td colSpan={5}><span className="k-now-l">Now · {hhmm(W.now)} UTC</span></td></tr> : null}
                 <tr data-you={i === you ? '' : undefined}>
-                  <th scope="row"><a href={at(href(x.id))}><span className="oa-code">{CODE[x.id]}</span> {x.name}</a></th>
+                  <th scope="row"><a href={at(href(x.id))}><span className="oa-code">{CODE[x.id]}</span> <span className="oa-board-n">{x.name}</span></a></th>
                   <td className="oa-tab">{hhmm(x.start + x.city.offset)}<span className="oa-muted">{zone ? ' · ' + inZone(x.start, zone) + ' yours' : ''}</span></td>
                   <td><Chip s={v.s} word={v.word} />{live ? <span className="oa-muted oa-tab oa-left"> <Left x={x} now={W.now} /> left</span> : null}</td>
                   <td className="oa-lead">{lead ? <a className="oa-lead-row" href={projectVia(href(x.id), x.id, slugOf(lead.p))} onClick={pressOpen(open, x.id, lead.p.id)} aria-haspopup={open ? 'dialog' : undefined}><Picture p={lead.p} cls="oa-pic oa-pic-s" /><span className="oa-lead-n">{lead.p.name}</span>{v.hidden ? null : <span className="oa-muted oa-tab oa-lead-v">· {lead.v}</span>}</a> : <span className="oa-muted">–</span>}</td>
@@ -358,7 +358,7 @@ function FinalGrid({ W, href, wait, onOpen }: { W: HomeWorld; href: (id: string)
   const total = finalCount(W).of, inN = W.finalists.length, PICK = cap(EVENT.pickers);
   const local = (x: HomeCity) => hhmm(x.end + x.city.offset);
   /* what a city still to close says beside its seats */
-  const when = (x: HomeCity) => x === next && x.state !== 'next' ? <>closes {local(x)} local · <span className="oa-seat-in">in <Left x={x} now={W.now} /></span></> : <>closes {local(x)} local</>;
+  const when = (x: HomeCity) => x === next && x.state !== 'next' ? <>closes {local(x)} local · <span className="oa-seat-in oa-tab"><Left x={x} now={W.now} /> left</span></> : <>closes {local(x)} local</>;
   const head = (x: HomeCity, meta: ReactNode) => <p className="oa-fin-h"><span className="oa-code">{CODE[x.id]}</span> <a href={at(href(x.id))}>{x.name}</a> <span className="oa-muted">{meta}</span></p>;
   const doneRow = (x: HomeCity) => (
     <li key={x.id} className="oa-fin-c" data-s="done">

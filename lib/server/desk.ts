@@ -119,7 +119,7 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
   const seesAll = isAdmin || scope === 'all';
   const none = Promise.resolve({ data: null as Row[] | null, count: null as number | null });
 
-  const [cityRes, gate, supers, counts, evEntries, roleRes, outRes, logRes, pickRes, jvRes, scRes, placeEntries, votesRes, scoresRes, judging, guestRes, sceneRes, evCounts] = await Promise.all([
+  const [cityRes, gate, supers, counts, evEntries, roleRes, outRes, logRes, pickRes, jvRes, scRes, placeEntries, votesRes, scoresRes, judging, guestRes, sceneRes, evCounts, stageRes] = await Promise.all([
     db.from('cities').select('*').order('i'),
     d.super && evId === EVENT.id ? dayGate(Date.now(), true) : Promise.resolve(null),
     d.super ? db.from('roles').select('id, role, event, city, budget, people!roles_person_fkey(id, email, name, auth_user)').eq('role', 'super').order('created_at') : none,
@@ -138,6 +138,7 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
     cur && host ? db.from('passes').select('id, source, created_at, checked_in_at, checked_in_how, list_email, editor_seen_at, people!passes_person_fkey(id, email, name, auth_user, entries!entries_owner_fkey(no, event))').eq('city', cur).order('created_at', { ascending: false }).limit(5000) : none,
     cur && host ? db.from('scenes').select('id, position, kind, title, data, notes, hidden, event').eq('city', cur).order('position') : none,
     d.super && all.length > 1 ? paged((a, b) => db.from('passes').select('event').order('id').range(a, b)) : none,
+    cur && host ? db.from('stage').select('scene').eq('city', cur).maybeSingle() : none,
   ]);
 
   const allCities = (cityRes.data || []) as Row[];
@@ -161,7 +162,7 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
     me: { email: d.person.email, name: d.person.name, super: d.super, roles: d.roles.map((r) => ({ role: r.role, event: r.event, city: r.city, budget: r.budget })) },
     events: list, event: evId, city: cur, cities: mine, can: { host, judge, super: d.super, admin: isAdmin },
     overview: [], finalists: [], judging: null, supers: ((supers.data || []) as Row[]).map((r) => personOf(r, new Map())),
-    counts: null, guests: [], entries: [], scenes: [], people: [], outbox: [], log: [], picks: [], picksShown: null,
+    counts: null, guests: [], entries: [], scenes: [], onStage: null, people: [], outbox: [], log: [], picks: [], picksShown: null,
     mail: mailDriver(), devCodes: devMail(), luma: lumaOn(), hook: !!process.env.LUMA_WEBHOOK_SECRET,
     gate, has: slices,
   };
@@ -220,6 +221,7 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
         listedAs: listedAs && listedAs !== p.email ? listedAs : null, editor: ms(g.editor_seen_at) };
     });
     state.scenes = (sceneRes.data || []) as DeskScene[];
+    state.onStage = ((stageRes.data as Row | null)?.scene as string | null) ?? null;
   }
   return state;
 }

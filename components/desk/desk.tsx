@@ -151,7 +151,9 @@ export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0, live }: {
   const inner = (
     <>
       <header className="dk-head" ref={headRef}>
-        <nav className="dk-bar dk-path" aria-label="Where you are on the desk">
+        <nav className="dk-bar dk-nav" aria-label="Where you are on the desk">
+          {/* the path scrolls on its own; the clock, the votes, the live mark and the account stay in view at the right */}
+          <div className="dk-path">
           {s.events.length > 1 ? (
             <button type="button" className="dk-crumb" aria-current={!s.event ? 'page' : undefined} onClick={() => go(null, null)}>Events</button>
           ) : <span className="dk-crumb is-still">Desk</span>}
@@ -175,6 +177,7 @@ export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0, live }: {
               </span>
             </>
           ) : c && ev && ev.places > 1 ? <><span className="dk-sep" aria-hidden="true">/</span><span className="dk-crumb is-still">{c.name}</span></> : null}
+          </div>
           {c ? <HeadClock c={c} now={now} /> : null}
           {c && s.judging && 'budget' in s.judging ? (
             <span className="dk-hvotes" data-out={s.judging.budget - s.judging.used <= 0 ? '' : undefined} aria-label={(s.judging.budget - s.judging.used) + ' of your ' + s.judging.budget + ' judge votes left in ' + c.name}>

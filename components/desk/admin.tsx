@@ -312,7 +312,12 @@ export function Switches({ s, c, act, ask }: { s: DeskState; c: DeskCity | null;
       ask({ title: 'Pause ' + what + ' in ' + x.name + '?', text: x.name + ' is running now. ' + (what === 'submissions' ? 'Nobody there can submit or edit' : 'Votes there are refused') + ' until you turn it back on.', yes: 'Pause ' + what, danger: true, run: go });
     } else go();
   };
-  const state = (paused: boolean) => <span className={'da-state' + (paused ? ' is-paused' : '')} aria-hidden="true">{paused ? 'Paused' : 'Open'}</span>;
+  /* the switch is a pause; what the word says is what people there can do now: before the start and after the close the
+     clock decides, not the switch */
+  const state = (paused: boolean, x: DeskCity) => {
+    const closed = x.buildStart != null && now >= Math.max(x.voteEnd ?? 0, x.buildEnd ?? 0), before = x.buildStart == null;
+    return <span className={'da-state' + (paused ? ' is-paused' : '')} aria-hidden="true">{paused ? 'Paused' : closed ? 'Closed' : before ? 'Not yet' : 'Open'}</span>;
+  };
   const sorted = s.cities.slice().sort((a, b) => (a.buildStart ?? a.planned) - (b.buildStart ?? b.planned) || a.name.localeCompare(b.name));
 
   return (
@@ -321,13 +326,13 @@ export function Switches({ s, c, act, ask }: { s: DeskState; c: DeskCity | null;
         <Sec title={one.name} id="dk-sw-c" aside={phaseOf(one, now).word}>
           <div className="dk-list da-swcard">
             <div className="dk-sw">
-              <div><b>Submissions</b><span className={one.submissionsPaused ? 'is-paused' : ''}>{one.submissionsPaused ? 'Paused: nobody in ' + one.name + ' can submit or edit.' : 'Open while building runs.'}</span></div>
-              <div className="da-swk">{state(one.submissionsPaused)}<Tog on={!one.submissionsPaused} disabled={busy === 'sub'} label={'Submissions open in ' + one.name} onFlip={() => flip('sub', one, 'submissions')} /></div>
+              <div><b>Submissions</b><span className={one.submissionsPaused ? 'is-paused' : ''}>{one.submissionsPaused ? 'Paused: nobody in ' + one.name + ' can submit or edit.' : (one.buildStart != null && now >= (one.buildEnd ?? 0) ? 'Closed by the clock. The switch only pauses while building runs.' : 'Open while building runs.')}</span></div>
+              <div className="da-swk">{state(one.submissionsPaused, one)}<Tog on={!one.submissionsPaused} disabled={busy === 'sub'} label={'Submissions open in ' + one.name} onFlip={() => flip('sub', one, 'submissions')} /></div>
             </div>
             {voting ? (
               <div className="dk-sw">
                 <div><b>Voting</b><span className={one.votingPaused ? 'is-paused' : ''}>{one.votingPaused ? 'Paused: votes in ' + one.name + ' are refused.' : 'Open from the start of building until voting closes.'}</span></div>
-                <div className="da-swk">{state(one.votingPaused)}<Tog on={!one.votingPaused} disabled={busy === 'vote'} label={'Voting open in ' + one.name} onFlip={() => flip('vote', one, 'voting')} /></div>
+                <div className="da-swk">{state(one.votingPaused, one)}<Tog on={!one.votingPaused} disabled={busy === 'vote'} label={'Voting open in ' + one.name} onFlip={() => flip('vote', one, 'voting')} /></div>
               </div>
             ) : null}
           </div>
@@ -355,8 +360,8 @@ export function Switches({ s, c, act, ask }: { s: DeskState; c: DeskCity | null;
               return (
                 <li key={x.id} className="dk-row dk-swrow da-swrow">
                   <div className="dk-who"><b>{x.name}</b><span className={ph.live ? 'da-live' : undefined}>{ph.word}</span><Status said={said} k={'row' + x.id} /></div>
-                  <label><span className="da-swl">Submissions</span>{state(x.submissionsPaused)}<Tog on={!x.submissionsPaused} disabled={busy === 'row' + x.id} label={'Submissions open in ' + x.name} onFlip={() => flip('row' + x.id, x, 'submissions')} /></label>
-                  {voting ? <label><span className="da-swl">Voting</span>{state(x.votingPaused)}<Tog on={!x.votingPaused} disabled={busy === 'row' + x.id} label={'Voting open in ' + x.name} onFlip={() => flip('row' + x.id, x, 'voting')} /></label> : <span />}
+                  <label><span className="da-swl">Submissions</span>{state(x.submissionsPaused, x)}<Tog on={!x.submissionsPaused} disabled={busy === 'row' + x.id} label={'Submissions open in ' + x.name} onFlip={() => flip('row' + x.id, x, 'submissions')} /></label>
+                  {voting ? <label><span className="da-swl">Voting</span>{state(x.votingPaused, x)}<Tog on={!x.votingPaused} disabled={busy === 'row' + x.id} label={'Voting open in ' + x.name} onFlip={() => flip('row' + x.id, x, 'voting')} /></label> : <span />}
                 </li>
               );
             })}

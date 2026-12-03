@@ -231,7 +231,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
               setDel('busy'); const r = await store.deleteEntry();
               if (r.ok) { if (openRef.current) onDeleted(); } else if (r.field === 'room') { setDel(''); toRoom('Not deleted. Get checked in first.'); } else { setDel(''); setFormErr(r.error); }
             }}>{del === 'ask' ? 'Delete my entry' : del === 'busy' ? 'Deleting…' : 'Delete entry'}</button>
-            {del === 'ask' ? <button className={FM_T} type="button" onClick={() => setDel('')}>Keep it</button> : null}
+            {del === 'ask' ? <button className={FM_T} type="button" onClick={() => { setDel(''); requestAnimationFrame(() => delRef.current?.querySelector('button')?.focus()); }}>Keep it</button> : null}
           </div>
         ) : null}
       </form>

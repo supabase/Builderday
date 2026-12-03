@@ -213,7 +213,8 @@ function Mix(c: Ctx & { hidden: boolean; action: Act; gate: ReturnType<typeof us
           { k: 'Votes', v: hidden ? 'Hidden' : W.votesOn ? W.total : '–' },
           { k: 'Local time', v: hhmm(s + W.off), live: true },
         ]} />
-        {W.state === 'done' ? null : <p className="oa-mix-left" data-sk-skip="" aria-live="off"><span className="oa-mix-left-n">{hms(W.state === 'next' ? W.x.start - s : W.x.end - s)}</span> <span className="oa-mix-left-k">{W.state === 'next' ? 'until it opens' : W.state === 'build' ? 'left to build and vote' : 'of voting left'}</span></p>}
+        {/* closed, the countdown's place says so: nothing under it jumps up at minute 90 */}
+        {W.state === 'done' ? <p className="oa-mix-left" data-sk-skip=""><span className="oa-mix-left-n">Closed</span> <span className="oa-mix-left-k">at {hhmm(W.x.end + W.off)} local</span></p> : <p className="oa-mix-left" data-sk-skip="" aria-live="off"><span className="oa-mix-left-n">{hms(W.state === 'next' ? W.x.start - s : W.x.end - s)}</span> <span className="oa-mix-left-k">{W.state === 'next' ? 'until it opens' : W.state === 'build' ? 'left to build and vote' : 'of voting left'}</span></p>}
         {/* the leader as one line, the same size as any other: a big first place would draw the votes to it */}
         {pick ? <p className="oa-mix-lead"><span className="oa-leader-k">Picked</span> <b>{pick.name}</b>, {ord(pick.place)} here</p>
           : lead && !hidden && !charted ? <p className="oa-mix-lead"><span className="oa-leader-k">{W.state === 'done' ? '1st' : 'Leading'}</span> <b>{lead.p.name}</b>{votes != null ? <span className="oa-tab"> · {plural(votes, 'vote')}</span> : null}</p> : null}
@@ -409,7 +410,7 @@ function RowLi({ li, o, k, up, tr, isPick, isNew, came, hidden, v10, scale, air,
   /* joined: the count and the Vote key are one box at the far right (count over key, a fixed width); your vote fills it */
   const box = joined
     ? (voting && !yours
-      ? <Toggle className="oa-vb" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{count}<span className="oa-vb-k" aria-hidden="true">{o.mine ? 'Voted' : 'Vote'}</span></Toggle>
+      ? <Toggle className="oa-vb" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{count}<span className="oa-vb-k oa-kw" aria-hidden="true"><span data-on={o.mine ? undefined : ''}>Vote</span><span data-on={o.mine ? '' : undefined}>Voted</span></span></Toggle>
       : voting && yours
         ? <button type="button" className="oa-vb" disabled title={'Your own project: you cannot vote for it'} aria-label={'Vote for ' + o.p.name + ', your own project'}>{count}<span className="oa-vb-k" aria-hidden="true">Vote</span></button>
         : <span className="oa-vb" data-still="">{count}<span className="oa-vb-k" aria-hidden="true">votes</span></span>)
@@ -517,7 +518,7 @@ function PassVote({ o, W, vote, hidden, big }: { o: Row; W: CityWorld; vote: (id
         <span className="oa-pv-side">Your project{side ? ' · ' + side : ''}</span>
       </> : gate.can ? <>
         <Toggle className="oa-pv" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name + (votes != null ? ', ' + votes + ' votes' : '')}>
-          <span aria-hidden="true">{o.mine ? 'Voted' : 'Vote'}</span>{votes != null ? <span className="oa-pv-n oa-tab" aria-hidden="true">{votes}</span> : null}
+          <span className="oa-kw" aria-hidden="true"><span data-on={o.mine ? undefined : ''}>Vote</span><span data-on={o.mine ? '' : undefined}>Voted</span></span>{votes != null ? <span className="oa-pv-n oa-tab" aria-hidden="true">{votes}</span> : null}
         </Toggle>
         {big && place && !hidden ? null : side ? <span className="oa-pv-side">{side}</span> : null}
       </> : <p className="oa-pv-side">{line}</p>}

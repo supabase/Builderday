@@ -63,6 +63,8 @@ export type DeskState = {
   /* editors: places whose editor has called the server */
   counts: { listed: number; signedIn: number; inRoom: number; entries: number; votes: number; judge?: number; editors?: number } | null;
   guests: DeskGuest[]; entries: DeskEntry[]; scenes: DeskScene[];
+  /* the slide the stage shows now (a host's place) */
+  onStage?: string | null;
   people: DeskPerson[]; outbox: DeskOutbox[]; log: DeskLog[];
   /* the Supabase team's global 1st to 3rd, and when they went on the site (null: not yet) */
   picks: DeskPick[]; picksShown: number | null;
