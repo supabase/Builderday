@@ -23,6 +23,8 @@ export type SnapEntry = {
   votes: number; judge: number; reached: number;
   /* the host's order inside a tie once voting has closed (1 first); null: not placed */
   tie: number | null;
+  /* the host's 1st to 3rd among the top 3 once voting has closed; null: not set (vote order stands) */
+  fin?: number | null;
   /* read from the demo page after submitting: its icon, a clip of it scrolled top to bottom, the Supabase products it
      called; null or empty until the capture is in */
   favicon?: string | null; clip?: string | null; products?: string[];
@@ -42,9 +44,9 @@ export type CitySnap = { at: number; stale?: boolean; city: SnapCity; entries: S
 /* picks: the global 1st to 3rd once published (pick is the 1st, which the home has always drawn) */
 export type DaySnap = { at: number; stale?: boolean; cities: CitySnap[]; pick: { city: string; no: number } | null; picks?: { place: number; city: string; no: number }[] };
 
-/* the ranking rule: most votes, then the host's order in a tie, then who reached that count first, then who arrived
-   first */
-export function rankOrder(a: SnapEntry, b: SnapEntry): number { return b.votes - a.votes || tieOrder(a.tie, b.tie) || a.reached - b.reached || a.created - b.created; }
+/* the ranking rule: the host's 1st to 3rd once set (votes pick the three, the hosts their order), then most votes, then
+   the host's order in a tie, then who reached that count first, then who arrived first */
+export function rankOrder(a: SnapEntry, b: SnapEntry): number { return tieOrder(a.fin, b.fin) || b.votes - a.votes || tieOrder(a.tie, b.tie) || a.reached - b.reached || a.created - b.created; }
 
 /* the phase at a moment, from the live times (planned times before the clock starts are never a phase) */
 export function phaseAt(c: SnapCity, ms: number): 'next' | 'build' | 'vote' | 'done' {

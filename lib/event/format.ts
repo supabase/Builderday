@@ -104,7 +104,9 @@ export function formatProblem(f: Format): string | null {
 export const hasVotes = (f: Format) => f.decide !== 'judges';
 
 /* one entry's numbers, as the tally keeps them */
-export type Tallied = { votes: number; judge: number; scoreSum?: number; scoreN?: number; reached?: number; created?: number; tie?: number | null };
+export type Tallied = { votes: number; judge: number; scoreSum?: number; scoreN?: number; reached?: number; created?: number; tie?: number | null;
+  /* the host's 1st to 3rd once voting has closed (only ever given to the top 3 by votes) */
+  fin?: number | null };
 export const publicVotes = (e: Tallied) => e.votes - e.judge;
 /* the judges' mean total: each judge's scores added, averaged over the judges who scored */
 /* the judges' average total: every score added up, over the judges who scored (score_n counts judges) */
@@ -119,7 +121,7 @@ export function rankValue(e: Tallied, f: Format): number {
 
 /* the order of a place's entries: the format's number, then who got there first */
 export function ranked<T extends Tallied>(list: T[], f: Format, by: (e: T) => number = (e) => rankValue(e, f)): T[] {
-  return list.slice().sort((a, b) => by(b) - by(a) || tieOrder(a.tie, b.tie) || (a.reached ?? a.created ?? 0) - (b.reached ?? b.created ?? 0));
+  return list.slice().sort((a, b) => tieOrder(a.fin, b.fin) || by(b) - by(a) || tieOrder(a.tie, b.tie) || (a.reached ?? a.created ?? 0) - (b.reached ?? b.created ?? 0));
 }
 /* inside a tie: the host's order first (tie_rank, 1 first); an entry the host has not placed comes after */
 export function tieOrder(a: number | null | undefined, b: number | null | undefined): number {

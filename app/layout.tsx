@@ -15,10 +15,10 @@ import './globals.css';
 import '@/components/kit/kit.css';
 
 /* Geist 400/500/600 and Geist Mono 500 are the page faces; globals.css reads them through these two variables.
-   Manrope 600 is the Builder Day name in the logo. */
+   Manrope 600 is the Builder Day name in the logo; 500 is the stage wall's display type (the campaign frames). */
 const geist = Geist({ subsets: ['latin', 'latin-ext'], weight: ['400', '500', '600'], variable: '--font-geist' });
-const geistMono = Geist_Mono({ subsets: ['latin', 'latin-ext'], weight: ['500'], variable: '--font-geist-mono' });
-const manrope = Manrope({ subsets: ['latin'], weight: ['600'], variable: '--font-manrope' });
+const geistMono = Geist_Mono({ subsets: ['latin', 'latin-ext'], weight: ['400', '500'], variable: '--font-geist-mono' });
+const manrope = Manrope({ subsets: ['latin'], weight: ['500', '600'], variable: '--font-manrope' });
 
 /* the ground and the arrival are decided before first paint, from the saved looks and the URL */
 const HEAD = headScript({

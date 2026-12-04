@@ -1,3 +1,4 @@
+import type { Partner } from '@/lib/stage/types';
 /* desk.ts: the desk's shapes, shared by the server that fills them and the screens that draw them (and the lab's
    sample data). Pure. */
 import type { Format } from './format';
@@ -6,6 +7,9 @@ import type { CommitMark, Push, Review, Signal, Standing } from './checks';
 /* a place (a city of an event). prize: its own, when it differs from the event's */
 export type DeskCity = {
   id: string; event: string; name: string; offset: number; zone: string; venue: string; luma: string; lumaEvent: string; editor: string; prize: string;
+  /* the partners on the stage's foot band ("Hosted by supabase × …"), in order, each logo in its own colours; none:
+     Supabase alone */
+  partners: Partner[];
   planned: number; buildMin: number; voteAfter: number; buildStart: number | null; buildEnd: number | null; voteEnd: number | null;
   submissionsPaused: boolean; votingPaused: boolean;
 };
@@ -15,7 +19,9 @@ export type DeskCity = {
 export type DeskGuest = { person: string; email: string; name: string; source: 'luma' | 'host'; signedIn: boolean; inRoom: number | null; inRoomHow: 'room' | 'host' | null; entry: boolean; listedAs?: string | null; editor?: number | null };
 export type DeskEntry = {
   no: number; slug: string; name: string; pitch: string; url: string; repo: string; picture: string | null; pictureFrom: string | null; via: string;
-  by: string; byEmail: string; flags: string[]; hidden: boolean; created: number; votes: number; judge: number;
+  by: string; byEmail: string; flags: string[]; hidden: boolean;
+  /* held: not public yet (waiting on its first check, or on a host); finalRank: the host's 1st to 3rd once voting has closed */
+  held: boolean; fin: number | null; created: number; votes: number; judge: number;
   /* the judges' scores: their sum over every judge and criterion, and how many judges scored */
   scoreSum: number; scoreN: number; reached: number; city: string;
   /* the host's order inside a tie at the top, once voting has closed (1 first); null or absent: not placed */
@@ -24,9 +30,9 @@ export type DeskEntry = {
   check?: DeskCheck | null; votesClean?: number;
   /* the page's scroll clip, its icon and the Supabase products it called (the capture) */
   clip?: string | null; favicon?: string | null; products?: string[];
-  /* not public yet: a first submit still being checked; pending: the latest submit while it is checked or waits for a
-     host (an edit of a shown entry keeps the shown version until then) */
-  held?: boolean; pending?: DeskPending | null;
+  /* pending: the latest submit while it is checked or waits for a host (an edit of a shown entry keeps the shown
+     version until then) */
+  pending?: DeskPending | null;
 };
 export type DeskPending = { id: string; state: 'checking' | 'held'; note: string | null; name: string | null; url: string | null };
 /* an entry's checks, for the hosts: the score, the reasons, GitHub's pushes and the commit dates, what to do in the

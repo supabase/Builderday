@@ -12,7 +12,8 @@ import type { RankBy } from './event';
 
 /* an entry as the pictures and rows want it: the entry's number is its id on the wall */
 function projectOf(e: SnapEntry): Project {
-  return { id: e.no, name: e.name, pitch: e.pitch, handle: e.by ?? '', repo: e.repo ?? '', demo: e.url, image: e.picture ?? undefined, slug: e.slug };
+  return { id: e.no, name: e.name, pitch: e.pitch, handle: e.by ?? '', repo: e.repo ?? '', demo: e.url, image: e.picture ?? undefined, slug: e.slug,
+    favicon: e.favicon ?? undefined, clip: e.clip ?? undefined, products: e.products, reacts: e.reacts };
 }
 
 /* each entry's votes (and judges' share) at a moment, from the steps */
@@ -55,7 +56,7 @@ export function worldFromSnap(o: { snap: CitySnap | null; day: DaySnap | null; c
   if (!hidden && third && fourth && val(third) === val(fourth) && val(third) > 0) {
     if (ranking[2]) ranking[2].tie = true;
     if (ranking[3]) ranking[3].tie = true;
-    tieNote = 'Level on ' + val(third) + '. 3rd reached it first.';
+    tieNote = 'Level on ' + val(third) + '. ' + (third.tie != null ? 'The host settled it.' : '3rd reached it first.');
   }
   /* the chart: the top ten, each as its count over time, one point a minute from the start of building */
   const start = city.build_start ?? now, end = Math.min(now, city.vote_end ?? now), span = Math.max(1, (end - start) / 60000);
@@ -82,9 +83,7 @@ export function worldFromSnap(o: { snap: CitySnap | null; day: DaySnap | null; c
     const top = st === 'done' ? c.entries.slice().sort(rankOrder).slice(0, EVENT.finalists).map((e) => ({ p: projectOf(e), v: e.votes })) : [];
     return { id: c.city.id, code: CODE[c.city.id] ?? c.city.id.slice(0, 3).toUpperCase(), name, word, state, top };
   }).sort((a, b) => CITIES.findIndex((x) => x.id === a.id) - CITIES.findIndex((x) => x.id === b.id));
-  const top3 = new Set(order.slice(0, EVENT.finalists).map((e) => e.no));
-  const pool = phase === 'before' ? [] : entries.filter((e) => !top3.has(e.no)).map(projectOf);
   const oldest = phase === 'before' ? [] : entries.slice().sort((a, b) => a.created - b.created || a.no - b.no);
   const every = oldest.map(projectOf), times = oldest.map((e) => e.created);
-  return { phase, now, left, total, inNow, arrivals, ranking, chart: { series, span, max }, tieNote, others, pool, all: every, times, hidden };
+  return { phase, now, left, total, inNow, arrivals, ranking, chart: { series, span, max }, tieNote, others, all: every, times, hidden };
 }

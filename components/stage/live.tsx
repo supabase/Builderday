@@ -1,24 +1,25 @@
 'use client';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CITIES, EVENT, HAS_FINAL, PICKERS, PICK_WHEN } from '@/lib/day-data';
 import { CODE } from '@/lib/places';
-import { TO_VOTE } from '@/lib/stage/deck';
-import type { Project } from '@/lib/data';
-import { drawOf, type Ranked, type World } from '@/lib/stage/world';
-import { click, unlock } from '@/components/wheel/click';
+import { TO_VOTE, placesShown } from '@/lib/stage/deck';
+import type { Ranked, World } from '@/lib/stage/world';
+import { unlock } from '@/components/wheel/click';
 import { Door, In, Num, Others, Pic, Countdown, Words, mmss, bare } from './parts';
 import type { SceneProps } from './intro';
-import type { BoardView } from '@/lib/stage/types';
+import type { BoardView, LiveView } from '@/lib/stage/types';
 import { useWall } from './use';
 import { hasFinal, hasVote, type WallEvent } from '@/lib/stage/event';
 
-/* The live scenes, 14 to 18, drawn from the city's world at the wall's second (counts, the countdown) or at its board
+/* The live scenes, 14 to 17, drawn from the city's world at the wall's second (counts, the countdown) or at its board
    tick (the ranking, which re-sorts on a tick and glides). Each survives the worst cases: no entries, 182 entries, the
    longest name, and a tie at third. */
 
-export type LiveProps = SceneProps & { ranked: World; chart: boolean; talkEnds: number | null; spin: { at: number; seed: number } | null;
+export type LiveProps = SceneProps & { ranked: World; chart: boolean; talkEnds: number | null;
   /* the host's picks on the frame's boards: the view (null: they take turns) and the showcase's project (null: it walks) */
-  view?: BoardView | null; show?: number | null };
+  view?: BoardView | null; show?: number | null;
+  /* Broadcast's Live: the view a host set, and the project a host put in the spotlight (and when) */
+  live?: LiveView | null; pick?: string | null; pickAt?: number | null };
 
 /* 14. Building: the countdown as the largest thing on the wall, the door, entries arriving with their pictures, the
    count, the other nine; on the switch, the chart in place of the arrivals */
@@ -248,7 +249,7 @@ export function Showcase({ world, now, url, show }: LiveProps) {
 /* 16. The top 3: three closed places, then third, second, first, one press each; a talk timer the host can start */
 export function Top3({ step, world, now, talkEnds }: LiveProps) {
   const { ev } = useWall();
-  const top = world.ranking.slice(0, EVENT.finalists), shown = Math.min(step, 3);
+  const top = world.ranking.slice(0, EVENT.finalists), shown = placesShown(step);
   /* what the places are and what first wins: Builder Day's as always; another event's from its format */
   const apart = !ev.bd && ev.decide === 'apart', judged = !ev.bd && ev.decide === 'judges';
   const prize = ev.bd ? ev.placePrize || null : apart ? null : ev.placePrize || null;
@@ -297,53 +298,6 @@ export function Top3({ step, world, now, talkEnds }: LiveProps) {
   );
 }
 
-/* 17. Tombola: a draw among everyone outside the top 3. The names pass a fixed window, fast at first and slower,
-   one name per step, and land on the drawn entry at the spin's length; every screen draws the same one (the seed is on
-   the stage row). Under reduced motion it lands at once. */
-export function Tombola({ step, world, spin }: LiveProps) {
-  const { cfg, reduced, now: clock } = useWall(), pool = world.pool;
-  const target = spin ? drawOf(pool, spin.seed) : -1;
-  const [idx, setIdx] = useState(-1);
-  /* the run: N names in all, the last being the drawn one */
-  const N = useMemo(() => (pool.length ? Math.max(1, Math.ceil(110 / pool.length)) * pool.length + target : 0), [pool.length, target]);
-  useEffect(() => {
-    if (!spin || !pool.length) return;
-    const t0 = performance.now() - Math.max(0, clock() - spin.at);
-    let raf = 0, was = -1;
-    const frame = () => {
-      const u = reduced ? 1 : Math.min(1, (performance.now() - t0) / cfg.spinMs);
-      /* quartic ease-out on the count of names: one name per step, slower and slower */
-      const k = Math.min(N, Math.floor(N * (1 - Math.pow(1 - u, 4))));
-      if (k !== was) { was = k; setIdx(k); if (cfg.sound && !reduced) click(); }
-      if (u < 1) raf = requestAnimationFrame(frame);
-    };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
-  }, [spin, pool.length, N, cfg.spinMs, cfg.sound, reduced, clock]);
-  if (!spin || step === 0) return (
-    <div className="st-sc st-mid">
-      <h1 className="st-d2"><Words v="Tombola" /></h1>
-      <p className="st-h">{pool.length ? 'Everyone outside the top 3: ' + pool.length + (pool.length === 1 ? ' entry.' : ' entries.') : 'Nobody to draw from yet.'}</p>
-      {pool.length ? <p className="st-b st-2">Drum roll, please.</p> : null}
-    </div>
-  );
-  if (!pool.length) return <div className="st-sc st-mid"><h1 className="st-d2">Tombola</h1><p className="st-h">Nobody to draw from yet.</p></div>;
-  const at = (k: number) => pool[(((k - N + target) % pool.length) + pool.length) % pool.length];
-  const k = Math.max(0, idx), landed = k >= N, cur: Project = at(k);
-  return (
-    <div className="st-sc st-tombola" data-landed={landed ? '' : undefined}>
-      <p className="st-b st-2">{landed ? 'Drawn from ' + pool.length + ' entries' : 'Drawing from ' + pool.length + ' entries'}</p>
-      <div className="st-reel" aria-live="off">
-        <span className="st-reel-o" aria-hidden="true">{at(k - 1).name}</span>
-        <span className="st-reel-w" key={landed ? 'land' : 'run'}><span className="st-reel-n">{cur.name}</span></span>
-        <span className="st-reel-o" aria-hidden="true">{at(k + 1).name}</span>
-      </div>
-      {/* laid out from the start and shown on landing, so nothing above it moves when it appears */}
-      <div className={'st-reel-who' + (landed ? ' st-in' : ' st-hide')} aria-hidden={!landed}><Pic p={cur} className="st-reel-pic" /><span className="st-h">{cur.handle}</span></div>
-      <p className="sr-only" aria-live="polite">{landed ? 'Drawn: ' + cur.name + ' by ' + cur.handle : ''}</p>
-    </div>
-  );
-}
 /* the click needs a press first (browsers start audio only after one); the remote's or the wall's key gives it */
 export const wakeSound = () => unlock();
 

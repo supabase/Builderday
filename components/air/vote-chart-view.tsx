@@ -226,7 +226,7 @@ export function VoteChart({ W, W10, cfg, show, reveal = 0 }: { W: CityWorld; W10
         );
       })}
       <ol className="sr-only">
-        {list.map((o, k) => <li key={o.p.id}><button type="button" onClick={() => show(o)} onFocus={() => setHot(o.p.id)} onBlur={() => setHot(null)}>{W.hidden ? '' : ord(k + 1) + ', '}{o.p.name}{o.votes == null ? '' : ', ' + plural(o.votes, 'vote')}</button></li>)}
+        {list.map((o, k) => <li key={o.p.id}><button type="button" onClick={() => show(o)} onFocus={() => setHot(o.p.id)} onBlur={() => setHot(null)}>{W.hidden || W.unplaced ? '' : ord(k + 1) + ', '}{o.p.name}{o.votes == null ? '' : ', ' + plural(o.votes, 'vote')}</button></li>)}
       </ol>
     </div>
     </div>

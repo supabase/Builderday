@@ -17,10 +17,10 @@ function dayQuestions(finalists: number): [string, string][] {
   return [
     ['Why can’t I see the vote counts?', `Each city keeps its counts hidden for the first ${show} minutes, so an entry doesn’t lead just because it came in early. Until then the list is in the order entries arrived. At minute ${show} the counts appear and stay live until everything closes at minute ${end}.`],
     ['How do I vote?', `Sign in with your Supabase account and press Vote on an entry. One vote per entry, and you can vote for as many entries as you like. Press again to take a vote back. Voting runs from the start to minute ${end}.`],
-    ['How do the judges vote?', `From minute ${judgeAt}. Each judge has ${EVENT.judgeVotes} votes worth ${EVENT.judgeWeight} each, and can put more than one on the same entry. Their votes go into the same count as everyone else’s, and each row says how many came from judges.`],
+    ['How do the judges vote?', `From minute ${judgeAt}. Each judge has ${EVENT.judgeVotes} votes worth ${EVENT.judgeWeight} each, and can put more than one on the same entry. Their votes go into the same count as everyone else’s.`],
     ['How do I submit?', `On your city’s page, or from your editor with the Builder Day server.${SERVER.live ? '' : ' The editor server opens soon.'} Your host checks you in at the door first. Only checked-in people on the list can submit, until minute ${end}.`],
     ['What is checked?', RULES.join(' ')],
-    ['Who goes to the final?', `The top ${top} by votes in each city when it closes, ${finalists} in all. 1st place wins the city: ${prizeLine(PRIZE_SHEET.city.winner)}. 2nd and 3rd get ${prizeLine(PRIZE_SHEET.city.finalist)} each.`],
+    ['Who goes to the final?', `The top ${top} by votes in each city when it closes, ${finalists} in all. The ${top} demo their projects on stage, then the hosts set 1st, 2nd and 3rd. 1st place wins the city: ${prizeLine(PRIZE_SHEET.city.winner)}. 2nd and 3rd get ${prizeLine(PRIZE_SHEET.city.finalist)} each.`],
     ['When are the global winners known?', `${cap(PRIZE_SHEET.picker)} picks 1st, 2nd and 3rd from the ${finalists} finalists and announces them ${PRIZE_SHEET.announce}. ${PRIZE_SHEET.global.map((g) => place[g.place - 1] + ' wins a ' + g.thing + ' and ' + credits(g)).join('. ')}.`],
   ];
 }

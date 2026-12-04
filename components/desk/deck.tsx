@@ -6,11 +6,12 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react
 import type { DeskAct, DeskCity, DeskScene, DeskState } from '@/lib/event/desk';
 import { IconOut, More, Pick, Seg, Status, usePress, type Ask } from './parts';
 import './lists.css';
+import { ImageField } from './image-field';
 import { at } from '@/lib/routes';
 
 const KIND: Record<string, string> = { speaker: 'Speaker', words: 'Words', link: 'Link', product: 'Product', doors: 'Doors', welcome: 'Welcome', question: 'Question', needs: 'What you need',
-  tour: 'Tour', say: 'Say', line: 'Line', deadline: 'Deadline', rules: 'Rules', prizes: 'Prizes', submit: 'Submit', questions: 'Questions', building: 'Building', voting: 'Voting',
-  showcase: 'Showcase', top3: 'Top 3', tombola: 'Tombola', final: 'Final' };
+  tour: 'Tour', say: 'Say', line: 'Line', deadline: 'Deadline', rules: 'Rules', prizes: 'Prizes', submit: 'Submit', questions: 'Questions', building: 'Live', voting: 'Voting',
+  showcase: 'Showcase', top3: 'Top 3', final: 'Final' };
 type Kind = 'speaker' | 'words' | 'link' | 'product';
 const KINDS: Kind[] = ['speaker', 'words', 'link', 'product'];
 function sub(sc: DeskScene): string {
@@ -81,13 +82,13 @@ export function Deck({ s, c, act, ask }: { s: DeskState; c: DeskCity; act: DeskA
                   <div className="dk-f"><label className="dk-l" htmlFor="dk-sp-r">Title{' '}<small>Optional</small></label><input id="dk-sp-r" className="fm-i" maxLength={120} autoComplete="off" value={f.role || ''} onChange={set('role')} /></div>
                 </div>
                 <div className="dk-f"><label className="dk-l" htmlFor="dk-sp-l">One line{' '}<small>Optional</small></label><input id="dk-sp-l" className="fm-i" maxLength={120} autoComplete="off" value={f.line || ''} onChange={set('line')} /></div>
-                <div className="dk-f"><label className="dk-l" htmlFor="dk-sp-p">Picture address{' '}<small>Optional</small></label><input id="dk-sp-p" className="fm-i" type="url" placeholder="https://" autoComplete="off" spellCheck={false} value={f.picture || ''} onChange={set('picture')} /></div>
+                <ImageField city={c.id} kind="picture" id="dk-sp-p" label="Picture" optional value={f.picture || ''} onChange={(v) => setF((o) => ({ ...o, picture: v }))} hint="Upload a photo, or paste its address. Square works best." />
               </>
             ) : kind === 'product' ? (
               <>
                 <div className="dk-f"><label className="dk-l" htmlFor="dk-pr-h">Product</label><input id="dk-pr-h" className="fm-i" required maxLength={80} autoComplete="off" placeholder="Edge Functions" value={f.heading || ''} onChange={set('heading')} /></div>
                 <div className="dk-f"><label className="dk-l" htmlFor="dk-pr-l">One line{' '}<small>Optional</small></label><input id="dk-pr-l" className="fm-i" maxLength={120} autoComplete="off" value={f.line || ''} onChange={set('line')} /></div>
-                <div className="dk-f"><label className="dk-l" htmlFor="dk-pr-p">Picture address{' '}<small>Optional</small></label><input id="dk-pr-p" className="fm-i" type="url" placeholder="https://" autoComplete="off" spellCheck={false} value={f.picture || ''} onChange={set('picture')} /></div>
+                <ImageField city={c.id} kind="picture" id="dk-pr-p" label="Picture" optional value={f.picture || ''} onChange={(v) => setF((o) => ({ ...o, picture: v }))} />
                 <div className="dk-f"><label className="dk-l" htmlFor="dk-pr-u">Link{' '}<small>Optional</small></label><input id="dk-pr-u" className="fm-i" aria-describedby="dk-pr-u-h" type="url" placeholder="https://" autoComplete="off" spellCheck={false} value={f.url || ''} onChange={set('url')} /></div>
                 <p className="dk-hint" id="dk-pr-u-h">The stage shows the link as a QR code the room can scan.</p>
               </>

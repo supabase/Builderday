@@ -228,6 +228,7 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
   }
   const w = await db.from('entry_checks').upsert(row, { onConflict: 'entry' });
   if (w.error) return { ok: false, why: w.error.message };
+  /* whether a held entry is shown is the submit's to decide (lib/server/submit-job.ts publishes it) */
   if (o.cascade !== false) for (const x of twins.slice(0, 3)) await checkEntry(x.id as string, { cascade: false });
   const review = (row.review === null ? null : (prev.review as Review) ?? null);
   return { ok: true, score, signals, waits: waiting(standingOf(score, review)), unchecked: out.some((s) => s.id === 'unchecked') };
@@ -266,4 +267,11 @@ export async function sweep(budgetMs = 50_000): Promise<{ checked: number; swept
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
   return { checked, swept };
+}
+
+/* show or hold an entry; a held one keeps the moment it was first held */
+export async function setHeld(id: string, held: boolean): Promise<void> {
+  const db = admin();
+  if (held) await db.from('entries').update({ held_at: new Date().toISOString() }).eq('id', id).is('held_at', null);
+  else await db.from('entries').update({ held_at: null }).eq('id', id).not('held_at', 'is', null);
 }

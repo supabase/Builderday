@@ -26,14 +26,14 @@ const realtime = (id: string, l: Live): StageDriver => createRealtimeDriver({
 });
 
 /* the city's numbers for the wall: its snapshot every few seconds, the other nine every half minute */
-function useNumbers(id: string, on: boolean) {
+function useNumbers(id: string, on: boolean, others = true) {
   const [snap, setSnap] = useState<CitySnap | null>(null);
   const [day, setDay] = useState<DaySnap | null>(null);
   useEffect(() => {
     if (!on) return;
     let stop = false;
     const get = async <T,>(u: string, f: (v: T) => void) => { try { const r = await fetch(at(u), { cache: 'no-store' }); if (r.ok && !stop) f(await r.json() as T); } catch { /* the next read tries again */ } };
-    const city = () => get<CitySnap>('/api/city/' + id + '/snapshot', setSnap), all = () => get<DaySnap>('/api/day/snapshot', setDay);
+    const city = () => get<CitySnap>('/api/city/' + id + '/snapshot', setSnap), all = async () => { if (others) await get<DaySnap>('/api/day/snapshot', setDay); };
     void city(); void all();
     /* a hidden page asks nothing; it reads both again when it is back (below) */
     const seen = () => document.visibilityState === 'visible';
@@ -47,7 +47,7 @@ function useNumbers(id: string, on: boolean) {
       document.removeEventListener('visibilitychange', back); document.removeEventListener('resume', back);
       window.removeEventListener('online', back); window.removeEventListener('pageshow', back);
     };
-  }, [id, on]);
+  }, [id, on, others]);
   return { snap, day };
 }
 
@@ -78,5 +78,8 @@ export function StageLive({ start }: { start: WallStart }) {
 export function RemoteLive({ city, name, first, live, event = BD_WALL }: { city: string; name: string; first: number; live: Live; event?: WallEvent }) {
   const [driver] = useState<StageDriver>(() => realtime(city, live));
   useEffect(() => () => driver.close(), [driver]);
-  return <main className="sp-rm"><StageRemote driver={driver} name={name} first={first} event={event} /></main>;
+  /* the city's entries for the host's pick, newest first (the snapshot every few seconds, as the wall reads it) */
+  const { snap } = useNumbers(city, true, false);
+  const entries = snap ? snap.entries.slice().sort((a, b) => b.created - a.created).map((e) => ({ id: String(e.no), name: e.name, by: e.by ?? '', at: e.created })) : null;
+  return <main className="sp-rm"><StageRemote driver={driver} name={name} first={first} event={event} entries={entries} /></main>;
 }
