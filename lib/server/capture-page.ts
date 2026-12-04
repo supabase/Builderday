@@ -145,7 +145,7 @@ for (;;) {
   const free = SLOTS - busy;
   /* every slot busy: still say it is alive every ten seconds (an ask for no pages), so the site keeps sending work here */
   if (free <= 0) {
-    if (Date.now() - asked > 10000) { asked = Date.now(); api('/api/capture/claim', { worker: ID, n: 0 }).then((r) => { if (r.stop) stop = true; }, () => {}); }
+    if (Date.now() - asked > 10000) { asked = Date.now(); api('/api/capture/claim', { worker: ID, n: 0 }).then((r) => { if (r.stop) stop = true; for (const job of r.jobs || []) { busy++; one(job).finally(() => { busy--; }); } }, () => {}); }
     if (stop) break;
     await sleep(200); continue;
   }
