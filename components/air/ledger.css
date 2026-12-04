@@ -36,7 +36,7 @@
    first paint stays still */
 @media (prefers-reduced-motion: no-preference) {
   .oa-lg .oa-lg-in[data-fresh] { animation: oa-lg-up var(--dur-slide, 240ms) var(--ease-out, cubic-bezier(0.32, 0.72, 0, 1)) 50ms both; }
-  .oa-lg .oa-lg-in[data-fresh] .oa-lg-row { animation: oa-lg-up var(--dur-slide, 240ms) var(--ease-out, cubic-bezier(0.32, 0.72, 0, 1)) both; animation-delay: calc(min(var(--i, 0), 5) * 30ms + 90ms); }
+  .oa-lg .oa-lg-in[data-fresh] .oa-lg-row { animation: oa-lg-up var(--dur-slide, 240ms) var(--ease-out, cubic-bezier(0.32, 0.72, 0, 1)) backwards; animation-delay: calc(min(var(--i, 0), 5) * 30ms + 90ms); }
   .oa-lg .oa-lg-in[data-fresh] :is(.oa-lg-soon > *, .oa-lg-foot, .oa-lg-also) { animation: oa-lg-up var(--dur-slide, 240ms) var(--ease-out, cubic-bezier(0.32, 0.72, 0, 1)) both; animation-delay: 110ms; }
 }
 @keyframes oa-lg-up { from { opacity: 0; transform: translateY(6px); } }

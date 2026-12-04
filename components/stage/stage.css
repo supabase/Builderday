@@ -15,6 +15,8 @@
 }
 .sw * { box-sizing: border-box; }
 .sw-in { position: absolute; inset: 0; padding: var(--sy) var(--sx); }
+/* one scene, the wall's full height (a wrapper so it can leave with a fade) */
+.sw-scene { height: 100%; }
 .sw p, .sw h1, .sw ol, .sw ul, .sw figure { margin: 0; padding: 0; }
 .sw ol, .sw ul { list-style: none; }
 

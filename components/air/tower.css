@@ -37,7 +37,7 @@
 .oa-tw-many .oa-tw-city:not([data-on]) .oa-tw-name { color: var(--pf-soft, #c9c9c5); }
 
 /* the top rows: place, picture, name and maker, votes; the cut after 3; the row on air lit */
-.oa-tw-top, .oa-tw-in ol { list-style: none; margin: 0; padding: 0; }
+.oa-tw-top, .oa-tw-in ol { position: relative; list-style: none; margin: 0; padding: 0; }
 .oa-tw-row { position: relative; display: grid; grid-template-columns: 3.5ch var(--oa-tw-pic, 64px) minmax(0, 1fr) 4ch; align-items: center; gap: 12px; min-height: 52px; padding: 6px 0; border-top: 1px solid var(--pf-hair, #2b2c2c); }
 .oa-tw-row[data-cut] { border-bottom: 1px dashed var(--oa-green); }
 .oa-tw-row[data-lit]::before { content: ''; position: absolute; left: -12px; top: 10px; bottom: 10px; width: 2px; background: var(--oa-green); }
@@ -59,10 +59,6 @@
 .oa-tw-code { font: 500 12px/1 var(--oa-mono); color: var(--pf-ink, #f4f4f2); }
 .oa-tw-ago { font: 500 12px/1 var(--oa-mono); font-variant-numeric: tabular-nums; color: var(--pf-muted, #b4b4af); }
 .oa-tw-in .oa-fav { width: 14px; height: 14px; flex: none; }
-@media (prefers-reduced-motion: no-preference) {
-  .oa-tw-in li:first-child { animation: oa-tw-in var(--dur-hover, 150ms) var(--ease-out, ease-out) both; }
-}
-@keyframes oa-tw-in { from { opacity: 0; } }
 @media (max-width: 1000px) { .oa-tw-in li:nth-child(n + 6) { display: none; } }
 
 /* the program: the project on air, under the headline */
@@ -83,7 +79,9 @@
 .oa-card-m { font: 500 12px/1.4 var(--oa-mono); color: var(--wh-muted, #8a8a86); }
 .oa-card:focus-visible { outline: 2px solid var(--green, #3ecf8e); outline-offset: 4px; }
 @media (hover: hover) and (pointer: fine) { .oa-card:hover .oa-card-n { text-decoration: underline; text-underline-offset: 3px; } }
-@media (prefers-reduced-motion: no-preference) { .oa-card { animation: oa-air-in var(--dur-slide, 240ms) var(--ease-out, ease-out) both; } }
+@media (prefers-reduced-motion: no-preference) { .oa-card { animation: oa-air-in var(--dur-slide, 240ms) var(--ease-out, ease-out) backwards; } }
+/* the program card leaving (on-air.tsx): lifted out of the slot while it fades, so the next takes its place */
+.oa-card-slot { position: relative; }
 @media (max-width: 640px) { .oa-card { gap: 12px; } .oa-card-n { font-size: 15px; } }
 .oa-tw-chart .oa-tape-n { font-size: 44px; }
 
@@ -115,14 +113,14 @@
 .oa-rail { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 20px; box-sizing: border-box; height: calc(var(--oa-rail-h, 44px) + 24px); padding: 24px var(--pf-edge, 20px) 0; background: linear-gradient(to bottom, transparent, var(--pf-paper, #0c0d0d) 24px); /* solid behind its line, so the wheel's names never show through */ color: var(--wh-ink, #f4f4f2); }
 .oa-rail-k { flex: none; margin: 0; font: 500 12px/1 var(--oa-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--wh-ink, #f4f4f2); }
 /* both ends fade: the new line comes out of the left one, the old ones go into the right one */
-.oa-rail ol { flex: 1; min-width: 0; display: flex; gap: 28px; list-style: none; margin: 0 0 0 -16px; padding: 0 0 0 18px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, transparent, #000 18px, #000 85%, transparent); mask-image: linear-gradient(to right, transparent, #000 18px, #000 85%, transparent); }
+.oa-rail ol { position: relative; flex: 1; min-width: 0; display: flex; gap: 28px; list-style: none; margin: 0 0 0 -16px; padding: 0 0 0 18px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, transparent, #000 18px, #000 85%, transparent); mask-image: linear-gradient(to right, transparent, #000 18px, #000 85%, transparent); }
 .oa-rail li { flex: none; }
 .oa-rail a { display: flex; align-items: center; gap: 8px; min-height: 44px; color: inherit; text-decoration: none; white-space: nowrap; font: 400 14px/1 var(--wh-sans, inherit); }
 .oa-rail .oa-fav { width: 14px; height: 14px; }
 .oa-rail-n { color: var(--pf-soft, #c9c9c5); }
 @media (hover: hover) and (pointer: fine) { .oa-rail a:hover .oa-rail-n { color: var(--wh-ink, #f4f4f2); text-decoration: underline; text-underline-offset: 3px; } }
 .oa-rail a:focus-visible { outline: 2px solid var(--wh-ink, #f4f4f2); outline-offset: -2px; }
-@media (prefers-reduced-motion: no-preference) { .oa-rail li:first-child { animation: oa-tw-in var(--dur-hover, 150ms) var(--ease-out, ease-out) both; } }
+
 .oa-rail li.oa-tw-none { color: var(--pf-muted, #b4b4af); font: 500 12px/1 var(--oa-mono); }
 @media (max-width: 1000px) { .oa-rail { position: relative; } }
 /* the band and the float wait for the wheel's ticket to be placed, so they never stand alone on the first paint */

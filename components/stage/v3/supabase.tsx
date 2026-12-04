@@ -1,5 +1,7 @@
 'use client';
 import type { ReactNode } from 'react';
+import { AnimatePresence, m } from 'motion/react';
+import { moving, wallTimes } from '@/components/shared/moves';
 import type { Project } from '@/lib/data';
 import { sayIt } from '@/lib/hackday-server';
 import { CODE } from '@/lib/places';
@@ -104,7 +106,10 @@ function Proof({ p, k }: { p: P; k: string }) {
     case 'realtime': return (
       <Panel head={'realtime · city:' + p.city.id} count="listening">
         <ol className="v3-feed">
-          {rows.slice(0, 6).map((r, j) => <li key={r.code + r.p.id} data-new={j === 0 ? '' : undefined}><span className="v3-gr">INSERT</span><span>entries</span><span className="v3-ink"><Fav p={r.p} />{r.p.name}</span><span className="v3-num">{time(r)}</span></li>)}
+          {/* a new INSERT pushes the others down, as a feed does; the seventh fades away */}
+          <AnimatePresence initial={false} mode="popLayout">
+            {rows.slice(0, 6).map((r, j) => <m.li key={r.code + r.p.id} {...moving(wallTimes(), rows.slice(0, 6).map((x) => x.code + x.p.id).join(','), false)} data-new={j === 0 ? '' : undefined}><span className="v3-gr">INSERT</span><span>entries</span><span className="v3-ink"><Fav p={r.p} />{r.p.name}</span><span className="v3-num">{time(r)}</span></m.li>)}
+          </AnimatePresence>
           {!rows.length ? <li className="v3-feed-0"><span className="v3-dot v3-dot-on" />Waiting for the first change.</li> : null}
         </ol>
       </Panel>

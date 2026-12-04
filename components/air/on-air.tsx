@@ -17,6 +17,8 @@ import { CODE, PLACE } from '@/lib/places';
 import { hhmm } from '@/lib/format';
 import { zoneText } from '@/components/preview/facts';
 import { dayEvents, deskStart, deskStep, onAir, stubWord, type AirEvent, type AirKind, type DirectorCfg } from './director';
+import { AnimatePresence, m } from 'motion/react';
+import { Moves, Said, rootTimes } from '@/components/shared/moves';
 import './on-air.css';
 
 /* The home on the day: the preview's wheel, on air (live plan, "Wheel on air"). A director (director.ts) picks one
@@ -192,6 +194,11 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
   /* the headline keeps two lines: one that would take three is set a step smaller, measured before it paints, so the words
      above it never move between events */
   const fitRef = useRef<HTMLSpanElement>(null);
+  /* the words of the moment on air: the new ones take the ref, the old ones keep fading out without taking it back */
+  const keepFit = (el: HTMLSpanElement | null) => { if (el) fitRef.current = el; };
+  /* the moment that ends leaves before the next settles (a cross-fade, as a lower third does), quicker than it came */
+  /* (the words come in over --dur-slide, so they leave in 70% of it, on the exit curve) */
+  const leave = (() => { const t = rootTimes(); return { opacity: 0, y: -4, transition: { ...t.exit, duration: (t.move.duration ?? 0.24) * 0.7 } }; })();
   useLayoutEffect(() => {
     const el = fitRef.current;
     if (!el) return;
@@ -218,10 +225,11 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
         {/* with cities live the strip says which is on air (underlined) and takes the wheel back; the chip is for the rest of the day */}
         {browsing && !W.allDone && !W.live.length ? <button type="button" className="oa-air-back" onClick={() => back(true)}><span className="oa-bk-k">On air</span> <span className="oa-bk-n">{W.cs[target].name}</span><span className="oa-bk-c">{CODE[W.cs[target].id]}</span> ↩</button> : null}
       </p>
-      <h1 id="oa-h" ref={headRef} tabIndex={-1}><span className="sr-only">{EVENT.name}, live: </span><span key={e.kind + e.i + e.at} ref={fitRef} className="oa-air-words" data-kind={e.kind} data-soon={soon ? '' : undefined}>{said}</span></h1>
+      <h1 id="oa-h" ref={headRef} tabIndex={-1}><span className="sr-only">{EVENT.name}, live: </span><AnimatePresence mode="popLayout" initial={false}><m.span key={e.kind + e.i + e.at} ref={keepFit} className="oa-air-words" data-kind={e.kind} data-soon={soon ? '' : undefined} exit={leave}><Said>{said}</Said></m.span></AnimatePresence></h1>
       {/* with the furniture up, the program keeps its slot when no project is on air (rule R7) */}
-      {(() => { const card = prog && Wt ? <OnAirCard key={e.kind + e.i + e.at} o={prog} W={Wt} link={tower!.link(Wt.city.id, prog)} open={tower!.open ? () => tower!.open!(Wt.city.id, prog) : undefined} clip={!!tower!.cfg.clip} /> : null;
-        return tower?.column ? <div className="oa-card-slot">{card}</div> : card; })()}
+      {(() => { const card = prog && Wt ? <m.div key={e.kind + e.i + e.at} className="oa-card-go" exit={leave}><OnAirCard o={prog} W={Wt} link={tower!.link(Wt.city.id, prog)} open={tower!.open ? () => tower!.open!(Wt.city.id, prog) : undefined} clip={!!tower!.cfg.clip} /></m.div> : null;
+        const go = <AnimatePresence mode="popLayout" initial={false}>{card}</AnimatePresence>;
+        return tower?.column ? <div className="oa-card-slot">{go}</div> : go; })()}
     </div>
   );
   const mode = tower?.mode ?? 'tower';
@@ -239,6 +247,7 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
   const x0 = W.cs[shown];
   const ledger = tower?.column && mode === 'ledger' ? <Ledger worlds={tower.worlds} on={shown} end={x0 ? close5(x0) : null} lit={prog?.p.id ?? null} n={tower.lRows ?? 3} link={tower.link} open={tower.open} more={more} setMore={setMore} pick={turn} /> : null;
   return (
+    <Moves>
     <section className="oa-air" aria-labelledby="oa-h" data-rm={rm ? '' : undefined} data-hero={tower?.column ? mode : 'wheel'}
       /* input in the hero only keeps the visitor's turn fresh; the turn itself is taken when the wheel reports a city
          reached by hand (onCity), so a nudge that turns nothing never stops the broadcast */
@@ -257,5 +266,6 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
       {tower?.column && mode !== 'tower' && railOn ? <JustInRail feed={justIn(tower.worlds, tower.cfg.feed)} worlds={tower.worlds} on={W.cs[target]?.id} now={tower.worlds[shown]?.now ?? W.now} link={tower.link} open={tower.open} /> : null}
       {tower?.column && mode === 'tower' ? <Tower worlds={tower.worlds} on={shown} W10={tower.ago10} feed={justIn(tower.worlds, tower.cfg.feed)} lit={prog?.p.id ?? null} cfg={tower.cfg} clock={clock} first={first} link={tower.link} open={tower.open} /> : null}
     </section>
+    </Moves>
   );
 }

@@ -36,6 +36,8 @@
 /* the event: about the size of the preview's headline's body, so a long project name still fits beside the wheel */
 .oa-air .wh-lead h1 { font-size: min(max(32px, min(var(--f) * 0.95, 5.2svh)), 54px); /* 32 at least: the headline stays above the ticket's own words where the wheel is small (about 1024) */ line-height: 1.12; letter-spacing: -0.025em; max-width: min(max(var(--wh-h1-max, 100vw), 9em), 15em); margin: 0; }
 .oa-air-words { display: block; }
+/* the old words fade out over the new (popLayout lifts them out of the flow): the headline holds them */
+#oa-h { position: relative; }
 .oa-air-t { font-variant-numeric: tabular-nums; }
 /* name, then the countdown: two set lines, never balanced into others */
 .oa-air-words[data-soon] { text-wrap: nowrap; white-space: nowrap; }
@@ -44,7 +46,7 @@
 .oa-air-words[data-fit='1'] { font-size: 0.84em; }
 .oa-air-words[data-fit='2'] { font-size: 0.7em; }
 @media (prefers-reduced-motion: no-preference) {
-  .oa-air-words { animation: oa-air-in var(--dur-slide, 240ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both; }
+  .oa-air-words { animation: oa-air-in var(--dur-slide, 240ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) backwards; }
 }
 @keyframes oa-air-in { from { opacity: 0; transform: translateY(8px); } }
 

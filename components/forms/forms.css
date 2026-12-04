@@ -124,7 +124,7 @@
   .fm-art { height: calc(var(--fm-band, 132px) * 0.78); }
 }
 }
-/* no movement under reduced motion: the sheet and its backdrop only fade */
+/* reduced motion: the sheet and its backdrop appear and go at once (globals.css sets every duration to 0) */
 @media (prefers-reduced-motion: reduce) {
   .fm, .fm.is-wide { transform: none !important; }
   .fm[data-starting-style], .fm[data-ending-style] { opacity: 0 !important; }
@@ -234,7 +234,7 @@
 /* Share: the project's picture at 16:9 with its name under it */
 .fm-cover-img { object-fit: cover; object-position: top; }
 /* contain, on the card's own ground: a phone's band can be a little taller than the card, and a crop would cut its frame */
-.fm-cover-card { object-fit: contain; background: #0e0f0e; height: calc(100% - var(--line-thin, 1px)) !important; opacity: 0; transition: opacity var(--dur-reveal, 0ms) var(--ease-out); }
+.fm-cover-card { object-fit: contain; background: #0e0f0e; height: calc(100% - var(--line-thin, 1px)) !important; opacity: 0; transition: opacity var(--dur-panel, 0ms) var(--ease-out); }
 .fm-cover-card[data-on], .fm-cover-card[aria-hidden] { opacity: 1; }
 .fm-cover-wait { display: grid; place-items: center; padding: 16px; font-size: 14px; color: var(--c-ink-3); text-align: center;
   background: radial-gradient(circle, color-mix(in srgb, var(--c-ink) 14%, transparent) 1px, transparent 1.5px) 0 0 / 12px 12px; }
@@ -251,7 +251,7 @@
 .fm-cover > * { position: absolute; inset: 0 0 var(--line-thin, 1px); width: 100%; height: auto; }   /* the perforation's line stays below the picture */
 
 /* a submit's checks, one row each, as they move (submit-sheet.tsx StepsView) */
-.fm-steps { display: grid; gap: 0; margin: var(--s-5) 0 0; padding: 0; list-style: none; border-top: var(--line-thin) solid var(--c-tint-2); }
+.fm-steps { position: relative; display: grid; gap: 0; margin: var(--s-5) 0 0; padding: 0; list-style: none; border-top: var(--line-thin) solid var(--c-tint-2); }
 .fm-steps li { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: var(--s-3); padding: var(--s-3) 0; border-bottom: var(--line-thin) solid var(--c-tint-2); }
 .fm-step-dot { width: 8px; height: 8px; border-radius: 50%; transform: translateY(-1px); background: var(--c-tint-3); transition: background-color var(--dur-wash) var(--ease-out), box-shadow var(--dur-wash) var(--ease-out); }
 .fm-step-w { display: grid; gap: 2px; color: var(--c-ink-2); transition: color var(--dur-wash) var(--ease-out); }
@@ -267,3 +267,8 @@
   .fm-steps li[data-s='run'] .fm-step-dot { animation: fm-step-pulse calc(var(--dur-draw) * 2.5) ease-in-out infinite; }
 }
 @keyframes fm-step-pulse { 50% { opacity: 0.35; } }
+
+/* Swap (swap.tsx): two labels in one cell, the hidden one still holds its width */
+.fm-swap { display: inline-grid; }
+.fm-swap > span { grid-area: 1 / 1; }
+.fm-swap > span:not([data-on]) { visibility: hidden; }

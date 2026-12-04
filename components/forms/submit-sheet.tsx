@@ -11,6 +11,9 @@ import { SERVER } from '@/lib/hackday-server';
 import { submit } from '@/lib/submit';
 import { NOT_SAVED, checkInStep, notListedAnywhere } from '@/lib/event/rule';
 import { at } from '@/lib/routes';
+import { Swap } from './swap';
+import { AnimatePresence, m } from 'motion/react';
+import { Grow, Moves, moving, rootTimes } from '@/components/shared/moves';
 
 /* Submit: one entry per person. The same sheet edits it until building closes, then says so. A new entry gets two
    parts under one sentence about the rules: from your editor first (the sentence to say), then in the browser (this
@@ -35,11 +38,14 @@ export function SubmitSheet({ o, who, done, again, share }: { o: SubmitOpts; who
   const [unlisted] = useState(() => store.isLive() && !mine && !meNow()?.pass);
   return (
     <Sheet wide art={{ city: (edit ? mine!.city : o.city) || null }} label={doneEntry ? (edit ? 'Saved' : 'Submitted') : cityName ? 'Entry · ' + cityName : 'Entry'} focusRef={needRoom ? roomRef : edit ? undefined : demoRef} onDone={() => done(saved.current)}>
+      {/* the form giving way to its result: the sheet eases to its new height instead of jumping */}
+      <Grow step={unlisted ? 'unlisted' : gone ? 'gone' : doneEntry ? 'done' : 'form'}>
       {unlisted ? <NotListedView />
         : gone ? <GoneView cityName={cityName} />
         : doneEntry
         ? <DoneView edit={edit} entry={doneEntry} cityName={cityName} until={until(edit, mine, o)} again={again} share={share} />
         : <SubmitForm o={o} who={who} mine={mine} cityName={cityName} demoRef={demoRef} roomRef={roomRef} needRoom={needRoom} onSaved={(e) => { saved.current = e; setDoneEntry(e); }} onDeleted={() => { saved.current = null; setGone(true); }} />}
+      </Grow>
     </Sheet>
   );
 }
@@ -225,7 +231,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
           <ErrBox id={id + '-e-rules'} msg={err.rules || ''} />
         </div>
         <ErrBox id={id + '-e-form'} msg={formErr} />
-        <div className={FM_ACT}><button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? (edit ? 'Saving changes…' : 'Submitting project…') : (edit ? 'Save changes' : 'Submit project')}</button>
+        <div className={FM_ACT}><button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}><Swap on={busy} idle={edit ? 'Save changes' : 'Submit project'} busy={edit ? 'Saving changes…' : 'Submitting project…'} /></button>
         </div>
         {/* delete stands apart from saving, under a rule; once asked, it becomes a framed button with a way back */}
         {edit && live ? (
@@ -274,7 +280,7 @@ function CheckBox({ c }: { c: EntryCheck }) {
         <label className={FM_L} htmlFor={id + '-note'}><span>Anything the host should know?</span><small>Optional</small></label>
         <textarea className="fm-i" id={id + '-note'} rows={2} maxLength={500} value={note} placeholder="For example: I started from the Supabase Next.js template" onChange={(e) => setNote(e.target.value)} />
       </div>
-      <div className={FM_ACT}><button className="fm-b" type="button" disabled={busy || note.trim() === c.note} aria-busy={busy || undefined} onClick={save}>{busy ? 'Sending…' : 'Send to the hosts'}</button></div>
+      <div className={FM_ACT}><button className="fm-b" type="button" disabled={busy || note.trim() === c.note} aria-busy={busy || undefined} onClick={save}><Swap on={busy} idle="Send to the hosts" busy="Sending…" /></button></div>
       <p className={FM_NOTE + (said ? '' : ' sr-only')} role="status">{said}</p>
     </div>
   );
@@ -349,18 +355,23 @@ function StepsView({ sub, edit, entry, cityName, until: untilT, again, share, h,
     <>
       <h2 ref={h} className={FM_H} id={id + '-h'} tabIndex={-1}>{head}</h2>
       <p className={FM_P} role="status" aria-live="polite">{lede}</p>
+      {/* a step that turns out not to apply leaves: it fades, the rest close up, the sheet eases to its height */}
+      <Moves><Grow step={rows.join(',')}>
       <ol className="fm-steps" aria-label="Checks">
+        <AnimatePresence initial={false} mode="popLayout">
         {rows.map((k) => {
           const st = sub.steps[k];
           return (
-            <li key={k} data-s={st.s}>
+            <m.li key={k} {...moving(rootTimes(), rows.join(','))} data-s={st.s}>
               <span className="fm-step-dot" aria-hidden="true" />
               <span className="fm-step-w">{STEP_WORDS[k]}{st.say ? <small>{st.say}</small> : null}</span>
               <span className="fm-step-s">{STATE_WORDS[st.s]}</span>
-            </li>
+            </m.li>
           );
         })}
+        </AnimatePresence>
       </ol>
+      </Grow></Moves>
       {store.isLive() && sub.state === 'published' && defaultTitle(name) ? <p className={FM_NOTE}>{name} is your page’s starter title. Give the page a real title, deploy, then Edit and Save.</p> : null}
       <div className={FM_DONE}><div className={FM_ACT}>
         {sub.state === 'published' ? <button className="fm-b g" type="button" data-share onClick={() => share(entry)}>Share</button> : null}
