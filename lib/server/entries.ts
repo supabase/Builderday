@@ -17,10 +17,10 @@ import { githubOK, urlOK, withScheme, PIC_TYPES, MAX_PIC } from '@/lib/forms';
 import { CHECKS } from '@/lib/hackday-server';
 import { atCity } from '@/lib/forms';
 import { admin } from './supabase';
-import { EVENT_ID, passOf, type Person } from './people';
+import { EVENT_ID, type Pass, type Person } from './people';
 import { eventById } from './events';
 import { mayBuild } from './room';
-import { entryOf, entryRowOf, type MyEntry } from './me';
+import { entryRowOf, myEntryFrom, type EntryRow, type MyEntry } from './me';
 import { forget } from './snapshot';
 import { whenLocal } from './time';
 import { after } from 'next/server';
@@ -189,27 +189,33 @@ function clockSays(c: Row, now: number): string | null {
    follow. Everything else (the page, GitHub, the editor key, the capture, the fair-play checks) runs after it, in
    submit-job.ts, and the version is shown only once that is done. event: the entry's event (Builder Day unless named;
    the editor server names the one of the person's key). */
-export async function submitEntry(p: Person, input: SubmitInput, o: { via: 'web' | 'editor'; upload?: Upload | null; keepPicture?: boolean; event?: string; fromPage?: boolean }): Promise<SubmitResult> {
+export async function submitEntry(who: Person | { auth: string }, input: SubmitInput, o: { via: 'web' | 'editor'; upload?: Upload | null; keepPicture?: boolean; event?: string; fromPage?: boolean; rate?: [number, number] }): Promise<SubmitResult> {
   const db = admin(), now = Date.now(), ev = o.event || EVENT_ID;
-  /* one round for what the press needs to know (the event, the entry, the place on the list), then the city */
-  const [evRec, old, pass] = await Promise.all([eventById(ev), entryRowOf(p.id, ev, 'id, city, held_at'), passOf(p.id, ev)]);
-  const rules = evRec?.f;
+  /* one call for everything the press decides on: the person, the place on the list, the entry, the city, the event's
+     check-in switch, and a hit on the allowance */
+  const byAuth = 'auth' in who;
+  const f = await db.rpc('press_facts', { uid: byAuth ? who.auth : null, pid: byAuth ? null : who.id, ev, rate_max: o.rate?.[0] || 0, rate_win: o.rate?.[1] || 0 });
+  if (f.error || !f.data) { console.error('press facts', f.error?.message); return { ok: false, status: 503, error: 'Your entry was not saved. Try again.' }; }
+  const F = f.data as { person: Person | null; rate_ok: boolean; pass: Pass | null; entry: { id: string; city: string; held_at: string | null } | null; city: Row | null; room_code: boolean };
+  const p = F.person;
+  if (!p) return { ok: false, status: 401, error: 'Sign in to submit.' };
+  if (!F.rate_ok) return { ok: false, status: 429, error: 'That is a lot of tries. Wait a minute and try again.' };
+  const rules = (await eventById(ev))?.f, old = F.entry;
   /* rule 7c: on the city's list, then the clock, then checked in by a host (so a late press reads "closed",
      not "check in first") */
-  const gate = await mayBuild(p, (old?.city as string) || null, ev, pass);
+  const gate = await mayBuild(p, old?.city || null, ev, F.pass);
   if (!gate.ok && gate.field === 'list') return { ok: false, status: gate.status, error: gate.error, field: 'list' };
-  const cityId = (old?.city as string) || (gate.ok ? gate.pass.city : gate.city!);
-  const { data: c } = await db.from('cities').select('*').eq('id', cityId).single();
+  const c = F.city;
   if (!c) return { ok: false, error: 'That city is not on the list.' };
+  const cityId = c.id as string;
   const clock = clockSays(c, now);
   if (clock) return { ok: false, status: 409, error: clock, field: 'closed' };
   if (!gate.ok) return { ok: false, status: gate.status, error: gate.error, field: 'room' };
 
   /* the public name: Luma's, or what the person types the first time; never from the email */
-  let name = p.name;
   const by = String(input.by || '').trim().slice(0, 60);
-  if (!name && by) { await db.from('people').update({ name: by }).eq('id', p.id); name = by; }
-  if (!name) return { ok: false, error: 'Say your name as it should show beside your project.', field: 'by' };
+  const newName = !p.name && by ? by : null;
+  if (!p.name && !newName) return { ok: false, error: 'Say your name as it should show beside your project.', field: 'by' };
 
   const repo = withScheme(String(input.repo || '').trim()), demo = input.demo ? withScheme(String(input.demo).trim()) : '', video = input.video ? withScheme(String(input.video).trim()) : '';
   const needRepo = rules?.repoRequired !== false;
@@ -219,37 +225,29 @@ export async function submitEntry(p: Person, input: SubmitInput, o: { via: 'web'
   if (demo && !urlOK(demo)) return { ok: false, error: 'Check the demo link. It needs to be a full web address.', field: 'demo' };
   if (video && !urlOK(video)) return { ok: false, error: 'Check the video link. It needs to be a full web address.', field: 'video' };
 
-  /* the entry: a first one is made now, held (not public) until its checks are done; an edit leaves the shown version */
+  /* the picture the person sent, kept now (it travels with this submit); named by the person when the entry is new */
   const first = !old || !!old.held_at;
-  let entryId = old?.id as string | undefined;
-  if (!entryId) {
-    const tag = Math.random().toString(36).slice(2, 10);
-    const w = await db.from('entries').insert({ city: cityId, owner: p.id, slug: 'new-' + tag, name: 'New project', url: demo || repo, repo: repo || null, via: o.via, held_at: new Date(now).toISOString() }).select('id').single();
-    if (w.error?.code === '23505') { const again = await entryRowOf(p.id, ev, 'id'); entryId = again?.id as string | undefined; }
-    else entryId = w.data?.id as string | undefined;
-    if (!entryId) return { ok: false, error: 'Your entry was not saved. Try again.' };
-  }
-  /* the picture the person sent, kept now (it travels with this submit) */
-  const upload = o.upload ? await store(cityId, 'up-' + entryId, o.upload) : null;
+  const upload = o.upload ? await store(cityId, 'up-' + (old?.id || p.id), o.upload) : null;
   if (o.upload && !upload) return { ok: false, error: 'The picture could not be saved. Try again.', field: 'picture' };
 
+  /* one call for the write: the entry when there is none (held until its checks are done; an edit leaves the shown
+     version in place), the submission, and the entry as the person's page shows it */
   const input2: Input = { repo, demo, video, keep: !!o.keepPicture, fromPage: !!o.fromPage, via: o.via, upload };
-  const [ins, entry] = await Promise.all([
-    db.from('submissions').insert({
-      event: ev, city: cityId, person: p.id, entry: entryId, first, pressed_at: new Date(now).toISOString(), input: input2,
-      steps: firstSteps({ demo: !!demo, repo: !!repo, capture: captureOn() && !!demo }),
-    }).select('*').single(),
-    entryOf(p.id, ev),
-  ]);
-  if (ins.error || !ins.data) { console.error('submission insert', ins.error?.message); return { ok: false, error: 'Your entry was not saved. Try again.' }; }
-  const sid = ins.data.id as string;
+  const w = await db.rpc('press_write', {
+    person: p.id, city: cityId, ev, entry: old?.id || null, name: newName,
+    fresh: { slug: 'new-' + Math.random().toString(36).slice(2, 10), url: demo || repo, repo: repo || '', via: o.via },
+    sub: { first, pressed_at: new Date(now).toISOString(), input: input2, steps: firstSteps({ demo: !!demo, repo: !!repo, capture: captureOn() && !!demo }) },
+  });
+  const W = w.data as { submission?: Row; entry?: EntryRow; error?: string } | null;
+  if (w.error || !W?.submission || !W.entry) { console.error('press write', w.error?.message || W?.error); return { ok: false, error: 'Your entry was not saved. Try again.' }; }
+  const sid = W.submission.id as string;
   /* an earlier submit still being checked is replaced by this one (after the answer: the newest press is the one that
      counts, and a run that finds itself replaced stops at its next write) */
   after(async () => {
     await db.from('submissions').update({ state: 'replaced', done_at: new Date().toISOString() }).eq('person', p.id).eq('event', ev).in('state', ['checking', 'held']).neq('id', sid);
     await runSubmission(sid);
   });
-  return { ok: true, entry: entry!, submission: viewOf(ins.data) };
+  return { ok: true, entry: myEntryFrom(W.entry), submission: viewOf(W.submission) };
 }
 
 /* Delete: the person's own entry, until building closes in its city */

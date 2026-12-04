@@ -140,7 +140,7 @@ async function loadMe(): Promise<void> {
   if (me?.submission?.state === 'checking') followSubmit(me.submission.id);
   meShown();
 }
-/* a submit being checked: its state read every second until it is shown, kept for a host or refused; then the account
+/* a submit being checked: its state read until it is shown, kept for a host or refused; then the account
    is read again, so the entry shows its new version */
 let subWatch: string | null = null;
 function followSubmit(id: string) {
@@ -153,8 +153,11 @@ function followSubmit(id: string) {
     if (r.ok && me) { me = { ...me, submission: r.data.submission }; emit(); }
     const st = r.ok ? r.data.submission.state : 'checking';
     if (st !== 'checking') { subWatch = null; void loadMe(); return; }
-    /* every second for the first two minutes, then every five */
-    setTimeout(() => void tick(n + 1), n < 120 ? 1000 : 5000);
+    /* quick while the first steps run, slower while the page waits for a browser (minutes, at the end of building) or
+       the tab is away; a little spread so a room's sheets do not ask in step */
+    const sub = r.ok ? r.data.submission : null, waiting = sub?.steps?.capture?.s === 'run';
+    const next = document.hidden ? 15000 : waiting ? 8000 : n < 6 ? 1500 : n < 15 ? 3000 : 6000;
+    setTimeout(() => void tick(n + 1), next + Math.random() * 600);
   };
   setTimeout(() => void tick(0), 600);
 }
