@@ -1,4 +1,4 @@
-/* GET /api/dev/burst?n=&kind=rest|rpc: n database calls at once from this function, timed. For the page readers' secret only;
+/* GET /api/capture/burst?n=&kind=rest|rpc: n database calls at once from this function, timed. For the page readers' secret only;
    a measuring tool for the load runs, removed after them. */
 import { timingSafeEqual } from 'node:crypto';
 import { admin } from '@/lib/server/supabase';
