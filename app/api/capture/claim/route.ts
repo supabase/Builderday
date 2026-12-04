@@ -15,7 +15,9 @@ export async function POST(req: Request) {
   const w = String(b.worker || '');
   if (!w || !(await readerLive(w))) return ok({ stop: true });
   if (Date.now() - kicked > 5000) { kicked = Date.now(); after(() => resumeStalled(20).then(() => null, () => null)); }
-  return ok({ jobs: await claim(w, Number(b.n) || 1) });
+  /* n 0 is a reader whose slots are all busy saying it is alive: it gets no pages */
+  const n = Math.max(0, Math.floor(Number(b.n ?? 1)) || 0);
+  return ok({ jobs: await claim(w, n) });
 }
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
