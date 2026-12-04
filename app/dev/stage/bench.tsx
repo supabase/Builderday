@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import saved from '@/saved/stage.config.json';
-import { clampStage, type StageCfg, type StageDir } from '@/lib/stage/config';
+import { clampStage, STAGE_DOORS, type StageCfg, type StageDir, type StageDoor } from '@/lib/stage/config';
 import { defaultDeck, nextWords, stepsOf, visible } from '@/lib/stage/deck';
 import { createLocalDriver } from '@/lib/stage/driver';
 import { LIVE_VIEWS, type LiveView } from '@/lib/stage/types';
@@ -35,7 +35,18 @@ export function StageBench({ first, show: start }: { first: number; show?: strin
   /* both walls, or one at the page's full width (?show=broadcast in the address does the same) */
   const [show, setShow] = useState<'both' | StageDir>(() => (LOOKS.some(([d]) => d === start) ? start as StageDir : 'both'));
   const base = clampStage(saved as Partial<StageCfg>);
-  const cfgOf = (dir: StageDir): StageCfg => ({ ...base, dir });
+  /* the way in (the QR and its address): its look, the code's width, the address on one line or two; Save writes them
+     to saved/stage.config.json with the rest of the saved look */
+  const [door, setDoor] = useState({ door: base.door, doorQr: base.doorQr, doorSplit: base.doorSplit });
+  const [said, setSaid] = useState('');
+  const cfgOf = (dir: StageDir): StageCfg => ({ ...base, ...door, dir });
+  const save = async () => {
+    const cfg = { ...(saved as object), ...door };
+    try { await navigator.clipboard.writeText(JSON.stringify(cfg, null, 2)); } catch { /* the file is what counts */ }
+    const r = await fetch('/api/save?name=stage', { method: 'POST', body: JSON.stringify(cfg) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) as { path?: string; error?: string } : {};
+    setSaid(j.path ? 'Saved to ' + j.path : (j.error || 'Copied, not saved'));
+  };
 
   /* the minute: building started `m` minutes ago; null puts the clock back to before the start */
   const setMinute = (m: number | null) => {
@@ -89,6 +100,10 @@ export function StageBench({ first, show: start }: { first: number; show?: strin
         </label>
         <label>Entries <select value={content} onChange={(e) => setContent(e.target.value as Content)}>{CONTENT.map((c) => <option key={c}>{c}</option>)}</select></label>
         <label>Show <select value={show} onChange={(e) => setShow(e.target.value as 'both' | StageDir)}><option value="both">Both</option>{LOOKS.map(([d, l]) => <option key={d} value={d}>{l} only</option>)}</select></label>
+        <label>QR <select value={door.door} onChange={(e) => setDoor({ ...door, door: e.target.value as StageDoor })}>{STAGE_DOORS.map(([d, l]) => <option key={d} value={d}>{l}</option>)}</select></label>
+        <label className="dsb-min"><span>QR {door.doorQr}</span><input type="range" min={240} max={440} step={10} value={door.doorQr} onChange={(e) => setDoor({ ...door, doorQr: Number(e.target.value) })} /></label>
+        <label><input type="checkbox" checked={!!door.doorSplit} onChange={(e) => setDoor({ ...door, doorSplit: e.target.checked ? 1 : 0 })} /> Two lines</label>
+        <button type="button" onClick={() => void save()}>Save</button>{said ? <span className="dsb-next" role="status">{said}</span> : null}
         <label>Right <select value={right} onChange={(e) => setRight(e.target.value as StageDir)}>{LOOKS.slice(1).map(([d, l]) => <option key={d} value={d}>{l}</option>)}</select></label>
       </header>
       <nav className="dsb-scenes" aria-label="Scenes">

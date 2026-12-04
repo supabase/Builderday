@@ -37,7 +37,14 @@ export type StageCfg = {
   /* the boards' views (the frame's looks): how long each shows while they take turns, s; a pulse column, min; how
      many hatch characters the leader's bar is */
   viewSec: number; pulseBin: number; barCells: number;
+  /* Broadcast's way in: the QR and its address as one piece (plain: the code with the address under it; card: one
+     frame, the address in a cell under the code; ticket: the card with the site's perforated stub; plate: the address
+     printed on the code's own light plate; spine: the address up the code's side), the code's width (px at 1080), and
+     the address on two lines (the site, then the place) */
+  door: StageDoor; doorQr: number; doorSplit: number;
 };
+export type StageDoor = 'plain' | 'card' | 'ticket' | 'plate' | 'spine';
+export const STAGE_DOORS: [StageDoor, string][] = [['plain', 'Plain'], ['card', 'Card'], ['ticket', 'Ticket'], ['plate', 'Plate'], ['spine', 'Spine']];
 
 const STAGE_DEF: StageCfg = {
   dir: 'tube',
@@ -50,6 +57,7 @@ const STAGE_DEF: StageCfg = {
   globeInk: 68, globeStep: 420, globeMove: 900, globeSize: 1,
   guide: 1, hosted: 1,
   viewSec: 12, pulseBin: 5, barCells: 30,
+  door: 'plain', doorQr: 360, doorSplit: 1,
 };
 
 const STAGE_BOUNDS: Record<string, [number, number, number]> = {
@@ -60,9 +68,9 @@ const STAGE_BOUNDS: Record<string, [number, number, number]> = {
   tick: [2, 60, 1], talkMin: [1, 5, 0.5],
   arrivals: [3, 8, 1], rows: [8, 12, 1],
   globeInk: [30, 150, 1], globeStep: [120, 2000, 10], globeMove: [0, 2000, 20], globeSize: [0.6, 1.4, 0.01],
-  viewSec: [5, 40, 1], pulseBin: [2, 15, 1], barCells: [12, 48, 1],
+  viewSec: [5, 40, 1], pulseBin: [2, 15, 1], barCells: [12, 48, 1], doorQr: [240, 440, 10],
 };
-const TOGGLES = ['guide', 'hosted'];
+const TOGGLES = ['guide', 'hosted', 'doorSplit'];
 
 export function clampStage(c: Partial<StageCfg> | Record<string, unknown> | null | undefined): StageCfg {
   const o = { ...STAGE_DEF } as Record<string, unknown>, src = (c || {}) as Record<string, unknown>;
@@ -70,11 +78,12 @@ export function clampStage(c: Partial<StageCfg> | Record<string, unknown> | null
     const v = src[k];
     if (v === undefined) continue;
     if (k === 'dir') { if (STAGE_DIRS.some(([d]) => d === v)) o.dir = v; continue; }
+    if (k === 'door') { if (STAGE_DOORS.some(([d]) => d === v)) o.door = v; continue; }
     if (TOGGLES.includes(k)) { o[k] = v ? 1 : 0; continue; }
     const b = STAGE_BOUNDS[k], n = Number(v);
     if (b && Number.isFinite(n)) o[k] = Math.min(b[1], Math.max(b[0], n));
   }
-  for (const k of ['pitch', 'tick', 'arrivals', 'rows', 'globeInk', 'globeStep', 'globeMove', 'viewSec', 'pulseBin', 'barCells']) o[k] = Math.round(o[k] as number);
+  for (const k of ['pitch', 'tick', 'arrivals', 'rows', 'globeInk', 'globeStep', 'globeMove', 'viewSec', 'pulseBin', 'barCells', 'doorQr']) o[k] = Math.round(o[k] as number);
   return o as StageCfg;
 }
 

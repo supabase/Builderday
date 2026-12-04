@@ -226,6 +226,29 @@
 .v3-door { display: flex; flex-direction: column; align-items: flex-start; gap: calc(18 * var(--px)); }
 .v3-door-a { margin: 0; white-space: nowrap; font: 400 calc(30 * var(--px))/1.2 var(--font-geist-mono), monospace; color: var(--ink-3); }
 
+/* the way in as one piece: the code and its address share one outline and one width; the address is set in the
+   cells' mono, sized so its longest line fills the code's width (Geist Mono's advance is 0.6 em), never over 30 px */
+.v3-piece { --w: calc(var(--qw, 360) * var(--px)); --bd: calc(2 * var(--px)); --pad: calc(22 * var(--px)); position: relative; width: var(--w); box-sizing: content-box; background: var(--ground); }
+.v3-piece .v3-qr { width: var(--w); }
+.v3-piece .v3-piece-a { margin: 0; display: flex; flex-direction: column; gap: calc(4 * var(--px)); padding: calc(18 * var(--px)) var(--pad); white-space: nowrap; font: 400 min(calc(30 * var(--px)), calc((var(--w) - 2 * var(--pad)) / (var(--ch) * 0.6))) / 1.2 var(--font-geist-mono), monospace; color: var(--ink); }
+.v3-piece-a[data-lines='2'] span:first-child { color: var(--ink-3); }
+.v3-piece-a[data-lines='1'] { color: var(--ink-2); }
+/* card: one frame, the address in a cell under the code */
+.v3-piece-card, .v3-piece-ticket { border: var(--bd) solid var(--line-2); }
+.v3-piece-card .v3-piece-a { border-top: var(--bd) solid var(--line-2); }
+/* ticket: the site's stub, a perforation between the code and the address, a notch cut on each side */
+.v3-piece-ticket .v3-piece-a { position: relative; border-top: var(--bd) dashed var(--line-2); }
+.v3-piece-ticket .v3-piece-a::before, .v3-piece-ticket .v3-piece-a::after { content: ''; position: absolute; top: calc(-15 * var(--px)); width: calc(28 * var(--px)); height: calc(28 * var(--px)); border-radius: 50%; background: var(--ground); border: var(--bd) solid var(--line-2); }
+.v3-piece-ticket .v3-piece-a::before { left: calc(-16 * var(--px)); clip-path: inset(0 0 0 50%); }
+.v3-piece-ticket .v3-piece-a::after { right: calc(-16 * var(--px)); clip-path: inset(0 50% 0 0); }
+/* plate: the address printed on the code's own light plate, under its quiet zone */
+.v3-piece-plate { background: var(--ink); }
+.v3-piece-plate .v3-piece-a { padding-top: 0; color: var(--ground); }
+.v3-piece-plate .v3-piece-a[data-lines='2'] span:first-child, .v3-piece-plate .v3-piece-a[data-lines='1'] { color: color-mix(in oklch, var(--ground) 62%, var(--ink)); }
+/* spine: the address up the code's right side, read from the bottom; the piece is the code's height */
+.v3-piece-spine { display: flex; width: auto; border: var(--bd) solid var(--line-2); }
+.v3-piece-spine .v3-piece-a { writing-mode: vertical-rl; transform: rotate(180deg); padding: var(--pad) calc(14 * var(--px)); border-right: var(--bd) solid var(--line-2); }
+
 /* ---------- What Supabase is: the question, a product a press with tonight's data as proof, the whole ---------- */
 .v3-supa-q.v3-x > .v3-supa-q2 { font-size: calc(96 * var(--px)); letter-spacing: -0.025em; line-height: 1.05; max-width: calc(1300 * var(--px)); }
 .v3-supa { display: grid; grid-template-columns: calc(700 * var(--px)) 1fr; gap: calc(80 * var(--px)); }

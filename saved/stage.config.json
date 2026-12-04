@@ -18,5 +18,8 @@
   "talkMin": 2,
   "arrivals": 5,
   "rows": 10,
-  "sound": 0
+  "sound": 0,
+  "door": "plate",
+  "doorQr": 360,
+  "doorSplit": 1
 }

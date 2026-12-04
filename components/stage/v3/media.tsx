@@ -1,5 +1,5 @@
 'use client';
-import { useMemo } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import qrcode from 'qrcode-generator';
 import type { Project } from '@/lib/data';
 import { bare, Pic } from '../parts';
@@ -55,13 +55,32 @@ export function Qr({ url, className }: { url: string; className?: string }) {
   );
 }
 
-/* the QR with its address (or a label), the way every v3 scene shows a way in */
+/* The address split where a person would read it: the site, then the place (supabase.com/builderday, /city/london) */
+function lines(addr: string, split: boolean): string[] {
+  if (!split) return [addr];
+  const base = addr.match(/^[^/]+\/builderday(?=\/)/)?.[0] ?? addr.match(/^[^/]+(?=\/.)/)?.[0];
+  return base ? [base, addr.slice(base.length)] : [addr];
+}
+
+/* the QR with its address (or a label), the way every v3 scene shows a way in. Outside the plain look the code and
+   its address are one piece, as wide as the code, the address sized to fit that width. */
 export function Door({ url, label, addr = true, className }: { url: string; label?: string; addr?: boolean; className?: string }) {
-  return (
+  const { cfg } = useWall(), mode = addr ? cfg.door : 'plain';
+  if (mode === 'plain') return (
     <div className={'v3-door' + (className ? ' ' + className : '')}>
       <Qr url={url} />
       {label ? <p className="v3-l">{label}</p> : null}
       {addr ? <p className="v3-door-a">{bare(url)}</p> : null}
+    </div>
+  );
+  const ls = lines(bare(url), !!cfg.doorSplit), ch = Math.max(...ls.map((l) => l.length));
+  return (
+    <div className={'v3-door' + (className ? ' ' + className : '')}>
+      <div className={'v3-piece v3-piece-' + mode} style={{ '--qw': cfg.doorQr, '--ch': ch } as CSSProperties}>
+        <Qr url={url} />
+        <p className="v3-piece-a" data-lines={ls.length}>{ls.map((l, i) => <span key={i}>{l}</span>)}</p>
+      </div>
+      {label ? <p className="v3-l">{label}</p> : null}
     </div>
   );
 }
