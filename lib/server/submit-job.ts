@@ -36,8 +36,9 @@ export type Input = { repo: string; demo: string; video: string; keep: boolean; 
 export type DraftRow = { name?: string; pitch?: string; url?: string; repo?: string | null; video?: string | null; flags?: string[]; picture?: string | null; picture_from?: string | null; favicon?: string | null; clip?: string | null; products?: string[]; capture?: string | null; page?: { ref?: string; keyIat?: number } | null };
 
 const MIN = 60_000;
-/* a capture tried again after a failure: three tries over about five minutes */
-const CAP_TRIES = 3, CAP_BACKOFF = [30_000, 90_000, 180_000];
+/* a capture tried again after a failure: three tries, a short wait between (a page that will not load should not hold
+   its builder for minutes) */
+const CAP_TRIES = 3, CAP_BACKOFF = [10_000, 30_000, 60_000];
 
 export const firstSteps = (o: { demo: boolean; repo: boolean; capture: boolean }): Record<StepId, Step> => ({
   link: { s: o.demo ? 'wait' : 'skip' }, repo: { s: o.repo ? 'wait' : 'skip' }, key: { s: o.repo ? 'wait' : 'skip' },
