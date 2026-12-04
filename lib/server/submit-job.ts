@@ -1,7 +1,7 @@
 /* submit-job.ts: what happens to a press of Submit after it is taken. The press itself (entries.ts submitEntry) only
    checks what can be known at once (the list, the clock, the links' form) and answers within a second; the rest runs
    here, step by step, each step written to the submission so the person sees it move:
-     link     the preview link opens (public, not flagged, no login wall) and its title and description name the entry
+     link     the link to your app opens (public, not flagged, no login wall) and its title and description name the entry
      repo     GitHub can read the repository and it was made on the day
      key      the editor line is not in the repository (when it is: replaced, flagged)
      capture  the page read in a real browser: the screenshot, the clip, the icon, which Supabase it calls

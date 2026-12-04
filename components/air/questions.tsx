@@ -20,7 +20,7 @@ function dayQuestions(finalists: number): [string, string][] {
     ['How do the judges vote?', `From minute ${judgeAt}. Each judge has ${EVENT.judgeVotes} votes worth ${EVENT.judgeWeight} each, and can put more than one on the same entry. Their votes go into the same count as everyone else’s.`],
     ['How do I submit?', `On your city’s page, or from your editor with the Builder Day server.${SERVER.live ? '' : ' The editor server opens soon.'} Your host checks you in at the door first. Only checked-in people on the list can submit, until minute ${end}.`],
     ['What is checked?', RULES.join(' ')],
-    ['Who goes to the final?', `The top ${top} by votes in each city when it closes, ${finalists} in all. The ${top} demo their projects on stage, then the hosts set 1st, 2nd and 3rd. 1st place wins the city: ${prizeLine(PRIZE_SHEET.city.winner)}. 2nd and 3rd get ${prizeLine(PRIZE_SHEET.city.finalist)} each.`],
+    ['Who goes to the final?', `The top ${top} by votes in each city when it closes, ${finalists} in all. Votes only pick the ${top}. They demo on stage, and the hosts judge the demos to set 1st, 2nd and 3rd. 1st place wins the city: ${prizeLine(PRIZE_SHEET.city.winner)}. 2nd and 3rd get ${prizeLine(PRIZE_SHEET.city.finalist)} each.`],
     ['When are the global winners known?', `${cap(PRIZE_SHEET.picker)} picks 1st, 2nd and 3rd from the ${finalists} finalists and announces them ${PRIZE_SHEET.announce}. ${PRIZE_SHEET.global.map((g) => place[g.place - 1] + ' wins a ' + g.thing + ' and ' + credits(g)).join('. ')}.`],
   ];
 }

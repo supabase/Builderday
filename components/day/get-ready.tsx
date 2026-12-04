@@ -146,7 +146,7 @@ export function GetReady({ state = 'before', city, cityId, live = SERVER.live, u
           <div className="gr-body"><p className="ex-t">{now ? 'Submit your project' : 'On the day, submit your project'}</p>
             <ul className="gr-ways">
               <li className="gr-way"><p className="ex-k">In the browser</p>
-                <p className="gr-note">On {where}, once a host has checked you in, add your preview link and the GitHub repo. Nothing to set up.</p>
+                <p className="gr-note">On {where}, once a host has checked you in, add the link to your app and the GitHub repo. Nothing to set up.</p>
                 {now && onBrowser ? <button type="button" className="gr-a" onClick={onBrowser}>Submit in the browser</button> : null}</li>
               <li className="gr-way"><p className="ex-k">From your editor</p>
                 <p className="gr-note">Say one sentence and your editor sends it all. It needs the Builder Day server, {now ? 'below.' : 'set up below.'}</p></li>

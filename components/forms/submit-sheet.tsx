@@ -66,7 +66,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
   useEffect(() => { if (del === 'ask') delRef.current?.scrollIntoView({ block: 'nearest' }); }, [del]);
   const byRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null), headRef = useRef<HTMLHeadingElement>(null);
-  /* what is asked: the preview link and the repo (and the pledge). The name and pitch are always the page's title and
+  /* what is asked: the link to your app and the repo (and the pledge). The name and pitch are always the page's title and
      description, read again on every save; an edit shows them, never as fields */
   const names: FieldName[] = ['demo', 'repo', 'rules'];
   /* the check-in step: shown first when needed, and again if the server says so; the form below keeps its values */
@@ -140,7 +140,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
       if (fld === 'by') { setByErr(x.message); byRef.current?.focus(); return { verdict: null, entry: null, handled: true }; }
       if (fld === 'room') { toRoom(NOT_SAVED); return { verdict: null, entry: null, handled: true }; }
       if (fld === 'repo' || fld === 'demo' || fld === 'name') {
-        /* a name the page gave is not a field on a new entry: its refusal goes on the preview link */
+        /* a name the page gave is not a field on a new entry: its refusal goes on the link to your app */
         const to = fld === 'name' && !edit ? 'demo' : fld;
         setErr((e) => ({ ...e, [to]: x.message })); (formRef.current?.elements.namedItem(to) as HTMLElement | null)?.focus();
       } else setFormErr(x.message);
@@ -198,8 +198,8 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
               onChange={(e) => { setBy(e.target.value); if (byErr && e.target.value.trim()) setByErr(''); }} />
             <ErrBox id={id + '-e-by'} msg={byErr} /></div>
         ) : null}
-        {field('demo', 'Preview link', <input {...attrs('demo')} {...text('demo')} onBlur={() => { onBlurField('demo'); peekAt(f.demo); }} onPaste={(e) => { const v = e.clipboardData.getData('text'); window.setTimeout(() => peekAt(v), 0); }} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://your-app.vercel.app" enterKeyHint="next" />,
-          <small>Opens without a login</small>)}
+        {field('demo', 'Link to your app', <input {...attrs('demo')} {...text('demo')} onBlur={() => { onBlurField('demo'); peekAt(f.demo); }} onPaste={(e) => { const v = e.clipboardData.getData('text'); window.setTimeout(() => peekAt(v), 0); }} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://your-app.com" enterKeyHint="next" />,
+          <small>Any public address, no login</small>)}
         {/* always there, a line tall, so the field under it never moves while the page is read */}
         <p className="fm-peek" role="status" hidden={!!err.demo}>
           {peek?.busy ? <span className="text-ink-3">Reading the page…</span> : !peek ? <span className="text-ink-3">We take its title, description, a screenshot and a scroll video.</span> : <>
@@ -329,7 +329,7 @@ export function DoneView({ edit, entry, cityName, until: untilT, again, share }:
 /* A submit on the live site: taken at once, then checked step by step, each step shown as it moves. The entry reaches
    the city page only at the last step. */
 const STEP_WORDS: Record<StepId, string> = {
-  link: 'Preview link opens', repo: 'Repository is yours and new', key: 'No editor line in the repository',
+  link: 'Your app’s link opens', repo: 'Repository is yours and new', key: 'No editor line in the repository',
   capture: 'Screenshot and video of the page', checks: 'Fair-play checks', publish: 'On the city page',
 };
 const STATE_WORDS = { wait: 'Waiting', run: 'Checking', ok: 'Done', warn: 'Look', fail: 'Stopped', skip: '' } as const;
