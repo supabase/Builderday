@@ -17,7 +17,7 @@ import { githubOK, urlOK, withScheme, PIC_TYPES, MAX_PIC } from '@/lib/forms';
 import { CHECKS } from '@/lib/hackday-server';
 import { atCity } from '@/lib/forms';
 import { admin } from './supabase';
-import { EVENT_ID, type Person } from './people';
+import { EVENT_ID, passOf, type Person } from './people';
 import { eventById } from './events';
 import { mayBuild } from './room';
 import { entryOf, entryRowOf, type MyEntry } from './me';
@@ -191,11 +191,12 @@ function clockSays(c: Row, now: number): string | null {
    the editor server names the one of the person's key). */
 export async function submitEntry(p: Person, input: SubmitInput, o: { via: 'web' | 'editor'; upload?: Upload | null; keepPicture?: boolean; event?: string; fromPage?: boolean }): Promise<SubmitResult> {
   const db = admin(), now = Date.now(), ev = o.event || EVENT_ID;
-  const [evRec, old] = await Promise.all([eventById(ev), entryRowOf(p.id, ev, 'id, city, held_at')]);
+  /* one round for what the press needs to know (the event, the entry, the place on the list), then the city */
+  const [evRec, old, pass] = await Promise.all([eventById(ev), entryRowOf(p.id, ev, 'id, city, held_at'), passOf(p.id, ev)]);
   const rules = evRec?.f;
   /* rule 7c: on the city's list, then the clock, then checked in by a host (so a late press reads "closed",
      not "check in first") */
-  const gate = await mayBuild(p, (old?.city as string) || null, ev);
+  const gate = await mayBuild(p, (old?.city as string) || null, ev, pass);
   if (!gate.ok && gate.field === 'list') return { ok: false, status: gate.status, error: gate.error, field: 'list' };
   const cityId = (old?.city as string) || (gate.ok ? gate.pass.city : gate.city!);
   const { data: c } = await db.from('cities').select('*').eq('id', cityId).single();
@@ -232,17 +233,23 @@ export async function submitEntry(p: Person, input: SubmitInput, o: { via: 'web'
   const upload = o.upload ? await store(cityId, 'up-' + entryId, o.upload) : null;
   if (o.upload && !upload) return { ok: false, error: 'The picture could not be saved. Try again.', field: 'picture' };
 
-  /* an earlier submit still being checked is replaced by this one */
-  await db.from('submissions').update({ state: 'replaced', done_at: new Date().toISOString() }).eq('person', p.id).eq('event', ev).in('state', ['checking', 'held']);
   const input2: Input = { repo, demo, video, keep: !!o.keepPicture, fromPage: !!o.fromPage, via: o.via, upload };
-  const ins = await db.from('submissions').insert({
-    event: ev, city: cityId, person: p.id, entry: entryId, first, pressed_at: new Date(now).toISOString(), input: input2,
-    steps: firstSteps({ demo: !!demo, repo: !!repo, capture: captureOn() && !!demo }),
-  }).select('*').single();
+  const [ins, entry] = await Promise.all([
+    db.from('submissions').insert({
+      event: ev, city: cityId, person: p.id, entry: entryId, first, pressed_at: new Date(now).toISOString(), input: input2,
+      steps: firstSteps({ demo: !!demo, repo: !!repo, capture: captureOn() && !!demo }),
+    }).select('*').single(),
+    entryOf(p.id, ev),
+  ]);
   if (ins.error || !ins.data) { console.error('submission insert', ins.error?.message); return { ok: false, error: 'Your entry was not saved. Try again.' }; }
   const sid = ins.data.id as string;
-  after(() => runSubmission(sid));
-  return { ok: true, entry: (await entryOf(p.id, ev))!, submission: viewOf(ins.data) };
+  /* an earlier submit still being checked is replaced by this one (after the answer: the newest press is the one that
+     counts, and a run that finds itself replaced stops at its next write) */
+  after(async () => {
+    await db.from('submissions').update({ state: 'replaced', done_at: new Date().toISOString() }).eq('person', p.id).eq('event', ev).in('state', ['checking', 'held']).neq('id', sid);
+    await runSubmission(sid);
+  });
+  return { ok: true, entry: entry!, submission: viewOf(ins.data) };
 }
 
 /* Delete: the person's own entry, until building closes in its city */
