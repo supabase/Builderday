@@ -200,7 +200,7 @@ export function FoldHow({ cfg, cities, mine, finalists, buildMin, date }: { cfg:
   const you = cities[mine] ?? cities[0];
   const caps = [
     `Start from scratch and build something with Supabase. Submit it before minute ${buildMin}, in your browser or from your agent.`,
-    `Anyone can vote for the projects in your city, from the first minute. The counts stay hidden until minute ${SHOW_MIN}, then the ranking is live until ${END_MIN}. The 3 with the most votes demo on stage, and the hosts judge the demos to pick 1st, 2nd and 3rd.`,
+    `Your city votes for the projects it likes best, from the first minute. The counts stay hidden until minute ${SHOW_MIN}, then the ranking is live until ${END_MIN}. The 3 with the most votes demo on stage, and the hosts judge the demos to pick 1st, 2nd and 3rd.`,
     `The top 3 from every city meet in the final, ${finalists} projects in all. The Supabase team picks the global 1st, 2nd and 3rd and announces them ${PRIZE_SHEET.announce}.`,
   ];
   const titles = ['Build', 'Compete for votes', 'Global final'];
