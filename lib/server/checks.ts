@@ -219,9 +219,13 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
   if (flags.indexOf('demo') >= 0) add('demo', 'The link to your app did not answer at submit.');
 
   /* ---- other entries with the same repository or preview ---- */
-  const rest = await allRows<Row>((a, b) => db.from('entries').select('id, no, name, slug, city, repo, url, cities(name)').eq('event', e.event as string).neq('id', id).is('hidden_at', null).order('id').range(a, b));
+  /* asked by the repository and the link alone (a pattern that may match a little more, then compared exactly here), not by
+     reading every entry of the event: with thousands of entries that was most of a check's time */
   const r0 = normRepo((e.repo as string) || ''), u0 = e.url && e.url !== e.repo ? normUrl(e.url as string) : '';
-  const twins = (rest || []).filter((x) => (r0 && normRepo((x.repo as string) || '') === r0) || (u0 && x.url !== x.repo && normUrl((x.url as string) || '') === u0));
+  const like = (v: string) => '"*' + v.replace(/["\\]/g, '') + '*"';
+  const ors = [r0 ? 'repo.ilike.' + like('github.com/' + r0) : '', u0 ? 'url.ilike.' + like(u0) : ''].filter(Boolean);
+  const rest = ors.length ? (await db.from('entries').select('id, no, name, slug, city, repo, url, cities(name)').eq('event', e.event as string).neq('id', id).is('hidden_at', null).or(ors.join(',')).limit(50)).data || [] : [];
+  const twins = (rest as Row[]).filter((x) => (r0 && normRepo((x.repo as string) || '') === r0) || (u0 && x.url !== x.repo && normUrl((x.url as string) || '') === u0));
   twins.slice(0, 3).forEach((x) => add('same', 'Same ' + (r0 && normRepo((x.repo as string) || '') === r0 ? 'repository' : 'app link') + ' as #' + x.no + ' ' + x.name + ' (' + ((x.cities as unknown as Row)?.name || x.city) + ').', at('/city/' + x.city + '/p/' + x.slug)));
 
   /* ---- the score, and the host's decision ---- */
