@@ -21,50 +21,66 @@ async function read(browser, url, dir) {
     page.on('request', (r) => { seen(r.url()); if (!key) { try { const h = new URL(r.url()).hostname; if (/\.supabase\.(co|in)$/.test(h)) { key = r.headers()['apikey'] || ''; ref = h.split('.')[0]; } } catch {} } });
     page.on('websocket', (w) => seen(w.url()));
     const resp = await page.goto(url, { waitUntil: 'load', timeout: 20000 }).catch(() => null);
-    await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
-    await page.waitForTimeout(500);
+    await page.waitForLoadState('networkidle', { timeout: 1500 }).catch(() => {});
+    await page.waitForTimeout(250);
     const meta = await page.evaluate(() => {
       const q = (s) => document.querySelector(s)?.getAttribute('content') || '';
       const icons = [...document.querySelectorAll('link[rel~="icon"],link[rel="apple-touch-icon"],link[rel="apple-touch-icon-precomposed"]')].map((l) => ({ href: l.href, rel: l.rel, sizes: l.getAttribute('sizes') || '', type: l.type || '' }));
       return { title: document.title, description: q('meta[name="description"]') || q('meta[property="og:description"]'), icons, final: location.href };
     });
     await page.screenshot({ path: dir + '/shot.jpg', type: 'jpeg', quality: 82 });
-    /* the icon: the best the page names (an SVG, then the largest PNG or touch icon, then the rest), else /favicon.ico;
-       drawn here at 64 px and saved as a PNG, so what we keep is always a small picture */
+    /* the icon, beside the clip: the best the page names (an SVG, then the largest PNG or touch icon, then the rest),
+       else /favicon.ico; drawn here at 64 px and saved as a PNG, so what we keep is always a small picture */
     const size = (i) => (i.sizes === 'any' || /svg/.test(i.type) || /\.svg(\?|$)/.test(i.href) ? 1e4 : Math.max(0, ...i.sizes.split(/\s+/).map((x) => parseInt(x, 10) || 0)) || (/apple/.test(i.rel) ? 180 : 16));
     const tries = [...meta.icons].sort((a, b) => size(b) - size(a)).map((i) => i.href);
     try { tries.push(new URL('/favicon.ico', meta.final || url).href); } catch {}
-    let icon = '';
-    for (const src of tries.slice(0, 4)) {
-      const ip = await ctx.newPage();
-      try {
-        await ip.setViewportSize({ width: 64, height: 64 });
-        await ip.setContent('<html><body style="margin:0;background:transparent"><img id="i" style="width:64px;height:64px;object-fit:contain;display:block"></body></html>');
-        const okIcon = await ip.evaluate((src) => new Promise((res) => { const i = document.getElementById('i'); i.onload = () => res(i.naturalWidth > 0); i.onerror = () => res(false); i.src = src; setTimeout(() => res(false), 4000); }), src);
-        if (okIcon) { await ip.locator('#i').screenshot({ path: dir + '/icon.png', omitBackground: true }); icon = src; }
-      } catch {} finally { await ip.close(); }
-      if (icon) break;
-    }
-    /* the scroll, frame by frame: the page is moved to each frame's place (eased in and out), then shot; the frames are
-       joined at 30 a second, so every clip runs top to bottom with nothing to time. The document scrolls, or the inner
-       box that scrolls the most. */
+    const iconP = (async () => {
+      for (const src of tries.slice(0, 4)) {
+        const ip = await ctx.newPage();
+        try {
+          await ip.setViewportSize({ width: 64, height: 64 });
+          await ip.setContent('<html><body style="margin:0;background:transparent"><img id="i" style="width:64px;height:64px;object-fit:contain;display:block"></body></html>');
+          const okIcon = await ip.evaluate((src) => new Promise((res) => { const i = document.getElementById('i'); i.onload = () => res(i.naturalWidth > 0); i.onerror = () => res(false); i.src = src; setTimeout(() => res(false), 4000); }), src);
+          if (okIcon) { await ip.locator('#i').screenshot({ path: dir + '/icon.png', omitBackground: true }); return src; }
+        } catch {} finally { await ip.close().catch(() => {}); }
+      }
+      return '';
+    })();
+    /* the clip: the page scrolls itself top to bottom, eased, over 2.5 to 4.5 seconds while Chrome records what it
+       paints (its screencast, 960 px wide); the frames are then laid at 30 a second, each slot the last frame painted
+       by then, so the clip runs as the page really moved. The document scrolls, or the inner box that scrolls the most. */
     const plan = await page.evaluate(() => {
       const doc = document.scrollingElement || document.documentElement;
       let dist = doc.scrollHeight - innerHeight, box = null;
       if (dist < 40) { let best = 0; for (const e of document.querySelectorAll('*')) { const s = getComputedStyle(e); if (!/(auto|scroll)/.test(s.overflowY)) continue; const d = e.scrollHeight - e.clientHeight; if (d > best) { best = d; box = e; } } if (box) { box.setAttribute('data-cap-box', ''); dist = best; } }
       return { dist: Math.max(0, Math.min(dist, 12000)), box: !!box };
     });
-    const cdp = await ctx.newCDPSession(page);
-    const n = plan.dist < 40 ? 0 : Math.round(Math.min(150, Math.max(60, plan.dist / 30)));
-    const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
-    const HOLD = 9;
-    for (let i = 0; i < (n ? n + HOLD * 2 : 0); i++) {
-      const p = Math.min(1, Math.max(0, (i - HOLD) / Math.max(1, n - 1))), y = Math.round(plan.dist * ease(p));
-      await page.evaluate(({ y, box }) => { const el = box ? document.querySelector('[data-cap-box]') : (document.scrollingElement || document.documentElement); el.scrollTop = y; return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }, { y, box: plan.box });
-      const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 72 });
-      await writeFile(dir + '/f/' + String(i).padStart(4, '0') + '.jpg', Buffer.from(data, 'base64'));
+    let n = 0;
+    if (plan.dist >= 40) {
+      const ms = Math.round(Math.min(4500, Math.max(2500, plan.dist / 2.2))), HOLD = 300;
+      const cdp = await ctx.newCDPSession(page), frames = [];
+      cdp.on('Page.screencastFrame', (f) => { frames.push({ ts: f.metadata.timestamp, data: f.data }); cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });
+      await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 72, maxWidth: 960, maxHeight: 600, everyNthFrame: 1 });
+      await page.evaluate(({ dist, ms, HOLD, box }) => new Promise((done) => {
+        const el = box ? document.querySelector('[data-cap-box]') : (document.scrollingElement || document.documentElement);
+        const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+        let s = 0;
+        const step = (now) => { if (!s) s = now; const p = Math.min(1, Math.max(0, (now - s - HOLD) / ms)); el.scrollTop = Math.round(dist * ease(p)); if (now - s < ms + HOLD * 2) requestAnimationFrame(step); else done(); };
+        requestAnimationFrame(step);
+        setTimeout(done, ms + HOLD * 2 + 3000);
+      }), { dist: plan.dist, ms, HOLD, box: plan.box });
+      await cdp.send('Page.stopScreencast').catch(() => {});
+      if (frames.length) {
+        const slots = Math.round(((ms + HOLD * 2) / 1000) * 30), base = frames[0].ts;
+        for (let i = 0, j = 0; i < slots; i++) {
+          while (j + 1 < frames.length && frames[j + 1].ts <= base + i / 30) j++;
+          await writeFile(dir + '/f/' + String(i).padStart(4, '0') + '.jpg', Buffer.from(frames[j].data, 'base64'));
+        }
+        n = slots;
+      }
     }
-    const out = { title: meta.title, description: meta.description, final: meta.final, status: resp?.status() ?? 0, frames: n ? n + HOLD * 2 : 0, dist: plan.dist, supabase: [...hits], key, ref, icon, ms: Date.now() - t0 };
+    const icon = await iconP;
+    const out = { title: meta.title, description: meta.description, final: meta.final, status: resp?.status() ?? 0, frames: n, dist: plan.dist, supabase: [...hits], key, ref, icon, ms: Date.now() - t0 };
     await writeFile(dir + '/meta.json', JSON.stringify(out));
     return out;
   } finally { await ctx.close().catch(() => {}); }
@@ -97,7 +113,7 @@ const api = async (path, body) => {
 let browser = null;
 const ensure = async () => { if (!browser || !browser.isConnected()) { browser = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}); log('browser up'); } return browser; };
 const ffmpeg = (dir) => new Promise((res) => {
-  const p = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '30', '-i', dir + '/f/%04d.jpg', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '27', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', dir + '/clip.mp4']);
+  const p = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '30', '-i', dir + '/f/%04d.jpg', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '27', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', dir + '/clip.mp4']);
   p.on('close', (code) => res(code === 0)); p.on('error', () => res(false));
 });
 const has = async (f) => { try { return (await stat(f)).size > 0; } catch { return false; } };
@@ -110,7 +126,7 @@ async function one(job) {
   const dir = '/tmp/j-' + job.id, t0 = Date.now();
   try {
     const b = await ensure();
-    const meta = await Promise.race([read(b, job.url, dir), sleep(70000).then(() => { throw new Error('timed out reading the page'); })]);
+    const meta = await Promise.race([read(b, job.url, dir), sleep(45000).then(() => { throw new Error('timed out reading the page'); })]);
     const clip = meta.frames ? await ffmpeg(dir) : false;
     const [shot, icon, clipUp] = await Promise.all([put(job.up.shot, dir + '/shot.jpg', 'image/jpeg'), put(job.up.icon, dir + '/icon.png', 'image/png'), clip ? put(job.up.clip, dir + '/clip.mp4', 'video/mp4') : false]);
     await api('/api/capture/done', { worker: ID, id: job.id, ok: true, meta: { ...meta, shot, iconUp: icon, clip: clipUp, paths: job.paths } });

@@ -153,10 +153,9 @@ function followSubmit(id: string) {
     if (r.ok && me) { me = { ...me, submission: r.data.submission }; emit(); }
     const st = r.ok ? r.data.submission.state : 'checking';
     if (st !== 'checking') { subWatch = null; void loadMe(); return; }
-    /* quick while the first steps run, slower while the page waits for a browser (minutes, at the end of building) or
-       the tab is away; a little spread so a room's sheets do not ask in step */
-    const sub = r.ok ? r.data.submission : null, waiting = sub?.steps?.capture?.s === 'run';
-    const next = document.hidden ? 15000 : waiting ? 8000 : n < 6 ? 1500 : n < 15 ? 3000 : 6000;
+    /* every two seconds (the server answers from its board of recent changes, not one database call per ask), slower
+       after a few minutes or while the tab is away; a little spread so a room's sheets do not ask in step */
+    const next = document.hidden ? 15000 : n < 90 ? 2000 : 6000;
     setTimeout(() => void tick(n + 1), next + Math.random() * 600);
   };
   setTimeout(() => void tick(0), 600);

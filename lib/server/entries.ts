@@ -24,7 +24,7 @@ import { entryRowOf, myEntryFrom, type EntryRow, type MyEntry } from './me';
 import { forget } from './snapshot';
 import { whenLocal } from './time';
 import { after } from 'next/server';
-import { captureOn } from './capture';
+import { captureOn, readersUp } from './capture';
 import { gh, repoSnap } from './github';
 import { runSubmission, firstSteps, viewOf, type Input, type SubmissionView } from './submit-job';
 
@@ -199,7 +199,7 @@ export async function submitEntry(who: Person | { auth: string }, input: SubmitI
   const byAuth = 'auth' in who;
   const f = await db.rpc('press_facts', { uid: byAuth ? who.auth : null, pid: byAuth ? null : who.id, ev, rate_max: o.rate?.[0] || 0, rate_win: o.rate?.[1] || 0 });
   if (f.error || !f.data) { console.error('press facts', f.error?.message); return { ok: false, status: 503, error: 'Your entry was not saved. Try again.' }; }
-  const F = f.data as { person: Person | null; rate_ok: boolean; pass: Pass | null; entry: { id: string; city: string; held_at: string | null } | null; city: Row | null; room_code: boolean };
+  const F = f.data as { person: Person | null; rate_ok: boolean; pass: Pass | null; entry: { id: string; city: string; held_at: string | null; url?: string | null; capture?: string | null; captured_at?: string | null } | null; city: Row | null; room_code: boolean };
   const p = F.person;
   if (!p) return { ok: false, status: 401, error: 'Sign in to submit.' };
   if (!F.rate_ok) return { ok: false, status: 429, error: 'That is a lot of tries. Wait a minute and try again.' };
@@ -236,10 +236,16 @@ export async function submitEntry(who: Person | { auth: string }, input: SubmitI
   /* one call for the write: the entry when there is none (held until its checks are done; an edit leaves the shown
      version in place), the submission, and the entry as the person's page shows it */
   const input2: Input = { repo, demo, video, keep: !!o.keepPicture, fromPage: !!o.fromPage, via: o.via, upload };
+  /* the page goes to a reader now, beside the other steps, unless the shown version was read from the same link in the
+     last half hour (that reading stands) or no reader is up (the run reads it in a sandbox of its own) */
+  const reread = !first && !!old && old.url === demo && old.capture === 'done' && !!old.captured_at && now - new Date(old.captured_at).getTime() < 30 * 60_000;
+  const queue = captureOn() && !!demo && !reread && (await readersUp()) > 0;
+  const steps0 = firstSteps({ demo: !!demo, repo: !!repo, capture: captureOn() && !!demo });
+  if (queue) steps0.capture = { s: 'run', say: 'Waiting for a browser' };
   const w = await db.rpc('press_write', {
     person: p.id, city: cityId, ev, entry: old?.id || null, name: newName,
     fresh: { slug: 'new-' + Math.random().toString(36).slice(2, 10), url: demo || repo, repo: repo || '', via: o.via },
-    sub: { first, pressed_at: new Date(now).toISOString(), input: input2, steps: firstSteps({ demo: !!demo, repo: !!repo, capture: captureOn() && !!demo }) },
+    sub: { first, pressed_at: new Date(now).toISOString(), input: input2, steps: steps0, cap: queue ? 'queued' : 'none' },
   });
   const W = w.data as { submission?: Row; entry?: EntryRow; error?: string } | null;
   if (w.error || !W?.submission || !W.entry) { console.error('press write', w.error?.message || W?.error); return { ok: false, error: 'Your entry was not saved. Try again.' }; }

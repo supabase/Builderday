@@ -19,7 +19,8 @@ import { guardKey } from './repo-key';
 import { checkEntry } from './checks';
 import { pageFacts, nameAndPitch } from './page';
 import { checkLink, repoFacts, shareImageUrl } from './entries';
-import { captureOn, readOnce, workersAlive, mergePage, Busy, type CapOut } from './capture';
+import { boardRow } from './sub-board';
+import { captureOn, readOnce, readersUp, workersAlive, mergePage, Busy, type CapOut } from './capture';
 import { verify, type Draft } from '@/lib/submit';
 import { slugOf, entryName } from '@/lib/forms';
 
@@ -64,7 +65,14 @@ export async function latestOf(person: string, event: string): Promise<Submissio
 /* one submit's state for its person; a submit nobody is working on (a function cut off) is started again from here,
    so the person's own page keeps it moving */
 export async function statusFor(who: { person: string } | { auth: string }, id: string): Promise<SubmissionView | null> {
-  /* one call: the submission, only when it is this sign-in's own */
+  /* the sheets: from this server's board of recent changes (one read a second for all of them) */
+  if ('auth' in who) {
+    const r = await boardRow(id, who.auth);
+    if (!r) return null;
+    if (r.state === 'checking' && stalled(r)) after(() => runSubmission(id));
+    return viewOf(r);
+  }
+  /* one call: the submission, only when it is this person's own */
   const q = admin().from('submissions').select('*, people!inner(auth_user)').eq('id', id);
   const { data } = await ('auth' in who ? q.eq('people.auth_user', who.auth) : q.eq('person', who.person)).maybeSingle();
   if (!data) return null;
@@ -78,7 +86,8 @@ function stalled(s: Row): boolean {
   if (s.updated_at && now - new Date(s.updated_at as string).getTime() < 20_000) return false;
   /* waiting for a page reader: only when the reader's lease ran out or the next try is due and no reader is up */
   if (s.cap === 'claimed') return !!s.cap_lease && new Date(s.cap_lease as string).getTime() < now - 30_000;
-  if (s.cap === 'queued') return !s.cap_after || new Date(s.cap_after as string).getTime() <= now;
+  /* queued at the press: the readers take it; picked up here only when none has for a minute (no reader up) */
+  if (s.cap === 'queued') return (!s.cap_after || new Date(s.cap_after as string).getTime() <= now) && !!s.updated_at && now - new Date(s.updated_at as string).getTime() > 60_000;
   return true;
 }
 
@@ -89,18 +98,18 @@ function stalled(s: Row): boolean {
 const AT_ONCE = 8, GIVE_UP = 240_000;
 let running = 0;
 const turns: (() => void)[] = [];
-async function turn(): Promise<boolean> {
+async function turn(first = false): Promise<boolean> {
   if (running < AT_ONCE) { running++; return true; }
   return new Promise((res) => {
     const t = setTimeout(() => { const i = turns.indexOf(go); if (i >= 0) turns.splice(i, 1); res(false); }, GIVE_UP);
     const go = () => { clearTimeout(t); running++; res(true); };
-    turns.push(go);
+    if (first) turns.unshift(go); else turns.push(go);
   });
 }
 function done() { running--; const next = turns.shift(); if (next) next(); }
 
-export async function runSubmission(id: string): Promise<void> {
-  if (!(await turn())) return;
+export async function runSubmission(id: string, back = false): Promise<void> {
+  if (!(await turn(back))) return;
   try { await runNow(id); } finally { done(); }
 }
 async function runNow(id: string): Promise<void> {
@@ -108,13 +117,19 @@ async function runNow(id: string): Promise<void> {
   const { data: got } = await db.rpc('lease_submission', { sid: id, secs: 120 });
   if (!got) return;
   /* the lease is let go at the end, unless the run asked to be tried again later (a GitHub retry): then it stands until then */
-  let later = false;
-  try { later = (await work(id)) === 'later'; }
+  let later = false, wait = false;
+  try { const r = await work(id); later = r === 'later'; wait = r === 'wait'; }
   catch (err) { console.error('submission', id, String(err).slice(0, 300)); }
   finally { if (!later) await db.from('submissions').update({ lease: null }).eq('id', id).eq('state', 'checking'); }
+  /* the reader may have handed the page back while this run held the lease (its own call to go on was turned away):
+     then this run goes on now */
+  if (wait) {
+    const { data: c } = await db.from('submissions').select('state, cap').eq('id', id).single();
+    if (c?.state === 'checking' && (c.cap === 'done' || c.cap === 'failed')) return runNow(id);
+  }
 }
 
-async function work(id: string): Promise<'later' | void> {
+async function work(id: string): Promise<'later' | 'wait' | void> {
   const db = admin();
   const { data: s } = await db.from('submissions').select('*, cities(name, build_start, build_end, offset_min)').eq('id', id).single();
   if (!s || s.state !== 'checking') return;
@@ -177,15 +192,20 @@ async function work(id: string): Promise<'later' | void> {
     }
   }
 
-  /* ---- capture: a page reader when one is up, else a sandbox started here ---- */
+  /* ---- capture: queued for a reader at the press (or here, when that was not done), else a sandbox started here.
+     A reader's result is in cap_out (read fresh: it may have landed while the steps above ran) ---- */
   if (steps.capture.s === 'wait' || steps.capture.s === 'run') {
+    const { data: cs } = await db.from('submissions').select('cap, cap_out').eq('id', id).single();
+    const cap = (cs?.cap as string) || 'none';
     if (!captureOn() || !inp.demo) set('capture', 'skip');
-    else if (s.cap === 'done') { /* the reader's result is in the draft already */ }
+    else if (cap === 'done') { if (cs?.cap_out) takeCapture(draft, cs.cap_out as CapOut, inp); set('capture', 'ok'); await save(); }
+    else if (cap === 'failed') { draft.capture = 'failed'; set('capture', 'fail', 'The page could not be read in a browser.'); await save(); }
+    else if (cap === 'queued' || cap === 'claimed') { set('capture', 'run', 'Waiting for a browser'); await save(); return 'wait'; }
     else if (!s.first && await sameRead(s.entry as string, inp, draft)) { set('capture', 'ok'); await save({ cap: 'done' }); }
-    else if (await workersAlive()) {
-      /* the readers take it from here; /api/capture/done brings it back to finish() */
-      if (s.cap !== 'claimed') { set('capture', 'run', 'Waiting for a browser'); await save({ cap: 'queued', cap_after: s.cap_after ?? null }); }
-      return;
+    else if (await readersUp()) {
+      /* the readers take it from here; /api/capture/done brings it back */
+      set('capture', 'run', 'Waiting for a browser'); await save({ cap: 'queued', cap_after: s.cap_after ?? null });
+      return 'wait';
     } else {
       set('capture', 'run'); await save();
       let out: CapOut | null = null, tries = s.cap_tries as number;
@@ -227,28 +247,23 @@ export function takeCapture(draft: DraftRow, out: CapOut, inp: Input) {
 /* a page reader's answer (from /api/capture/done): kept with the submission, then the run goes on to the checks */
 export async function captureBack(id: string, worker: string, r: { ok: boolean; out?: CapOut; error?: string }): Promise<void> {
   const db = admin();
-  const { data: s } = await db.from('submissions').select('id, state, cap, cap_worker, cap_tries, input, draft, steps').eq('id', id).maybeSingle();
+  const { data: s } = await db.from('submissions').select('id, state, cap, cap_worker, cap_tries').eq('id', id).maybeSingle();
   if (!s || s.state !== 'checking' || s.cap !== 'claimed' || s.cap_worker !== worker) return;
-  const steps = { ...(s.steps as Record<StepId, Step>) }, draft = { ...((s.draft as DraftRow) || {}) };
+  /* only the capture's own columns: the run may be writing the steps and the draft at this moment */
   if (r.ok && r.out) {
-    takeCapture(draft, r.out, s.input as Input);
-    steps.capture = { s: 'ok' };
-    await db.from('submissions').update({ cap: 'done', steps, draft, cap_lease: null, updated_at: new Date().toISOString() }).eq('id', id).eq('state', 'checking');
+    await db.from('submissions').update({ cap: 'done', cap_out: r.out, cap_lease: null }).eq('id', id).eq('state', 'checking');
     await db.rpc('capture_worker_tally', { w: worker, good: true });
-    return runSubmission(id);
+    return runSubmission(id, true);
   }
   const tries = s.cap_tries as number;
   console.warn('capture failed', id, 'try', tries, 'reader', worker, String(r.error || 'no files').slice(0, 300));
   if (tries < CAP_TRIES) {
-    steps.capture = { s: 'run', say: 'Trying again (' + (tries + 1) + ' of ' + CAP_TRIES + ')' };
-    await db.from('submissions').update({ cap: 'queued', cap_after: new Date(Date.now() + CAP_BACKOFF[Math.max(0, tries - 1)]).toISOString(), cap_lease: null, steps, updated_at: new Date().toISOString() }).eq('id', id).eq('state', 'checking');
+    await db.from('submissions').update({ cap: 'queued', cap_after: new Date(Date.now() + CAP_BACKOFF[Math.max(0, tries - 1)]).toISOString(), cap_lease: null }).eq('id', id).eq('state', 'checking');
     return;
   }
   await db.rpc('capture_worker_tally', { w: worker, good: false });
-  draft.capture = 'failed';
-  steps.capture = { s: 'fail', say: 'The page could not be read in a browser.' };
-  await db.from('submissions').update({ cap: 'failed', cap_lease: null, steps, draft, updated_at: new Date().toISOString() }).eq('id', id).eq('state', 'checking');
-  return runSubmission(id);
+  await db.from('submissions').update({ cap: 'failed', cap_lease: null }).eq('id', id).eq('state', 'checking');
+  return runSubmission(id, true);
 }
 
 /* ---- checks, then shown or kept for a host ---- */
