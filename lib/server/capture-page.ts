@@ -46,9 +46,12 @@ async function read(browser, url, dir) {
       }
       return '';
     })();
-    /* the clip: the page scrolls itself top to bottom, eased, over 2.5 to 4.5 seconds while Chrome records what it
-       paints (its screencast, 960 px wide); the frames are then laid at 30 a second, each slot the last frame painted
-       by then, so the clip runs as the page really moved. The document scrolls, or the inner box that scrolls the most. */
+    /* the clip: the page as a person would look through it. It holds on the first screen, scrolls at a reading pace
+       (about 700 px a second: a fifth of the time to speed up, a fifth to slow down, an even speed between, so it is
+       never more than a quarter faster than the average), and holds at the bottom; 3 to 9 seconds of scrolling. Chrome
+       records what it paints (its screencast, 960 px wide); the frames are laid at 30 a second, each slot the last
+       frame painted by then, so the clip runs as the page really moved. The document scrolls, or the inner box that
+       scrolls the most. */
     const plan = await page.evaluate(() => {
       const doc = document.scrollingElement || document.documentElement;
       let dist = doc.scrollHeight - innerHeight, box = null;
@@ -57,21 +60,21 @@ async function read(browser, url, dir) {
     });
     let n = 0;
     if (plan.dist >= 40) {
-      const ms = Math.round(Math.min(4500, Math.max(2500, plan.dist / 2.2))), HOLD = 300;
+      const ms = Math.round(Math.min(9000, Math.max(3000, plan.dist / 0.7))), HOLD = 900, TAIL = 700;
       const cdp = await ctx.newCDPSession(page), frames = [];
       cdp.on('Page.screencastFrame', (f) => { frames.push({ ts: f.metadata.timestamp, data: f.data }); cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });
       await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 72, maxWidth: 960, maxHeight: 600, everyNthFrame: 1 });
-      await page.evaluate(({ dist, ms, HOLD, box }) => new Promise((done) => {
+      await page.evaluate(({ dist, ms, HOLD, TAIL, box }) => new Promise((done) => {
         const el = box ? document.querySelector('[data-cap-box]') : (document.scrollingElement || document.documentElement);
-        const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+        const A = 0.2, ease = (p) => (p < A ? (0.5 * p * p) / (A * (1 - A)) : p < 1 - A ? (p - A / 2) / (1 - A) : 1 - (0.5 * (1 - p) * (1 - p)) / (A * (1 - A)));
         let s = 0;
-        const step = (now) => { if (!s) s = now; const p = Math.min(1, Math.max(0, (now - s - HOLD) / ms)); el.scrollTop = Math.round(dist * ease(p)); if (now - s < ms + HOLD * 2) requestAnimationFrame(step); else done(); };
+        const step = (now) => { if (!s) s = now; const p = Math.min(1, Math.max(0, (now - s - HOLD) / ms)); el.scrollTop = Math.round(dist * ease(p)); if (now - s < HOLD + ms + TAIL) requestAnimationFrame(step); else done(); };
         requestAnimationFrame(step);
-        setTimeout(done, ms + HOLD * 2 + 3000);
-      }), { dist: plan.dist, ms, HOLD, box: plan.box });
+        setTimeout(done, HOLD + ms + TAIL + 3000);
+      }), { dist: plan.dist, ms, HOLD, TAIL, box: plan.box });
       await cdp.send('Page.stopScreencast').catch(() => {});
       if (frames.length) {
-        const slots = Math.round(((ms + HOLD * 2) / 1000) * 30), base = frames[0].ts;
+        const slots = Math.round(((HOLD + ms + TAIL) / 1000) * 30), base = frames[0].ts;
         for (let i = 0, j = 0; i < slots; i++) {
           while (j + 1 < frames.length && frames[j + 1].ts <= base + i / 30) j++;
           await writeFile(dir + '/f/' + String(i).padStart(4, '0') + '.jpg', Buffer.from(frames[j].data, 'base64'));
