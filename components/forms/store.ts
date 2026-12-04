@@ -29,6 +29,8 @@ export type Entry = {
   city: string; cityName: string; deadline: string; picture: string | null; createdAt: string; updatedAt: string;
   /* a host is checking it (the live site only) */
   check?: EntryCheck | null;
+  /* not public yet: waiting on its first check, or on a host */
+  held?: boolean;
 };
 /* the checks, as the builder reads them (lib/server/me.ts) */
 export type EntryCheck = { standing: 'check' | 'cleared' | 'removed'; reasons: string[]; ready: string; note: string; removedWhy: string };

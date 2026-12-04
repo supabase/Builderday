@@ -4,7 +4,9 @@
 
 export type SceneKind =
   | 'doors' | 'welcome' | 'speaker' | 'question' | 'needs' | 'tour' | 'say' | 'line' | 'deadline' | 'rules' | 'prizes' | 'submit' | 'questions'
-  | 'building' | 'voting' | 'showcase' | 'top3' | 'tombola' | 'final'
+  | 'building' | 'voting' | 'showcase' | 'top3' | 'final'
+  /* the Supabase tour (what Supabase is, proven by the event's own data) and How it works (the block on its timeline) */
+  | 'supabase' | 'how'
   /* a host's own slides: words (a heading and up to three lines), a link (opens in a new tab while the wall holds a
      card), and a product (a Supabase product's name, one line, a picture, and its link as a QR) */
   | 'words' | 'link' | 'product';
@@ -26,12 +28,16 @@ export type SceneRow = { id: string; city: string; position: number; kind: Scene
    are this build's, kept in the same json until the row has columns of its own:
    - qr: the QR shown over any scene;
    - deadline: the deadline the wall said when it flipped (scene 9), in ms; Start building ends there;
-   - spin: the tombola's draw, started at `at` with `seed`, so every screen lands on the same entry;
    - view: what the building and voting boards show (null: they take turns);
    - show: the project the showcase is on, counted by the host's presses (null: it walks them on its own). */
 export type BoardView = 'arrivals' | 'pulse' | 'top10' | 'chart' | 'moments' | 'world';
 export const BOARD_VIEWS: [BoardView, string][] = [['arrivals', 'Latest'], ['pulse', 'Pulse'], ['top10', 'Top 10'], ['chart', 'Chart'], ['moments', 'Moments'], ['world', 'Cities']];
-export type StageTimer = { ends_at?: number | null; paused_left?: number | null; qr?: boolean; deadline?: number | null; spin?: { at: number; seed: number } | null; view?: BoardView | null; show?: number | null };
+/* Live's views: auto (the wall moves between them), overview, chart, ranking, spot (one project) */
+export type LiveView = 'auto' | 'overview' | 'chart' | 'ranking' | 'spot';
+export const LIVE_VIEWS: [LiveView, string][] = [['auto', 'Auto'], ['overview', 'Overview'], ['chart', 'Chart'], ['ranking', 'Ranking'], ['spot', 'Spotlight']];
+/* live: the view a host set (null or auto: the wall's own); pick: the project a host put in the spotlight (its id), and
+   when (it lets go after a minute) */
+export type StageTimer = { ends_at?: number | null; paused_left?: number | null; qr?: boolean; deadline?: number | null; view?: BoardView | null; show?: number | null; live?: LiveView | null; pick?: string | null; pick_at?: number | null };
 
 /* the `stage` row */
 export type StageRow = { city: string; scene: string; step: number; timer: StageTimer; chart_on: boolean; blank: boolean; updated_at: number; updated_by: string | null };
@@ -44,6 +50,8 @@ export type CityLive = {
   room_code: string | null; submissions_paused: boolean; voting_paused: boolean;
   /* the door's two counts for Doors ("142 on the list, 61 here"); null where the backend has none */
   listed: number | null; here: number | null;
+  /* the place's partners on the foot band ("Hosted by supabase × …"), in order; empty: Supabase alone */
+  partners?: Partner[];
   /* the place's time zone from its row (IANA); Builder Day's cities also have theirs in the code (lib/places.ts) */
   zone?: string | null;
 };
@@ -59,5 +67,10 @@ export type StageAction =
   | { t: 'next' } | { t: 'back' } | { t: 'jump'; i: number }
   | { t: 'blank' } | { t: 'qr' } | { t: 'chart' }
   | { t: 'start' } | { t: 'add'; min: number } | { t: 'close' }
-  | { t: 'talk' } | { t: 'spin' }
-  | { t: 'view'; v: BoardView | null } | { t: 'show'; d: -1 | 0 | 1 };
+  | { t: 'talk' }
+  | { t: 'view'; v: BoardView | null } | { t: 'show'; d: -1 | 0 | 1 }
+  | { t: 'live'; v: LiveView } | { t: 'pick'; id: string | null };
+
+/* a partner on the foot band: its name (the logo's alt) and its logo, an app path or a full address, in its own colours */
+/* h: the logo's height beside Supabase's 40 px lockup, as the city covers set it (DevKorea 40, Dreambase 21) */
+export type Partner = { name: string; logo: string; h?: number };

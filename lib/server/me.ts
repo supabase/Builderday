@@ -9,7 +9,7 @@ import { builderWords, standingOf, waiting, type Review, type Signal } from '@/l
 
 export type MyEntry = {
   id: string; no: number; handle: string; slug: string; name: string; pitch: string; url: string; repo: string; demo: string; video: string;
-  city: string; cityName: string; deadline: string; picture: string | null; pictureFrom: string | null; createdAt: string; updatedAt: string; hidden: boolean;
+  city: string; cityName: string; deadline: string; picture: string | null; pictureFrom: string | null; createdAt: string; updatedAt: string; hidden: boolean; held: boolean;
   /* a host is checking it (or has): only once the checks put it on the hosts' list, never the score */
   check: EntryCheck | null;
 };
@@ -29,7 +29,7 @@ export type Me = {
 };
 
 type EntryRow = { id: string; no: number; slug: string; name: string; pitch: string; url: string; repo: string | null; video: string | null; picture: string | null; picture_from: string | null;
-  city: string; created_at: string; updated_at: string; hidden_at: string | null; with_names: string | null; cities: unknown; people: unknown; entry_checks: unknown };
+  city: string; created_at: string; updated_at: string; hidden_at: string | null; held_at: string | null; with_names: string | null; cities: unknown; people: unknown; entry_checks: unknown };
 const iso = (v: string | null) => (v ? new Date(v).toISOString() : '');
 type Row = Record<string, unknown>;
 
@@ -40,14 +40,14 @@ export async function entryRowOf(person: string, event: string = EVENT_ID, cols 
 }
 
 export async function entryOf(person: string, event: string = EVENT_ID): Promise<MyEntry | null> {
-  const e = await entryRowOf(person, event, 'id, no, slug, name, pitch, url, repo, video, picture, picture_from, city, created_at, updated_at, hidden_at, with_names, cities(name, build_end, planned_start, build_min), people!entries_owner_fkey(name), entry_checks(score, signals, review, review_note, builder_note)') as unknown as EntryRow | null;
+  const e = await entryRowOf(person, event, 'id, no, slug, name, pitch, url, repo, video, picture, picture_from, city, created_at, updated_at, hidden_at, held_at, with_names, cities(name, build_end, planned_start, build_min), people!entries_owner_fkey(name), entry_checks(score, signals, review, review_note, builder_note)') as unknown as EntryRow | null;
   if (!e) return null;
   const c = e.cities as unknown as { name: string; build_end: string | null; planned_start: string; build_min: number };
   const by = e.people as unknown as { name: string | null } | null;
   const deadline = c.build_end || new Date(new Date(c.planned_start).getTime() + c.build_min * 60000).toISOString();
   return {
     id: e.id, no: e.no, handle: e.with_names || by?.name || '', slug: e.slug, name: e.name, pitch: e.pitch, url: e.url, repo: e.repo || '', demo: e.url, video: e.video || '',
-    city: e.city, cityName: c.name, deadline: iso(deadline), picture: e.picture, pictureFrom: e.picture_from, createdAt: iso(e.created_at), updatedAt: iso(e.updated_at), hidden: !!e.hidden_at,
+    city: e.city, cityName: c.name, deadline: iso(deadline), picture: e.picture, pictureFrom: e.picture_from, createdAt: iso(e.created_at), updatedAt: iso(e.updated_at), hidden: !!e.hidden_at, held: !!e.held_at,
     check: checkFor(e.entry_checks),
   };
 }

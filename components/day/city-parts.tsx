@@ -142,7 +142,7 @@ function Umd({ o, W, look, open, pick }: { o: Row; W: CityWorld; look: CLook; op
       <span className="rp-pl">{ord(o.rank)}</span>
       <button type="button" className="cr-open rp-nmb" onClick={() => open(o)} title={o.p.name}><span className="cr-nm">{o.p.name}</span></button>
       <span className="rp-v"><Flash value={o.v} mark={look.mark} delta={countDelta}>{fmtN(o.v)}</Flash></span>
-      <span className="rp-by bd-k">{pick === o.p.id ? <span className="cr-picked">Picked</span> : null}{W.voting ? '+' + gained(o, W) + ' in 10 min' : 'votes'}{o.j ? ' · ' + o.j + ' from judges' : ''}</span>
+      <span className="rp-by bd-k">{pick === o.p.id ? <span className="cr-picked">Picked</span> : null}{W.voting ? '+' + gained(o, W) + ' in 10 min' : 'votes'}</span>
     </span>
   );
 }
@@ -261,7 +261,7 @@ export function Ranking({ W, look, vote, open, mode, spark, from = 0, rows, more
             {rowPics ? <RowPic o={o} P={P} open={open} /> : null}
             <span className="cr-name">
               <button type="button" className="cr-open" onClick={() => open(o)} title={o.p.name}>{mode === 'board' ? <FlapText text={o.p.name} opts={look.flap} className="fp-clip" /> : <span className="cr-nm">{o.p.name}</span>}</button>
-              <span className="cr-by bd-k">{pick === o.p.id ? <span className="cr-picked">Picked</span> : null}@{o.p.handle}{o.j ? ' · ' + o.j + ' from judges' : ''}{sort === 'newest' ? ' · in at ' + hhmm(o.arrive + W.off) : ''}{isCt && byVotes ? ' · catching 3rd, ' + (ct!.gap ? ct!.gap + ' behind' : 'level') : ''}</span>
+              <span className="cr-by bd-k">{pick === o.p.id ? <span className="cr-picked">Picked</span> : null}@{o.p.handle}{sort === 'newest' ? ' · in at ' + hhmm(o.arrive + W.off) : ''}{isCt && byVotes ? ' · catching 3rd, ' + (ct!.gap ? ct!.gap + ' behind' : 'level') : ''}</span>
             </span>
             {mode === 'scope' ? <span className="cr-tr"><Spark o={o} W={W} w={480} h={56} big /></span> : spark ? <span className="cr-sp"><Spark o={o} W={W} /></span> : null}
             <span className="cr-v"><Flash value={o.v} mark={look.mark} delta={countDelta}>{fmtN(o.v)}</Flash><span className="cr-g bd-k">{W.voting ? '+' + gained(o, W) + ' in 10 min' : 'votes'}</span></span>
@@ -338,7 +338,7 @@ export function TopWall({ W, look, vote, open, pick }: { W: CityWorld; look: CLo
           <div className="cw-foot">
             <h3 className="cw-name"><button type="button" className="cr-open" onClick={() => open(o)}><span className="cr-nm">{o.p.name}</span></button></h3>
             <p className="cw-pitch">{o.p.pitch}</p>
-            <p className="cw-act" data-off={W.voting ? undefined : ''}><span className="bd-k">@{o.p.handle}{o.j ? ' · ' + o.j + ' from judges' : ''}</span><VoteCell o={o} W={W} vote={vote} name={o.p.name} /></p>
+            <p className="cw-act" data-off={W.voting ? undefined : ''}><span className="bd-k">@{o.p.handle}</span><VoteCell o={o} W={W} vote={vote} name={o.p.name} /></p>
           </div>
         </article>
       ))}

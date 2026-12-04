@@ -1,9 +1,10 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { nextWords, stepsOf, visible } from '@/lib/stage/deck';
+import { TOP3_STEPS, nextWords, stepsOf, visible } from '@/lib/stage/deck';
 import { started } from '@/lib/stage/act';
 import type { StageDriver } from '@/lib/stage/driver';
-import { BOARD_VIEWS, type StageAction } from '@/lib/stage/types';
+import { BOARD_VIEWS, LIVE_VIEWS, type StageAction } from '@/lib/stage/types';
+import { PICK_HOLD } from './v3/live';
 import { clampStage, isCover, type StageCfg } from '@/lib/stage/config';
 import savedStage from '@/saved/stage.config.json';
 import { placeTime } from '@/lib/stage/rows';
@@ -23,9 +24,14 @@ type Ctl = { label: string; a: StageAction; on?: boolean; pri?: boolean; off?: b
 
 const SAVED_DIR = clampStage(savedStage as Partial<StageCfg>).dir;
 
-export function StageRemote({ driver, name, first, event = BD_WALL, boards = isCover(SAVED_DIR) }: { driver: StageDriver; name: string; first: number; event?: WallEvent;
+/* an entry the host can put in the spotlight */
+export type PickEntry = { id: string; name: string; by: string; at: number };
+
+export function StageRemote({ driver, name, first, event = BD_WALL, boards = isCover(SAVED_DIR), entries = null }: { driver: StageDriver; name: string; first: number; event?: WallEvent;
   /* the wall shows the frame's boards (Cover, Orbit, Print): the view keys and the showcase's own keys */
-  boards?: boolean }) {
+  boards?: boolean;
+  /* the city's entries, newest first (null: not read yet) */
+  entries?: PickEntry[] | null }) {
   const snap = useSnap(driver), now = useSecond(driver, first);
   const deck = visible(snap.deck), i = Math.max(0, deck.findIndex((s) => s.id === snap.row.scene)), s = deck[i];
   const steps = s ? stepsOf(s) : 1, step = snap.row.step, c = snap.city, go = snap.link === 'local' || snap.link === 'live';
@@ -33,6 +39,8 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
      (which the question replaced) never answers it */
   const [ask, setAsk] = useState<{ q: string; a: StageAction; at: number } | null>(null);
   const [list, setList] = useState(false);
+  const [picker, setPicker] = useState(false);
+  const [q, setQ] = useState('');
   const [why, setWhy] = useState('');
   /* the note a refused press leaves goes after a few seconds, or with the next press */
   useEffect(() => { if (!why) return; const id = window.setTimeout(() => setWhy(''), 4000); return () => window.clearTimeout(id); }, [why]);
@@ -40,12 +48,13 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
   const shown = go ? ask : null;
   useAwake();
   /* closing the question or the list puts focus back on the key that opened it */
-  const nextRef = useRef<HTMLButtonElement>(null), listRef = useRef<HTMLButtonElement>(null), was = useRef({ ask: false, list: false });
+  const nextRef = useRef<HTMLButtonElement>(null), listRef = useRef<HTMLButtonElement>(null), spotRef = useRef<HTMLButtonElement>(null), was = useRef({ ask: false, list: false, picker: false });
   useEffect(() => {
     if (was.current.ask && !shown) nextRef.current?.focus();
     if (was.current.list && !list) listRef.current?.focus();
-    was.current = { ask: !!shown, list };
-  }, [shown, list]);
+    if (was.current.picker && !picker) spotRef.current?.focus();
+    was.current = { ask: !!shown, list, picker };
+  }, [shown, list, picker]);
 
   const send = (a: StageAction) => {
     if (!go) return;
@@ -68,13 +77,13 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
   /* the scene's own keys. They keep their places while the scene is on: a key that cannot be pressed now is off,
      never taken away, so a thumb that comes back to the same spot never finds another key there. */
   const ctl: Ctl[] = [];
-  const building = !!c.build_end && now < c.build_end, voting = !!c.vote_end && now < c.vote_end;
+  const voting = !!c.vote_end && now < c.vote_end;
+  /* Live: building and voting are one block, so the keys of both sit here */
   if (s?.kind === 'building') {
     if (!started(c)) ctl.push({ label: 'Start building', a: { t: 'start' }, pri: true });
     else {
-      ctl.push({ label: '+1 min', a: { t: 'add', min: 1 }, off: !building }, { label: '+5 min', a: { t: 'add', min: 5 }, off: !building });
-      /* the chart is votes over time: none where the judges decide alone */
-      if (hasVote(event) && !boards) ctl.push({ label: 'Chart', a: { t: 'chart' }, on: snap.row.chart_on });
+      ctl.push({ label: '+1 min', a: { t: 'add', min: 1 }, off: !voting }, { label: '+5 min', a: { t: 'add', min: 5 }, off: !voting });
+      ctl.push({ label: snap.can.super ? 'Close voting' : 'Close voting (super admin)', a: { t: 'close' }, off: !voting || !snap.can.super });
     }
   }
   /* the frame's boards: one key steps to the next view and holds it, one hands the board back to taking turns */
@@ -83,26 +92,25 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
     return [{ label: 'Show ' + nl, a: { t: 'view', v: nv } }, { label: view ? 'Held: ' + BOARD_VIEWS[i][1] + '. Take turns' : 'Taking turns', a: { t: 'view', v: null }, on: !view }];
   };
   if (boards && s?.kind === 'building' && started(c)) ctl.push(...viewKeys());
-  if (s?.kind === 'voting') {
-    ctl.push({ label: '+1 min', a: { t: 'add', min: 1 }, off: !voting }, { label: '+5 min', a: { t: 'add', min: 5 }, off: !voting });
-    if (hasVote(event) && !boards) ctl.push({ label: 'Chart', a: { t: 'chart' }, on: snap.row.chart_on });
-    if (boards) ctl.push(...viewKeys());
-    ctl.push({ label: snap.can.super ? 'Close voting' : 'Close voting (super admin)', a: { t: 'close' }, off: !voting || !snap.can.super });
-  }
+  /* Broadcast's Live: what the wall shows (Auto lets the wall choose), and one project in the spotlight for a minute.
+     The chart is votes over time: no Chart key where the judges decide alone. */
+  const t = snap.row.timer, liveOn = !boards && s?.kind === 'building';
+  const pickLeft = t.pick && t.pick_at ? Math.min(PICK_HOLD, Math.max(0, PICK_HOLD - (now - t.pick_at))) : 0, picked = pickLeft > 0 ? entries?.find((e) => e.id === t.pick) ?? null : null;
+  const views = LIVE_VIEWS.filter(([v]) => v !== 'spot' && (v !== 'chart' || hasVote(event)));
+  const found = (entries ?? []).filter((e) => !q.trim() || (e.name + ' ' + e.by).toLowerCase().includes(q.trim().toLowerCase()));
   if (s?.kind === 'top3') {
-    ctl.push({ label: step < 3 ? ['Call up third', 'Call up second', 'Call up first'][step] : 'All three on stage', a: { t: 'next' }, off: step >= 3 });
+    ctl.push({ label: step + 1 < TOP3_STEPS.length ? TOP3_STEPS[step + 1] : 'All three revealed', a: { t: 'next' }, off: step + 1 >= TOP3_STEPS.length });
     ctl.push({ label: talk ? 'Talk timer' : 'Start talk timer', a: { t: 'talk' }, on: !!talk, time: talk ? mmss(talk / 1000) : undefined });
   }
   if (s?.kind === 'showcase') {
     const held = snap.row.timer.show !== null && snap.row.timer.show !== undefined;
     ctl.push({ label: 'Previous project', a: { t: 'show', d: -1 } }, { label: 'Next project', a: { t: 'show', d: 1 }, pri: !held }, { label: held ? 'Walk them again' : 'Walking on its own', a: { t: 'show', d: 0 }, on: !held });
   }
-  if (s?.kind === 'tombola') ctl.push({ label: step ? 'Spin again' : 'Spin', a: { t: 'spin' }, pri: !step });
 
   /* a laptop or a clicker drives it too: Right, Page Down or Space for Next; Left or Page Up for Back; B for Blank.
      Space on a focused key presses that key, as it should; a question or the list keeps its own keys. */
   const keys = useRef({ press, open: false, s: !!s });
-  useEffect(() => { keys.current = { press, open: !!shown || list, s: !!s }; });
+  useEffect(() => { keys.current = { press, open: !!shown || list || picker, s: !!s }; });
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const k = keys.current;
@@ -129,7 +137,7 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
   return (
     <div className="rm" data-link={snap.link} data-screens={snap.screens > 0 ? '' : undefined} data-alone={go && snap.screens === 0 ? '' : undefined}>
       {/* under the question or the list nothing can be reached, by touch or by keyboard */}
-      <div className="rm-main" inert={!!shown || list}>
+      <div className="rm-main" inert={!!shown || list || picker}>
       <div className="rm-bar"><p className="rm-status" role="status" aria-live="polite"><span className="rm-dot" aria-hidden="true" />{status}</p><a className="rm-desk" href={at('/desk?city=' + encodeURIComponent(c.id))}>Desk</a></div>
       {go && snap.screens === 0 ? (
         <div className="rm-alone" role="status">
@@ -152,6 +160,24 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
       {ctl.length ? (
         <div className="rm-ctl">
           {ctl.map((k, j) => <button key={k.a.t + j} type="button" className="rm-k" data-pri={k.pri ? '' : undefined} aria-pressed={k.on === undefined ? undefined : k.on} disabled={!go || k.off} onClick={(e) => press(k.a, e.timeStamp)}>{k.label}{k.time ? <> · <span className="rm-num">{k.time}</span></> : null}</button>)}
+        </div>
+      ) : null}
+      {liveOn ? (
+        <div className="rm-live">
+          <div className="rm-views" role="group" aria-label="What the wall shows">
+            {views.map(([v, l]) => <button key={v} type="button" className="rm-k" aria-pressed={!pickLeft && (t.live ?? 'auto') === v} disabled={!go} onClick={() => press({ t: 'live', v })}>{l}</button>)}
+          </div>
+          {/* one slot for both states, so no key below it ever moves */}
+          <div className="rm-spot" data-on={pickLeft ? '' : undefined}>
+            {pickLeft ? (
+              <>
+                <span className="rm-spot-l">{picked?.name ?? 'Spotlight'} · <span className="rm-num">{mmss(pickLeft / 1000)}</span></span>
+                <button type="button" className="rm-k" disabled={!go} onClick={() => press({ t: 'live', v: 'auto' })}>Back to Auto</button>
+              </>
+            ) : (
+              <button ref={spotRef} type="button" className="rm-k" aria-expanded={picker} disabled={!go} onClick={() => { setQ(''); setPicker(true); }}>Spotlight a project</button>
+            )}
+          </div>
         </div>
       ) : null}
       <div className="rm-util">
@@ -177,6 +203,24 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
           <button type="button" className="rm-nextk rm-ask-no" autoFocus onClick={() => setAsk(null)}>
             <span className="rm-nextk-l">Cancel</span>
           </button>
+        </div>
+      ) : null}
+
+      {picker ? (
+        <div className="rm-list rm-picker" role="dialog" aria-modal="true" aria-label="Spotlight a project" onKeyDown={(e) => { if (e.key === 'Escape') setPicker(false); }}>
+          <label className="rm-search"><span className="rm-sr">Search projects</span>
+            <input type="search" value={q} placeholder="Search by name or handle" autoComplete="off" spellCheck={false} onChange={(e) => setQ(e.target.value)} /></label>
+          <ol>
+            {found.map((e) => (
+              <li key={e.id}>
+                <button type="button" aria-current={t.pick === e.id && pickLeft ? 'true' : undefined} disabled={!go} onClick={() => { press({ t: 'pick', id: e.id }); setPicker(false); }}>
+                  <span className="rm-num">{placeTime(c, e.at)}</span><span className="rm-pick-n">{e.name}<small>{e.by ? '@' + e.by : ''}</small></span>
+                </button>
+              </li>
+            ))}
+            {entries === null ? <li className="rm-pick-0">Reading the entries…</li> : !found.length ? <li className="rm-pick-0">{entries.length ? 'No project matches.' : 'No entries yet.'}</li> : null}
+          </ol>
+          <button type="button" className="rm-back" autoFocus onClick={() => setPicker(false)}>Close</button>
         </div>
       ) : null}
 

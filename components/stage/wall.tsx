@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { isCover, stageVars, type StageCfg } from '@/lib/stage/config';
+import { isCover, isV2, stageVars, type StageCfg } from '@/lib/stage/config';
 import { TO_SUBMIT, TO_VOTE, visible } from '@/lib/stage/deck';
 import { BD_WALL, hasVote, type WallEvent } from '@/lib/stage/event';
 import { worldAt, type Content, type World } from '@/lib/stage/world';
@@ -10,12 +10,14 @@ import { placeTime } from '@/lib/stage/rows';
 import { clampParts, partsVars } from '@/components/board/config';
 import partsSaved from '@/saved/parts.config.json';
 import { Deadline, DeadlineCtx, Doors, LinkSlide, Line, Needs, Prizes, Question, Questions, Rules, Say, ProductSlide, Speaker, Submit, Tour, Welcome, WordsSlide, type SceneProps } from './intro';
-import { Building, Final, Showcase, Tombola, Top3, Voting, wakeSound, type LiveProps } from './live';
+import { Building, Final, Showcase, Top3, Voting, wakeSound, type LiveProps } from './live';
 import { Door } from './parts';
 import { CoverDeadline, CoverDoors, CoverPrizes, CoverQuestion, CoverQuestions, CoverRules, CoverSay, CoverSpeaker, CoverTour, CoverWelcome, CoverWords } from './cover';
 import { Hosted, Mark } from './brand';
 import { CoverBuilding, CoverShowcase, CoverVoting } from './board';
-import { StageGlobe } from './stage-globe';
+import { StageGlobe, v2GlobeOn } from './stage-globe';
+import { V2 } from './v2/scenes';
+import { Foot, Head, V3 } from './v3/scenes';
 import { Wall as WallCtx, useArrival, useReduced, useSecond, useSnap, useAwake } from './use';
 import { useStageKeys } from './keys';
 import '@/components/board/board.css';
@@ -29,10 +31,11 @@ import './stage-cover.css';
    laptop drives it (keys.ts); F for full screen works for anyone. */
 
 const PARTS = partsVars(clampParts(partsSaved));
-const SCENES: Record<SceneKind, (p: SceneProps & LiveProps) => ReactNode> = {
+/* the Supabase tour and How it works exist in Broadcast's look only: the other looks borrow them */
+const SCENES: Partial<Record<SceneKind, (p: SceneProps & LiveProps) => ReactNode>> = {
   doors: Doors, welcome: Welcome, speaker: Speaker, words: WordsSlide, link: LinkSlide, product: ProductSlide, question: Question, needs: Needs, tour: Tour, say: Say,
   line: Line, deadline: Deadline, rules: Rules, prizes: Prizes, submit: Submit, questions: Questions,
-  building: Building, voting: Voting, showcase: Showcase, top3: Top3, tombola: Tombola, final: Final,
+  building: Building, voting: Voting, showcase: Showcase, top3: Top3, final: Final,
 };
 
 /* the Builder Day cover's look: its own intro scenes (the live ones stay the boards they are, in its frame) */
@@ -42,13 +45,13 @@ const COVER: Partial<Record<SceneKind, (p: SceneProps & LiveProps) => ReactNode>
   building: CoverBuilding, voting: CoverVoting, showcase: CoverShowcase,
 };
 /* Cover keeps the globe for the cover and the scenes of one line; Orbit and Print have it on every scene */
-const GLOBE_ON: SceneKind[] = ['welcome', 'question', 'tour', 'say', 'questions', 'tombola'];
+const GLOBE_ON: SceneKind[] = ['welcome', 'question', 'tour', 'say', 'questions'];
 /* the scenes that need the whole height: no Hosted by along the bottom */
-const NO_FOOT: SceneKind[] = ['welcome', 'doors', 'needs', 'submit', 'building', 'voting', 'showcase', 'top3', 'tombola', 'final'];
+const NO_FOOT: SceneKind[] = ['welcome', 'doors', 'needs', 'submit', 'building', 'voting', 'showcase', 'top3', 'final'];
 
 /* the scene for a kind, in the cover's look when the direction has it */
-function SceneOf({ kind, cover, ...p }: SceneProps & LiveProps & { kind: SceneKind; cover: boolean }) {
-  const C = (cover && COVER[kind]) || SCENES[kind];
+function SceneOf({ kind, cover, v2, dir, ...p }: SceneProps & LiveProps & { kind: SceneKind; cover: boolean; v2: boolean; dir: string }) {
+  const C = (v2 && dir === 'broadcast' && V3[kind]) || (v2 && V2[kind]) || (cover && COVER[kind]) || SCENES[kind] || V3[kind];
   return <C {...p} />;
 }
 
@@ -86,23 +89,29 @@ export function StageWall({ driver, cfg, name, url, seed, content, first, keys =
   }, onList: () => setList((v) => !v), ask, onConfirm: () => { if (ask) void driver.send(ask.a); setAsk(null); }, onCancel: () => { setAsk(null); setList(false); }, onNum: setNum });
   const style = { ...stageVars(cfg), ...PARTS } as CSSProperties;
   const ctx = useMemo(() => ({ cfg, name, ev: event, fresh: (i: number) => i > base, reduced, now: driver.now }), [cfg, name, event, base, reduced, driver]);
-  const cover = isCover(cfg.dir), kind = s?.kind;
-  const globe = cover && (cfg.dir !== 'cover' || (!!kind && GLOBE_ON.includes(kind)));
-  const props = s ? { s, step, city: snap.city, world, now, url, ranked, chart: snap.row.chart_on, talkEnds: snap.row.timer.ends_at ?? null, spin: snap.row.timer.spin ?? null, view: snap.row.timer.view ?? null, show: snap.row.timer.show ?? null } : null;
+  const props = s ? { s, step, city: snap.city, world, now, url, ranked, chart: snap.row.chart_on, talkEnds: snap.row.timer.ends_at ?? null, view: snap.row.timer.view ?? null, show: snap.row.timer.show ?? null,
+    live: snap.row.timer.live ?? null, pick: snap.row.timer.pick ?? null, pickAt: snap.row.timer.pick_at ?? null } : null;
+  const cover = isCover(cfg.dir), v2 = isV2(cfg.dir), kind = s?.kind;
+  const globe = v2 ? v2GlobeOn(cfg.dir, kind) : cover && (cfg.dir !== 'cover' || (!!kind && GLOBE_ON.includes(kind)));
+  /* Broadcast's frame (the campaign frames' head and foot bands): the head all night; the foot but on the tour, whose
+     window takes the height */
+  const cast = cfg.dir === 'broadcast';
   return (
     <div className={'sw bd' + (className ? ' ' + className : '')} data-dir={cfg.dir} style={style} role="region" aria-roledescription="stage" aria-label={'Stage for ' + name + (s ? ': ' + s.title : '')}>
       <WallCtx.Provider value={ctx}>
         <DeadlineCtx.Provider value={{ deadline: snap.row.timer.deadline ?? null }}>
-          {globe ? <StageGlobe cfg={cfg} kind={kind} city={snap.city.id} reduced={reduced} /> : null}
-          {cover && kind !== 'welcome' ? (
+          {v2 ? <StageGlobe cfg={cfg} kind={kind} city={snap.city.id} reduced={reduced} off={!globe} /> : globe ? <StageGlobe cfg={cfg} kind={kind} city={snap.city.id} reduced={reduced} /> : null}
+          {cover && !v2 && kind !== 'welcome' ? (
             <div className="stc-rail" aria-hidden="true">
               <Mark size="small" />
               <p className="stc-lab">{s ? s.title + ' · ' + name : name}</p>
             </div>
           ) : null}
-          {cover && cfg.hosted && kind && !NO_FOOT.includes(kind) ? <div className="stc-foot"><Hosted /></div> : null}
+          {cover && !v2 && cfg.hosted && kind && !NO_FOOT.includes(kind) ? <div className="stc-foot"><Hosted partners={snap.city.partners} /></div> : null}
+          {cast && props ? <Head p={props} title={s!.title} /> : null}
+          {cast && props && kind !== 'tour' ? <Foot p={props} /> : null}
           <div className="sw-in" data-kind={s?.kind} data-cover={cover ? '' : undefined}>
-            {s && props ? <SceneOf key={s.id + (cover ? ":c" : "")} kind={s.kind} cover={cover} {...props} /> : <div className="st-sc st-mid"><p className="st-h st-2">The deck is empty.</p></div>}
+            {s && props ? <SceneOf key={s.id + (cover ? ":c" : v2 ? ':' + cfg.dir : '')} kind={s.kind} cover={cover} v2={v2} dir={cfg.dir} {...props} /> : <div className="st-sc st-mid"><p className="st-h st-2">The deck is empty.</p></div>}
             {snap.row.timer.qr ? <div className="sw-qr"><p className="st-h">To submit</p><Door url={url} /><p className="st-l st-key">{TO_SUBMIT.replace(/^To submit, s/, 'S')}</p>{hasVote(event) ? <p className="st-l st-2">{TO_VOTE}</p> : null}</div> : null}
             {list ? <ol className="sw-list">{deck.map((x, i) => <li key={x.id} data-on={x.id === s?.id ? '' : undefined}><span>{i + 1}</span>{x.title}</li>)}</ol> : null}
             {num ? <p className="sw-num st-k">Scene {num}, Enter to go</p> : null}

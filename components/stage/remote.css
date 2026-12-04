@@ -96,3 +96,21 @@
 .rm-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; }
 .rm-desk { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--ri2); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
 .rm-desk:focus-visible { outline: 2px solid var(--ri); outline-offset: 2px; border-radius: 4px; }
+
+/* Live on the Broadcast wall: what the wall shows (Auto lets it choose), and one project in the spotlight */
+.rm-live { display: grid; gap: 8px; flex: none; }
+.rm-views { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 4px; }
+.rm-views .rm-k { min-height: 52px; padding: 0 6px; font-size: 15px; }
+.rm-spot { display: flex; align-items: center; gap: 10px; height: 52px; flex: none; }
+.rm-spot > .rm-k { flex: 1; min-height: 52px; }
+.rm-spot[data-on] { padding-left: 12px; border: 1px solid var(--rgreen); border-radius: 10px; }
+.rm-spot-l { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+.rm-spot[data-on] > .rm-k { flex: none; min-height: 50px; padding: 0 14px; border: 0; border-left: 1px solid var(--rgreen); border-radius: 0 9px 9px 0; }
+.rm-search { display: block; flex: none; }
+.rm-search input { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid var(--rl); background: var(--rk); color: var(--ri); font: inherit; font-size: 16px; border-radius: 10px; }
+.rm-search input:focus-visible { outline: 2px solid var(--ri); outline-offset: 1px; }
+.rm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.rm-picker li button .rm-num { min-width: 5ch; }
+.rm-pick-n { display: flex; flex-direction: column; min-width: 0; }
+.rm-pick-n small { color: var(--ri2); font-size: 16px; font-weight: 400; }
+.rm-pick-0 { padding: 14px; color: var(--ri2); }

@@ -80,12 +80,12 @@ async function readReacts(ent: string[]): Promise<Map<string, Record<string, num
   return out;
 }
 
-const ENTRY_COLS = 'id, no, city, slug, name, pitch, url, repo, video, picture, favicon, clip, products, via, created_at, with_names, people!entries_owner_fkey(name), tie_rank, tally(votes, judge_votes, reached_at)';
+const ENTRY_COLS = 'id, no, city, slug, name, pitch, url, repo, video, picture, favicon, clip, products, via, created_at, with_names, people!entries_owner_fkey(name), tie_rank, final_rank, tally(votes, judge_votes, reached_at)';
 /* every visible entry, in pages: the API answers at most 1000 rows to one read, however high the limit asked for */
 async function entryRows(ids: string[] | null): Promise<Row[]> {
   const out: Row[] = [];
   for (let from = 0; ; from += 1000) {
-    let q = admin().from('entries').select(ENTRY_COLS).is('hidden_at', null);
+    let q = admin().from('entries').select(ENTRY_COLS).is('hidden_at', null).is('held_at', null);
     /* this site's event only: another event's places (a run-through) are never served here */
     q = (ids ? q.in('city', ids) : q).eq('event', EVENT.id);
     const { data, error } = await q.order('id').range(from, from + 999);
@@ -115,7 +115,7 @@ async function build(ids: string[] | null, deep = true): Promise<CitySnap[]> {
       repo: (e.repo as string) || null, video: (e.video as string) || null, picture: (e.picture as string) || null, by: (e.with_names as string) || (p?.name as string) || null,
       via: e.via as 'editor' | 'web', created: ms(e.created_at as string)!,
       votes: (t?.votes as number) || 0, judge: (t?.judge_votes as number) || 0, reached: ms(t?.reached_at as string) || ms(e.created_at as string)!,
-      tie: e.tie_rank == null ? null : Number(e.tie_rank),
+      tie: e.tie_rank == null ? null : Number(e.tie_rank), fin: e.final_rank == null ? null : Number(e.final_rank),
       favicon: (e.favicon as string) || null, clip: (e.clip as string) || null, products: (e.products as string[]) || [], reacts: {},
     });
   });

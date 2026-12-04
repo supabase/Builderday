@@ -180,7 +180,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
       <div hidden={room}>
       <h2 ref={headRef} className={FM_H} id={room ? undefined : id + '-h'} tabIndex={-1}>{closed ? (edit ? 'Your entry is set' : 'Submissions are closed') : edit ? 'Edit your project' : 'Submit your project'}</h2>
       {inNote ? <p className={FM_NOTE + ' mt-2'}>{inNote}</p> : null}
-      {edit && mine!.check ? <CheckBox c={mine!.check} /> : null}
+      {edit && mine!.check ? <CheckBox c={mine!.check} /> : edit && mine!.held ? <p className={FM_NOTE + ' mt-2'} data-check="waiting" role="status">We’re checking your entry. It shows on the list once the check is done, usually within a minute.</p> : null}
       {closed ? <>
         <p className={FM_P} role="status">{(formErr || cityName + ' closed at ' + untilT + '.') + (edit ? ' Your entry stays as it was.' : ' Nothing was saved.')}</p>
         <div className={FM_DONE}><div className={FM_ACT}><button className="fm-b" type="button" data-close>Done</button></div></div>
@@ -262,7 +262,7 @@ function CheckBox({ c }: { c: EntryCheck }) {
   return (
     <div className="fm-check mt-3" data-check="check">
       <h3 className="gr-in">A host will come by to look at your project with you</h3>
-      <p className={FM_P}>Our checks found something a host needs to see in the room. Your entry stays in the list and can get votes meanwhile.</p>
+      <p className={FM_P}>Our checks found something a host needs to see in the room. Until a host clears it, your entry is off the public list.</p>
       {c.reasons.length ? <ul className="fm-reasons">{c.reasons.map((r) => <li key={r}>{r}</li>)}</ul> : null}
       <p className={FM_NOTE}>{c.ready}</p>
       <div className={FM_F + ' mt-2'}>

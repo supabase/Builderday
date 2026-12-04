@@ -1,0 +1,67 @@
+'use client';
+import { useMemo } from 'react';
+import qrcode from 'qrcode-generator';
+import type { Project } from '@/lib/data';
+import { bare, Pic } from '../parts';
+import { useWall } from '../use';
+
+/* A project's clip (the top-to-bottom scroll of its page, from the capture), muted and looping, on the wall. Without
+   a clip it is the picture; without either, the frame with the name. Reduced motion shows the clip's first frame. */
+export function Clip({ p, className }: { p: Project; className?: string }) {
+  const { reduced } = useWall();
+  if (!p.clip) return <Pic p={p} className={'v3-clip' + (className ? ' ' + className : '')} />;
+  return (
+    <span className={'v3-clip' + (className ? ' ' + className : '')}>
+      <video src={p.clip} poster={p.image} muted loop playsInline autoPlay={!reduced} preload="auto" aria-hidden="true" disablePictureInPicture />
+    </span>
+  );
+}
+
+/* a project's own icon, from its page, beside its name wherever the wall names it; nothing when it has none */
+export function Fav({ p }: { p: Project }) {
+  /* eslint-disable-next-line @next/next/no-img-element -- a project's icon from its own page, any address */
+  return p.favicon ? <img className="v3-fav" src={p.favicon} alt="" width={64} height={64} loading="lazy" decoding="async" /> : null;
+}
+
+/* Our own QR (owner, 2026-12-04: "custom QR code to fit aesthetic"): square modules a little apart, the three finders
+   drawn as the frames' cells (a ring and a block), and the city's green + in the middle, where the code's highest error
+   correction leaves room for it. Dark modules on a light square with its quiet zone: light-on-dark codes fail on many
+   phones. */
+export function Qr({ url, className }: { url: string; className?: string }) {
+  const q = useMemo(() => {
+    const c = qrcode(0, 'H'); c.addData(url); c.make();
+    const n = c.getModuleCount(), Z = 4, mid = Math.floor(n / 2), hole = n >= 45 ? 0 : n >= 33 ? 3 : 2;  /* from version 7 the centre holds an alignment pattern: no hole, no + */
+    const finder = (r: number, k: number) => (r < 7 && k < 7) || (r < 7 && k >= n - 7) || (r >= n - 7 && k < 7);
+    let d = '';
+    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) {
+      if (finder(r, k) || (hole > 0 && Math.abs(r - mid) <= hole && Math.abs(k - mid) <= hole) || !c.isDark(r, k)) continue;
+      d += `M${k + Z + 0.08} ${r + Z + 0.08}h0.84v0.84h-0.84z`;
+    }
+    const rings = [[0, 0], [0, n - 7], [n - 7, 0]].map(([r, k]) => ({ x: k + Z, y: r + Z }));
+    return { d, size: n + Z * 2, rings, mid: mid + Z + 0.5, arm: hole ? hole - 0.4 : 0 };
+  }, [url]);
+  return (
+    <svg className={'v3-qr' + (className ? ' ' + className : '')} viewBox={`0 0 ${q.size} ${q.size}`} role="img" aria-label={'QR code for ' + bare(url)}>
+      <rect width={q.size} height={q.size} className="v3-qr-bg" />
+      <path d={q.d} className="v3-qr-fg" />
+      {q.rings.map((o, i) => (
+        <g key={i} className="v3-qr-fg">
+          <path d={`M${o.x} ${o.y}h7v7h-7z M${o.x + 1} ${o.y + 1}v5h5v-5z`} fillRule="evenodd" />
+          <rect x={o.x + 2} y={o.y + 2} width={3} height={3} />
+        </g>
+      ))}
+      {q.arm ? <path d={`M${q.mid - 0.5} ${q.mid - q.arm}h1v${2 * q.arm}h-1z M${q.mid - q.arm} ${q.mid - 0.5}h${2 * q.arm}v1h-${2 * q.arm}z`} className="v3-qr-plus" /> : null}
+    </svg>
+  );
+}
+
+/* the QR with its address (or a label), the way every v3 scene shows a way in */
+export function Door({ url, label, addr = true, className }: { url: string; label?: string; addr?: boolean; className?: string }) {
+  return (
+    <div className={'v3-door' + (className ? ' ' + className : '')}>
+      <Qr url={url} />
+      {label ? <p className="v3-l">{label}</p> : null}
+      {addr ? <p className="v3-door-a">{bare(url)}</p> : null}
+    </div>
+  );
+}

@@ -10,8 +10,8 @@ export async function react(p: Person, city: string, no: number, kind: ReactKind
   const id = await entryIdOf(city, no);
   if (!id) return { ok: false, error: 'That project is not in the list.', status: 404 };
   const db = admin();
-  const { data: e } = await db.from('entries').select('owner, hidden_at').eq('id', id).maybeSingle();
-  if (!e || e.hidden_at) return { ok: false, error: 'That project is not in the list.', status: 404 };
+  const { data: e } = await db.from('entries').select('owner, hidden_at, held_at').eq('id', id).maybeSingle();
+  if (!e || e.hidden_at || e.held_at) return { ok: false, error: 'That project is not in the list.', status: 404 };
   if (e.owner === p.id) return { ok: false, error: 'You can react to everyone’s project but your own.', status: 409 };
   const w = on
     ? await db.from('reactions').upsert({ entry: id, person: p.id, kind }, { onConflict: 'entry,person,kind', ignoreDuplicates: true })

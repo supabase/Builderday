@@ -26,7 +26,7 @@ import { guardKey } from './repo-key';
 import { whenLocal } from './time';
 import { after } from 'next/server';
 import { captureEntry, captureOn } from './capture';
-import { checkEntry } from './checks';
+import { checkEntry, setHeld } from './checks';
 import { pageFacts, nameAndPitch } from './page';
 
 export type SubmitInput = { name: string; pitch: string; repo: string; demo?: string; video?: string; by?: string };
@@ -284,7 +284,14 @@ export async function submitEntry(p: Person, input: SubmitInput, o: { via: 'web'
   if (recap) await db.from('entries').update({ capture: 'queued' }).eq('id', id);
   else if (!d.demo && old) await db.from('entries').update({ favicon: null, clip: null, products: [], capture: null }).eq('id', id);
   /* then the checks (lib/server/checks.ts), once the capture has said whether the page calls Supabase */
-  after(async () => { if (recap) await captureEntry(id); await checkEntry(id, { force: true }); });
+  /* a new entry is held until this first check (the column's default): clear shows it, a flag keeps it for a host. A
+     check that fails lets it through, so nobody's entry waits on GitHub being slow. */
+  after(async () => {
+    let ok = false;
+    try { if (recap) await captureEntry(id); ok = (await checkEntry(id, { force: true })).ok; } catch { ok = false; }
+    if (!ok) await setHeld(id, false);
+    forget(cityId);
+  });
 
   forget(cityId);
   return { ok: true, entry: (await entryOf(p.id, ev))!, verdict, ...(leak ? { keyFound: leak.say } : {}) };

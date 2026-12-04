@@ -153,7 +153,7 @@ function Facing({ W, H, clock, first, wheel, pick, elsewhere, hidden, action, on
         <p className="oa-face-t" aria-live="off">{time}</p>
         {pick ? <p className="oa-face-lead"><b>{PICKERS} picked {pick.name}</b>, {ord(pick.place)} here.</p>
           : lead ? (
-            <p className="oa-face-lead"><Thumb p={lead.p} cls="oa-pic" /><span>{W.state === 'done' ? '1st' : 'Leading'}: <b>{lead.p.name}</b>{hidden || lead.votes == null ? null : <span className="oa-tab">, {plural(lead.votes, 'vote')}</span>}</span></p>
+            <p className="oa-face-lead"><Thumb p={lead.p} cls="oa-pic" /><span>{W.state === 'done' ? (W.unplaced ? 'Most votes' : '1st') : 'Leading'}: <b>{lead.p.name}</b>{hidden || lead.votes == null ? null : <span className="oa-tab">, {plural(lead.votes, 'vote')}</span>}</span></p>
           ) : <p className="oa-face-lead">{W.state === 'next' ? 'No entries until it opens.' : 'No entries yet.'}</p>}
         {elsewhere ? <p className="oa-face-lead">The pick went to {elsewhere.name}, {elsewhere.city}.</p> : null}
         <div className="oa-face-acts">
@@ -217,7 +217,7 @@ function Mix(c: Ctx & { hidden: boolean; action: Act; gate: ReturnType<typeof us
         {W.state === 'done' ? <p className="oa-mix-left" data-sk-skip=""><span className="oa-mix-left-n">Closed</span> <span className="oa-mix-left-k">at {hhmm(W.x.end + W.off)} local</span></p> : <p className="oa-mix-left" data-sk-skip="" aria-live="off"><span className="oa-mix-left-n">{hms(W.state === 'next' ? W.x.start - s : W.x.end - s)}</span> <span className="oa-mix-left-k">{W.state === 'next' ? 'until it opens' : W.state === 'build' ? 'left to build and vote' : 'of voting left'}</span></p>}
         {/* the leader as one line, the same size as any other: a big first place would draw the votes to it */}
         {pick ? <p className="oa-mix-lead"><span className="oa-leader-k">Picked</span> <b>{pick.name}</b>, {ord(pick.place)} here</p>
-          : lead && !hidden && !charted ? <p className="oa-mix-lead"><span className="oa-leader-k">{W.state === 'done' ? '1st' : 'Leading'}</span> <b>{lead.p.name}</b>{votes != null ? <span className="oa-tab"> · {plural(votes, 'vote')}</span> : null}</p> : null}
+          : lead && !hidden && !charted ? <p className="oa-mix-lead"><span className="oa-leader-k">{W.state === 'done' ? (W.unplaced ? 'Most votes' : '1st') : 'Leading'}</span> <b>{lead.p.name}</b>{votes != null ? <span className="oa-tab"> · {plural(votes, 'vote')}</span> : null}</p> : null}
         {elsewhere ? <p className="oa-mix-lead">The pick went to {elsewhere.name}, {elsewhere.city}.</p> : null}
         <div className="oa-face-acts">
           {action.press ? <Key onClick={action.press} popup>{action.words}</Key> : <Key href={action.href}>{action.words}</Key>}
@@ -386,11 +386,11 @@ function Podium({ mode, rows, W, before, voting, vote, show, pick }: {
         <article key={o.p.id} role="listitem" className="oa-pod-card" data-k={k} data-pick={pick?.id === o.p.id ? '' : undefined}>
           <button type="button" className="oa-pod-pic" onClick={() => show(o)} aria-haspopup="dialog" aria-label={'Open ' + o.p.name}><Thumb p={o.p} cls="oa-pod-img" /></button>
           <div className="oa-pod-body">
-            <p className="oa-pod-place">{ord(o.rank)}{o.mine ? <i aria-hidden="true"> [+]</i> : null}</p>
+            <p className="oa-pod-place">{W.unplaced ? 'Top 3' : ord(o.rank)}{o.mine ? <i aria-hidden="true"> [+]</i> : null}</p>
             <h3 className="oa-pod-n"><button type="button" onClick={() => show(o)} aria-haspopup="dialog">{o.p.name}</button></h3>
             <p className="oa-pod-h">@{o.p.handle}</p>
             <div className="oa-pod-foot">
-              <p className="oa-pod-v"><span className="oa-tab">{o.votes ?? o.v}</span> votes{o.judges ? <span className="oa-pod-j"> · {o.judges} from judges</span> : null}{voting ? <Delta now={o.v} before={before.get(o.p.id)} hidden={false} /> : null}</p>
+              <p className="oa-pod-v"><span className="oa-tab">{o.votes ?? o.v}</span> votes{voting ? <Delta now={o.v} before={before.get(o.p.id)} hidden={false} /> : null}</p>
               {voting ? (isYours(W, o, me) ? <button type="button" className="oa-vote" disabled title={'Your own project: you cannot vote for it'} aria-label={'Vote for ' + o.p.name + ', your own project'}>Vote</button> : <Toggle className="oa-vote" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{o.mine ? 'Voted' : 'Vote'}</Toggle>) : null}
             </div>
           </div>
@@ -424,7 +424,7 @@ function RowLi({ li, o, k, up, tr, isPick, isNew, came, hidden, v10, scale, air,
         <span className="oa-row-n">
           <button type="button" onClick={() => show(o)} aria-haspopup="dialog" title={o.p.name}><Fav p={o.p} />{o.p.name}</button>
           {o.p.pitch ? <span className="oa-row-p">{o.p.pitch}</span> : null}
-          <span className="oa-row-m">@{o.p.handle}{!hidden && o.judges ? <span className="oa-row-j">{'\u00a0· '}{o.judges}{'\u00a0'}from judges</span> : null}{products.length ? <span className="oa-row-s"><span aria-hidden="true">{'\u00a0· '}</span><span className="sr-only">, uses </span>{tagLine(products)}</span> : null}</span>
+          <span className="oa-row-m">@{o.p.handle}{products.length ? <span className="oa-row-s"><span aria-hidden="true">{'\u00a0· '}</span><span className="sr-only">, uses </span>{tagLine(products)}</span> : null}</span>
           {need ? <span className="oa-need">{need} vote{need === 1 ? '' : 's'} to the final</span> : null}
         </span>
         {reacts ? <RowReacts o={o} r={reacts} label={o.p.name} own={yours} /> : null}
@@ -502,15 +502,17 @@ export function PassBody({ o, W, vote, hidden, reacts, more, look = 'poster' }: 
 function PassVote({ o, W, vote, hidden, big }: { o: Row; W: CityWorld; vote: (id: number) => void; hidden: boolean; big?: boolean }) {
   const gate = useGate(W), me = useMe(), n = W.ranked.length, votes = hidden || o.votes == null ? null : o.votes;
   const place = hidden ? null : o.rank;
+  /* the top 3 before the hosts set their places: no place said */
+  const unset = !!W.unplaced && !!place && place <= EVENT.finalists;
   const side = hidden ? (W.showAt != null ? countsIn(W.showAt, W.now) : 'Counts hidden') : place ? ord(place) + ' of ' + n : '';
   const closed = W.state === 'done';
   const said = big && place && !hidden;
   const line = closed && said ? (place! <= EVENT.finalists ? (HAS_FINAL ? 'In the final' : 'Top 3') : 'Final') + (votes != null ? ' · ' + votes + (votes === 1 ? ' vote' : ' votes') : '')
-    : closed ? (place ? (place <= EVENT.finalists ? (HAS_FINAL ? 'In the final · ' : 'Top 3 · ') : 'Final · ') + ord(place) + ' of ' + n + (votes != null ? ' · ' + votes + (votes === 1 ? ' vote' : ' votes') : '') : 'Voting has closed')
+    : closed ? (place ? (place <= EVENT.finalists ? (HAS_FINAL ? 'In the final' : 'Top 3') + (unset ? ', places after the demos' : ' · ' + ord(place) + ' of ' + n) : 'Final · ' + ord(place) + ' of ' + n) + (votes != null ? ' · ' + votes + (votes === 1 ? ' vote' : ' votes') : '') : 'Voting has closed')
     : !gate.can ? 'Voting opens at ' + gate.from : '';
   return (
     <div className="oa-pv-row" data-big={big ? '' : undefined}>
-      {big && place && !hidden ? <p className="oa-pv-big"><b className="oa-tab">{ord(place)}</b><span>of {n} in {W.city.name}</span></p> : null}
+      {big && place && !hidden && !unset ? <p className="oa-pv-big"><b className="oa-tab">{ord(place)}</b><span>of {n} in {W.city.name}</span></p> : null}
       {gate.can && isYours(W, o, me) ? <>
         <button type="button" className="oa-pv" disabled title={'Your own project: you cannot vote for it'} aria-label={'Vote for ' + o.p.name + ', your own project'}>
           <span aria-hidden="true">Vote</span>{votes != null ? <span className="oa-pv-n oa-tab" aria-hidden="true">{votes}</span> : null}

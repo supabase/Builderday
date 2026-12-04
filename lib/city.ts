@@ -68,6 +68,8 @@ export type Votes = Readonly<Record<string, 1>>;
    the host has settled it at the desk, then 'settled' (the order is the host's); null otherwise */
 export type Row = { r: Entry; p: Project; k: number; a: number; arrive: number; v: number; mine: number; rank: number; j: number; votes: number | null; judges: number | null; late: boolean; tie: 'open' | 'settled' | null };
 export type CityWorld = {
+  /* voting has closed and the hosts have not set 1st to 3rd yet: the top 3 show as the top 3, with no places */
+  unplaced?: boolean;
   c: CityCfg; S: Sched; x: CitySched; Wn: Win; i: number; city: CitySched['city']; off: number; sd: SeedCity; SD: SeedDay; now: number;
   st: CityState; state: CityState['state']; f: number; votesOn: boolean; voting: boolean;
   rows: Row[]; arrived: Row[]; ranked: Row[]; lead: Row | null; second: Row | undefined; total: number; topV: number; scaleV: number;

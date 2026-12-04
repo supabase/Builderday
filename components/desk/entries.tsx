@@ -40,7 +40,8 @@ function Ties({ s, c, f, now, act }: { s: DeskState; c: DeskCity; f: Format; now
     const t = topTies(list, f.finalists, (e) => rankValue(e, f), (e) => e.tie, (e) => e.no);
     const out: { at: number; n: number; nos: number[]; settled: boolean }[] = [];
     list.forEach((e, i) => { const st = t.get(e.no); if (!st) return; const g = out[out.length - 1]; if (g && g.n === rankValue(e, f)) g.nos.push(e.no); else out.push({ at: i + 1, n: rankValue(e, f), nos: [e.no], settled: st === 'settled' }); });
-    return out;
+    /* a tie inside the top only orders places the hosts set anyway (Set the places): only a tie across the cut, which decides who is in the top, is shown */
+    return out.filter((g) => g.at + g.nos.length - 1 > f.finalists);
   }, [closed, s.entries, c.id, f]);
   if (!groups.length) return null;
   const name = (no: number) => s.entries.find((e) => e.no === no)?.name || '#' + no;
@@ -74,6 +75,48 @@ function Ties({ s, c, f, now, act }: { s: DeskState; c: DeskCity; f: Format; now
   );
 }
 
+/* 1st, 2nd and 3rd once voting has closed: votes pick the three (judges at their weight, the host's order in a tie),
+   the hosts set their order after the demos. Until it is saved the wall will not reveal them; once saved, the city page,
+   the home and the stage show this order. */
+function FinalOrder({ s, c, f, now, act }: { s: DeskState; c: DeskCity; f: Format; now: number; act: DeskAct }) {
+  const { busy, said, run } = usePress(act);
+  const [moved, setMoved] = useState<number[] | null>(null);
+  const closed = c.voteEnd != null && now >= c.voteEnd;
+  const top = useMemo(() => ranked(s.entries.filter((e) => !e.hidden && e.city === c.id).map((e) => ({ ...e, fin: null })), f, (e) => e.votes).slice(0, f.finalists), [s.entries, c.id, f]);
+  if (!closed || !top.length || (f.decide === 'judges' && f.judging === 'scores')) return null;
+  const finOf = new Map(s.entries.filter((e) => e.city === c.id).map((e) => [e.no, e.fin]));
+  const saved = top.every((e) => finOf.get(e.no) != null);
+  const base = saved ? top.slice().sort((a, b) => (finOf.get(a.no) || 9) - (finOf.get(b.no) || 9)).map((e) => e.no) : top.map((e) => e.no);
+  const order = moved || base;
+  const wait = top.filter((e) => e.check && waiting(e.check.standing));
+  const byNo = (no: number) => top.find((e) => e.no === no)!;
+  const up = (i: number) => { const o = order.slice(); [o[i - 1], o[i]] = [o[i], o[i - 1]]; setMoved(o); };
+  const k = 'final:' + c.id, place = ['1st', '2nd', '3rd'];
+  return (
+    <div className="dk-ties dk-final-order">
+      <p className="dk-judge-line">
+        <b>{saved && !moved ? 'Places set' : 'Set the places'}</b>
+        {saved && !moved ? '. The pages and the wall show this order.' : '. Votes picked these ' + top.length + '. After the demos, put them in order: the wall reveals 3rd, then 2nd, then 1st.'}
+      </p>
+      {wait.length ? <p className="dk-note">Check {wait.map((e) => '#' + e.no + ' ' + e.name).join(', ')} first.</p> : null}
+      <ol className="dk-tie-list">
+        {order.map((no, i) => (
+          <li key={no}>
+            <span><b>{place[i]}</b> {byNo(no).name} <small>{byNo(no).votes} votes</small></span>
+            {s.can.host && i > 0 ? <button type="button" className="dk-t" disabled={busy === k} aria-label={'Move ' + byNo(no).name + ' up'} onClick={() => up(i)}>Up</button> : null}
+          </li>
+        ))}
+      </ol>
+      {s.can.host ? (
+        <div className="dk-acts">
+          <button type="button" className="dk-t" disabled={busy === k || !!wait.length || (saved && !moved)} onClick={() => run(k, 'final.order', { city: c.id, order }, () => { setMoved(null); return 'Saved. ' + byNo(order[0]).name + ' is 1st in ' + c.name + '.'; })}>Save the places</button>
+          {saved ? <button type="button" className="dk-t" disabled={busy === k} onClick={() => run(k, 'final.clear', { city: c.id }, () => { setMoved(null); return 'Cleared. The three stand in vote order until you set them again.'; })}>Clear</button> : null}
+        </div>
+      ) : null}
+      <Status said={said} k={k} />
+    </div>
+  );
+}
 
 type Show = 'all' | 'look' | 'cleared' | 'voted';
 
@@ -123,10 +166,11 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
   return (
     <section className="dk-sec" aria-labelledby="dk-ent">
       <h2 className="dk-h2" id="dk-ent">{'Entries in ' + c.name}<small>{aside}</small></h2>
+      <FinalOrder s={s} c={c} f={f} now={now} act={act} />
       <Ties s={s} c={c} f={f} now={now} act={act} />
       {/* a judge only needs to know a host is on it; the host gets the whole rule */}
       {checking && !s.can.host ? <p className="dk-note"><b>{checking}</b> flagged for a host to look at. You can vote on every entry.</p> : null}
-      {checking && s.can.host ? <p className="dk-judge-line"><b>{checking}</b> to check in the room. The checks found reasons to look; a host decides each one. While one is in the top 3, the stage will not call the top 3 up.</p> : null}
+      {checking && s.can.host ? <p className="dk-judge-line"><b>{checking}</b> to check in the room. The checks found reasons to look; a host decides each one. Until a host clears it, an entry is off the public list. While one is in the top 3, the places cannot be set.</p> : null}
       {budget ? <p className={'dk-judge-line' + (left ? '' : ' is-out')}><b>{left}</b> of your {budget.budget} votes left{f.judgeWeight > 1 ? ', each worth ' + f.judgeWeight : ''}{open ? '. Put several on one project if it earns them; take them back while voting is open.' : c.buildStart == null ? '. Judging opens when building starts.' : '. Voting has closed.'}</p> : null}
       {scores ? <p className="dk-judge-line">Score every project 1 to 5 on each criterion{open ? '. Press a number again to take it back.' : c.buildStart == null ? '. Judging opens when building starts.' : '. Judging has closed.'}</p> : null}
       {many ? (
@@ -165,7 +209,7 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
                     <p className="dl-words">
                       <span>{ago(e.created, now)}</span>
                       <span>{e.via === 'editor' ? 'From an editor' : 'From the web'}</span>
-                      {e.hidden ? <span className="dk-mark-box">Hidden</span> : null}
+                      {e.hidden ? <span className="dk-mark-box">Hidden</span> : e.held ? <span className="dk-mark-box">{e.check ? 'Not public until cleared' : 'Being checked'}</span> : null}
                     </p>
                     {e.pitch ? <p className="dl-pitch">{e.pitch}</p> : null}
                     {productNames(e.products).length ? <p className="dl-built"><span>Built with</span> {productNames(e.products).map((n) => <span key={n} className="dl-prod">{n}</span>)}</p> : null}
@@ -176,6 +220,7 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
                       <More label={'More for ' + e.name} items={[
                         !e.check && c.buildStart != null ? { label: 'Run the checks', off: busy === k, run: () => run(k, 'entry.check', { city: c.id, no: e.no }, () => 'Checked.') } : null,
                         { label: 'Fetch the picture again', off: busy === k, run: () => run(k, 'entry.picture', { city: c.id, no: e.no }, () => 'The picture is fetched again from the project’s page.') },
+                        !e.hidden && !e.held ? { label: 'Hold until a host clears it', off: busy === k, run: () => run(k, 'entry.hold', { city: c.id, no: e.no }, () => e.name + ' is off the public list until someone clears it.') } : null,
                         { label: e.hidden ? 'Show on the city page' : 'Hide from the city page', off: busy === k, run: () => run(k, e.hidden ? 'entry.show' : 'entry.hide', { city: c.id, no: e.no }, () => e.hidden ? 'Shown again on the city page.' : 'Hidden from the city page and the ranking.') },
                       ]} />
                     </div>

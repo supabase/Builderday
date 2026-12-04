@@ -10,7 +10,7 @@ import { admin } from './supabase';
 import { allRows } from './all-rows';
 import { captureEntry } from './capture';
 import { gh, ghRaw, repoName, githubLimited } from './github';
-import { WEIGHT, scoreOf, type Push, type CommitMark, type Signal, type SignalId } from '@/lib/event/checks';
+import { WEIGHT, scoreOf, standingOf, waiting, type Review, type Push, type CommitMark, type Signal, type SignalId } from '@/lib/event/checks';
 import { clockText } from '@/lib/event/desk';
 import { at } from '@/lib/routes';
 
@@ -225,6 +225,9 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
   }
   const w = await db.from('entry_checks').upsert(row, { onConflict: 'entry' });
   if (w.error) return { ok: false, why: w.error.message };
+  /* the hold: an entry is public once it checks clear or a host clears it; a flag (or a host's hold) keeps it back */
+  const review = (row.review === null ? null : prev.review ?? null) as Review;
+  await setHeld(id, waiting(standingOf(score, review)));
   if (o.cascade !== false) for (const x of twins.slice(0, 3)) await checkEntry(x.id as string, { cascade: false });
   return { ok: true, score };
 }
@@ -261,4 +264,11 @@ export async function sweep(budgetMs = 50_000): Promise<{ checked: number; swept
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
   return { checked, swept };
+}
+
+/* show or hold an entry; a held one keeps the moment it was first held */
+export async function setHeld(id: string, held: boolean): Promise<void> {
+  const db = admin();
+  if (held) await db.from('entries').update({ held_at: new Date().toISOString() }).eq('id', id).is('held_at', null);
+  else await db.from('entries').update({ held_at: null }).eq('id', id).not('held_at', 'is', null);
 }

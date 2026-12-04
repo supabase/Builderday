@@ -3,10 +3,13 @@
    (a press, a slide, a flash) stay in saved/motion.config.json; these are the ones only a wall needs, because a wall is
    read from the back of a room and its moves travel further than a page's. Pure. */
 
-export type StageDir = 'tube' | 'board' | 'plain' | 'cover' | 'orbit' | 'print';
-const STAGE_DIRS: [StageDir, string][] = [['cover', 'Cover'], ['orbit', 'Orbit'], ['print', 'Print'], ['tube', 'Tube'], ['board', 'Board'], ['plain', 'Plain']];
+export type StageDir = 'tube' | 'board' | 'plain' | 'cover' | 'orbit' | 'print' | 'broadcast' | 'keynote';
+export const STAGE_DIRS: [StageDir, string][] = [['broadcast', 'Broadcast'], ['keynote', 'Keynote'], ['cover', 'Cover'], ['orbit', 'Orbit'], ['print', 'Print'], ['tube', 'Tube'], ['board', 'Board'], ['plain', 'Plain']];
 /* the directions drawn on the Builder Day cover: the text globe behind, the mark, the cells, the hosted-by line */
 export const isCover = (d: StageDir) => d === 'cover' || d === 'orbit' || d === 'print';
+/* the 2026-12-04 looks (the stage plan): Broadcast (a scorebug, a timing tower, lower thirds, the globe as the set) and
+   Keynote (huge type, one thing at a time); both draw their own scenes (components/stage/v2) */
+export const isV2 = (d: StageDir) => d === 'broadcast' || d === 'keynote';
 
 export type StageCfg = {
   dir: StageDir;
@@ -19,14 +22,12 @@ export type StageCfg = {
   /* the beam on the wall: its spot (px at 1080) and how bright a line is */
   beam: number; bright: number;
   /* stage-only timings, ms: a step landing, a beam line drawing on, the seven folding into one, the line from
-     Prototype to Petabyte, a row overtaking another, the tombola's spin */
-  enterMs: number; drawMs: number; foldMs: number; lineMs: number; glideMs: number; spinMs: number;
+     Prototype to Petabyte, a row overtaking another */
+  enterMs: number; drawMs: number; foldMs: number; lineMs: number; glideMs: number;
   /* the ranking re-sorts on a board tick, seconds; the talk timer of the top 3, minutes */
   tick: number; talkMin: number;
   /* how many entries arriving show on Building, and how many rows the ranking has */
   arrivals: number; rows: number;
-  /* the tombola: a click per name (a step you can feel); off by default, a room has its own sound */
-  sound: number;
   /* the cover's globe: its land's grey (0 to 255 on the wall's ground), one turn step every globeStep ms (whole frames
      of the study, 3.6 degrees each), how long it takes to move to the next scene's place (Orbit), its size against
      the cover's (1: as on the cover, the sphere about 1560 px across) */
@@ -43,10 +44,9 @@ const STAGE_DEF: StageCfg = {
   lines: 0.26, pitch: 3, fringe: 1.6, grain: 0.035,
   safe: 0.05, ink2: 0.76,
   beam: 1.7, bright: 1,
-  enterMs: 420, drawMs: 640, foldMs: 1100, lineMs: 1400, glideMs: 700, spinMs: 15000,
+  enterMs: 420, drawMs: 640, foldMs: 1100, lineMs: 1400, glideMs: 700,
   tick: 10, talkMin: 2,
   arrivals: 5, rows: 10,
-  sound: 0,
   globeInk: 68, globeStep: 420, globeMove: 900, globeSize: 1,
   guide: 1, hosted: 1,
   viewSec: 12, pulseBin: 5, barCells: 30,
@@ -56,13 +56,13 @@ const STAGE_BOUNDS: Record<string, [number, number, number]> = {
   lines: [0, 0.5, 0.01], pitch: [2, 6, 1], fringe: [0, 3, 0.1], grain: [0, 0.1, 0.005],
   safe: [0.03, 0.08, 0.005], ink2: [0.7, 0.86, 0.01],
   beam: [0.6, 4, 0.1], bright: [0.3, 2, 0.05],
-  enterMs: [0, 900, 10], drawMs: [0, 1600, 20], foldMs: [0, 2400, 20], lineMs: [0, 3000, 20], glideMs: [0, 1400, 20], spinMs: [5000, 25000, 500],
+  enterMs: [0, 900, 10], drawMs: [0, 1600, 20], foldMs: [0, 2400, 20], lineMs: [0, 3000, 20], glideMs: [0, 1400, 20],
   tick: [2, 60, 1], talkMin: [1, 5, 0.5],
   arrivals: [3, 8, 1], rows: [8, 12, 1],
   globeInk: [30, 150, 1], globeStep: [120, 2000, 10], globeMove: [0, 2000, 20], globeSize: [0.6, 1.4, 0.01],
   viewSec: [5, 40, 1], pulseBin: [2, 15, 1], barCells: [12, 48, 1],
 };
-const TOGGLES = ['sound', 'guide', 'hosted'];
+const TOGGLES = ['guide', 'hosted'];
 
 export function clampStage(c: Partial<StageCfg> | Record<string, unknown> | null | undefined): StageCfg {
   const o = { ...STAGE_DEF } as Record<string, unknown>, src = (c || {}) as Record<string, unknown>;
