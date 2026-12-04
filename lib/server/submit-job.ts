@@ -62,8 +62,10 @@ export async function latestOf(person: string, event: string): Promise<Submissio
 
 /* one submit's state for its person; a submit nobody is working on (a function cut off) is started again from here,
    so the person's own page keeps it moving */
-export async function statusFor(person: string, id: string): Promise<SubmissionView | null> {
-  const { data } = await admin().from('submissions').select('*').eq('id', id).eq('person', person).maybeSingle();
+export async function statusFor(who: { person: string } | { auth: string }, id: string): Promise<SubmissionView | null> {
+  /* one call: the submission, only when it is this sign-in's own */
+  const q = admin().from('submissions').select('*, people!inner(auth_user)').eq('id', id);
+  const { data } = await ('auth' in who ? q.eq('people.auth_user', who.auth) : q.eq('person', who.person)).maybeSingle();
   if (!data) return null;
   if (data.state === 'checking' && stalled(data)) after(() => runSubmission(id));
   return viewOf(data);
@@ -71,6 +73,8 @@ export async function statusFor(person: string, id: string): Promise<SubmissionV
 function stalled(s: Row): boolean {
   const now = Date.now(), lease = s.lease ? new Date(s.lease as string).getTime() : 0;
   if (lease > now) return false;
+  /* just pressed or just written: its own run may be waiting for its turn on that server */
+  if (s.updated_at && now - new Date(s.updated_at as string).getTime() < 20_000) return false;
   /* waiting for a page reader: only when the reader's lease ran out or the next try is due and no reader is up */
   if (s.cap === 'claimed') return !!s.cap_lease && new Date(s.cap_lease as string).getTime() < now - 30_000;
   if (s.cap === 'queued') return !s.cap_after || new Date(s.cap_after as string).getTime() <= now;
@@ -78,7 +82,27 @@ function stalled(s: Row): boolean {
 }
 
 /* ---- the run ---- */
+/* a few runs at once on one server: a room pressing Submit in the same minute would otherwise start hundreds of runs,
+   each asking the database a dozen times in its first seconds, and every press and page would wait behind them. The
+   rest wait here for a turn (the lease is taken only then); one that waits too long is left for the next ask. */
+const AT_ONCE = 8, GIVE_UP = 240_000;
+let running = 0;
+const turns: (() => void)[] = [];
+async function turn(): Promise<boolean> {
+  if (running < AT_ONCE) { running++; return true; }
+  return new Promise((res) => {
+    const t = setTimeout(() => { const i = turns.indexOf(go); if (i >= 0) turns.splice(i, 1); res(false); }, GIVE_UP);
+    const go = () => { clearTimeout(t); running++; res(true); };
+    turns.push(go);
+  });
+}
+function done() { running--; const next = turns.shift(); if (next) next(); }
+
 export async function runSubmission(id: string): Promise<void> {
+  if (!(await turn())) return;
+  try { await runNow(id); } finally { done(); }
+}
+async function runNow(id: string): Promise<void> {
   const db = admin();
   const { data: got } = await db.rpc('lease_submission', { sid: id, secs: 120 });
   if (!got) return;
