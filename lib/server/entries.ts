@@ -25,7 +25,7 @@ import { forget } from './snapshot';
 import { whenLocal } from './time';
 import { after } from 'next/server';
 import { captureOn } from './capture';
-import { gh } from './github';
+import { gh, repoSnap } from './github';
 import { runSubmission, firstSteps, viewOf, type Input, type SubmissionView } from './submit-job';
 
 export type SubmitInput = { name: string; pitch: string; repo: string; demo?: string; video?: string; by?: string };
@@ -95,6 +95,9 @@ export async function repoFacts(repo: string, dayStart: string | null): Promise<
   if (process.env.HACKDAY_FAKE_GITHUB === '1' && /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(process.env['NEXT_PUBLIC_SUPABASE_URL'] || '')) return { readable: !/not-found/.test(repo), createdAt: new Date().toISOString(), fork: /fork/.test(repo), dayStart: dayStart || undefined };
   /* through gh(): a 403 with none left is the rate limit (not a refused token), and once GitHub says none are left
      nothing is asked until the hour turns */
+  /* one GraphQL query (its own allowance, and the fair-play checks reuse its answer); REST when it cannot be asked */
+  const q = await repoSnap(m[1], m[2]);
+  if (q) return q.status === 404 || q.repo.private ? { readable: false } : { readable: true, createdAt: q.repo.created_at, fork: !!q.repo.fork, dayStart: dayStart || undefined };
   const r = await gh<{ created_at?: string; fork?: boolean; private?: boolean }>('/repos/' + m[1] + '/' + m[2]);
   if (!r) return null;   /* rate limit or GitHub down: not checked, never refused for it */
   if (r.status === 404 || r.status === 451) return { readable: false };
