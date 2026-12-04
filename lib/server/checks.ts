@@ -3,13 +3,13 @@
    deploys Vercel and Netlify write back), the page as the capture saw it, the Wayback Machine, and the other entries.
    Commit dates are the builder's machine's word, so they count only against GitHub's clock (made after the start,
    holding commits dated before it). The words and weights are lib/event/checks.ts.
-   Runs after a submit (once the capture is in), every few minutes while building runs (only the push log is read when
-   nothing new came in), once after the close, and when a host presses Check again. Never refuses or hides anything:
+   Runs after a submit (once the capture is in), every half hour while building runs (only the push log is read when
+   nothing new came in, and GitHub does not count it when it has not changed), once after the close, and when a host presses Check again. Never refuses or hides anything:
    a host decides. */
 import { admin } from './supabase';
 import { allRows } from './all-rows';
 import { captureEntry } from './capture';
-import { gh, ghRaw, repoName, githubLimited } from './github';
+import { gh, ghRaw, repoName, githubLimited, repoSnap, type RepoRecord, type RepoCommit } from './github';
 import { WEIGHT, scoreOf, standingOf, waiting, type Review, type Push, type CommitMark, type Signal, type SignalId } from '@/lib/event/checks';
 import { clockText } from '@/lib/event/desk';
 import { at } from '@/lib/routes';
@@ -31,10 +31,9 @@ const MANIFEST = /(^|\/)(package\.json|requirements\.txt|pyproject\.toml|go\.mod
 /* platforms whose bare address says nothing (the Wayback Machine has them from years ago) */
 const PLATFORM = /^(vercel\.app|netlify\.app|github\.io|pages\.dev|onrender\.com|railway\.app|fly\.dev|replit\.app|lovable\.app|bolt\.new|web\.app|firebaseapp\.com|herokuapp\.com|surge\.sh)$/i;
 
-type Gh = { created_at?: string; fork?: boolean; private?: boolean; default_branch?: string; html_url?: string; owner?: { login?: string };
-  parent?: { full_name?: string; created_at?: string; html_url?: string }; template_repository?: { full_name?: string; html_url?: string; owner?: { login?: string } } | null };
+type Gh = RepoRecord;
 type Act = { id: number; timestamp: string; activity_type: string; after?: string; ref?: string; actor?: { login?: string } | null };
-type Cm = { sha: string; html_url?: string; author?: { login?: string } | null; commit: { author?: { name?: string; email?: string; date?: string }; committer?: { date?: string } } };
+type Cm = RepoCommit;
 
 const normRepo = (u: string) => { const r = repoName(u); return r ? (r.owner + '/' + r.name).toLowerCase() : ''; };
 const normUrl = (u: string) => { try { const x = new URL(u); return (x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/+$/, '')).toLowerCase(); } catch { return ''; } };
@@ -86,16 +85,20 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
 
   /* ---- GitHub ---- */
   const rn = e.repo ? repoName(e.repo as string) : null;
-  let repoUses: boolean | null = null, ghRead = false;
+  let repoUses: boolean | null = null, ghRead = false, etag: string | null = null;
   if (rn) {
     const base = '/repos/' + rn.owner + '/' + rn.name;
-    /* the push log first: when nothing is new since the last run, GitHub's reasons stand and the rest is not asked (a
-       routine run costs one call, not two) */
-    const A = await gh<Act[]>(base + '/activity?per_page=100&direction=asc');
+    /* the push log first: when nothing is new since the last run, GitHub's reasons stand and the rest is not asked. Asked
+       with the ETag of the last full read, GitHub answers "not changed" (304) without counting it, so a routine run, and
+       the run after the close when nothing was pushed since, costs nothing */
+    const A = await gh<Act[]>(base + '/activity?per_page=100&direction=asc', { etag: o.force ? null : ((prev.gh_etag as string) || null) });
     const acts = (A?.json || []).filter((a) => /^(push|force_push|branch_creation)$/.test(a.activity_type));
     const newest = acts.length ? String(acts[acts.length - 1].id) : null;
-    const same = !o.force && !o.sweep && !!A?.json && newest === head && !!prev.checked_at;
-    const R = same ? null : await gh<Gh>(base);
+    const same = !o.force && !!prev.checked_at && (A?.status === 304 || (!!A?.json && newest === head));
+    /* the record, the commits and the newest deploy in one GraphQL query (its own allowance); REST when it cannot be asked */
+    const Q = same ? null : await repoSnap(rn.owner, rn.name);
+    const R: { status: number; json: Gh | null } | null = same ? null : Q ? (Q.status === 404 ? { status: 404, json: null } : { status: 200, json: Q.repo }) : await gh<Gh>(base);
+    if (same || (A && R?.json && !R.json.private)) etag = A?.etag || null;
     if (same) {
       prevSignals.filter((s) => GH.indexOf(s.id) >= 0).forEach((s) => out.push(s));
       repoUses = !out.some((s) => s.id === 'no-supabase' || s.id === 'no-supabase-repo') ? true : false;
@@ -123,8 +126,7 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
         }
 
         /* the commits: the dates the builder's machine wrote, and who */
-        const C = await gh<Cm[]>(base + '/commits?per_page=100');
-        const list = C?.json || [];
+        const list = Q?.status === 200 ? Q.commits : (await gh<Cm[]>(base + '/commits?per_page=100'))?.json || [];
         const mineEmail = new Set<string>();
         list.forEach((x) => { if (x.author?.login && me.has(x.author.login.toLowerCase()) && x.commit.author?.email) mineEmail.add(x.commit.author.email.toLowerCase()); });
         const byTool = (x: Cm) => TOOL.test([x.author?.login, x.commit.author?.name, x.commit.author?.email].join(' '));
@@ -160,17 +162,23 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
         if (late.length) add('late-push', 'Pushed ' + late.length + (late.length === 1 ? ' time' : ' times') + ' after building closed, the last at ' + hhmm(ms(late[late.length - 1].timestamp)) + '.', 'https://github.com/' + rn.owner + '/' + rn.name + '/activity');
 
         /* the deploys Vercel and Netlify write back: did one go to the submitted preview? */
-        const D = await gh<{ id: number; created_at: string }[]>(base + '/deployments?per_page=20');
-        const deps = D?.json || [];
         let host = ''; try { host = new URL(e.url as string).hostname.toLowerCase(); } catch {}
         const platform = /\.(vercel|netlify)\.app$/.test(host);
-        if (D && !deps.length && e.url !== e.repo) add('no-deploys', 'The repository records no deploys (deployed from a laptop, or not on Vercel or Netlify).');
-        if (deps.length && platform) {
-          const hosts = new Set<string>();
-          for (const d of deps.slice(0, 1)) {
+        let deps: number | null = null, urls: string[] = [];
+        if (Q?.status === 200) { deps = Q.deploys; urls = Q.deployUrls; }
+        else {
+          const D = await gh<{ id: number; created_at: string }[]>(base + '/deployments?per_page=20');
+          deps = D ? (D.json || []).length : null;
+          const d = D?.json?.[0];
+          if (d && platform) {
             const S = await gh<{ environment_url?: string; target_url?: string }[]>(base + '/deployments/' + d.id + '/statuses?per_page=5');
-            (S?.json || []).forEach((s) => [s.environment_url, s.target_url].forEach((u) => { try { if (u) { const h = new URL(u).hostname.toLowerCase(); if (/\.(vercel|netlify)\.app$/.test(h)) hosts.add(h); } } catch {} }));
+            (S?.json || []).forEach((s) => [s.environment_url, s.target_url].forEach((u) => { if (u) urls.push(u); }));
           }
+        }
+        if (deps === 0 && e.url !== e.repo) add('no-deploys', 'The repository records no deploys (deployed from a laptop, or not on Vercel or Netlify).');
+        if (deps && platform) {
+          const hosts = new Set<string>();
+          urls.forEach((u) => { try { const h = new URL(u).hostname.toLowerCase(); if (/\.(vercel|netlify)\.app$/.test(h)) hosts.add(h); } catch {} });
           if (hosts.size && ![...hosts].some((h) => sameProject(host, h))) add('elsewhere', 'The repository deployed to ' + [...hosts].slice(0, 2).join(', ') + ', never to ' + host + '.', 'https://github.com/' + rn.owner + '/' + rn.name + '/deployments');
         }
 
@@ -219,7 +227,7 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
   /* ---- the score, and the host's decision ---- */
   const signals = out.filter((s) => s.w > 0), notes = out.filter((s) => s.w <= 0);
   const score = scoreOf(signals);
-  const row: Row = { entry: id, score, signals, notes, pushes, commits, head, page, checked_at: new Date(now).toISOString() };
+  const row: Row = { entry: id, score, signals, notes, pushes, commits, head, page, gh_etag: ghRead ? etag : null, checked_at: new Date(now).toISOString() };
   if (o.sweep) row.swept_at = new Date(now).toISOString();
   /* a clearing covers the reasons it saw; a new reason brings the entry back to the hosts */
   if (prev.review === 'cleared') {
@@ -234,7 +242,7 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
   return { ok: true, score, signals, waits: waiting(standingOf(score, review)), unchecked: out.some((s) => s.id === 'unchecked') };
 }
 
-/* The run every few minutes (the cron): entries in places that are building and not read for 20 minutes, and once
+/* The run every few minutes (the cron): entries in places that are building and not read for 30 minutes, and once
    each, every entry of a place that has closed. Bounded per run so it never outlasts the function. */
 export async function sweep(budgetMs = 50_000): Promise<{ checked: number; swept: number }> {
   const db = admin(), t0 = Date.now(), now = new Date().toISOString();
@@ -254,7 +262,7 @@ export async function sweep(budgetMs = 50_000): Promise<{ checked: number; swept
     const c = byCity.get(x.city as string)!, ck = (Array.isArray(x.entry_checks) ? x.entry_checks[0] : x.entry_checks) as Row | null;
     const closed = !!c.build_end && Date.now() > ms(c.build_end) + 2 * MIN;
     if (closed) { if (!ck?.swept_at) due.push({ id: x.id as string, closed: true, at: ck?.checked_at ? ms(ck.checked_at) : 0 }); }
-    else if (!ck?.checked_at || Date.now() - ms(ck.checked_at) > 20 * MIN) due.push({ id: x.id as string, closed: false, at: ck?.checked_at ? ms(ck.checked_at) : 0 });
+    else if (!ck?.checked_at || Date.now() - ms(ck.checked_at) > 30 * MIN) due.push({ id: x.id as string, closed: false, at: ck?.checked_at ? ms(ck.checked_at) : 0 });
   }
   due.sort((p, q) => p.at - q.at);
   let checked = 0, swept = 0, next = 0;
