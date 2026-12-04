@@ -20,6 +20,7 @@ import { isEditorToken, readEditorToken } from './keys';
 import { challenge, endEditorTokens, type Door } from './oauth';
 import { entryOf } from './me';
 import { repoFacts, submitEntry } from './entries';
+import { settle, type StepId } from './submit-job';
 import { admin } from './supabase';
 import { siteUrl } from './env';
 import { rankOrder } from '@/lib/event/snapshot';
@@ -146,14 +147,19 @@ async function call(w: Who, name: string, a: Record<string, unknown>, req: Reque
   if (name === 'submit') {
     const r = await submitEntry(who.person, { name: s('name'), pitch: s('pitch'), repo: s('repo'), demo: s('link'), by: s('by') }, { via: 'editor', keepPicture: true, event: ev });
     if (!r.ok) return text(r.error + (r.field === 'room' ? ' Once a host has checked you in, submit again.' : ''), true, { refused: true, field: r.field || null });
-    const url = site + '/city/' + r.entry.city + '/p/' + r.entry.slug;
-    const notes = [r.verdict.replaces ? 'Your entry is updated.' : 'You are in.', 'Your project: ' + url];
-    if (r.entry.handle && r.entry.handle !== who.person.name) notes.push('Built by ' + r.entry.handle + '.');
-    if (r.keyFound) notes.push(r.keyFound);
-    notes.push('It is called ' + r.entry.name + (r.entry.pitch ? ': ' + r.entry.pitch : '') + '. Its picture and clip come from the page in a minute.');
-    if (r.verdict.later.length) notes.push('GitHub did not answer, so the repository is checked again later.');
+    /* the checks run now; the answer waits for them (up to 45 seconds), so it can say whether the project is up */
+    const v = (await settle(r.submission.id, 45_000)) || r.submission;
+    const e = (await entryOf(who.person.id, ev)) || r.entry;
+    const url = site + '/city/' + e.city + '/p/' + e.slug;
+    const said = (k: StepId) => v.steps[k]?.say;
+    if (v.state === 'refused') return text('Not entered: ' + (v.error || 'the checks refused it.') + ' Fix it and submit again.', true, { refused: true, field: v.field });
+    const notes: string[] = [];
+    if (said('key')) notes.push(said('key')!);
+    if (v.state === 'published') notes.push((r.entry.held ? 'You are in: ' : 'Your entry is updated: ') + url, 'It is called ' + (v.name || e.name) + '.');
+    else if (v.state === 'held') notes.push('Your submit is in and waits for a host before it shows' + (v.note ? ': ' + v.note : '.') + ' A host will look at it with you.');
+    else notes.push('Your submit is in, at ' + new Date(v.pressedAt).toISOString().slice(11, 16) + ' UTC, which is the time that counts. Its checks are still running; it shows on the page once they pass. Call status to see where it stands.');
     notes.push('You can edit it until building ends; submit again to change it.');
-    return text(notes.join(' '), false, { url, name: r.entry.name, replaced: r.verdict.replaces });
+    return text(notes.join(' '), false, { url, name: v.name || e.name, state: v.state, steps: v.steps });
   }
   if (name === 'status') {
     const e = await entryOf(who.person.id, ev), snap = await publicCity(e?.city || who.pass.city), now = Date.now();

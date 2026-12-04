@@ -30,7 +30,11 @@ export type DeskEntry = {
   check?: DeskCheck | null; votesClean?: number;
   /* the page's scroll clip, its icon and the Supabase products it called (the capture) */
   clip?: string | null; favicon?: string | null; products?: string[];
+  /* pending: the latest submit while it is checked or waits for a host (an edit of a shown entry keeps the shown
+     version until then) */
+  pending?: DeskPending | null;
 };
+export type DeskPending = { id: string; state: 'checking' | 'held'; note: string | null; name: string | null; url: string | null };
 /* an entry's checks, for the hosts: the score, the reasons, GitHub's pushes and the commit dates, what to do in the
    room, the builder's word, and the host's decision */
 export type DeskCheck = {

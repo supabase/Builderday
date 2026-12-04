@@ -5,11 +5,14 @@ import { admin } from './supabase';
 import { siteUrl } from './env';
 import { EVENT_ID, editorKeyFor, passOf, rolesOf, type Person, type Role } from './people';
 import { dayGate } from './gate';
+import { latestOf, type SubmissionView } from './submit-job';
 import { builderWords, standingOf, waiting, type Review, type Signal } from '@/lib/event/checks';
 
 export type MyEntry = {
   id: string; no: number; handle: string; slug: string; name: string; pitch: string; url: string; repo: string; demo: string; video: string;
-  city: string; cityName: string; deadline: string; picture: string | null; pictureFrom: string | null; createdAt: string; updatedAt: string; hidden: boolean; held: boolean;
+  city: string; cityName: string; deadline: string; picture: string | null; pictureFrom: string | null; createdAt: string; updatedAt: string; hidden: boolean;
+  /* held: not public yet (a first entry whose checks are still running, or waiting for a host) */
+  held: boolean;
   /* a host is checking it (or has): only once the checks put it on the hosts' list, never the score */
   check: EntryCheck | null;
 };
@@ -21,6 +24,8 @@ export type Me = {
   pass: { city: string; cityName: string; source: string; checkedIn: boolean; editorSeen: string | null; listedAs: string | null; start: string; offset: number; buildStart?: string; buildEnd?: string } | null;
   roles: Role[];
   entry: MyEntry | null;
+  /* the latest submit while it is being checked, waits for a host, or was just refused (submit-job.ts) */
+  submission: SubmissionView | null;
   votes: Record<string, number[]>;
   judging: Record<string, { budget: number; used: number; per: Record<string, number> }>;
   editor: { url: string } | null;
@@ -65,10 +70,10 @@ function checkFor(raw: unknown): EntryCheck | null {
 
 export async function meOf(p: Person, req?: Request): Promise<Me> {
   const db = admin();
-  const [pass, roles, entry, votes, gate] = await Promise.all([
+  const [pass, roles, entry, votes, gate, submission] = await Promise.all([
     passOf(p.id), rolesOf(p.id), entryOf(p.id),
     db.from('votes').select('n, kind, entries(no, city)').eq('person', p.id),
-    dayGate(),
+    dayGate(), latestOf(p.id, EVENT_ID),
   ]);
   let passOut: Me['pass'] = null;
   if (pass) {
@@ -95,7 +100,7 @@ export async function meOf(p: Person, req?: Request): Promise<Me> {
   /* the editor server's base: the one set, else the site's own (it answers at /api/mcp wherever the backend is on) */
   const mcp = SERVER.url || siteUrl(req) + '/api/mcp';
   return {
-    signedIn: true, email: p.email, name: p.name, pass: passOut, roles, entry,
+    signedIn: true, email: p.email, name: p.name, pass: passOut, roles, entry, submission,
     votes: mine, judging,
     editor: pass && mcp ? { url: mcp + '/' + editorKeyFor(pass) } : null,
     open: gate.open,

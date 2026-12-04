@@ -1,5 +1,5 @@
 'use client';
-import { away } from '@/lib/routes';
+import { at, away } from '@/lib/routes';
 import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { CITIES, EPOCH, EVENT, PICKERS, CITY_WORD, CITY_NOUN } from '@/lib/day-data';
@@ -167,6 +167,7 @@ export function DayFooter({ W, day, href, sound, city, cfg: given, sections, min
           <a href="https://supabase.com/docs">Docs</a>
           <a href="https://supabase.com/privacy">Privacy</a>
           <a href="https://supabase.com/terms">Terms</a>
+          <a href={at('/code-of-conduct')}>Code of Conduct</a>
         </nav>
         <Switches sound={sound} />
       </div>

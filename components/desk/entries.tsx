@@ -209,8 +209,15 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
                     <p className="dl-words">
                       <span>{ago(e.created, now)}</span>
                       <span>{e.via === 'editor' ? 'From an editor' : 'From the web'}</span>
-                      {e.hidden ? <span className="dk-mark-box">Hidden</span> : e.held ? <span className="dk-mark-box">{e.check ? 'Not public until cleared' : 'Being checked'}</span> : null}
+                      {e.hidden ? <span className="dk-mark-box">Hidden</span> : null}
+                      {e.pending?.state === 'held' ? <span className="dk-mark-box">Waiting for you</span> : e.pending ? <span className="dk-mark-box">Checking</span> : e.held && !e.hidden ? <span className="dk-mark-box">{e.check ? 'Not public until cleared' : 'Not shown'}</span> : null}
                     </p>
+                    {e.pending?.state === 'held' ? (
+                      <div className="dl-pending">
+                        <p>{e.held ? 'Not on the city page yet. ' : 'An edit waits; the version before it stays on the city page. '}{e.pending.note}{e.pending.name && e.pending.name !== e.name ? ' New name: ' + e.pending.name + '.' : ''}{e.pending.url && e.pending.url !== e.url ? ' New link: ' + e.pending.url + '.' : ''}</p>
+                        {s.can.host ? <button type="button" className="fm-b" disabled={busy === k} onClick={() => run(k, 'submission.publish', { city: c.id, id: e.pending!.id }, () => 'Shown on the city page.')}>Show it</button> : null}
+                      </div>
+                    ) : null}
                     {e.pitch ? <p className="dl-pitch">{e.pitch}</p> : null}
                     {productNames(e.products).length ? <p className="dl-built"><span>Built with</span> {productNames(e.products).map((n) => <span key={n} className="dl-prod">{n}</span>)}</p> : null}
                   </div>

@@ -28,7 +28,7 @@ export async function POST(req: Request) {
     upload = { bytes: new Uint8Array(await file.arrayBuffer()), type: file.type };
   }
   const r = await submitEntry(p, { name: s('name'), pitch: s('pitch'), repo: s('repo'), demo: s('demo'), video: s('video'), by: s('by') }, { via: 'web', upload, keepPicture: s('keep') === '1', fromPage: s('page') === '1' });
-  return r.ok ? ok({ entry: r.entry, flags: r.verdict.flags, later: r.verdict.later }) : no(r.error, r.status || 400, { field: r.field });
+  return r.ok ? ok({ entry: r.entry, submission: r.submission }) : no(r.error, r.status || 400, { field: r.field });
 }
 
 export async function DELETE() {
@@ -38,5 +38,5 @@ export async function DELETE() {
   return r.ok ? ok({ deleted: true }) : no(r.error, r.status || 400, r.field ? { field: r.field } : undefined);
 }
 
-/* the page capture runs after the answer, inside this function: give it room */
-export const maxDuration = 120;
+/* the checks and the page capture run after the answer, inside this function: give them room */
+export const maxDuration = 300;

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CHECKS, cityLabel, atCity, entryName, nameFrom, pitchFrom, withScheme, type FieldName } from '@/lib/forms';
 import { defaultTitle } from '@/lib/event/checks';
-import { emit, meNow, store, type Entry, type EntryCheck } from './store';
+import { emit, meNow, store, useSubmission, type Entry, type EntryCheck, type StepId, type Submission } from './store';
 import { FM_ACT, FM_DONE, FM_F, FM_FORM, FM_H, FM_L, FM_NOTE, FM_P, FM_T, ErrBox, Sheet, token, useSheet } from './sheet';
 import { useForms } from './forms-provider';
 import { EditorFold } from './editor-fold';
@@ -26,7 +26,10 @@ export function SubmitSheet({ o, who, done, again, share }: { o: SubmitOpts; who
   const [mine] = useState(() => store.entryFor(who.handle));
   const edit = !!mine, saved = useRef<Entry | null>(null), demoRef = useRef<HTMLInputElement>(null);
   const cityName = edit ? (mine!.cityName || cityLabel(mine!.city)) : (o.cityName || cityLabel(o.city));
-  const [doneEntry, setDoneEntry] = useState<Entry | null>(null), [gone, setGone] = useState(false);
+  /* a submit still being checked (or waiting for a host, or just refused) opens on its steps; Edit from there opens the
+     form (stepsSeen) */
+  const [doneEntry, setDoneEntry] = useState<Entry | null>(() => { const sub = meNow()?.submission; return mine && sub && sub.state !== 'published' && sub.state !== 'replaced' && stepsSeen !== sub.id ? mine : null; });
+  const [gone, setGone] = useState(false);
   const [needRoom] = useState(() => { const m = meNow(); return store.isLive() && !!m?.pass && !m.pass.checkedIn; }), roomRef = useRef<HTMLButtonElement>(null);
   /* signed in but on no city's list: they can vote, and the sheet says how to get on a list rather than show a form */
   const [unlisted] = useState(() => store.isLive() && !mine && !meNow()?.pass);
@@ -40,6 +43,8 @@ export function SubmitSheet({ o, who, done, again, share }: { o: SubmitOpts; who
     </Sheet>
   );
 }
+/* the submit whose steps were left by Edit: the next open shows the form */
+let stepsSeen: string | null = null;
 function deadlineOf(edit: boolean, mine: Entry | null, o: SubmitOpts) { return edit ? (mine!.deadline || o.deadline) : o.deadline; }
 function until(edit: boolean, mine: Entry | null, o: SubmitOpts) { const d = deadlineOf(edit, mine, o); return d ? atCity(d, o.off) : ''; }
 
@@ -304,7 +309,9 @@ export function GoneView({ cityName }: { cityName: string }) {
 
 export function DoneView({ edit, entry, cityName, until: untilT, again, share }: { edit: boolean; entry: Entry; cityName: string; until: string; again: () => void; share: (e: Entry) => void }) {
   const { id, close } = useSheet(), h = useRef<HTMLHeadingElement>(null);
+  const sub = useSubmission();
   useEffect(() => { h.current?.focus({ preventScroll: true }); }, []);
+  if (sub && sub.state !== 'replaced') return <StepsView sub={sub} edit={edit} entry={entry} cityName={cityName} until={untilT} again={again} share={share} h={h} id={id} close={close} />;
   return (
     <>
       <h2 ref={h} className={FM_H} id={id + '-h'} tabIndex={-1}>{edit ? 'Saved' : entry.name + ' is in'}</h2>
@@ -314,6 +321,53 @@ export function DoneView({ edit, entry, cityName, until: untilT, again, share }:
         <button className="fm-b g" type="button" data-share onClick={() => share(entry)}>Share</button>
         <button className="fm-b" type="button" data-again onClick={() => { close(); again(); }}>Edit</button>
         <button className="fm-b" type="button" data-close>Done</button>
+      </div></div>
+    </>
+  );
+}
+
+/* A submit on the live site: taken at once, then checked step by step, each step shown as it moves. The entry reaches
+   the city page only at the last step. */
+const STEP_WORDS: Record<StepId, string> = {
+  link: 'Preview link opens', repo: 'Repository is yours and new', key: 'No editor line in the repository',
+  capture: 'Screenshot and video of the page', checks: 'Fair-play checks', publish: 'On the city page',
+};
+const STATE_WORDS = { wait: 'Waiting', run: 'Checking', ok: 'Done', warn: 'Look', fail: 'Stopped', skip: '' } as const;
+function StepsView({ sub, edit, entry, cityName, until: untilT, again, share, h, id, close }: { sub: Submission; edit: boolean; entry: Entry; cityName: string; until: string; again: () => void; share: (e: Entry) => void; h: React.RefObject<HTMLHeadingElement | null>; id: string; close: () => void }) {
+  const name = sub.name || entry.name, city = cityName || 'the city';
+  const pressed = new Date(sub.pressedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const head = sub.state === 'published' ? (edit ? 'Saved' : name + ' is in')
+    : sub.state === 'held' ? 'A host will take a look'
+    : sub.state === 'refused' ? 'Not entered yet'
+    : edit ? 'Checking your changes' : 'Checking your entry';
+  const lede = sub.state === 'published' ? (edit ? 'The new version is on ' + city + '’s page' : 'It shows in ' + city + '’s ranking now') + (untilT ? '. You can change it until ' + untilT + '.' : '.')
+    : sub.state === 'held' ? (sub.note ? sub.note + ' ' : '') + (edit ? 'Your earlier version stays up meanwhile.' : 'It shows once a host has looked.') + ' You were in at ' + pressed + ', so you are on time.'
+    : sub.state === 'refused' ? (sub.error || 'The checks stopped it.') + (edit ? ' Your entry stays as it was.' : '')
+    : 'You pressed Submit at ' + pressed + '. That time counts, however long this takes. It shows on ' + city + '’s page once every check is done; you can close this.';
+  const rows = (Object.keys(STEP_WORDS) as StepId[]).filter((k) => sub.steps[k] && sub.steps[k].s !== 'skip');
+  return (
+    <>
+      <h2 ref={h} className={FM_H} id={id + '-h'} tabIndex={-1}>{head}</h2>
+      <p className={FM_P} role="status" aria-live="polite">{lede}</p>
+      <ol className="fm-steps" aria-label="Checks">
+        {rows.map((k) => {
+          const st = sub.steps[k];
+          return (
+            <li key={k} data-s={st.s}>
+              <span className="fm-step-dot" aria-hidden="true" />
+              <span className="fm-step-w">{STEP_WORDS[k]}{st.say ? <small>{st.say}</small> : null}</span>
+              <span className="fm-step-s">{STATE_WORDS[st.s]}</span>
+            </li>
+          );
+        })}
+      </ol>
+      {store.isLive() && sub.state === 'published' && defaultTitle(name) ? <p className={FM_NOTE}>{name} is your page’s starter title. Give the page a real title, deploy, then Edit and Save.</p> : null}
+      <div className={FM_DONE}><div className={FM_ACT}>
+        {sub.state === 'published' ? <button className="fm-b g" type="button" data-share onClick={() => share(entry)}>Share</button> : null}
+        {sub.state === 'refused'
+          ? <button className="fm-b g" type="button" data-again onClick={() => { stepsSeen = sub.id; close(); again(); }}>Fix it</button>
+          : <button className="fm-b" type="button" data-again onClick={() => { stepsSeen = sub.id; close(); again(); }}>Edit</button>}
+        <button className="fm-b" type="button" data-close>{sub.state === 'checking' ? 'Close' : 'Done'}</button>
       </div></div>
     </>
   );

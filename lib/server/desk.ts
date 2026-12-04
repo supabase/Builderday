@@ -8,6 +8,7 @@ import { checkIn, uncheck } from './room';
 import { send } from './mail';
 import { forget } from './snapshot';
 import { refreshPicture } from './entries';
+import { publish } from './submit-job';
 import { checkEntry, setHeld } from './checks';
 import { placeStuffing, stuffing, VOTE_COLS, type Stuffed } from './votes-check';
 import { deskCheck } from './check-view';
@@ -126,7 +127,7 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
     d.super && evId === EVENT.id ? dayGate(Date.now(), true) : Promise.resolve(null),
     d.super ? db.from('roles').select('id, role, event, city, budget, people!roles_person_fkey(id, email, name, auth_user)').eq('role', 'super').order('created_at') : none,
     evId && (seesAll || cur) ? db.rpc('desk_counts', { ev: evId }) : none,
-    ev && seesAll && slices.indexOf('standings') >= 0 ? paged((a, b) => db.from('entries').select(ENTRY_COLS).eq('event', ev.id).is('hidden_at', null).order('id').range(a, b)) : none,
+    ev && seesAll && slices.indexOf('standings') >= 0 ? paged((a, b) => db.from('entries').select(ENTRY_COLS).eq('event', ev.id).is('hidden_at', null).is('held_at', null).order('id').range(a, b)) : none,
     isAdmin ? db.from('roles').select('id, role, event, city, budget, created_at, people!roles_person_fkey(id, email, name, auth_user)').eq('event', evId!).order('created_at', { ascending: false }) : none,
     isAdmin ? outboxRows(slices.indexOf('log') >= 0 ? 200 : 60) : none,
     isAdmin && slices.indexOf('log') >= 0 ? db.from('log').select('id, what, city, target, data, at, people(name, email)').eq('event', evId!).order('at', { ascending: false }).limit(200) : none,
@@ -201,9 +202,16 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
   /* the place */
   if (host || judge) {
     const stuffed = slices.indexOf('votes') >= 0 ? stuffing((votesRes.data || []) as Row[]) : undefined;
-    state.entries = ((placeEntries.data || []) as Row[]).map((e) => entryOfRow(e, host, stuffed));
+    state.entries = ((placeEntries.data || []) as Row[]).map((e) => entryOfRow(e, host, stuffed)).filter((e) => host || !e.held);
+    /* the submits still being checked or kept for a host, on their entries */
+    if (host) {
+      const { data: subs } = await db.from('submissions').select('id, entry, state, note, draft').eq('city', cur).in('state', ['checking', 'held']);
+      const byEntry = new Map((subs || []).map((x) => [x.entry as string, x]));
+      const ids = new Map(((placeEntries.data || []) as Row[]).map((e) => [e.no as number, e.id as string]));
+      state.entries.forEach((e) => { const x = byEntry.get(ids.get(e.no) || ''); if (x) { const dr = (x.draft || {}) as Row; e.pending = { id: x.id as string, state: x.state as 'checking' | 'held', note: (x.note as string) || null, name: (dr.name as string) || null, url: (dr.url as string) || null }; } });
+    }
     const r = per.get(cur);
-    state.counts = { listed: n(r, 'listed'), signedIn: n(r, 'signed_in'), inRoom: n(r, 'in_room'), editors: n(r, 'editors'), entries: state.entries.filter((e) => !e.hidden).length, votes: state.entries.reduce((a, e) => a + e.votes, 0), judge: state.entries.reduce((a, e) => a + e.judge, 0) };
+    state.counts = { listed: n(r, 'listed'), signedIn: n(r, 'signed_in'), inRoom: n(r, 'in_room'), editors: n(r, 'editors'), entries: state.entries.filter((e) => !e.hidden && !e.held).length, votes: state.entries.reduce((a, e) => a + e.votes, 0), judge: state.entries.reduce((a, e) => a + e.judge, 0) };
   }
   if (judge) {
     if (ev.f.judging === 'scores') {
@@ -241,13 +249,22 @@ export type ActResult = { ok: true; [k: string]: unknown } | { ok: false; error:
 const NEEDS: Record<string, Need> = {
   'import.preview': 'host', 'import.commit': 'host', 'guest.add': 'host', 'guest.remove': 'host', 'guest.in': 'host', 'guest.out': 'host',
   'guest.editor': 'host',
-  'entry.hide': 'host', 'entry.show': 'host', 'entry.check': 'host', 'entry.clear': 'host', 'entry.remove': 'host', 'entry.hold': 'host', 'entry.reopen': 'super', 'tie.settle': 'host', 'tie.clear': 'host', 'final.order': 'host', 'final.clear': 'host', 'entry.picture': 'host', 'clock.add': 'host', 'clock.start': 'host',
+  'entry.hide': 'host', 'entry.show': 'host', 'submission.publish': 'host', 'entry.check': 'host', 'entry.clear': 'host', 'entry.remove': 'host', 'entry.hold': 'host', 'entry.reopen': 'super', 'tie.settle': 'host', 'tie.clear': 'host', 'final.order': 'host', 'final.clear': 'host', 'entry.picture': 'host', 'clock.add': 'host', 'clock.start': 'host',
   'scene.add': 'host', 'scene.update': 'host', 'scene.move': 'host', 'scene.remove': 'host',
   'judge.vote': 'judge-or-host', 'judge.score': 'judge-or-host',
   'import.all': 'admin', 'clock.end': 'super', 'city.update': 'admin', 'role.add': 'admin', 'role.remove': 'admin', 'role.again': 'admin', 'switch': 'admin',
   'pick.set': 'admin', 'pick.clear': 'admin', 'picks.show': 'admin', 'outbox.retry': 'admin', 'event.update': 'admin', 'place.add': 'admin', 'place.remove': 'admin', 'luma.events': 'admin',
   'gate.set': 'super', 'event.create': 'super', 'event.archive': 'super',
 };
+
+/* shown once a host clears it: a submit still waiting on the hosts is published (its name, link and picture with it);
+   one still being checked publishes itself when its checks finish; otherwise the entry is simply shown */
+async function release(entry: string, by: string): Promise<void> {
+  const { data: sub } = await admin().from('submissions').select('id, state').eq('entry', entry).in('state', ['checking', 'held']).order('pressed_at', { ascending: false }).limit(1).maybeSingle();
+  if (sub?.state === 'held') { await publish(sub.id as string, null, null, { by }); return; }
+  if (sub?.state === 'checking') return;
+  await setHeld(entry, false);
+}
 
 async function cityRow(id: string): Promise<Row | null> { const { data } = await admin().from('cities').select('*').eq('id', id).maybeSingle(); return data as Row | null; }
 
@@ -383,6 +400,15 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       await log(d, 'day pages: ' + (patch.open || 'time'), null, null, patch, EVENT_ID);
       return { ok: true, gate: await dayGate() };
     }
+    /* a submit kept for a host (a flag, or a page that could not be read): the host shows it */
+    case 'submission.publish': {
+      const { data: sub } = await db.from('submissions').select('id, city, entry').eq('id', String(a.id || '')).eq('city', city!).maybeSingle();
+      if (!sub) return { ok: false, error: 'That submit is not in this city.', status: 404 };
+      const r = await publish(sub.id as string, null, null, { by: d.person.name || d.person.email });
+      if (!r.ok) return { ok: false, error: r.error || 'It could not be shown.', status: 409 };
+      await log(d, 'show submit', city, sub.entry as string);
+      return { ok: true };
+    }
     case 'entry.hide':
     case 'entry.show': {
       if (a.action === 'entry.show') {
@@ -419,7 +445,8 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
         if (ck?.review === 'removed') await db.from('entries').update({ hidden_at: null }).eq('id', e.id as string);
         /* back to what the checks alone say: held while they flag it */
         const { data: sc } = await db.from('entry_checks').select('score').eq('entry', e.id as string).maybeSingle();
-        await setHeld(e.id as string, waiting(standingOf(Number(sc?.score) || 0, null)));
+        if (waiting(standingOf(Number(sc?.score) || 0, null))) await setHeld(e.id as string, true);
+        else await release(e.id as string, d.person.name || d.person.email);
         forget(city!); await log(d, 'reopen entry', city, e.id as string);
         return { ok: true };
       }
@@ -442,7 +469,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       const ids = ((ck?.signals as { id: string }[]) || []).map((x) => x.id);
       if ((await placeStuffing(city!)).get(e.id as string)?.signal) ids.push('votes');
       await db.from('entry_checks').upsert({ entry: e.id as string, review: 'cleared', review_sig: ids, review_note: note || null, review_by: d.person.id, review_at: at }, { onConflict: 'entry' });
-      await setHeld(e.id as string, false);
+      await release(e.id as string, d.person.name || d.person.email);
       forget(city!); await log(d, 'clear entry', city, e.id as string, note ? { note } : undefined);
       return { ok: true };
     }
@@ -759,7 +786,7 @@ export async function topWaiting(city: string): Promise<{ no: number; name: stri
   const { data: c } = await db.from('cities').select('event').eq('id', city).maybeSingle();
   const f = c ? (await eventById(c.event as string))?.f : null;
   if (!f) return [];
-  const [{ data: rows }, st] = await Promise.all([db.from('entries').select(ENTRY_COLS).eq('city', city).is('hidden_at', null), placeStuffing(city)]);
+  const [{ data: rows }, st] = await Promise.all([db.from('entries').select(ENTRY_COLS).eq('city', city).is('hidden_at', null).is('held_at', null), placeStuffing(city)]);
   const list = ((rows || []) as Row[]).map((e) => entryOfRow(e, false, st));
   return byVotes(list, f).slice(0, f.finalists).filter((e) => e.check && waiting(e.check.standing)).map((e) => ({ no: e.no, name: e.name }));
 }

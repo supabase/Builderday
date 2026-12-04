@@ -61,17 +61,20 @@ async function wayback(url: string, before: number): Promise<string | null | und
   } catch { return undefined; }
 }
 
-export type CheckOut = { ok: boolean; why?: string; score?: number };
+export type CheckOut = { ok: boolean; why?: string; score?: number; waits?: boolean; unchecked?: boolean; signals?: Signal[] };
+/* a version not shown yet, read in place of the entry's own fields (a submit being checked) */
+export type CheckAs = { repo?: string | null; url?: string; products?: string[]; capture?: string | null; flags?: string[] };
 
 /* o.force: read everything again (a host's Check again, a new submit); o.sweep: the run after the close;
    o.cascade: look again at entries that share a link with this one (off when called from one) */
-export async function checkEntry(id: string, o: { force?: boolean; sweep?: boolean; cascade?: boolean } = {}): Promise<CheckOut> {
+export async function checkEntry(id: string, o: { force?: boolean; sweep?: boolean; cascade?: boolean; as?: CheckAs } = {}): Promise<CheckOut> {
   const db = admin();
   const [{ data: e }, { data: prevRow }] = await Promise.all([
     db.from('entries').select('id, no, event, city, slug, name, repo, url, owner, products, capture, flags, hidden_at, cities(name, build_start, build_end, offset_min)').eq('id', id).maybeSingle(),
     db.from('entry_checks').select('*').eq('entry', id).maybeSingle(),
   ]);
   if (!e) return { ok: false, why: 'gone' };
+  if (o.as) Object.assign(e, o.as);
   const c = e.cities as unknown as Row, start = ms(c.build_start), end = ms(c.build_end), off = (c.offset_min as number) || 0;
   if (!Number.isFinite(start)) return { ok: false, why: 'not started' };
   const prev = (prevRow || {}) as Row;
@@ -225,11 +228,10 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
   }
   const w = await db.from('entry_checks').upsert(row, { onConflict: 'entry' });
   if (w.error) return { ok: false, why: w.error.message };
-  /* the hold: an entry is public once it checks clear or a host clears it; a flag (or a host's hold) keeps it back */
-  const review = (row.review === null ? null : prev.review ?? null) as Review;
-  await setHeld(id, waiting(standingOf(score, review)));
+  /* whether a held entry is shown is the submit's to decide (lib/server/submit-job.ts publishes it) */
   if (o.cascade !== false) for (const x of twins.slice(0, 3)) await checkEntry(x.id as string, { cascade: false });
-  return { ok: true, score };
+  const review = (row.review === null ? null : (prev.review as Review) ?? null);
+  return { ok: true, score, signals, waits: waiting(standingOf(score, review)), unchecked: out.some((s) => s.id === 'unchecked') };
 }
 
 /* The run every few minutes (the cron): entries in places that are building and not read for 20 minutes, and once
@@ -239,9 +241,10 @@ export async function sweep(budgetMs = 50_000): Promise<{ checked: number; swept
   const { data: live } = await db.from('cities').select('id, build_start, build_end').not('build_start', 'is', null).lte('build_start', now);
   const ids = (live || []).map((c) => c.id as string);
   if (!ids.length) return { checked: 0, swept: 0 };
-  /* a capture that was started and never finished (the function was cut off): read the page again, a few per run */
-  const { data: stuck } = await db.from('entries').select('id').in('capture', ['queued', 'running']).lt('updated_at', new Date(Date.now() - 6 * MIN).toISOString()).limit(3);
-  await Promise.all((stuck || []).map((x) => captureEntry(x.id as string).catch(() => null)));
+  /* a capture that is still queued (Vercel was busy starting sandboxes) or was started and never finished (the function
+     was cut off): read the page again, many at once, each given the run's time left to get a sandbox */
+  const { data: stuck } = await db.from('entries').select('id').in('capture', ['queued', 'running']).lt('updated_at', new Date(Date.now() - 4 * MIN).toISOString()).order('updated_at').limit(40);
+  await Promise.all((stuck || []).map((x) => captureEntry(x.id as string, { wait: Math.max(5_000, budgetMs - 40_000 - (Date.now() - t0)) }).catch(() => null)));
   const ents = await allRows<Row>((x, y) => db.from('entries').select('id, city, entry_checks(checked_at, swept_at)').in('city', ids).order('id').range(x, y));
   const byCity = new Map((live || []).map((c) => [c.id as string, c]));
   /* what is due, the oldest read first (never read before everything else), then a few at a time: a run is short, and a
