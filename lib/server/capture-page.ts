@@ -109,7 +109,7 @@ const SITE = process.env.SITE, SECRET = process.env.SECRET, ID = process.env.WOR
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const api = async (path, body) => {
-  const r = await fetch(SITE + path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + SECRET, ...(BYPASS ? { 'x-vercel-protection-bypass': BYPASS } : {}) }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+  const r = await fetch(SITE + path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + SECRET, ...(BYPASS ? { 'x-vercel-protection-bypass': BYPASS } : {}) }, body: JSON.stringify(body), signal: AbortSignal.timeout(60000) });
   if (!r.ok) throw new Error(path + ' ' + r.status);
   return r.json();
 };
@@ -139,11 +139,17 @@ async function one(job) {
     await api('/api/capture/done', { worker: ID, id: job.id, ok: false, error: String(e).slice(0, 300) }).catch(() => {});
   } finally { await rm(dir, { recursive: true, force: true }).catch(() => {}); }
 }
-let busy = 0, quiet = 0;
+let busy = 0, quiet = 0, asked = 0, stop = false;
 await ensure();
 for (;;) {
   const free = SLOTS - busy;
-  if (free <= 0) { await sleep(200); continue; }
+  /* every slot busy: still say it is alive every ten seconds (an ask for no pages), so the site keeps sending work here */
+  if (free <= 0) {
+    if (Date.now() - asked > 10000) { asked = Date.now(); api('/api/capture/claim', { worker: ID, n: 0 }).then((r) => { if (r.stop) stop = true; }, () => {}); }
+    if (stop) break;
+    await sleep(200); continue;
+  }
+  asked = Date.now();
   let r;
   try { r = await api('/api/capture/claim', { worker: ID, n: free }); }
   catch (e) { log('claim', String(e).slice(0, 120)); await sleep(2000); continue; }

@@ -1,4 +1,6 @@
 'use client';
+import { AnimatePresence, m } from 'motion/react';
+import { Moves, rootTimes } from '@/components/shared/moves';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useReduced } from '@/components/shared/motion';
 import { PRIZE_SHEET } from '@/lib/prizes';
@@ -416,7 +418,7 @@ const Flag = memo(function Flag({ id }: { id: string }) {
 });
 const FinalArt = memo(function FinalArt({ p, cities, top, you, total, colW, fade, one }: { p: number; cities: City[]; top: readonly string[]; you: City; total: number; colW: number; fade: number; one: boolean }) {
   const g = PRIZE_SHEET.global, head = smooth((p - 0.5) / 0.1);
-  const rest = cities.filter((c) => c !== you);
+  const rest = cities.filter((c) => c !== you), t = rootTimes();
   /* the first column changes city when the wheel does: it rolls over, but never on the first paint */
   const [shownId, setShownId] = useState(you.id), [swap, setSwap] = useState(false);
   if (shownId !== you.id) {
@@ -427,18 +429,20 @@ const FinalArt = memo(function FinalArt({ p, cities, top, you, total, colW, fade
     const v = smooth((p - (one ? 0 : j * 0.03)) / 0.1), mineCol = j === 0;
     const names = mineCol ? top : EXAMPLES[Math.max(0, cities.indexOf(c)) % EXAMPLES.length];
     return (
-      <div key={mineCol ? 'you-' + c.id : c.id} className="how-col" data-you={mineCol ? '' : undefined} data-swap={mineCol && swap ? '' : undefined} aria-hidden={j > 2 ? true : undefined}
-        style={{ opacity: Math.max(v, 0.0001), transform: `translateY(${(1 - v) * 4}px)` }}>
+      <m.div key={mineCol ? 'you-' + c.id : c.id} className="how-col" data-you={mineCol ? '' : undefined} data-swap={mineCol && swap ? '' : undefined} aria-hidden={j > 2 ? true : undefined}
+        layout={swap ? 'position' : false} layoutDependency={you.id} transition={t.move} exit={{ opacity: 0, transition: t.exit }}
+        style={{ opacity: Math.max(v, 0.0001), translate: `0 ${(1 - v) * 4}px` }}>
         <div className="how-ch2"><Flag id={c.id} /><span className="how-code">{c.code}</span><span className="how-cn">{c.name}</span></div>
         {names.map((n, r) => <p key={n} className="how-q" data-final-rank={mineCol ? r : undefined} data-lane={mineCol ? r : undefined}><b>{pad(r + 1)}</b><i />{n}</p>)}
-      </div>
+      </m.div>
     );
   };
   return (
     <div className="how-final">
       <Count p={p} n={cities.length} total={total} one={one} />
       <div className="how-cols" role="group" aria-label={`The finalists: ${you.name}'s top 3 first, then the other ${rest.length} cities'`} style={{ ['--how-col' as string]: colW + 'px', ['--how-fade' as string]: fade + 'px' }}>
-        {[you, ...rest].map(col)}
+        {/* a new city: your old column fades where it stood, the others slide over by one to make room */}
+        <Moves><AnimatePresence initial={false} mode="popLayout">{[you, ...rest].map(col)}</AnimatePresence></Moves>
       </div>
       <div className="how-pick">
         {/* the heading arrives with the first pick to land (3rd); the places still to come show faintly, so the list

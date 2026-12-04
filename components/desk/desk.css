@@ -489,9 +489,11 @@ html:has(.dk) { scroll-padding-top: 120px; scroll-padding-bottom: 80px; }
 .dk-live { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--t-xs); color: var(--c-ink-3); white-space: nowrap; }
 .dk-live i { width: 6px; height: 6px; border-radius: 50%; background: var(--c-ink-3); }
 .dk-live[data-on] i { background: var(--c-accent); box-shadow: 0 0 0 3px color-mix(in oklch, var(--c-accent) 22%, transparent); }
-.dk-live[data-blip] i { animation: dk-blip var(--dur-scene) var(--ease-out) 1; }
-@keyframes dk-blip { 0% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--c-accent) 60%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
-@media (prefers-reduced-motion: reduce) { .dk-live[data-blip] i { animation: none; } }
+/* a re-read: a ring leaves the dot, on scale and opacity only (no box-shadow paint) */
+.dk-live i { position: relative; }
+.dk-live[data-blip] i::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: color-mix(in oklch, var(--c-accent) 60%, transparent); animation: dk-blip var(--dur-scene) var(--ease-out) 1 both; }
+@keyframes dk-blip { from { transform: scale(1); opacity: 1; } to { transform: scale(3); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .dk-live[data-blip] i::after { animation: none; opacity: 0; } }
 @media (max-width: 559px) { .dk-live-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
 
 /* the switchers in the path: UI SDK selects */

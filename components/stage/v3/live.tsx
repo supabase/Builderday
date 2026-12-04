@@ -1,5 +1,7 @@
 'use client';
 import { useMemo } from 'react';
+import { AnimatePresence, m } from 'motion/react';
+import { moving, wallTimes } from '@/components/shared/moves';
 import { EVENT } from '@/lib/day-data';
 import type { Project } from '@/lib/data';
 import { REACTS, productNames } from '@/lib/reactions';
@@ -78,7 +80,13 @@ function leadChange(series: Series[], from: number): number | null {
 export function Live(p: P) {
   const shot = direct({ world: p.world, ranked: p.ranked, now: p.now, start: p.city.build_start, set: p.live, pick: p.pick, pickAt: p.pickAt, time: (ms) => placeTime(p.city, ms) });
   const V = shot.view === 'chart' ? ChartView : shot.view === 'ranking' ? RankingView : shot.view === 'spot' && shot.p ? SpotView : Overview;
-  return <div className="v3-live-v" data-view={shot.view} key={shot.view + (shot.p ? ':' + shot.p.id : '')}><V p={p} shot={shot} /></div>;
+  /* a view leaves before the next comes in (a cut read as a blink): a quiet fade, half the enter */
+  const t = wallTimes();
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <m.div className="v3-live-v" data-view={shot.view} key={shot.view + (shot.p ? ':' + shot.p.id : '')} exit={{ opacity: 0, transition: { ...t.exit, duration: t.enter.duration! * 0.5 } }}><V p={p} shot={shot} /></m.div>
+    </AnimatePresence>
+  );
 }
 
 /* ---------------- the views ---------------- */
@@ -132,13 +140,15 @@ function ChartView({ p }: { p: P }) {
         <Chart p={p} wide />
         <div className="v3-cv-side">
         <ol className="v3-cv-legend">
+          <AnimatePresence initial={false} mode="popLayout">
           {top.map((r, i) => (
-            <li key={r.p.id} style={{ ['--lane' as string]: lane(i + 1) }}>
+            <m.li key={r.p.id} {...moving(wallTimes(), top.map((x) => x.p.id).join(','))} style={{ ['--lane' as string]: lane(i + 1) }}>
               <Clip p={r.p} />
               <span className="v3-cv-n"><b className="v3-num">{r.tie ? '=' : i + 1}</b><Fav p={r.p} /><span>{r.p.name}</span></span>
               <span className="v3-cv-v v3-num">{r.v}<span className="v3-dim"> {r.v === 1 ? 'vote' : 'votes'}</span></span>
-            </li>
+            </m.li>
           ))}
+          </AnimatePresence>
           {hidden ? <li className="v3-cv-wait"><p className="v3-b v3-dim">The lines show at minute {EVENT.showAt}.</p></li> : null}
         </ol>
         </div>
@@ -156,14 +166,16 @@ function RankingView({ p }: { p: P }) {
     <div className="v3-sc v3-rv">
       <div className="v3-cv-h"><p className="v3-l">{hidden ? 'Latest in' : 'Standings'}<span className="v3-dim">{' · ' + (hidden ? 'order at minute ' + EVENT.showAt : 'top ' + fin + ' demo at the close')}</span></p></div>
       <ol className="v3-rv-l" data-hidden={hidden ? '' : undefined}>
+        <AnimatePresence initial={false} mode="popLayout">
         {rows.map((r, i) => (
-          <li key={r.p.id} data-pid={r.p.id} data-cut={!hidden && i === fin - 1 ? '' : undefined} data-out={!hidden && i >= fin ? '' : undefined}>
+          <m.li key={r.p.id} {...moving(wallTimes(), rows.map((x) => x.p.id).join(','), false)} data-pid={r.p.id} data-cut={!hidden && i === fin - 1 ? '' : undefined} data-out={!hidden && i >= fin ? '' : undefined}>
             {!hidden ? <span className="v3-rv-p v3-num" style={{ color: i < fin ? lane(i + 1) : undefined }}>{r.tie ? '=' : i + 1}</span> : null}
             <Clip p={r.p} />
             <span className="v3-rv-n"><span className="v3-rv-name"><Fav p={r.p} /><span className="v3-trunc">{r.p.name}</span></span><span className="v3-rv-m">@{r.p.handle}{productNames(r.p.products).length ? ' · ' + productNames(r.p.products).join(', ') : ''}</span></span>
             <span className="v3-rv-v v3-num">{r.v !== null ? r.v : r.at ? placeTime(p.city, r.at) : ''}</span>
-          </li>
+          </m.li>
         ))}
+        </AnimatePresence>
         {!rows.length ? <li className="v3-rv-0"><p className="v3-b v3-dim">No entries yet.</p></li> : null}
       </ol>
     </div>
@@ -264,7 +276,7 @@ function Standings({ p }: { p: P }) {
     return (
       <aside className="v3-stand" aria-label="Latest entries">
         <p className="v3-l">Latest in</p>
-        <ol className="v3-stand-pics">{rows.map((a) => <li key={a.p.id} data-plain=""><Clip p={a.p} /><span className="v3-stand-n"><Fav p={a.p} /><span className="v3-trunc">{a.p.name}</span></span><span className="v3-stand-v v3-num">{placeTime(p.city, a.at)}</span></li>)}</ol>
+        <ol className="v3-stand-pics"><AnimatePresence initial={false} mode="popLayout">{rows.map((a) => <m.li key={a.p.id} {...moving(wallTimes(), rows.map((x) => x.p.id).join(','))} data-plain=""><Clip p={a.p} /><span className="v3-stand-n"><Fav p={a.p} /><span className="v3-trunc">{a.p.name}</span></span><span className="v3-stand-v v3-num">{placeTime(p.city, a.at)}</span></m.li>)}</AnimatePresence></ol>
         {!rows.length ? <p className="v3-b v3-dim">No entries yet.</p> : null}
       </aside>
     );
@@ -273,13 +285,15 @@ function Standings({ p }: { p: P }) {
     <aside className="v3-stand" aria-label="Standings">
       <p className="v3-l">Standings</p>
       <ol>
+        <AnimatePresence initial={false} mode="popLayout">
         {r.ranking.slice(0, 9).map((x, i) => (
-          <li key={x.p.id} data-lead={i === 0 ? '' : undefined} data-cut={i === fin - 1 ? '' : undefined} data-out={i >= fin ? '' : undefined}>
+          <m.li key={x.p.id} {...moving(wallTimes(), r.ranking.slice(0, 9).map((y) => y.p.id).join(','))} data-lead={i === 0 ? '' : undefined} data-cut={i === fin - 1 ? '' : undefined} data-out={i >= fin ? '' : undefined}>
             <span className="v3-stand-p v3-num" style={{ color: i < fin ? lane(i + 1) : undefined }}>{x.tie ? '=' : i + 1}</span>
             <span className="v3-stand-n"><Fav p={x.p} /><span className="v3-trunc">{x.p.name}</span></span>
             <span className="v3-stand-v v3-num">{x.v}</span>
-          </li>
+          </m.li>
         ))}
+        </AnimatePresence>
       </ol>
       {r.tieNote ? <p className="v3-l v3-stand-f">{r.tieNote}</p> : null}
     </aside>

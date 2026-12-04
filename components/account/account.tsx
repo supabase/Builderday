@@ -14,6 +14,7 @@ import '@/components/forms/forms.css';
 import type { ArtSubject } from '@/components/forms/art-config';
 import './account.css';
 import { at, away } from '@/lib/routes';
+import { Swap } from '@/components/forms/swap';
 
 /* The account: a cell in the header of every page, and the sheet it opens.
    - The cell. Signed out it says "Sign in". Signed in with a place it shows the place's city code; with no place,
@@ -232,7 +233,7 @@ function Claim({ look, onClaimed }: { look?: 'closed' | 'email' | 'code' | 'done
         <ErrBox id={id + '-e'} msg={err} live />
       </div>
       <div className={FM_ACT}>
-        <button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? 'Checking…' : 'Add this email'}</button>
+        <button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}><Swap on={busy} idle="Add this email" busy="Checking…" /></button>
         <button className={FM_T} type="button" onClick={() => { setStep('email'); setErr(''); window.setTimeout(() => em.current?.focus(), 0); }}>Change email</button>
       </div>
     </form>
@@ -245,7 +246,7 @@ function Claim({ look, onClaimed }: { look?: 'closed' | 'email' | 'code' | 'done
         <ErrBox id={id + '-e'} msg={err} />
         <p className={FM_NOTE}>We send it a code. The code moves its place to this account.</p>
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? 'Sending code…' : 'Send a code'}</button>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}><Swap on={busy} idle="Send a code" busy="Sending code…" /></button>
         <button className={FM_T} type="button" disabled={busy} onClick={shut}>Cancel</button></div>
     </form>
   );

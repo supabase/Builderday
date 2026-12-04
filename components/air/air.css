@@ -437,7 +437,7 @@ a.oa-name { color: var(--pf-ink); text-decoration: none; }
 .oa-spin { display: grid; gap: 10px; justify-items: center; width: 100%; }
 .oa-spin .oa-globe { position: relative; inset: auto; width: 100%; height: auto; aspect-ratio: 1; display: block; }
 .oa-spin .oa-globe[data-press] { cursor: pointer; }
-.oa-spin-cap { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-height: 44px; align-items: center; padding: 0 12px; border: 1px solid var(--pf-rule); font: 400 13px/1.3 var(--oa-mono); color: var(--pf-muted); text-decoration: none; transition: border-color var(--dur-hover, 150ms) var(--ease-out, ease-out); }
+.oa-spin-cap { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-height: 44px; align-items: center; padding: 0 12px; border: 1px solid var(--pf-rule); font: 400 13px/1.3 var(--oa-mono); color: var(--pf-muted); text-decoration: none; }
 .oa-spin-cap b { font: 500 15px/1.3 var(--wh-sans); color: var(--pf-ink); }
 .oa-spin-m { color: var(--oa-green); white-space: pre; }
 .oa-spin-go { color: var(--pf-ink); }
@@ -788,6 +788,7 @@ html[data-sk-depth='big'] .oa-mix[data-chart]:not([data-chart='globe']) .oa-mix-
    search with a clear key; the reactions popover (a bottom sheet on a small touch screen) ---------- */
 .oa-rr-pop { margin: 0; padding: 8px; border: 1px solid var(--pf-rule); background: var(--pf-ground, #0b0c0c); color: var(--pf-ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.35); transform-origin: var(--transform-origin); transition: opacity var(--dur-hover, 150ms) var(--ease-out), scale var(--dur-hover, 150ms) var(--ease-out); }
 .oa-rr-pop:not([data-presentation='sheet'])[data-starting-style], .oa-rr-pop:not([data-presentation='sheet'])[data-ending-style] { opacity: 0; scale: 0.96; }
+.oa-rr-pop:not([data-presentation='sheet'])[data-ending-style] { transition-duration: calc(var(--dur-hover, 150ms) * 0.7); }
 .oa-rr-h { display: none; margin: 0 0 12px; font: 500 13px/1.3 var(--oa-mono); color: var(--pf-muted); }
 .oa-rr-pop[data-presentation='sheet'] .oa-rr-h { display: block; }
 .oa-rr-pop .oa-reacts { display: flex; gap: 4px; margin: 0; }

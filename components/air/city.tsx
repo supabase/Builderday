@@ -43,6 +43,8 @@ import { productNames, sampleProducts } from '@/lib/reactions';
 const tagLine = (keys: readonly string[]) => productNames(keys).map((n) => n.replace(/ /g, '\u00a0')).join('\u00a0· ');
 import { Cells, Chip, FAMILY, Key, Notice } from '@/components/kit/kit';
 import { bothTimes, useYourTime } from '@/components/kit/time';
+import { m } from 'motion/react';
+import { Moves, rootTimes } from '@/components/shared/moves';
 
 /* A city's page on the day, on the preview's machine (day-revamp plan, "The city page").
    - Mix (the pick, owner 2026-11-23: "a mix of board and pylon and facing", "important to instantly see what is
@@ -297,6 +299,9 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
     return r;
   }, [W.ranked, phase, order, q, frozen, seed]);
   const filtered = q.trim() !== '' || order !== 'ranked';
+  /* rows glide to their new places when votes move them (and at the reveal, from the order they came in to the ranked
+     one); not when the visitor searches or picks an order, which is theirs to see at once */
+  const glide = filtered ? false : rows.map((o) => o.p.id).join(',');
   /* the podium: the first three as big pictures once the counts show (no places while they hide) */
   const podium = chart && chart.podium !== 'off' && !hidden && !filtered && phase === 'idle' && rows.length >= 3 ? chart.podium : null;
   const rest = podium ? rows.slice(3) : rows;
@@ -349,7 +354,7 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
             const cutAfter = !hidden && !podium && !filtered && k === 2 && W.ranked.length > 3;
             const need = cfg.gauge === 'on' && !hidden && !filtered && fourth && third && o === fourth && W.voting ? third.v - fourth.v + 1 : null;
             return (
-              <RowLi key={o.p.id} li={isYou ? youRow : undefined} o={o} k={k} up={shown.length - 1 - k0} tr={tr} isPick={isPick} isNew={hidden && o.late} came={hidden ? hhmm(o.arrive + W.off) : null} hidden={hidden || o.votes == null}
+              <RowLi key={o.p.id} glide={glide} li={isYou ? youRow : undefined} o={o} k={k} up={shown.length - 1 - k0} tr={tr} isPick={isPick} isNew={hidden && o.late} came={hidden ? hhmm(o.arrive + W.off) : null} hidden={hidden || o.votes == null}
                 v10={before.get(o.p.id)} scale={scale} air={air} bars={cfg.bars} voting={gate.can} vote={vote} yours={isYours(W, o, me)} reacts={reacts} products={productsOf(o, reacts)} show={show} need={need} three={!filtered && o.rank <= 3 && W.state === 'done' && phase !== 'counts' && phase !== 'order'}
                 cut={cutAfter ? (cfg.cut === 'equator' ? 'equator' : 'rule') : null} done={W.state === 'done'} />
             );
@@ -362,6 +367,7 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
   );
   const pylon = cfg.top === 'pylon' && W.arrived.length > 0 ? <TopTen W={W} W10={W10} hidden={hidden} show={show} frozen={phase === 'counts' ? frozen : ''} /> : null;
   return (
+    <Moves>
     <section id="ranking" className="pf-part oa-part" data-part="ranking" data-pylon={pylon ? '' : undefined} aria-labelledby="ranking-h">
       <div className="oa-rank-main">
         <h2 id="ranking-h" className="pf-h">{W.state === 'done' ? 'The results' : 'The ranking'}</h2>
@@ -371,6 +377,7 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
       </div>
       {pylon}
     </section>
+    </Moves>
   );
 }
 
@@ -401,7 +408,10 @@ function Podium({ mode, rows, W, before, voting, vote, show, pick }: {
   );
 }
 
-function RowLi({ li, o, k, up, tr, isPick, isNew, came, hidden, v10, scale, air, bars, voting, vote, reacts, products, show, need, three, cut, done, yours }: {
+function RowLi({ li, o, k, up, tr, isPick, isNew, came, hidden, v10, scale, air, bars, voting, vote, reacts, products, show, need, three, cut, done, yours, glide }: {
+  /* glide: the order the rows are in, while it is the ranking's own (not a search or a picked order); a row that changes
+     places slides there on the move curve, measured only when this changes */
+  glide: string | false;
   li?: React.Ref<HTMLLIElement>; o: Row; k: number; up: number; tr: string; isPick: boolean; isNew: boolean; came: string | null; hidden: boolean; v10: number | undefined; scale: number; air: AirParts; bars: AirCityCfg['bars'];
   voting: boolean; vote: (id: number) => void; reacts?: Reacts; products: string[]; show: (r: Row) => void; need: number | null; three: boolean; cut: 'equator' | 'rule' | null; done?: boolean; yours?: boolean;
 }) {
@@ -417,7 +427,7 @@ function RowLi({ li, o, k, up, tr, isPick, isNew, came, hidden, v10, scale, air,
     : null;
   return (
     <>
-      <li ref={li} className="oa-row" data-box={joined ? '' : undefined} data-pick={isPick ? '' : undefined} style={{ ['--up' as string]: up, ['--k' as string]: k } as CSSProperties}>
+      <m.li ref={li} layout={glide ? 'position' : false} layoutDependency={glide} transition={rootTimes().move} className="oa-row" data-box={joined ? '' : undefined} data-pick={isPick ? '' : undefined} style={{ ['--up' as string]: up, ['--k' as string]: k } as CSSProperties}>
         <span className="oa-trail" aria-hidden="true">{tr || ' '}</span>
         <span className="oa-place">{came ? <span className="oa-came" title="Came in at">{came}{isNew ? <span className="sr-only">, new</span> : null}{o.mine ? <><i aria-hidden="true">[+]</i><span className="sr-only">, your vote</span></> : null}</span> : isNew ? <span className="oa-new">New</span> : <>{ord(o.rank).padStart(4, ' ')}{o.mine ? <><i aria-hidden="true">[+]</i><span className="sr-only">, your vote</span></> : three ? <span className="sr-only">, in the final</span> : null}</>}</span>
         <Thumb p={o.p} cls="oa-pic" />
@@ -432,7 +442,7 @@ function RowLi({ li, o, k, up, tr, isPick, isNew, came, hidden, v10, scale, air,
         {joined ? null : count}
         {voting ? <Delta now={o.v} before={v10} hidden={hidden} /> : <span className="oa-d" />}
         {joined ? box : voting && yours ? <button type="button" className="oa-vote" disabled title={'Your own project: you cannot vote for it'} aria-label={'Vote for ' + o.p.name + ', your own project'}>Vote</button> : voting ? <Toggle className="oa-vote" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{o.mine ? 'Voted' : 'Vote'}</Toggle> : <span />}
-      </li>
+      </m.li>
       {cut ? <li className="oa-cut" aria-hidden="true">{cut === 'equator' ? 'The top 3 ' + toFinal(done) : ''}</li> : null}
     </>
   );

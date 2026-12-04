@@ -20,6 +20,8 @@ import { V2 } from './v2/scenes';
 import { Foot, Head, V3 } from './v3/scenes';
 import { Wall as WallCtx, useArrival, useReduced, useSecond, useSnap, useAwake } from './use';
 import { useStageKeys } from './keys';
+import { AnimatePresence, m } from 'motion/react';
+import { Moves, wallTimes } from '@/components/shared/moves';
 import '@/components/board/board.css';
 import '@/components/day/explain.css';
 import './stage.css';
@@ -114,7 +116,13 @@ export function StageWall({ driver, cfg, name, url, seed, content, first, keys =
           {cast && props ? <Head p={props} title={s!.title} /> : null}
           {cast && props && kind !== 'tour' ? <Foot p={props} /> : null}
           <div className="sw-in" data-kind={s?.kind} data-cover={cover ? '' : undefined}>
-            {s && props ? <SceneOf key={s.id + (cover ? ":c" : v2 ? ':' + cfg.dir : '')} kind={s.kind} cover={cover} v2={v2} dir={cfg.dir} {...props} /> : <div className="st-sc st-mid"><p className="st-h st-2">The deck is empty.</p></div>}
+            {/* a scene leaves before the next comes in (on the broadcast look; the others cut, as they always have) */}
+            {(() => {
+              const scene = s && props ? <SceneOf kind={s.kind} cover={cover} v2={v2} dir={cfg.dir} {...props} /> : null, key = s ? s.id + (cover ? ':c' : v2 ? ':' + cfg.dir : '') : '';
+              if (!scene) return <div className="st-sc st-mid"><p className="st-h st-2">The deck is empty.</p></div>;
+              if (cfg.dir !== 'broadcast') return <div className="sw-scene" key={key}>{scene}</div>;
+              return <Moves><AnimatePresence mode="wait" initial={false}><m.div className="sw-scene" key={key} exit={{ opacity: 0, transition: { ...wallTimes().exit, duration: wallTimes().enter.duration! * 0.5 } }}>{scene}</m.div></AnimatePresence></Moves>;
+            })()}
             {snap.row.timer.qr ? <div className="sw-qr"><p className="st-h">To submit</p><Door url={url} /><p className="st-l st-key">{TO_SUBMIT.replace(/^To submit, s/, 'S')}</p>{hasVote(event) ? <p className="st-l st-2">{TO_VOTE}</p> : null}</div> : null}
             {list ? <ol className="sw-list">{deck.map((x, i) => <li key={x.id} data-on={x.id === s?.id ? '' : undefined}><span>{i + 1}</span>{x.title}</li>)}</ol> : null}
             {num ? <p className="sw-num st-k">Scene {num}, Enter to go</p> : null}
