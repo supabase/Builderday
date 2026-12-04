@@ -61,6 +61,9 @@ export type WallProps = {
   keys?: boolean;
   /* the lab's wall is framed: no full screen, keys only while the pointer or focus is in the lab */
   framed?: boolean;
+  /* a copy of the wall beside the remote: it shows what the screen shows but is not a screen, so it never counts
+     towards "Screen connected" */
+  mirror?: boolean;
   className?: string;
   /* the place's event: Builder Day unless the page says otherwise */
   event?: WallEvent;
@@ -68,7 +71,7 @@ export type WallProps = {
   source?: (o: { city: CityLive; now: number; rows: number; arrivals: number }) => World;
 };
 
-export function StageWall({ driver, cfg, name, url, seed, content, first, keys = false, framed = false, className, source, event = BD_WALL }: WallProps) {
+export function StageWall({ driver, cfg, name, url, seed, content, first, keys = false, framed = false, mirror = false, className, source, event = BD_WALL }: WallProps) {
   const snap = useSnap(driver), now = useSecond(driver, first), reduced = useReduced();
   const deck = visible(snap.deck), s = deck.find((x) => x.id === snap.row.scene) ?? deck[0], step = s ? snap.row.step : 0;
   const base = useArrival(s?.id ?? '', step);
@@ -77,7 +80,7 @@ export function StageWall({ driver, cfg, name, url, seed, content, first, keys =
   const make = useMemo(() => source ?? ((x: { city: CityLive; now: number; rows: number; arrivals: number }) => worldAt({ seed, content, ...x })), [source, seed, content]);
   const world = useMemo(() => make({ city: snap.city, now, rows: cfg.rows, arrivals: cfg.arrivals }), [make, snap.city, now, cfg.rows, cfg.arrivals]);
   const ranked = useMemo(() => make({ city: snap.city, now: tick, rows: cfg.rows, arrivals: cfg.arrivals }), [make, snap.city, tick, cfg.rows, cfg.arrivals]);
-  useEffect(() => driver.attach(), [driver]);
+  useEffect(() => (mirror ? undefined : driver.attach()), [driver, mirror]);
   useAwake(!framed);
   const [ask, setAsk] = useState<{ q: string; a: StageAction } | null>(null);
   const [list, setList] = useState(false);

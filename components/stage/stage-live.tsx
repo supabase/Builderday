@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import type { StageCfg } from '@/lib/stage/config';
 import { createLocalDriver, type StageDriver } from '@/lib/stage/driver';
 import { createRealtimeDriver } from '@/lib/stage/realtime';
@@ -75,11 +75,29 @@ export function StageLive({ start }: { start: WallStart }) {
   );
 }
 
-export function RemoteLive({ city, name, first, live, event = BD_WALL }: { city: string; name: string; first: number; live: Live; event?: WallEvent }) {
+/* the remote's page on a laptop or any window this wide shows the wall on the left, the remote on the right */
+const WIDE = '(min-width: 1100px)';
+const onWide = (f: () => void) => { const m = window.matchMedia(WIDE); m.addEventListener('change', f); return () => m.removeEventListener('change', f); };
+const useWide = () => useSyncExternalStore(onWide, () => window.matchMedia(WIDE).matches, () => false);
+
+export function RemoteLive({ city, name, first, live, event = BD_WALL, wall }: { city: string; name: string; first: number; live: Live; event?: WallEvent; wall: { cfg: StageCfg; url: string; seed: number } }) {
   const [driver] = useState<StageDriver>(() => realtime(city, live));
   useEffect(() => () => driver.close(), [driver]);
-  /* the city's entries for the host's pick, newest first (the snapshot every few seconds, as the wall reads it) */
-  const { snap } = useNumbers(city, true, false);
+  const wide = useWide();
+  /* the city's entries for the host's pick, newest first (the snapshot every few seconds, as the wall reads it); with
+     the wall beside it, the other cities too, as the wall reads them */
+  const { snap, day } = useNumbers(city, true, wide);
   const entries = snap ? snap.entries.slice().sort((a, b) => b.created - a.created).map((e) => ({ id: String(e.no), name: e.name, by: e.by ?? '', at: e.created })) : null;
-  return <main className="sp-rm"><StageRemote driver={driver} name={name} first={first} event={event} entries={entries} /></main>;
+  const by = useCallback((done: boolean) => rankBy(event, done), [event]);
+  const source = useCallback((o: { city: CityLive; now: number; rows: number; arrivals: number }): World => worldFromSnap({ snap, day, ...o, by }), [snap, day, by]);
+  return (
+    <main className="sp-rm" data-wide={wide ? '' : undefined}>
+      {wide ? (
+        <section className="sp-rm-wall" aria-label="What the screen shows">
+          <StageWall driver={driver} cfg={wall.cfg} name={name} url={wall.url} seed={wall.seed} content="seeded" first={first} source={source} event={event} framed mirror />
+        </section>
+      ) : null}
+      <StageRemote driver={driver} name={name} first={first} event={event} entries={entries} />
+    </main>
+  );
 }
