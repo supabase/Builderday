@@ -16,8 +16,11 @@ async function who() {
 export async function POST(req: Request) {
   const off = offline(); if (off) return off;
   if (crossSite(req)) return no('Not allowed.', 403);
+  const t0 = performance.now();
   const p = await who(); if (!p) return no('Sign in to submit.', 401);
+  const t1 = performance.now();
   const lim = await limited(req, 'entry', { id: p.id }, { person: [25, 600] }); if (lim) return lim;
+  const t2 = performance.now();
   let f: FormData; try { f = await req.formData(); } catch { return no('Send the entry as a form.'); }
   const s = (k: string) => { const v = f.get(k); return typeof v === 'string' ? v : ''; };
   let upload: Upload | null = null;
@@ -28,7 +31,9 @@ export async function POST(req: Request) {
     upload = { bytes: new Uint8Array(await file.arrayBuffer()), type: file.type };
   }
   const r = await submitEntry(p, { name: s('name'), pitch: s('pitch'), repo: s('repo'), demo: s('demo'), video: s('video'), by: s('by') }, { via: 'web', upload, keepPicture: s('keep') === '1', fromPage: s('page') === '1' });
-  return r.ok ? ok({ entry: r.entry, submission: r.submission }) : no(r.error, r.status || 400, { field: r.field });
+  /* where the time went, for the browser's network panel */
+  const timing = { 'server-timing': 'who;dur=' + Math.round(t1 - t0) + ', limit;dur=' + Math.round(t2 - t1) + ', submit;dur=' + Math.round(performance.now() - t2) };
+  return r.ok ? ok({ entry: r.entry, submission: r.submission }, { headers: timing }) : no(r.error, r.status || 400, { field: r.field });
 }
 
 export async function DELETE() {
