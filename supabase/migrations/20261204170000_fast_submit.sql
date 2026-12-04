@@ -68,3 +68,27 @@ begin
 end $$;
 revoke all on function public.press_write(uuid, text, text, uuid, jsonb, text, jsonb) from public, anon, authenticated;
 grant execute on function public.press_write(uuid, text, text, uuid, jsonb, text, jsonb) to service_role;
+
+-- a page is queued at the press, before the run has written the draft: the reader is given the link that was sent
+create or replace function public.claim_captures(w text, n int, lease_s int default 120)
+returns table (id uuid, url text, city text, tries int)
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.capture_workers set seen_at = now() where capture_workers.id = w;
+  return query
+  with due as (
+    select s.id from public.submissions s
+    where s.state = 'checking'
+      and ((s.cap = 'queued' and (s.cap_after is null or s.cap_after <= now()))
+        or (s.cap = 'claimed' and s.cap_lease < now()))
+    order by s.pressed_at
+    limit greatest(0, least(n, 8))
+    for update skip locked
+  )
+  update public.submissions s
+     set cap = 'claimed', cap_worker = w, cap_lease = now() + make_interval(secs => lease_s), cap_tries = s.cap_tries + 1, updated_at = now()
+    from due where s.id = due.id
+  returning s.id, coalesce(nullif(s.input->>'demo', ''), s.draft->>'url'), s.city, s.cap_tries;
+end $$;
+revoke all on function public.claim_captures(text, int, int) from public, anon, authenticated;
+grant execute on function public.claim_captures(text, int, int) to service_role;
