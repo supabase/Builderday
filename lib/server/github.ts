@@ -25,7 +25,22 @@ function nextToken(): { i: number; t: string } | null {
   return null;
 }
 
+/* the repository's own record and its tree at HEAD are asked by the submit's repo step, the key check and the fair-play
+   checks within seconds of each other: one answer serves them all for 20 seconds (per server instance). Push logs and
+   commits are always asked fresh. */
+const SHARE = 20_000, shared = new Map<string, { at: number; p: Promise<GhOut<unknown> | null> }>();
+const shareable = (path: string) => /^\/repos\/[\w.-]+\/[\w.-]+(\/git\/trees\/HEAD\?recursive=1)?$/.test(path);
 export async function gh<J = unknown>(path: string): Promise<GhOut<J> | null> {
+  if (!shareable(path)) return ask<J>(path);
+  const now = Date.now(), hit = shared.get(path);
+  if (hit && now - hit.at < SHARE) return hit.p as Promise<GhOut<J> | null>;
+  if (shared.size > 400) for (const [k, v] of shared) if (now - v.at >= SHARE) shared.delete(k);
+  const p = ask<J>(path);
+  shared.set(path, { at: now, p });
+  p.then((r) => { if (!r) shared.delete(path); });   /* GitHub not answering is not kept */
+  return p;
+}
+async function ask<J>(path: string): Promise<GhOut<J> | null> {
   if (githubLimited()) return null;
   const at = path.startsWith('https://') ? path : 'https://api.github.com' + path;
   for (let tries = 0; tries <= TOKENS.length; tries++) {
