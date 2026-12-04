@@ -75,7 +75,7 @@ export async function readOnce(url: string, city: string, key: string, until: nu
     const metaBuf = await sb.readFileToBuffer({ path: 'out/meta.json' });
     const meta: PageMeta = metaBuf ? JSON.parse(metaBuf.toString('utf8')) : {};
     if (meta.frames) {
-      const f = await sb.runCommand({ cmd: 'ffmpeg', args: ['-y', '-loglevel', 'error', '-framerate', '30', '-i', 'out/f/%04d.jpg', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '27', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', 'out/clip.mp4'] });
+      const f = await sb.runCommand({ cmd: 'ffmpeg', args: ['-y', '-loglevel', 'error', '-framerate', '30', '-i', 'out/f/%04d.jpg', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '27', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', 'out/clip.mp4'] });
       if (f.exitCode) meta.frames = 0;
     }
     const [shot, icon, clip] = await Promise.all([sb.readFileToBuffer({ path: 'out/shot.jpg' }), sb.readFileToBuffer({ path: 'out/icon.png' }), meta.frames ? sb.readFileToBuffer({ path: 'out/clip.mp4' }) : Promise.resolve(null)]);
@@ -131,6 +131,12 @@ export async function mergePage(entry: string, page: { ref?: string; keyIat?: nu
    /api/capture/done. A submit waits for a reader only while one has been heard from in the last 30 seconds; otherwise
    it reads its page in a sandbox of its own, as before. */
 export const workerSecret = () => process.env.CAPTURE_WORKER_SECRET || '';
+/* the same, kept for ten seconds on this server: the press asks it every time and a room presses at once */
+let up: { at: number; n: Promise<number> } | null = null;
+export function readersUp(): Promise<number> {
+  if (!up || Date.now() - up.at > 10_000) up = { at: Date.now(), n: workersAlive().catch(() => 0) };
+  return up.n;
+}
 export async function workersAlive(): Promise<number> {
   const { count } = await admin().from('capture_workers').select('id', { count: 'exact', head: true }).is('stopped_at', null).gt('seen_at', new Date(Date.now() - 30_000).toISOString()).gt('until', new Date().toISOString());
   return count || 0;
