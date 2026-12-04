@@ -3,7 +3,7 @@
    DELETE /api/entry: delete it, until building closes. The same submit as the editor's tool (lib/server/entries.ts). */
 import { crossSite, no, offline, ok } from '@/lib/server/http';
 import { limited } from '@/lib/server/limit';
-import { authUser } from '@/lib/server/supabase';
+import { authUser, authUserFast } from '@/lib/server/supabase';
 import { personByAuth } from '@/lib/server/people';
 import { deleteEntry, submitEntry, type Upload } from '@/lib/server/entries';
 import { MAX_PIC, PIC_TYPES } from '@/lib/forms';
@@ -17,7 +17,9 @@ export async function POST(req: Request) {
   const off = offline(); if (off) return off;
   if (crossSite(req)) return no('Not allowed.', 403);
   const t0 = performance.now();
-  const p = await who(); if (!p) return no('Sign in to submit.', 401);
+  /* the token is checked here, not with the Auth server: a thousand presses at once would queue there */
+  const u = await authUserFast(); const p = u ? await personByAuth(u.id) : null;
+  if (!p) return no('Sign in to submit.', 401);
   const t1 = performance.now();
   const lim = await limited(req, 'entry', { id: p.id }, { person: [25, 600] }); if (lim) return lim;
   const t2 = performance.now();
