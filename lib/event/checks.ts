@@ -24,7 +24,8 @@ export const WEIGHT: Record<SignalId, number> = {
 
 const CHECK_AT = 0.3, LIKELY_AT = 0.7;
 type Tier = 'clear' | 'check' | 'likely';
-export type Review = 'cleared' | 'removed' | null;
+/* held: a host keeps the entry back by hand, with or without a reason found */
+export type Review = 'cleared' | 'removed' | 'held' | null;
 
 export function scoreOf(signals: { w: number }[]): number {
   return 1 - signals.reduce((p, s) => p * (1 - Math.max(0, Math.min(1, s.w))), 1);
@@ -35,6 +36,7 @@ export type Standing = 'clear' | 'check' | 'likely' | 'cleared' | 'removed';
 export function standingOf(score: number, review: Review): Standing {
   if (review === 'removed') return 'removed';
   const t = tierOf(score);
+  if (review === 'held') return t === 'likely' ? 'likely' : 'check';
   return t === 'clear' ? 'clear' : review === 'cleared' ? 'cleared' : t;
 }
 /* still waiting on a host: flagged and not decided */

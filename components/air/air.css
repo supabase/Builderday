@@ -665,7 +665,6 @@ button.oa-vb:focus-visible { outline: 2px solid var(--pf-ink); outline-offset: 3
 .oa-pod-foot { margin-top: auto; padding-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .oa-pod-v { margin: 0; display: flex; align-items: baseline; gap: 8px; font: 500 13px/1.2 var(--oa-mono); color: var(--pf-muted); }
 .oa-pod-v .oa-tab { font: 500 clamp(24px, 2vw, 32px)/1 var(--wh-sans); color: var(--pf-ink); font-variant-numeric: tabular-nums; }
-.oa-pod-j { color: var(--pf-muted); }
 .oa-pod-cut { grid-column: 1 / -1; margin: 4px 0 0; font: 500 12px/1 var(--oa-mono); color: var(--pf-muted); display: flex; align-items: center; gap: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
 .oa-pod-cut::after { content: ''; flex: 1; border-top: 1px dotted var(--pf-rule); }
 @media (max-width: 760px) {
@@ -704,7 +703,6 @@ button.oa-vb:focus-visible { outline: 2px solid var(--pf-ink); outline-offset: 3
 .oa-read-img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; margin-bottom: 4px; border: 1px solid var(--pf-rule); }
 /* the row's pitch, in the page's sans under the name; judges' share beside the maker */
 .oa-row-n .oa-row-p { font: 400 14px/1.35 var(--wh-sans); color: var(--pf-muted); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; max-width: 52ch; margin-bottom: 2px; }
-.oa-row-n .oa-row-j { color: var(--pf-ink); }
 .oa .oa-row .oa-row-n .oa-row-m, .oa .oa-row .oa-row-n .oa-row-m span { white-space: normal; }
 .oa-came { font: 500 13px/1 var(--oa-mono); color: var(--pf-muted); font-variant-numeric: tabular-nums; }
 

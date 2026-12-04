@@ -279,7 +279,7 @@ function NowCell({ x, v, now, action, zone }: { x: HomeCity; v: ReturnType<typeo
     <div className="oa-now" aria-live="polite" aria-atomic="true">
       <p className="oa-now-c"><span className="oa-code">{CODE[x.id]}</span> <span className="oa-now-n">{x.name}</span></p>
       <StateCell s={v.s} word={v.word} />
-      <p className="oa-now-l">{lead ? <>{x.state === 'done' ? '1st' : 'Leading'}: <b>{lead.p.name}</b>{v.hidden ? null : <span className="oa-tab"> · {plural(lead.v, 'vote')}</span>}</> : x.state === 'next' ? 'No entries yet' : 'No entries'}</p>
+      <p className="oa-now-l">{lead ? <>{x.state === 'done' ? (x.unplaced ? 'Most votes' : '1st') : 'Leading'}: <b>{lead.p.name}</b>{v.hidden ? null : <span className="oa-tab"> · {plural(lead.v, 'vote')}</span>}</> : x.state === 'next' ? 'No entries yet' : 'No entries'}</p>
       <p className="oa-now-l oa-tab">{pluralN(entriesOf(x), 'entry', 'entries')} · {when}</p>
       <a className="oa-act" href={at(action.href)}>{action.words}</a>
     </div>

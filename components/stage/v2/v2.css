@@ -1,0 +1,215 @@
+/* The two looks of the stage plan (2026-12-04): Broadcast (a live show: a scorebug that never moves, a timing tower
+   while the boards run, lower thirds, the globe as the set) and Keynote (huge type, one thing at a time, pure black,
+   the globe only at the doors, the welcome and the end). Every size is in the wall's pixels (--px, 1920 by 1080).
+   Rules both hold: the smallest text read from the back is 54 px (a twentieth of the height), four type sizes and a
+   display size, words in pure white, no screen effect on words, green only for the leader, the cut and the winner.
+   Prefix v2-. */
+
+.sw[data-dir="broadcast"], .sw[data-dir="keynote"] {
+  --ink: #ffffff; --ink-2: #b9b9b4; --rule: #2e2f2f; --cell: #5c5d5c; --panel: #141515;
+  --bug: calc(96 * var(--px)); --tower: calc(620 * var(--px));
+  font-family: var(--font-geist), "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+.sw[data-dir="broadcast"] { --ground: #0b0c0c; }
+.sw[data-dir="keynote"] { --ground: #000000; }
+.sw[data-dir="broadcast"] .sw-lines, .sw[data-dir="keynote"] .sw-lines { display: none; }
+.sw[data-dir="broadcast"] .sw-in, .sw[data-dir="keynote"] .sw-in { z-index: 1; text-shadow: none; }
+/* Broadcast: the scene sits under the scorebug; on the boards it leaves the tower its column */
+.sw[data-dir="broadcast"] .sw-in { padding: calc(var(--sy) + var(--bug) + 48 * var(--px)) var(--sx) var(--sy); }
+.sw[data-dir="broadcast"] .sw-in[data-tower] { padding-right: calc(var(--sx) + var(--tower) + 64 * var(--px)); }
+/* Keynote: the margin alone */
+.sw[data-dir="keynote"] .sw-in { padding: calc(var(--sy) * 1.6) calc(var(--sx) * 1.4); }
+/* the globe is set dressing: dim behind Keynote's type, a little stronger as Broadcast's set */
+.sw[data-dir="keynote"] .sw-globe { opacity: 0.45; }
+.sw[data-dir="broadcast"] .sw-globe { opacity: 0.5; }
+/* the globe fades in and out between scenes instead of cutting (it stays mounted in both looks) */
+.sw[data-dir="broadcast"] .sw-globe, .sw[data-dir="keynote"] .sw-globe { transition: transform var(--st-globe-move) cubic-bezier(0.45, 0, 0.2, 1), opacity var(--st-enter) cubic-bezier(0.32, 0.72, 0, 1); }
+.sw[data-dir] .sw-globe[data-off] { opacity: 0; }
+/* one-line scenes keep their words left of Broadcast's globe */
+.sw[data-dir="broadcast"] .v2-mid > * { max-width: calc(1040 * var(--px)); }
+
+/* ---------- type: display, then four sizes ---------- */
+.v2-dx { font-size: calc(320 * var(--px)); line-height: 0.9; letter-spacing: -0.04em; font-weight: 500; }
+.v2-d1 { font-size: calc(220 * var(--px)); line-height: 0.92; letter-spacing: -0.04em; font-weight: 500; }
+.v2-d2 { font-size: calc(132 * var(--px)); line-height: 1; letter-spacing: -0.03em; font-weight: 500; text-wrap: balance; }
+.v2-d3 { font-size: calc(88 * var(--px)); line-height: 1.05; letter-spacing: -0.025em; font-weight: 500; text-wrap: balance; }
+.v2-h { font-size: calc(64 * var(--px)); line-height: 1.1; letter-spacing: -0.015em; }
+.v2-b, .v2-l { font-size: calc(54 * var(--px)); line-height: 1.18; letter-spacing: -0.01em; text-wrap: pretty; }
+.v2-k { font: 500 calc(54 * var(--px))/1.15 var(--font-geist-mono, ui-monospace, monospace); color: var(--ink-2); letter-spacing: 0; }
+.v2-num { font-family: var(--font-geist-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.v2-dim { color: var(--ink-2); }
+.v2-ink { color: var(--ink); }
+.v2-unit { font-size: 0.42em; letter-spacing: -0.02em; color: var(--ink-2); }
+.v2-g { color: var(--g); }
+.v2-hide { visibility: hidden; }
+.v2-sr, .v2-cities li > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.v2-quote { max-width: calc(1400 * var(--px)); }
+
+/* ---------- the scene frame ---------- */
+.v2-sc { position: relative; height: 100%; min-height: 0; }
+.v2-mid { display: flex; flex-direction: column; justify-content: center; gap: calc(36 * var(--px)); }
+.sw[data-dir="keynote"] .v2-mid { align-items: center; text-align: center; }
+.v2-pic { width: 100%; }
+.v2-corner-qr { position: absolute; right: 0; bottom: 0; }
+
+/* ---------- Broadcast's scorebug: top left, all night, never animates ---------- */
+.v2-bug { position: absolute; z-index: 3; left: var(--sx); top: var(--sy); height: var(--bug); display: flex; align-items: stretch;
+  background: var(--panel); border: calc(2 * var(--px)) solid var(--rule); }
+.sw .v2-bug > * { display: flex; align-items: center; padding: 0 calc(28 * var(--px)); border-left: calc(2 * var(--px)) solid var(--rule); white-space: nowrap; font-size: calc(54 * var(--px)); }
+.sw .v2-bug > :first-child { border-left: 0; }
+.v2-bug .stc-mark span { font-size: calc(54 * var(--px)); }
+/* the scene's name keeps one width, so the bug's edge never moves between presses */
+.sw .v2-bug-s { width: calc(620 * var(--px)); overflow: hidden; text-overflow: ellipsis; display: block; line-height: var(--bug); }
+.v2-bug-code { font-family: var(--font-geist-mono, ui-monospace, monospace); letter-spacing: 0.04em; }
+.v2-bug-s { color: var(--ink-2); }
+/* the address under a QR reads from the back too */
+.sw[data-dir="broadcast"] .st-addr, .sw[data-dir="keynote"] .st-addr { font-size: calc(54 * var(--px)); }
+
+/* ---------- Broadcast's tower: the right column while the boards run ---------- */
+.v2-tower { position: absolute; z-index: 2; right: var(--sx); top: calc(var(--sy) + var(--bug) + 48 * var(--px)); bottom: var(--sy); width: var(--tower);
+  display: grid; grid-template-rows: auto 1fr auto; gap: calc(20 * var(--px)); }
+.v2-tower ol { display: grid; align-content: start; }
+.v2-tower li { display: grid; grid-template-columns: calc(56 * var(--px)) minmax(0, 1fr) auto; align-items: center; gap: calc(20 * var(--px));
+  height: calc(96 * var(--px)); border-bottom: calc(2 * var(--px)) solid var(--rule); font-size: calc(54 * var(--px)); }
+.v2-tower-p { color: var(--ink-2); text-align: right; }
+.v2-tower[data-hidden] li { grid-template-columns: minmax(0, 1fr) auto; }
+.v2-tower-n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2-tower-v { color: var(--ink-2); }
+.v2-tower li[data-lead] .v2-tower-p, .v2-tower li[data-lead] .v2-tower-v { color: var(--g); }
+/* the cut: the line under the last place that goes through */
+.v2-tower li[data-cut] { border-bottom: calc(4 * var(--px)) solid var(--g); }
+.v2-tower li[data-tie] .v2-tower-p { color: var(--ink); }
+.v2-tower-none { color: var(--ink-2); display: block !important; height: auto !important; border: 0 !important; padding-top: calc(12 * var(--px)); }
+.v2-tower-f { font-size: calc(54 * var(--px)); color: var(--ink-2); }
+
+/* ---------- Broadcast's lower third: the newest entry, eight seconds ---------- */
+.v2-l3 { position: absolute; z-index: 3; left: var(--sx); bottom: var(--sy); display: grid; grid-template-columns: auto auto; column-gap: calc(28 * var(--px)); align-items: baseline;
+  max-width: calc(1920 * var(--px) - 2 * var(--sx) - var(--tower) - 64 * var(--px));
+  min-width: calc(1040 * var(--px)); padding: calc(22 * var(--px)) calc(36 * var(--px)); background: var(--panel); border-left: calc(8 * var(--px)) solid var(--ink);
+  animation: v2-l3 var(--st-enter) cubic-bezier(0.32, 0.72, 0, 1) both, v2-l3-out calc(var(--st-enter) * 0.7) cubic-bezier(0.4, 0, 1, 1) 7.4s forwards; }
+.v2-l3[data-late] { animation-name: none, v2-l3-out; }
+.v2-l3-k { grid-column: 1 / -1; font: 500 calc(54 * var(--px))/1.15 var(--font-geist-mono, ui-monospace, monospace); color: var(--ink-2); }
+.v2-l3-n { font-size: calc(88 * var(--px)); letter-spacing: -0.025em; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.v2-l3-b { font-size: calc(54 * var(--px)); color: var(--ink-2); white-space: nowrap; }
+@keyframes v2-l3 { from { opacity: 0; transform: translateX(calc(-40 * var(--px))); } }
+@keyframes v2-l3-out { to { opacity: 0; transform: translateX(calc(-16 * var(--px))); } }
+
+/* ---------- Doors ---------- */
+.v2-doors { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) auto; column-gap: calc(80 * var(--px)); row-gap: calc(48 * var(--px)); }
+.v2-doors-l { align-self: center; display: grid; gap: calc(28 * var(--px)); min-width: 0; }
+.v2-doors-l .v2-d1 { overflow-wrap: anywhere; }
+.v2-doors-r { align-self: center; display: grid; justify-items: start; gap: calc(20 * var(--px)); max-width: calc(520 * var(--px)); }
+.v2-doors-r .st-door { gap: 0; }
+.v2-cities { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: calc(12 * var(--px)) calc(36 * var(--px)); padding-top: calc(28 * var(--px)); border-top: calc(2 * var(--px)) solid var(--rule); }
+.v2-cities li { display: inline-flex; align-items: center; gap: calc(12 * var(--px)); font: 500 calc(54 * var(--px))/1.1 var(--font-geist-mono, ui-monospace, monospace); color: var(--ink-2); }
+/* a city on now: in full ink with a filled square before it */
+.v2-cities li[data-on] { color: var(--ink); }
+.v2-cities li[data-on]::before { content: ""; width: calc(18 * var(--px)); height: calc(18 * var(--px)); background: var(--ink); }
+/* Keynote's doors: the name centred over the dim globe, the QR small in the corner, the cities quiet along the foot */
+.sw[data-dir="keynote"] .v2-doors { grid-template-columns: 1fr; text-align: center; }
+.sw[data-dir="keynote"] .v2-doors-l { justify-items: center; }
+.sw[data-dir="keynote"] .v2-doors-r { position: absolute; right: 0; top: 0; justify-items: end; text-align: right; }
+.v2-doors-r .st-qr { width: calc(360 * var(--px)); height: calc(360 * var(--px)); }
+.sw[data-dir="keynote"] .v2-doors-r .st-qr { width: calc(300 * var(--px)); height: calc(300 * var(--px)); }
+.sw[data-dir="keynote"] .v2-doors-r .v2-l { max-width: calc(460 * var(--px)); }
+.sw[data-dir="keynote"] .v2-cities { justify-content: center; border-top: 0; column-gap: calc(24 * var(--px)); }
+
+/* ---------- Speaker ---------- */
+.v2-speaker { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: calc(80 * var(--px)); }
+.v2-speaker-p { width: calc(560 * var(--px)); aspect-ratio: 1; object-fit: cover; display: block; }
+.v2-speaker-t { display: grid; gap: calc(32 * var(--px)); }
+
+/* ---------- The needs ---------- */
+.v2-needs { display: grid; grid-template-rows: auto 1fr; gap: calc(48 * var(--px)); }
+.v2-needs-t { display: grid; align-content: start; }
+.v2-needs-t li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(48 * var(--px)); align-items: center;
+  height: calc(92 * var(--px)); border-bottom: calc(2 * var(--px)) solid var(--rule); font-size: calc(54 * var(--px)); }
+.v2-needs-v { color: var(--ink-2); }
+/* the fold: six vendors become the project's six parts, in full ink (green stays for the leader and the cut) */
+.v2-needs-v.v2-one { color: var(--ink); font-family: var(--font-geist-mono, ui-monospace, monospace); }
+.v2-needs-k { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; text-align: center; gap: calc(40 * var(--px)); }
+.v2-needs-now { align-self: center; display: grid; gap: calc(28 * var(--px)); justify-items: center; }
+.v2-needs-k > .v2-d2 { align-self: center; }
+.v2-needs-seen { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(8 * var(--px)) calc(40 * var(--px)); font-size: calc(54 * var(--px)); color: var(--ink-2); }
+
+/* ---------- Prototype to Petabyte ---------- */
+.v2-line { display: flex; flex-direction: column; justify-content: center; gap: calc(36 * var(--px)); }
+.v2-line-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: calc(48 * var(--px)); }
+.v2-line-rule { height: calc(6 * var(--px)); background: var(--ink); transform: scaleX(0); transform-origin: left center; transition: transform var(--st-line) cubic-bezier(0.65, 0, 0.35, 1); }
+.v2-line-rule.v2-drawn { transform: scaleX(1); }
+.v2-line-cap { display: flex; justify-content: space-between; }
+/* the words come as the line reaches them; arriving at a later step they are simply there */
+.v2-line-w { opacity: 0; }
+.v2-line-w.v2-on { opacity: 1; transition: opacity var(--st-enter) cubic-bezier(0.32, 0.72, 0, 1); }
+.v2-line-end.v2-on { transition-delay: calc(var(--st-line) * 0.8); }
+
+/* ---------- The rules ---------- */
+.v2-rules { display: flex; flex-direction: column; justify-content: center; gap: calc(64 * var(--px)); }
+.v2-rules ol { display: grid; gap: calc(36 * var(--px)); }
+.v2-rules li { display: grid; grid-template-columns: calc(110 * var(--px)) minmax(0, 1fr); align-items: baseline; }
+.v2-rule-n { font-size: calc(88 * var(--px)); color: var(--ink-2); }
+.v2-who { display: grid; grid-template-columns: 1fr 1fr; gap: calc(64 * var(--px)); padding-top: calc(40 * var(--px)); border-top: calc(2 * var(--px)) solid var(--rule); }
+.v2-who > div { display: grid; gap: calc(12 * var(--px)); align-content: start; }
+.v2-who dd { margin: 0; }
+.sw[data-dir="keynote"] .v2-rules li:not(:last-child) { color: var(--ink-2); }
+.sw[data-dir="keynote"] .v2-rules li:not(:last-child) .v2-rule-n { opacity: 0.6; }
+
+/* ---------- The prizes ---------- */
+.v2-prizes { display: grid; grid-template-columns: 1fr 1fr; gap: calc(80 * var(--px)); align-content: center; }
+.v2-prize { display: grid; gap: calc(24 * var(--px)); align-content: start; }
+.sw[data-dir="keynote"] .v2-prizes { grid-template-columns: 1fr; gap: calc(72 * var(--px)); }
+
+/* ---------- How to submit ---------- */
+.v2-submit { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: calc(96 * var(--px)); align-items: center; }
+.v2-submit > div { display: grid; gap: calc(28 * var(--px)); align-content: center; }
+.v2-submit-r { justify-items: start; }
+
+/* ---------- Building and voting ---------- */
+.v2-board { display: grid; grid-template-rows: auto auto auto 1fr auto; gap: calc(28 * var(--px)); }
+.v2-board .v2-dx { margin-top: calc(8 * var(--px)); }
+/* past the hour the countdown has seven figures: it steps down so it keeps its column */
+.v2-board .v2-count[data-long] { font-size: calc(236 * var(--px)); }
+.v2-board-vote { grid-row: 5; align-self: end; max-width: calc(1000 * var(--px)); }
+.sw[data-dir="keynote"] .v2-board { grid-template-rows: 1fr auto auto auto 1fr auto; justify-items: center; text-align: center; }
+.sw[data-dir="keynote"] .v2-board > .v2-k { grid-row: 2; }
+.sw[data-dir="keynote"] .v2-board .v2-dx { grid-row: 3; font-size: calc(420 * var(--px)); }
+.sw[data-dir="keynote"] .v2-board .v2-count[data-long] { font-size: calc(330 * var(--px)); }
+.sw[data-dir="keynote"] .v2-board > .v2-h { grid-row: 4; }
+.sw[data-dir="keynote"] .v2-board-one { grid-row: 6; }
+.sw[data-dir="keynote"] .v2-board-vote { display: none; }
+
+/* ---------- What was built ---------- */
+.v2-show { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: calc(72 * var(--px)); align-items: center; animation: st-in var(--st-enter) cubic-bezier(0.32, 0.72, 0, 1) both; }
+.v2-show > div { display: grid; gap: calc(24 * var(--px)); }
+
+/* ---------- The top 3: called up, the hosts decide, the reveal ---------- */
+.v2-three { display: grid; grid-template-rows: auto 1fr; gap: calc(48 * var(--px)); }
+.v2-three-h { display: flex; justify-content: space-between; align-items: baseline; gap: calc(40 * var(--px)); }
+.v2-talk { font-size: calc(132 * var(--px)); line-height: 1; }
+.v2-three-l { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(48 * var(--px)); align-content: center; }
+.v2-three-l li { display: grid; gap: calc(18 * var(--px)); min-width: 0; }
+.v2-three-l .v2-h { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+/* while the hosts decide, the three stay, quieter, so the room keeps looking at the projects */
+.v2-three[data-decide] .v2-pic { opacity: 0.55; transition: opacity var(--st-enter) cubic-bezier(0.32, 0.72, 0, 1); }
+.v2-reveal { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: calc(40 * var(--px)); }
+.v2-rev { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: calc(40 * var(--px)); min-height: 0; }
+.v2-rev-n { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.v2-rev-k { font: 500 calc(220 * var(--px))/0.9 var(--font-geist-mono, ui-monospace, monospace); letter-spacing: -0.05em; animation: st-in var(--st-enter) cubic-bezier(0.32, 0.72, 0, 1) both; }
+.v2-reveal[data-first] .v2-rev-k { color: var(--g); }
+/* the long pause: the place first; the project lands after it, the picture settling from a hair smaller */
+.v2-rev-b { display: grid; grid-template-columns: calc(620 * var(--px)) minmax(0, 1fr); align-items: center; gap: calc(56 * var(--px)); opacity: 0; }
+.v2-rev-b > div { display: grid; gap: calc(20 * var(--px)); min-width: 0; }
+.v2-rev[data-on] .v2-rev-b { opacity: 1; transition: opacity calc(var(--st-enter) * 1.4) cubic-bezier(0.32, 0.72, 0, 1); }
+.v2-rev-pic { transform: scale(0.96); transition: transform calc(var(--st-enter) * 2) cubic-bezier(0.32, 0.72, 0, 1); }
+.v2-rev[data-on] .v2-rev-pic { transform: none; }
+.v2-reveal-was { display: flex; gap: calc(64 * var(--px)); padding-top: calc(28 * var(--px)); border-top: calc(2 * var(--px)) solid var(--rule); font-size: calc(54 * var(--px)); color: var(--ink-2); }
+.v2-reveal-was b { font-family: var(--font-geist-mono, ui-monospace, monospace); font-weight: 500; color: var(--ink); margin-right: calc(12 * var(--px)); }
+/* Keynote's reveal: the place alone, centred, then the project under it */
+.sw[data-dir="keynote"] .v2-rev { justify-items: center; text-align: center; }
+.sw[data-dir="keynote"] .v2-rev-b { grid-template-columns: calc(620 * var(--px)) auto; text-align: left; }
+.sw[data-dir="keynote"] .v2-reveal-was { justify-content: center; border-top: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-l3, .v2-show, .v2-rev-k { animation: none; }
+  .v2-line-rule, .v2-line-w, .v2-rev-b, .v2-rev-pic, .v2-three .v2-pic, .sw-globe { transition: none !important; }
+}

@@ -34,23 +34,18 @@ begin
   for c in select id from public.cities x where not exists (select 1 from public.scenes where city = x.id) order by i loop
     k := 0; first := null;
     for s in select * from (values
-      ('doors', 'Doors', 'On while people arrive. Builders sign in with their Supabase account and a host checks them in at the door; that unlocks Submit. Someone not on the list is added on the desk first. Anyone signed in can vote.', false),
-      ('welcome', 'Welcome', 'Say who you are and who is helping tonight.', false),
-      ('question', 'What is a backend?', 'Most of the room may never have coded. Ask, then let it sit.', false),
-      ('needs', 'A handful of things', 'One press per need. The last press folds them into one project.', false),
-      ('tour', 'Platform tour', 'Optional. Open the tour in the next tab; come back here and press Next.', false),
-      ('say', 'Say what you want', 'Nobody needs to know how it works.', false),
+      ('doors', 'Doors', 'On while people arrive. A host checks each builder in at the door; that unlocks Submit. Someone not on the list is added on the desk first.', false),
+      ('welcome', 'Welcome', 'Say who you are and who is helping.', false),
+      ('supabase', 'What Supabase is', 'Ask the question, let it sit, then one product a press. Each shows this event''s own data.', false),
       ('line', 'Prototype to Petabyte', 'Tonight is the prototype. The same backend goes all the way.', false),
-      ('deadline', 'The deadline', 'The second press turns the wall to the deadline. Nobody has been told yet.', false),
-      ('rules', 'The rules', 'One rule per press. The last press sets the two apart: submitting needs a check-in by the host; voting is open to anyone with a Supabase sign-in.', false),
+      ('how', 'How it works', 'One beat a press: build, vote, the counts at 60, the close at 90. Then the rules.', false),
       ('prizes', 'The prizes', 'First the city prize, then the global 1st, 2nd and 3rd.', false),
-      ('submit', 'How to submit', 'Your editor first, then the web. Both need a check-in by the host before Submit works. Not on the list: the host at the desk adds them; they can vote meanwhile.', false),
-      ('questions', 'Questions?', 'Then go to Building and start the clock.', false),
-      ('building', 'Building', 'Start the clock from here. Add minutes if the room needs them. The counts show from minute 60: put the chart up then.', false),
-      ('voting', 'Voting', 'Voting runs with building, from the start to the close. The counts are hidden until minute 60, then judges vote too. Read the top out from then on.', false),
-      ('top3', 'The top 3', 'One press per place, third first. Start the talk timer as each one presents.', false),
-      ('tombola', 'Tombola', 'Off by default. A draw among everyone outside the top 3. Ask for a drum roll.', true),
-      ('final', 'The final', 'Where to watch the final. The cities fill in as they finish.', false)
+      ('tour', 'The site', 'The city page, live. One part a press.', false),
+      ('submit', 'How to submit', 'From the editor, then the web. Both need a check-in at the door. Not on the list: a host adds them on the desk; they can vote meanwhile.', false),
+      ('questions', 'Questions?', 'Then go to Live and start the clock.', false),
+      ('building', 'Live', 'Start the clock from here. Building and voting run together for the whole block; the counts are hidden until minute 60, then show live and judges vote. Add minutes if the room needs them. Read the top out from minute 60.', false),
+      ('top3', 'The top 3', 'Call the three up; start the talk timer as each demos. Then the hosts set 1st, 2nd and 3rd on the desk, and one press per place reveals them, third first.', false),
+      ('final', 'The final', 'Where to watch the final.', false)
     ) as t(kind, title, notes, hidden) loop
       k := k + 1;
       insert into public.scenes (city, position, kind, title, notes, hidden, event)
@@ -112,6 +107,9 @@ insert into public.passes (person, city, source) select id, 'berlin', 'luma' fro
 
 -- voters, and a spread of votes (straight into the table: the seed is not bound by the clock)
 insert into public.people (email) select 'voter' || g || '@voter.test' from generate_series(1, 60) g on conflict (email) do nothing;
+-- seeded entries are shown at once (a new entry is otherwise held until its first check)
+update public.entries set held_at = null;
+
 insert into public.votes (entry, person, kind, n, created_at)
 select e.id, p.id, 'public', 1, now() - make_interval(mins => (abs(hashtext(e.slug || p.email)) % 50))
 from public.entries e

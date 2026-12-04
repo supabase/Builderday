@@ -42,7 +42,7 @@ export function CoverWelcome({ s, city }: SceneProps) {
         <Cells items={[DAY, name, city.build_min + ' minutes']} />
         {h.length ? <p className="stc-hosts">With {h.length > 1 ? h.slice(0, -1).join(', ') + ' and ' + h[h.length - 1] : h[0]}</p> : null}
       </div>
-      <div className="stc-cover-h"><Hosted /></div>
+      <div className="stc-cover-h"><Hosted partners={city.partners} /></div>
     </div>
   );
 }

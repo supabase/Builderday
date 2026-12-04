@@ -366,7 +366,9 @@ export function frozenOrder(sd: SeedCity, x: CitySched, m: number): Top[] {
 type CityStateName = 'next' | 'build' | 'vote' | 'done';
 export type CityState = {
   i: number; id: string; name: string; city: City; start: number; buildEnd: number; end: number; entries: number; list: TopEntry[]; sd: SeedCity;
-  state: CityStateName; held?: boolean; wait?: number; f?: number; n?: number; left?: number; lead?: { p: Project; v: number };
+  state: CityStateName; held?: boolean;
+  /* closed, and the hosts have not set 1st to 3rd yet (live days only): the top 3 stand in vote order with no places */
+  unplaced?: boolean; wait?: number; f?: number; n?: number; left?: number; lead?: { p: Project; v: number };
   /* the counts and order are hidden (from the start until showAt): top is the order entries came in, with no counts;
      showAt is the minute they are shown (null: this city never hides) */
   hidden?: boolean; showAt?: number | null;

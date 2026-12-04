@@ -14,25 +14,26 @@ import { at } from '@/lib/routes';
 import { siteUrl } from '@/lib/server/env';
 
 export const dynamic = 'force-dynamic';
-type P = { params: Promise<{ city: string }> };
+type P = { params: Promise<{ city: string }>; searchParams: Promise<{ look?: string }> };
 
 export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { city } = await params, name = CITIES.find((x) => x.id === city)?.name ?? await placeName(city);
   return { title: name ? name + ' stage' : 'Stage', description: 'The wall in the room: open it on the laptop that feeds the projector.', robots: { index: false } };
 }
 
-/* The wall in the room. Open it on the laptop that feeds the projector and press F for full screen. Signed in at the
+/* The wall in the room (?look= picks Broadcast or Keynote over the saved look). Open it on the laptop that feeds the projector and press F for full screen. Signed in at the
    desk as a host of the city, the laptop's keys drive it too; otherwise it follows the remote. With no backend it
    shows the seeded day and says so. A place of another event (on the desk, not in the code's list) needs the backend:
    its name comes from its row, and with no stage to read it says so instead of a seeded day. */
-export default async function Page({ params }: P) {
-  const { city } = await params;
+export default async function Page({ params, searchParams }: P) {
+  const { city } = await params, { look } = await searchParams;
   const known = CITY_IDS.includes(city), name = known ? CITIES.find((x) => x.id === city)!.name : await placeName(city);
   if (!name) notFound();
   /* the request's headers, who is asking, the stage and the event are read together */
   const [h, who, stage, event] = await Promise.all([headers(), stageRights(city), loadStage(city, { hidden: false }), wallEventFor(city)]);
   const host = h.get('x-forwarded-host') || h.get('host') || 'localhost:4320', proto = h.get('x-forwarded-proto') || (host.startsWith('localhost') ? 'http' : 'https');
-  const cfg = clampStage(saved as Partial<StageCfg>), first = serverNow();
+  /* ?look=broadcast, keynote or classic (the saved look, kept whole as the copy) picks the wall's look for this screen */
+  const cfg = clampStage({ ...(saved as Partial<StageCfg>), ...(look && look !== 'classic' ? { dir: look } : {}) }), first = serverNow();
   /* the address on the wall's QR: the city page, which only Builder Day has. Another event's places have no page to
      sign in and submit on yet, so their wall shows no QR (builders submit from their editor once a host checks them in). */
   /* the site's own address when it is set (behind supabase.com the request's host is the Vercel one), else this request's */

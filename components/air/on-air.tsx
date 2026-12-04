@@ -165,7 +165,7 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
   const standWords = (c: HomeCity) => {
     if (c.state === 'next') return `${c.name} opens in ${hms(c.start * 60 - sec)}.`;
     const Wc = tower?.worlds[c.i] ?? null;
-    if (c.state === 'done') { const f = Wc?.ranked[0] ?? null; return f ? `${c.name} has closed. ${f.p.name} is 1st.` : `${c.name} has closed.`; }
+    if (c.state === 'done') { const f = Wc?.ranked[0] ?? null; return f ? (c.unplaced ? `${c.name} has closed. The hosts set 1st to 3rd after the demos.` : `${c.name} has closed. ${f.p.name} is 1st.`) : `${c.name} has closed.`; }
     const shownCounts = !!Wc && !Wc.hidden && Wc.votesOn, lead = shownCounts ? Wc.ranked[0] : null, n = Wc ? Wc.arrived.filter((o) => o.arrive <= Wc.now).length : 0;
     if (lead && lead.votes) return `${lead.p.name} leads ${c.name} with ${lead.votes}. ${left(c)} min left.`;
     return `${c.name} is live, ${left(c)} min left.` + (n ? ` ${n} ${n === 1 ? 'entry' : 'entries'} in.` : '');
