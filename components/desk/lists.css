@@ -86,6 +86,8 @@
 .dl-ent-who > b { display: flex; align-items: center; gap: var(--s-2); font-weight: var(--w-medium); font-size: var(--t-lg); overflow-wrap: anywhere; }
 .dl-icon { flex: none; width: 20px; height: 20px; border-radius: 4px; object-fit: contain; }
 .dl-pitch { margin: var(--s-2) 0 0; max-width: 60ch; font-size: var(--t-sm); color: var(--c-ink); text-wrap: pretty; overflow-wrap: anywhere; }
+.dl-pending { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); margin: var(--s-2) 0 0; }
+.dl-pending p { margin: 0; max-width: 60ch; font-size: var(--t-sm); color: var(--c-ink); text-wrap: pretty; overflow-wrap: anywhere; }
 .dl-built { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); margin: var(--s-2) 0 0; font-size: var(--t-xs); color: var(--c-ink-2); }
 .dl-built > span:first-child { margin-right: var(--s-1); }
 .dl-prod { padding: 2px 6px; border-radius: 4px; color: var(--c-ink); box-shadow: inset 0 0 0 1px var(--c-line); }

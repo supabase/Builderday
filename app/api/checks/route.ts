@@ -4,6 +4,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { no, ok } from '@/lib/server/http';
 import { sweep } from '@/lib/server/checks';
+import { resumeStalled } from '@/lib/server/submit-job';
 
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
@@ -14,8 +15,11 @@ export async function GET(req: Request) {
     if (got.length !== want.length || !timingSafeEqual(got, want)) return no('Not allowed.', 401);
   }
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return ok({ checked: 0, swept: 0 });
-  return ok(await sweep());
+  /* up to four minutes: queued captures wait for a sandbox, then the checks get the rest (maxDuration 300) */
+  /* submits nobody is working on first (a function cut off), then the checks' round */
+  const resumed = await resumeStalled(40);
+  return ok({ resumed, ...(await sweep(200_000)) });
 }
 
-export const maxDuration = 120;
+export const maxDuration = 300;
 export const dynamic = 'force-dynamic';

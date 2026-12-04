@@ -22,11 +22,18 @@ export type Me = {
   judging: Record<string, { budget: number; used: number; per: Record<string, number> }>;
   editor: { url: string } | null;
   open?: boolean;
+  /* the latest submit while its checks run, it waits for a host, or it was just refused (lib/server/submit-job.ts) */
+  submission?: Submission | null;
 };
+export type StepId = 'link' | 'repo' | 'key' | 'capture' | 'checks' | 'publish';
+export type Submission = { id: string; state: 'checking' | 'published' | 'held' | 'refused' | 'replaced'; steps: Record<StepId, { s: 'wait' | 'run' | 'ok' | 'warn' | 'fail' | 'skip'; say?: string }>;
+  error: string | null; field: string | null; note: string | null; pressedAt: string; doneAt: string | null; name: string | null };
 type Result<T = unknown> = { ok: true; data: T } | { ok: false; error: string; wait?: number; field?: string };
 export type Entry = {
   id: string; handle: string; slug: string; name: string; pitch: string; repo: string; demo: string; video: string;
   city: string; cityName: string; deadline: string; picture: string | null; createdAt: string; updatedAt: string;
+  /* not public yet: its first checks are still running, or it waits for a host (the live site only) */
+  held?: boolean;
   /* a host is checking it (the live site only) */
   check?: EntryCheck | null;
 };
@@ -130,7 +137,26 @@ async function loadMe(): Promise<void> {
   if (w) delete w.__hdMe;
   const r: Result<Me | { signedIn: false }> = early ? { ok: true, data: early } : await call<Me | { signedIn: false }>('/api/me', 'GET');
   if (r.ok) { me = r.data.signedIn ? r.data as Me : null; loaded = true; emit(); }
+  if (me?.submission?.state === 'checking') followSubmit(me.submission.id);
   meShown();
+}
+/* a submit being checked: its state read every second until it is shown, kept for a host or refused; then the account
+   is read again, so the entry shows its new version */
+let subWatch: string | null = null;
+function followSubmit(id: string) {
+  if (subWatch === id || typeof window === 'undefined') return;
+  subWatch = id;
+  const tick = async (n: number) => {
+    if (subWatch !== id) return;
+    const r = await call<{ submission: Submission }>('/api/entry/status?id=' + encodeURIComponent(id), 'GET');
+    if (subWatch !== id) return;
+    if (r.ok && me) { me = { ...me, submission: r.data.submission }; emit(); }
+    const st = r.ok ? r.data.submission.state : 'checking';
+    if (st !== 'checking') { subWatch = null; void loadMe(); return; }
+    /* every second for the first two minutes, then every five */
+    setTimeout(() => void tick(n + 1), n < 120 ? 1000 : 5000);
+  };
+  setTimeout(() => void tick(0), 600);
 }
 /* what depends on the person shows again (html[data-me=wait] keeps it blank): two frames after the answer, so the
    answer is drawn first */
@@ -194,9 +220,10 @@ const live = {
     if (file) f.append('picture', file);
     let r: Response;
     try { r = await fetch(at('/api/entry'), { method: 'POST', body: f, credentials: 'same-origin' }); } catch { throw Object.assign(new Error('No connection. Check you are online and try again.'), { field: '' }); }
-    const j = await r.json().catch(() => ({})) as { entry?: Me['entry']; error?: string; field?: string };
+    const j = await r.json().catch(() => ({})) as { entry?: Me['entry']; submission?: Submission; error?: string; field?: string };
     if (!r.ok || !j.entry) throw Object.assign(new Error(j.error || 'Your entry was not saved. Try again.'), { field: j.field || '' });
-    if (me) { me = { ...me, entry: j.entry, name: me.name || by || null }; emit(); }
+    if (me) { me = { ...me, entry: j.entry, submission: j.submission || null, name: me.name || by || null }; emit(); }
+    if (j.submission) { subWatch = null; followSubmit(j.submission.id); }
     return j.entry;
   },
   /* the builder's word to the host while their entry is being checked */
@@ -314,6 +341,8 @@ export function meNow(): Me | null { return liveOn() ? me : null; }
 /* the same, for a component's render: null while the page hydrates (the server never knows who is signed in), then
    the account, so the first client render matches the server's HTML */
 export function useMe(): Me | null { return useSyncExternalStore(subscribe, meNow, () => null); }
+/* the person's latest submit, as it moves (null on the stand-in and with none) */
+export function useSubmission(): Submission | null { return useSyncExternalStore(subscribe, () => (liveOn() ? me?.submission ?? null : null), () => null); }
 /* the first /api/me has answered (always true for the stand-in) */
 export function meLoaded(): boolean { return !liveOn() || loaded; }
 /* every method goes to the driver in use */

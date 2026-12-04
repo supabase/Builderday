@@ -6,6 +6,7 @@
    GitHub's tree is one API call; the files are read from raw.githubusercontent.com, which does not count against the
    API's hourly limit. With HACKDAY_FAKE_GITHUB on the local stack, a repository whose name has "leak" in it carries
    the key in .mcp.json, so the path can be tested without GitHub. */
+import { gh } from './github';
 import { admin } from './supabase';
 import { editorKeyFor, type Pass } from './people';
 
@@ -22,15 +23,10 @@ async function keyInRepo(repo: string, key: string): Promise<string[] | null> {
   if (fake()) return /leak/i.test(m[2]) ? ['.mcp.json'] : [];
   const [, owner, name] = m;
   try {
-    const h: Record<string, string> = { accept: 'application/vnd.github+json', 'user-agent': 'SupabaseBuilderDay/1' };
-    if (process.env.GITHUB_TOKEN) h.authorization = 'Bearer ' + process.env.GITHUB_TOKEN;
-    const at = 'https://api.github.com/repos/' + owner + '/' + name + '/git/trees/HEAD?recursive=1';
-    let r = await fetch(at, { headers: h, signal: AbortSignal.timeout(T) });
-    /* an organisation that refuses the token by its own rules: a public repository still reads without one */
-    if ((r.status === 401 || r.status === 403) && h.authorization) { delete h.authorization; r = await fetch(at, { headers: h, signal: AbortSignal.timeout(T) }); }
+    const r = await gh<{ tree?: { path: string; type: string; size?: number }[] }>('/repos/' + owner + '/' + name + '/git/trees/HEAD?recursive=1');
+    if (!r) return null;
     if (r.status === 404 || r.status === 409) return [];   /* not found, or an empty repository: nothing to carry a key */
-    if (!r.ok) return null;
-    const j = await r.json() as { tree?: { path: string; type: string; size?: number }[] };
+    const j = r.json || {};
     const files = (j.tree || []).filter((t) => t.type === 'blob' && (t.size || 0) <= MAX_BYTES)
       .filter((t) => KNOWN.indexOf(t.path) >= 0 || KNOWN.some((k) => t.path.endsWith('/' + k)) || /mcp/i.test(t.path.split('/').pop() || ''))
       .slice(0, MAX_FILES);
