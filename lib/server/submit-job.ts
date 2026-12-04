@@ -156,6 +156,7 @@ async function work(id: string): Promise<'later' | void> {
   if (steps.capture.s === 'wait' || steps.capture.s === 'run') {
     if (!captureOn() || !inp.demo) set('capture', 'skip');
     else if (s.cap === 'done') { /* the reader's result is in the draft already */ }
+    else if (!s.first && await sameRead(s.entry as string, inp, draft)) { set('capture', 'ok'); await save({ cap: 'done' }); }
     else if (await workersAlive()) {
       /* the readers take it from here; /api/capture/done brings it back to finish() */
       if (s.cap !== 'claimed') { set('capture', 'run', 'Waiting for a browser'); await save({ cap: 'queued', cap_after: s.cap_after ?? null }); }
@@ -178,6 +179,17 @@ async function work(id: string): Promise<'later' | void> {
     }
   }
   return finish(id, steps, draft);
+}
+
+/* the same link as the version shown, read in the last half hour: its reading stands (no browser for a press that only
+   changed nothing, or the name) */
+const REREAD = 30 * MIN;
+async function sameRead(entry: string, inp: Input, draft: DraftRow): Promise<boolean> {
+  const { data: e } = await admin().from('entries').select('url, capture, captured_at, favicon, clip, products, picture, picture_from').eq('id', entry).maybeSingle();
+  if (!e || e.url !== inp.demo || e.capture !== 'done' || !e.captured_at || Date.now() - new Date(e.captured_at as string).getTime() > REREAD) return false;
+  Object.assign(draft, { favicon: e.favicon, clip: e.clip, products: e.products || [], capture: 'done' });
+  if (!inp.upload && e.picture_from === 'shot' && draft.picture_from !== 'upload') { draft.picture = e.picture; draft.picture_from = 'shot'; }
+  return true;
 }
 
 /* what a reading adds to the version: the icon, the clip, the products, and the screenshot as its picture unless the
@@ -231,7 +243,11 @@ async function finish(id: string, steps: Record<StepId, Step>, draft: DraftRow):
   }
 
   steps.checks = { s: 'run' }; await save();
-  const ck = await checkEntry(s.entry as string, { force: true, as: { repo: draft.repo ?? null, url: draft.url, products: draft.products || [], capture: draft.capture ?? null, flags: draft.flags || [] } });
+  /* GitHub is read in full for a new repository; for the same one, its push log decides (nothing pushed since the last
+     check: GitHub's reasons stand, one call instead of seven) */
+  const { data: shownRepo } = await db.from('entries').select('repo').eq('id', s.entry as string).maybeSingle();
+  const sameRepo = !s.first && !!draft.repo && shownRepo?.repo === draft.repo;
+  const ck = await checkEntry(s.entry as string, { force: !sameRepo, as: { repo: draft.repo ?? null, url: draft.url, products: draft.products || [], capture: draft.capture ?? null, flags: draft.flags || [] } });
   if (draft.page) await mergePage(s.entry as string, draft.page);
   /* GitHub could not be read: tried again shortly (the person's page or the sweep starts it), shown after three tries */
   const tries = steps.checks.n || 0;

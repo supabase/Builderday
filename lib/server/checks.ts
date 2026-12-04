@@ -167,7 +167,7 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
         if (D && !deps.length && e.url !== e.repo) add('no-deploys', 'The repository records no deploys (deployed from a laptop, or not on Vercel or Netlify).');
         if (deps.length && platform) {
           const hosts = new Set<string>();
-          for (const d of deps.slice(0, 3)) {
+          for (const d of deps.slice(0, 1)) {
             const S = await gh<{ environment_url?: string; target_url?: string }[]>(base + '/deployments/' + d.id + '/statuses?per_page=5');
             (S?.json || []).forEach((s) => [s.environment_url, s.target_url].forEach((u) => { try { if (u) { const h = new URL(u).hostname.toLowerCase(); if (/\.(vercel|netlify)\.app$/.test(h)) hosts.add(h); } } catch {} }));
           }
@@ -176,7 +176,7 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
 
         /* Supabase in the repository: its folder, or a package in any manifest */
         /* the folder tree only answers whether the repository uses Supabase, which the page already said if it called it */
-        const L = (e.products as string[] | null)?.length ? null : await gh<{ tree?: { path: string; type: string }[] }>(base + '/git/trees/' + encodeURIComponent(g.default_branch || 'main') + '?recursive=1');
+        const L = (e.products as string[] | null)?.length ? null : await gh<{ tree?: { path: string; type: string }[] }>(base + '/git/trees/HEAD?recursive=1');
         const paths = (L?.json?.tree || []).map((f) => f.path).filter((p) => !/(^|\/)node_modules\//.test(p));
         if (L?.json) {
           repoUses = paths.some((p) => /(^|\/)supabase\/(config\.toml|migrations\/|functions\/)/.test(p));
