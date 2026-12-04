@@ -117,9 +117,9 @@ function Proof({ p, k }: { p: P; k: string }) {
     case 'functions': return (
       <Panel head="functions / mcp" count="Edge Function">
         <pre className="v3-code">
-          <span className="v3-dim">{'// you say it in your editor'}</span>{'\n'}
+          <span className="v3-dim">{'// you say it to your agent'}</span>{'\n'}
           <span className="v3-ink">“{sayIt(name)}”</span>{'\n\n'}
-          <span className="v3-dim">{'// your editor calls'}</span>{'\n'}
+          <span className="v3-dim">{'// your agent calls'}</span>{'\n'}
           <span className="v3-gr">POST</span> /functions/v1/mcp{'\n'}
           {'{ "tool": "submit" }'}{'\n\n'}
           <span className="v3-gr">200</span> Entry {p.world.total + 1} is in.

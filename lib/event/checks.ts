@@ -90,7 +90,7 @@ const TELL: Partial<Record<SignalId, string>> = {
   same: 'Another entry has the same repository or app link.',
   votes: 'Some votes on your entry need a look.',
 };
-const READY = 'Have your editor open: the host may ask to see your chat history from the start, your git history, and your Vercel and Supabase dashboards.';
+const READY = 'Have your agent open: the host may ask to see your chat history from the start, your git history, and your Vercel and Supabase dashboards.';
 export function builderWords(ids: string[]): { reasons: string[]; ready: string } {
   const reasons = ids.map((id) => TELL[id as SignalId]).filter((x): x is string => !!x);
   return { reasons: reasons.filter((r, i) => reasons.indexOf(r) === i), ready: READY };

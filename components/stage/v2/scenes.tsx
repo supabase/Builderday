@@ -267,7 +267,7 @@ function Questions({ url }: P) {
 function Board(p: P) {
   const { cfg, ev } = useWall(), w = p.world, live = w.phase === 'build' || w.phase === 'vote', at = showsAt(p);
   const lead = !w.hidden ? p.ranked.ranking[0] : null, newest = w.arrivals[0];
-  if (!live) return <OneLine top={w.phase === 'done' ? 'Voting has closed' : 'Building starts soon'} line={w.phase === 'done' ? plural(w.total, 'entry') + '.' : 'Get your editor open.'} />;
+  if (!live) return <OneLine top={w.phase === 'done' ? 'Voting has closed' : 'Building starts soon'} line={w.phase === 'done' ? plural(w.total, 'entry') + '.' : 'Get your agent open.'} />;
   return (
     <div className="v2-sc v2-board">
       <Kicker>{w.phase === 'build' ? 'Building and voting' : 'Voting'}</Kicker>
