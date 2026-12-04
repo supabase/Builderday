@@ -8,6 +8,7 @@ import { checkIn, uncheck } from './room';
 import { send } from './mail';
 import { forget } from './snapshot';
 import { refreshPicture } from './entries';
+import { publish } from './submit-job';
 import { checkEntry } from './checks';
 import { placeStuffing, stuffing, VOTE_COLS, type Stuffed } from './votes-check';
 import { deskCheck } from './check-view';
@@ -57,13 +58,13 @@ function roleWords(d: Desk, ev: string, names: Map<string, string>): string {
   return mine.map((r) => (r.role === 'host' ? 'Host' : 'Judge') + ', ' + (r.city ? names.get(r.city) || r.city : 'every place')).join(' · ');
 }
 
-const ENTRY_COLS = 'id, no, city, slug, name, pitch, url, repo, picture, picture_from, clip, favicon, products, via, flags, hidden_at, created_at, tie_rank, with_names, people!entries_owner_fkey(name, email), tally(votes, judge_votes, score_sum, score_n, reached_at), entry_checks(score, signals, notes, pushes, commits, checked_at, swept_at, review, review_sig, review_note, review_at, builder_note, people!entry_checks_review_by_fkey(name, email))';
+const ENTRY_COLS = 'id, no, city, slug, name, pitch, url, repo, picture, picture_from, clip, favicon, products, via, flags, hidden_at, held_at, created_at, tie_rank, with_names, people!entries_owner_fkey(name, email), tally(votes, judge_votes, score_sum, score_n, reached_at), entry_checks(score, signals, notes, pushes, commits, checked_at, swept_at, review, review_sig, review_note, review_at, builder_note, people!entry_checks_review_by_fkey(name, email))';
 function entryOfRow(e: Row, host: boolean, stuffed?: Map<string, Stuffed>): DeskEntry {
   const st = stuffed?.get(e.id as string);
   const t = (Array.isArray(e.tally) ? e.tally[0] : e.tally) as Row | null, p = e.people as Row | null;
   return { no: e.no as number, slug: e.slug as string, name: e.name as string, pitch: e.pitch as string, url: (e.url as string) || '', repo: (e.repo as string) || '', picture: (e.picture as string) || null,
     pictureFrom: (e.picture_from as string) || null, via: e.via as string, by: (e.with_names as string) || (p?.name as string) || '', byEmail: host ? String(p?.email || '') : '', city: e.city as string,
-    flags: st?.flags || [], hidden: !!e.hidden_at, created: ms(e.created_at)!, votes: (t?.votes as number) || 0, judge: (t?.judge_votes as number) || 0,
+    flags: st?.flags || [], hidden: !!e.hidden_at, held: !!e.held_at, created: ms(e.created_at)!, votes: (t?.votes as number) || 0, judge: (t?.judge_votes as number) || 0,
     scoreSum: (t?.score_sum as number) || 0, scoreN: (t?.score_n as number) || 0, reached: ms(t?.reached_at) || ms(e.created_at)!, tie: e.tie_rank == null ? null : Number(e.tie_rank),
     check: deskCheck(e.entry_checks, st), votesClean: st ? st.total - st.flagged : undefined,
     clip: (e.clip as string) || null, favicon: (e.favicon as string) || null, products: (e.products as string[]) || [] };
@@ -124,7 +125,7 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
     d.super && evId === EVENT.id ? dayGate(Date.now(), true) : Promise.resolve(null),
     d.super ? db.from('roles').select('id, role, event, city, budget, people!roles_person_fkey(id, email, name, auth_user)').eq('role', 'super').order('created_at') : none,
     evId && (seesAll || cur) ? db.rpc('desk_counts', { ev: evId }) : none,
-    ev && seesAll && slices.indexOf('standings') >= 0 ? paged((a, b) => db.from('entries').select(ENTRY_COLS).eq('event', ev.id).is('hidden_at', null).order('id').range(a, b)) : none,
+    ev && seesAll && slices.indexOf('standings') >= 0 ? paged((a, b) => db.from('entries').select(ENTRY_COLS).eq('event', ev.id).is('hidden_at', null).is('held_at', null).order('id').range(a, b)) : none,
     isAdmin ? db.from('roles').select('id, role, event, city, budget, created_at, people!roles_person_fkey(id, email, name, auth_user)').eq('event', evId!).order('created_at', { ascending: false }) : none,
     isAdmin ? outboxRows(slices.indexOf('log') >= 0 ? 200 : 60) : none,
     isAdmin && slices.indexOf('log') >= 0 ? db.from('log').select('id, what, city, target, data, at, people(name, email)').eq('event', evId!).order('at', { ascending: false }).limit(200) : none,
@@ -199,9 +200,16 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
   /* the place */
   if (host || judge) {
     const stuffed = slices.indexOf('votes') >= 0 ? stuffing((votesRes.data || []) as Row[]) : undefined;
-    state.entries = ((placeEntries.data || []) as Row[]).map((e) => entryOfRow(e, host, stuffed));
+    state.entries = ((placeEntries.data || []) as Row[]).map((e) => entryOfRow(e, host, stuffed)).filter((e) => host || !e.held);
+    /* the submits still being checked or kept for a host, on their entries */
+    if (host) {
+      const { data: subs } = await db.from('submissions').select('id, entry, state, note, draft').eq('city', cur).in('state', ['checking', 'held']);
+      const byEntry = new Map((subs || []).map((x) => [x.entry as string, x]));
+      const ids = new Map(((placeEntries.data || []) as Row[]).map((e) => [e.no as number, e.id as string]));
+      state.entries.forEach((e) => { const x = byEntry.get(ids.get(e.no) || ''); if (x) { const dr = (x.draft || {}) as Row; e.pending = { id: x.id as string, state: x.state as 'checking' | 'held', note: (x.note as string) || null, name: (dr.name as string) || null, url: (dr.url as string) || null }; } });
+    }
     const r = per.get(cur);
-    state.counts = { listed: n(r, 'listed'), signedIn: n(r, 'signed_in'), inRoom: n(r, 'in_room'), editors: n(r, 'editors'), entries: state.entries.filter((e) => !e.hidden).length, votes: state.entries.reduce((a, e) => a + e.votes, 0), judge: state.entries.reduce((a, e) => a + e.judge, 0) };
+    state.counts = { listed: n(r, 'listed'), signedIn: n(r, 'signed_in'), inRoom: n(r, 'in_room'), editors: n(r, 'editors'), entries: state.entries.filter((e) => !e.hidden && !e.held).length, votes: state.entries.reduce((a, e) => a + e.votes, 0), judge: state.entries.reduce((a, e) => a + e.judge, 0) };
   }
   if (judge) {
     if (ev.f.judging === 'scores') {
@@ -239,7 +247,7 @@ export type ActResult = { ok: true; [k: string]: unknown } | { ok: false; error:
 const NEEDS: Record<string, Need> = {
   'import.preview': 'host', 'import.commit': 'host', 'guest.add': 'host', 'guest.remove': 'host', 'guest.in': 'host', 'guest.out': 'host',
   'guest.editor': 'host',
-  'entry.hide': 'host', 'entry.show': 'host', 'entry.check': 'host', 'entry.clear': 'host', 'entry.remove': 'host', 'entry.reopen': 'super', 'tie.settle': 'host', 'tie.clear': 'host', 'entry.picture': 'host', 'clock.add': 'host', 'clock.start': 'host',
+  'entry.hide': 'host', 'entry.show': 'host', 'submission.publish': 'host', 'entry.check': 'host', 'entry.clear': 'host', 'entry.remove': 'host', 'entry.reopen': 'super', 'tie.settle': 'host', 'tie.clear': 'host', 'entry.picture': 'host', 'clock.add': 'host', 'clock.start': 'host',
   'scene.add': 'host', 'scene.update': 'host', 'scene.move': 'host', 'scene.remove': 'host',
   'judge.vote': 'judge-or-host', 'judge.score': 'judge-or-host',
   'import.all': 'admin', 'clock.end': 'super', 'city.update': 'admin', 'role.add': 'admin', 'role.remove': 'admin', 'role.again': 'admin', 'switch': 'admin',
@@ -380,6 +388,15 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       forgetGate();
       await log(d, 'day pages: ' + (patch.open || 'time'), null, null, patch, EVENT_ID);
       return { ok: true, gate: await dayGate() };
+    }
+    /* a submit kept for a host (a flag, or a page that could not be read): the host shows it */
+    case 'submission.publish': {
+      const { data: sub } = await db.from('submissions').select('id, city, entry').eq('id', String(a.id || '')).eq('city', city!).maybeSingle();
+      if (!sub) return { ok: false, error: 'That submit is not in this city.', status: 404 };
+      const r = await publish(sub.id as string, null, null, { by: d.person.name || d.person.email });
+      if (!r.ok) return { ok: false, error: r.error || 'It could not be shown.', status: 409 };
+      await log(d, 'show submit', city, sub.entry as string);
+      return { ok: true };
     }
     case 'entry.hide':
     case 'entry.show': {
@@ -712,7 +729,7 @@ export async function topWaiting(city: string): Promise<{ no: number; name: stri
   const { data: c } = await db.from('cities').select('event').eq('id', city).maybeSingle();
   const f = c ? (await eventById(c.event as string))?.f : null;
   if (!f) return [];
-  const [{ data: rows }, st] = await Promise.all([db.from('entries').select(ENTRY_COLS).eq('city', city).is('hidden_at', null), placeStuffing(city)]);
+  const [{ data: rows }, st] = await Promise.all([db.from('entries').select(ENTRY_COLS).eq('city', city).is('hidden_at', null).is('held_at', null), placeStuffing(city)]);
   const list = ((rows || []) as Row[]).map((e) => entryOfRow(e, false, st));
   return ranked(list, f).slice(0, f.finalists).filter((e) => e.check && waiting(e.check.standing)).map((e) => ({ no: e.no, name: e.name }));
 }

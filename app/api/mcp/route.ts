@@ -15,4 +15,4 @@ export function GET() { return new Response(null, { status: 405, headers: NO });
 export function DELETE() { return new Response(null, { status: 405, headers: NO }); }
 
 /* the page capture runs after the answer, inside this function: give it room */
-export const maxDuration = 120;
+export const maxDuration = 300;
