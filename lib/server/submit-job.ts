@@ -201,6 +201,7 @@ export async function captureBack(id: string, worker: string, r: { ok: boolean; 
     return runSubmission(id);
   }
   const tries = s.cap_tries as number;
+  console.warn('capture failed', id, 'try', tries, 'reader', worker, String(r.error || 'no files').slice(0, 300));
   if (tries < CAP_TRIES) {
     steps.capture = { s: 'run', say: 'Trying again (' + (tries + 1) + ' of ' + CAP_TRIES + ')' };
     await db.from('submissions').update({ cap: 'queued', cap_after: new Date(Date.now() + CAP_BACKOFF[Math.max(0, tries - 1)]).toISOString(), cap_lease: null, steps, updated_at: new Date().toISOString() }).eq('id', id).eq('state', 'checking');
