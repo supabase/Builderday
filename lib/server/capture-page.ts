@@ -21,8 +21,8 @@ async function read(browser, url, dir) {
     page.on('request', (r) => { seen(r.url()); if (!key) { try { const h = new URL(r.url()).hostname; if (/\.supabase\.(co|in)$/.test(h)) { key = r.headers()['apikey'] || ''; ref = h.split('.')[0]; } } catch {} } });
     page.on('websocket', (w) => seen(w.url()));
     const resp = await page.goto(url, { waitUntil: 'load', timeout: 20000 }).catch(() => null);
-    await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
-    await page.waitForTimeout(800);
+    await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
+    await page.waitForTimeout(500);
     const meta = await page.evaluate(() => {
       const q = (s) => document.querySelector(s)?.getAttribute('content') || '';
       const icons = [...document.querySelectorAll('link[rel~="icon"],link[rel="apple-touch-icon"],link[rel="apple-touch-icon-precomposed"]')].map((l) => ({ href: l.href, rel: l.rel, sizes: l.getAttribute('sizes') || '', type: l.type || '' }));
@@ -55,9 +55,9 @@ async function read(browser, url, dir) {
       return { dist: Math.max(0, Math.min(dist, 12000)), box: !!box };
     });
     const cdp = await ctx.newCDPSession(page);
-    const n = plan.dist < 40 ? 0 : Math.round(Math.min(240, Math.max(75, plan.dist / 22)));
+    const n = plan.dist < 40 ? 0 : Math.round(Math.min(150, Math.max(60, plan.dist / 30)));
     const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
-    const HOLD = 12;
+    const HOLD = 9;
     for (let i = 0; i < (n ? n + HOLD * 2 : 0); i++) {
       const p = Math.min(1, Math.max(0, (i - HOLD) / Math.max(1, n - 1))), y = Math.round(plan.dist * ease(p));
       await page.evaluate(({ y, box }) => { const el = box ? document.querySelector('[data-cap-box]') : (document.scrollingElement || document.documentElement); el.scrollTop = y; return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }, { y, box: plan.box });
