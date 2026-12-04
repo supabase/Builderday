@@ -10,7 +10,7 @@ import { ImageField } from './image-field';
 import { at } from '@/lib/routes';
 
 const KIND: Record<string, string> = { speaker: 'Speaker', words: 'Words', link: 'Link', product: 'Product', doors: 'Doors', welcome: 'Welcome', question: 'Question', needs: 'What you need',
-  tour: 'Tour', say: 'Say', line: 'Line', deadline: 'Deadline', rules: 'Rules', prizes: 'Prizes', submit: 'Submit', questions: 'Questions', building: 'Live', voting: 'Voting',
+  tour: 'Tour', supabase: 'Supabase tour', how: 'Timeline', say: 'Say', line: 'Line', deadline: 'Deadline', rules: 'Rules', prizes: 'Prizes', submit: 'Submit', questions: 'Questions', building: 'Live', voting: 'Voting',
   showcase: 'Showcase', top3: 'Top 3', final: 'Final' };
 type Kind = 'speaker' | 'words' | 'link' | 'product';
 const KINDS: Kind[] = ['speaker', 'words', 'link', 'product'];

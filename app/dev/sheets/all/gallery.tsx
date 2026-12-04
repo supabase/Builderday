@@ -144,10 +144,10 @@ function Submits() {
       {F('Not checked in yet: the door step.', {}, { room: true })}
       {F('Door step, pressed too early.', { hostSaid: 'Not yet. Show a host your email, then try again.' }, { room: true })}
       {F('A new entry, empty.', {})}
-      {F('Reading the preview link.', { f: { demo: FILLED.demo }, peek: { url: FILLED.demo, icon: '', title: '', desc: '', busy: true } })}
-      {F('Filled, the preview link read: the name it will show under.', { f: FILLED, peek: { url: FILLED.demo, icon: SAMPLE_CAPTURE.favicon!, title: 'Gig map · every gig in town', desc: 'Every gig in town on one map.', busy: false } })}
+      {F('Reading the link to your app.', { f: { demo: FILLED.demo }, peek: { url: FILLED.demo, icon: '', title: '', desc: '', busy: true } })}
+      {F('Filled, the link to your app read: the name it will show under.', { f: FILLED, peek: { url: FILLED.demo, icon: SAMPLE_CAPTURE.favicon!, title: 'Gig map · every gig in town', desc: 'Every gig in town on one map.', busy: false } })}
       {F('The page has no title: the entry gets a number.', { f: FILLED, peek: { url: FILLED.demo, icon: '', title: '', desc: '', busy: false } })}
-      {F('Every field wrong.', { f: { demo: 'gig-map', repo: 'github.com/ana' }, err: { demo: 'Check the preview link. Use a full address, like https://my-app.vercel.app.', repo: 'Use the GitHub link to the repo, like https://github.com/you/project.', rules: 'Check the box to confirm you built this during Builder Day.' } })}
+      {F('Every field wrong.', { f: { demo: 'gig-map', repo: 'github.com/ana' }, err: { demo: 'Check the link to your app. Use a full address, like https://my-app.vercel.app.', repo: 'Use the GitHub link to the repo, like https://github.com/you/project.', rules: 'Check the box to confirm you built this during Builder Day.' } })}
       {F('Sending.', { f: FILLED, busy: true })}
       {F('Closed while filling it in.', { f: FILLED, closed: true })}
       {F('Editing an entry.', {}, { mine: MINE })}

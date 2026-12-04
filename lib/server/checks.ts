@@ -208,13 +208,13 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
   }
   const flags = (e.flags as string[]) || [];
   if (flags.indexOf('key') >= 0) add('key', 'The builder’s editor line was in the repository (replaced; they were told).');
-  if (flags.indexOf('demo') >= 0) add('demo', 'The preview link did not answer at submit.');
+  if (flags.indexOf('demo') >= 0) add('demo', 'The link to your app did not answer at submit.');
 
   /* ---- other entries with the same repository or preview ---- */
   const rest = await allRows<Row>((a, b) => db.from('entries').select('id, no, name, slug, city, repo, url, cities(name)').eq('event', e.event as string).neq('id', id).is('hidden_at', null).order('id').range(a, b));
   const r0 = normRepo((e.repo as string) || ''), u0 = e.url && e.url !== e.repo ? normUrl(e.url as string) : '';
   const twins = (rest || []).filter((x) => (r0 && normRepo((x.repo as string) || '') === r0) || (u0 && x.url !== x.repo && normUrl((x.url as string) || '') === u0));
-  twins.slice(0, 3).forEach((x) => add('same', 'Same ' + (r0 && normRepo((x.repo as string) || '') === r0 ? 'repository' : 'preview link') + ' as #' + x.no + ' ' + x.name + ' (' + ((x.cities as unknown as Row)?.name || x.city) + ').', at('/city/' + x.city + '/p/' + x.slug)));
+  twins.slice(0, 3).forEach((x) => add('same', 'Same ' + (r0 && normRepo((x.repo as string) || '') === r0 ? 'repository' : 'app link') + ' as #' + x.no + ' ' + x.name + ' (' + ((x.cities as unknown as Row)?.name || x.city) + ').', at('/city/' + x.city + '/p/' + x.slug)));
 
   /* ---- the score, and the host's decision ---- */
   const signals = out.filter((s) => s.w > 0), notes = out.filter((s) => s.w <= 0);

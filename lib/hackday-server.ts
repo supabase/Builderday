@@ -45,7 +45,7 @@ export const CHECKS: Check[] = [
   { id: 'fork', what: 'A fork of an older repository', from: 'GitHub', does: 'flag' },
   { id: 'push', what: 'One push carries most of the code, or pushes only at the end', from: 'GitHub activity', does: 'flag' },
   { id: 'dates', what: 'Commit dates from before the start', from: 'GitHub commits', does: 'flag' },
-  { id: 'demo', what: 'The preview link does not open, asks for a login, or is on a site flagged for malware, phishing or adult content', from: 'A guarded fetch and Cloudflare’s filtering resolvers', does: 'block' },
+  { id: 'demo', what: 'The link to your app does not open, asks for a login, or is on a site flagged for malware, phishing or adult content', from: 'A guarded fetch and Cloudflare’s filtering resolvers', does: 'block' },
   { id: 'supabase', what: 'No sign of Supabase in the project', from: 'The repository', does: 'flag' },
 ];
 

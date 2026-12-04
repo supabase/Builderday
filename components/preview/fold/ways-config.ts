@@ -2,7 +2,7 @@
    Saved in saved/ways.config.json. Kept out of the client file so a server page can read it.
 
    Rules (never knobs): one window, the toggle swaps what is in it and nothing around it moves; both ways send the same
-   two things (the GitHub repo and the preview link) and run the same three checks (a public repo, a real project verified
+   two things (the GitHub repo and the link to your app) and run the same three checks (a public repo, a real project verified
    behind the scenes, before building closes); both end on the same green Submitted at the same minute; the clock in
    the window's bar is the day's (0 to 90). */
 

@@ -116,7 +116,7 @@ async function shareImage(demo: string): Promise<Upload | null> {
   if (!img || PIC_TYPES.indexOf(img.type) < 0 || img.body.length >= MAX_PIC) return null;
   return { bytes: img.body, type: img.type };
 }
-/* The preview link has to be a real, public page, and not a site that harms or shocks the people who open it from the
+/* The link to your app has to be a real, public page, and not a site that harms or shocks the people who open it from the
    ranking. Two checks, both on every submit (and early, when the form reads the page):
    - it answers: a public address, a 2xx page within the time limit, no login wall (a protected Vercel preview answers
      401 or 403);
@@ -140,8 +140,8 @@ async function blocked(host: string): Promise<'harm' | 'adult' | null> {
   return harm ? 'harm' : family ? 'adult' : null;
 }
 export async function checkLink(url: string): Promise<LinkVerdict> {
-  let u: URL; try { u = new URL(url); } catch { return { ok: false, error: 'Check the preview link. Use a full address, like https://my-app.vercel.app.' }; }
-  if (u.protocol !== 'https:' && u.protocol !== 'http:') return { ok: false, error: 'The preview link has to be a web address, starting with https://.' };
+  let u: URL; try { u = new URL(url); } catch { return { ok: false, error: 'Check the link to your app. Use a full address, like https://my-app.vercel.app.' }; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return { ok: false, error: 'The link to your app has to be a web address, starting with https://.' };
   const host = u.hostname.replace(/^\[|\]$/g, '');
   const say = (b: 'harm' | 'adult' | null): LinkVerdict | null => b === 'harm' ? { ok: false, error: 'That site is flagged for malware or phishing, so it can’t be an entry.' }
     : b === 'adult' ? { ok: false, error: 'That site is flagged as adult content, so it can’t be an entry.' } : null;
@@ -155,15 +155,15 @@ export async function checkLink(url: string): Promise<LinkVerdict> {
     const code = (e as { code?: string; cause?: { code?: string } }).code || (e as { cause?: { code?: string } }).cause?.code || '';
     if (code === 'PRIVATE') return { ok: false, error: 'That address is not on the public internet. Use the link people can open.' };
     const gone = /ENOTFOUND/.test(code);
-    return { ok: false, soft: !gone, error: gone ? 'That address does not exist. Check the spelling.' : 'The preview link did not open within 5 seconds. Check it loads, then try again.' };
+    return { ok: false, soft: !gone, error: gone ? 'That address does not exist. Check the spelling.' : 'The link to your app did not open within 5 seconds. Check it loads, then try again.' };
   }
   let end = host; try { end = new URL(final).hostname; } catch { /* kept */ }
   const after = end !== host ? say(await blocked(end)) : null; if (after) return after;
   /* a protected preview sends people to a login on another host (Vercel's answers 200 at vercel.com/login) */
   let wall = false; try { const f = new URL(final); wall = end !== host && /(^|\/)(login|sign-?in|sso[-\w]*|auth)(\/|$)/i.test(f.pathname); } catch { /* kept */ }
-  if (status === 429 || status >= 500 || (challenged && (status === 403 || status === 503))) return { ok: false, soft: true, error: 'The preview link is not answering right now (' + status + '). Check it loads, then try again.' };
-  if (wall || status === 401 || status === 403) return { ok: false, error: 'The preview link asks for a login. Make the deployment public so people can try it.' };
-  if (status >= 400) return { ok: false, error: 'The preview link answers with an error (' + status + '). Check the page loads.' };
+  if (status === 429 || status >= 500 || (challenged && (status === 403 || status === 503))) return { ok: false, soft: true, error: 'The link to your app is not answering right now (' + status + '). Check it loads, then try again.' };
+  if (wall || status === 401 || status === 403) return { ok: false, error: 'The link to your app asks for a login. Make the deployment public so people can try it.' };
+  if (status >= 400) return { ok: false, error: 'The link to your app answers with an error (' + status + '). Check the page loads.' };
   return { ok: true, final };
 }
 
