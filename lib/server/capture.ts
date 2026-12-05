@@ -163,7 +163,7 @@ export async function startWorkers(n: number, o: { minutes: number; slots: numbe
     }
   };
   const ids: (string | null)[] = [];
-  for (let k = 0; k < n; k += 10) ids.push(...(await Promise.all(Array.from({ length: Math.min(10, n - k) }, one))));
+  for (let k = 0; k < n; k += 25) ids.push(...(await Promise.all(Array.from({ length: Math.min(25, n - k) }, one))));
   const started = ids.filter((x): x is string => !!x);
   return { started, failed: n - started.length };
 }
