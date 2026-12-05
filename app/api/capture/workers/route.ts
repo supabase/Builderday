@@ -27,7 +27,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   if (!(await allowed(req))) return no('Not allowed.', 401);
   const b = (await req.json().catch(() => ({}))) as { n?: number; minutes?: number; slots?: number; vcpus?: number; site?: string };
-  const n = Math.max(1, Math.min(80, Number(b.n) || 1)), minutes = Math.max(5, Math.min(300, Number(b.minutes) || 60));
+  const n = Math.max(1, Math.min(200, Number(b.n) || 1)), minutes = Math.max(5, Math.min(300, Number(b.minutes) || 60));
   const slots = Math.max(1, Math.min(8, Number(b.slots) || 3)), vcpus = [2, 4, 8].indexOf(Number(b.vcpus)) >= 0 ? Number(b.vcpus) : 2;
   /* the readers ask this deployment itself (its own host and base path), never through a proxy in front of it */
   const site = /^https:\/\/[\w.-]+\.vercel\.app(\/[\w/-]*)?$/.test(String(b.site || '')) ? String(b.site).replace(/\/+$/, '') : new URL(req.url).origin + BASE;
