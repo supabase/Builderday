@@ -11,6 +11,7 @@
    rest of each city's entries are generated here from the seed. Judge votes and the pick's place come from their own
    generators, after everything else, so adding them changed no count and no winner. Pure: no window, no DOM. */
 import { SAMPLE_PROJECTS, type Project } from './data';
+import { TEST_EVENT, TEST_PREFIX } from './test-run';
 
 /* start and ends: local minutes the city's Luma event opens its doors and ends (talks and the prizes included); the
    90 minutes of building sit somewhere inside, started by the host */
@@ -21,8 +22,11 @@ function hm(s: string): number { const p = s.split(':'); return +p[0] * 60 + +p[
    with the backend on, the pages follow Luma's own times: lib/server/signups.ts) */
 /* A run-through: this site for another event on another date, set by NEXT_PUBLIC_RUN on that run's own deploy (and its
    local dev server). The production site never sets it. 'internal': the internal Builder Day, Friday 4 December 2026,
-   one place from 14:00 to 16:30 UTC (its Luma event: supabase-o4ll), with its own row in the database. */
-export const RUN: 'internal' | null = process.env.NEXT_PUBLIC_RUN === 'internal' ? 'internal' : null;
+   one place from 14:00 to 16:30 UTC (its Luma event: supabase-o4ll), with its own row in the database. 'test': the test
+   run (lib/test-run.ts), Builder Day's fourteen cities as test places (test-london), for hosts and admins to try it all. */
+const RUN_ENV = process.env.NEXT_PUBLIC_RUN;
+export const RUN: 'internal' | 'test' | null = RUN_ENV === 'internal' || RUN_ENV === 'test' ? RUN_ENV : null;
+const INTERNAL = RUN === 'internal', TEST = RUN === 'test';
 const RUN_C: [string, string, number, string, string, string, string][] = [
   ['internal', 'Internal', 0, '07:59', '15:51', '14:00', '16:30'],
 ];
@@ -42,7 +46,7 @@ const DAY_C: [string, string, number, string, string, string, string][] = [
   ['mexico-city', 'Mexico City', -360, '07:05', '18:00', '18:00', '21:00'],
   ['san-francisco', 'San Francisco', -480, '07:14', '16:51', '17:30', '21:30'],
 ];
-const C = RUN ? RUN_C : DAY_C;
+const C = INTERNAL ? RUN_C : TEST ? DAY_C.map((r) => [TEST_PREFIX + r[0], ...r.slice(1)] as typeof r) : DAY_C;
 /* east to west, always (rule 1) */
 export const CITIES: City[] = C.map((r, i) => ({ i, id: r[0], name: r[1], offset: r[2], rise: hm(r[3]), set: hm(r[4]), start: hm(r[5]), ends: hm(r[6]) }));
 export const CITY_IDS: string[] = CITIES.map((c) => c.id);
@@ -64,12 +68,12 @@ export const CITY_NOUN = CITY_COUNT === 1 ? 'place' : 'cities';
 
 export const EVENT = {
   /* the event's row in the database (events.id): one event per site; a later event is a new row */
-  id: RUN ? 'internal-2026' : 'builder-day-2026',
-  date: RUN ? '4 December 2026' : '10 December 2026',
-  year: 2026, month: 12, day: RUN ? 4 : 10,
+  id: INTERNAL ? 'internal-2026' : TEST ? TEST_EVENT : 'builder-day-2026',
+  date: INTERNAL ? '4 December 2026' : '10 December 2026',
+  year: 2026, month: 12, day: INTERNAL ? 4 : 10,
   /* the name where it stands alone (tab title, share text, an email's subject), and where Supabase is already beside it */
-  name: RUN ? 'Supabase Internal Builder Day' : 'Supabase Builder Day',
-  short: RUN ? 'Internal Builder Day' : 'Builder Day',
+  name: INTERNAL ? 'Supabase Internal Builder Day' : TEST ? 'Supabase Builder Day test run' : 'Supabase Builder Day',
+  short: INTERNAL ? 'Internal Builder Day' : TEST ? 'Builder Day test' : 'Builder Day',
   /* who picks the global 1st, 2nd and 3rd from the finalists (prize sheet, 2026-11-25) */
   pickers: 'the Supabase team',
   /* the top this many in each city go to the final */
@@ -89,8 +93,13 @@ export const EVENT = {
      minutes all votes will be hidden then last 30 minutes all shown"). null: never hidden */
   showAt: 60 as number | null,
 } as const;
-/* a global final: Builder Day has one; a run-through (one place, no prizes) calls up its top 3 and ends there */
-export const HAS_FINAL = !RUN;
+/* when the global 1st, 2nd and 3rd are announced (prize sheet, 2026-11-25): not on the day */
+export const PICK_WHEN = 'at the end of Launch Week';
+/* who picks, at the start of a sentence */
+export const PICKERS = EVENT.pickers[0].toUpperCase() + EVENT.pickers.slice(1);
+/* the global final: on for the internal run too (owner, 2026-12-03: the run is a copy of the day, so it looks and works
+   the same, prizes and the global pick included) */
+export const HAS_FINAL = true;
 export const toFinal = (done = false): string => HAS_FINAL ? (done ? 'went to the final' : 'go to the final') : (done ? 'were called up' : 'are called up at the close');
 /* "14 cities, east to west", or "1 city" */
 export const citiesLine = (n: number): string => n === 1 ? '1 city' : n + ' cities, east to west';
@@ -361,7 +370,9 @@ export function frozenOrder(sd: SeedCity, x: CitySched, m: number): Top[] {
 type CityStateName = 'next' | 'build' | 'vote' | 'done';
 export type CityState = {
   i: number; id: string; name: string; city: City; start: number; buildEnd: number; end: number; entries: number; list: TopEntry[]; sd: SeedCity;
-  state: CityStateName; held?: boolean; wait?: number; f?: number; n?: number; left?: number; lead?: { p: Project; v: number };
+  state: CityStateName; held?: boolean;
+  /* closed, and the hosts have not set 1st to 3rd yet (live days only): the top 3 stand in vote order with no places */
+  unplaced?: boolean; wait?: number; f?: number; n?: number; left?: number; lead?: { p: Project; v: number };
   /* the counts and order are hidden (from the start until showAt): top is the order entries came in, with no counts;
      showAt is the minute they are shown (null: this city never hides) */
   hidden?: boolean; showAt?: number | null;

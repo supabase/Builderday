@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import { BuilderLogo } from '@/components/wheel/builder-logo';
 import { EVENT } from '@/lib/day-data';
 import { at } from '@/lib/routes';
+import type { Partner } from '@/lib/stage/types';
 
 /* The Builder Day cover's parts, on the wall: the mark (the globe logo and the name in green, never recoloured), the
    cells (mono, a strong rule, shared borders), the hosted-by line along the bottom and the dashed line down the
@@ -28,16 +29,21 @@ export function Cells({ items, className }: { items: (ReactNode | { v: ReactNode
   );
 }
 
-/* Hosted by supabase × the partner: the logos as the cover has them, white versions */
-export function Hosted() {
+/* Hosted by supabase × each of the place's partners, as the city covers have them. Every logo keeps its own colours
+   (owner, 2026-12-04: "same color as in figma ... only thing we can do is change size"); the band sets one height. */
+export function Hosted({ partners = [] }: { partners?: Partner[] }) {
   return (
     <p className="stc-hosted">
       <span>Hosted by</span>
       {/* eslint-disable-next-line @next/next/no-img-element -- a fixed brand lockup, drawn at the wall's size */}
       <img className="stc-sb" src={at('/stage/supabase.svg')} alt="Supabase" />
-      <span className="stc-x" aria-hidden="true">×</span>
-      {/* eslint-disable-next-line @next/next/no-img-element -- the partner's one-colour logo */}
-      <img className="stc-pt" src={at('/stage/partner.svg')} alt="Claude" />
+      {partners.map((pt) => (
+        <Fragment key={pt.logo}>
+          <span className="stc-x" aria-hidden="true">×</span>
+          {/* eslint-disable-next-line @next/next/no-img-element -- a partner's logo, any address, in its own colours */}
+          <img className="stc-pt" src={pt.logo.startsWith('/') ? at(pt.logo) : pt.logo} alt={pt.name} style={{ '--h': pt.h ?? 32 } as CSSProperties} />
+        </Fragment>
+      ))}
     </p>
   );
 }

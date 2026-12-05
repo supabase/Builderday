@@ -24,8 +24,8 @@
 .da-addhead { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); }
 .da-addhead .dk-note { margin: 0; max-width: 46ch; }
 .da-addt { flex: none; }
-.da-addp { overflow: clip; overflow-clip-margin: 4px; height: var(--collapsible-panel-height); transition: height 200ms var(--ease-out); }
-.da-addp[data-ending-style] { transition-timing-function: var(--ease-exit, ease-in); transition-duration: 150ms; }
+.da-addp { overflow: clip; overflow-clip-margin: 4px; height: var(--collapsible-panel-height); transition: height var(--dur-panel) var(--ease-out); }
+.da-addp[data-ending-style] { transition-timing-function: var(--ease-exit, ease-in); transition-duration: var(--dur-panel-exit); }
 .da-addform { margin-top: var(--s-4); padding: var(--s-4); border-radius: var(--dk-r); background: var(--dk-surf); box-shadow: inset 0 0 0 1px var(--c-line); }
 .da-add + .dk-sec { margin-top: var(--s-6); }
 .da-addform > .dk-status:empty { display: none; }

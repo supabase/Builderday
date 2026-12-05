@@ -1,7 +1,7 @@
 'use client';
 import { lumaHref } from '@/lib/luma';
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { EVENT, HAS_FINAL, toFinal, votesAtMin } from '@/lib/day-data';
+import { EVENT, PICKERS, HAS_FINAL, toFinal, votesAtMin } from '@/lib/day-data';
 import type { CityWorld, Row } from '@/lib/city';
 import { slugOf, projectPath } from '@/lib/city';
 import type { HomeCity } from '@/lib/home';
@@ -57,8 +57,8 @@ export function CityHero({ W, hx, clock, first, look, onSubmit, mon = true, pick
   const doing = W.state === 'next' ? <><a className="ch2-btn" href={lumaHref(c.id)} target="_blank" rel="noreferrer">Register on Luma<span className="sr-only"> (opens in a new tab)</span></a><span className="bd-k">Opens {hhmm(W.x.start + W.off)} local</span></>
     : W.state === 'build' ? <>{onSubmit ? <button type="button" className="ch2-btn" onClick={onSubmit}>Submit your project</button> : null}{W.arrived.length && W.publicOpen ? <a className="ch2-btn" href={at(jump)}>Vote below</a> : null}<span className="bd-k">{W.publicOpen ? 'Submit and vote until ' + hhmm(W.x.end + W.off) : 'Building is on. Voting opens at ' + hhmm(W.publicAt + W.off) + '; everything closes at ' + hhmm(W.x.end + W.off)}</span></>
     : W.state === 'vote' ? (W.arrived.length ? <><a className="ch2-btn" href={at(jump)}>Vote below</a><span className="bd-k">Entries are closed; votes close at {hhmm(W.x.end + W.off)}</span></> : <span className="bd-k">Entries are closed. No projects came in.</span>)
-    : pick ? <span className="ch2-pick">{EVENT.pickers} picked {pick.name}, {ord(pick.place)} here, from the {EVENT.finalists * 10} finalists.</span>
-    : <span className="bd-k">{W.ranked.length ? (elsewhere ? 'Voting has closed and the top ' + EVENT.finalists + ' went to the final. ' + EVENT.pickers + ' picked ' + elsewhere.name + ', from ' + elsewhere.city + '.' : 'Voting has closed. The top ' + EVENT.finalists + ' go to the final.') : 'No projects came in.'}</span>;
+    : pick ? <span className="ch2-pick">{PICKERS} picked {pick.name}, {ord(pick.place)} here, from the {EVENT.finalists * 10} finalists.</span>
+    : <span className="bd-k">{W.ranked.length ? (elsewhere ? 'Voting has closed and the top ' + EVENT.finalists + ' went to the final. ' + PICKERS + ' picked ' + elsewhere.name + ', from ' + elsewhere.city + '.' : 'Voting has closed. The top ' + EVENT.finalists + ' go to the final.') : 'No projects came in.'}</span>;
   return (
     <section className="ch2" aria-labelledby="ch2-h" data-mon={mon ? undefined : 'none'}>
       <div className="ch2-text">
@@ -142,7 +142,7 @@ function Umd({ o, W, look, open, pick }: { o: Row; W: CityWorld; look: CLook; op
       <span className="rp-pl">{ord(o.rank)}</span>
       <button type="button" className="cr-open rp-nmb" onClick={() => open(o)} title={o.p.name}><span className="cr-nm">{o.p.name}</span></button>
       <span className="rp-v"><Flash value={o.v} mark={look.mark} delta={countDelta}>{fmtN(o.v)}</Flash></span>
-      <span className="rp-by bd-k">{pick === o.p.id ? <span className="cr-picked">Picked</span> : null}{W.voting ? '+' + gained(o, W) + ' in 10 min' : 'votes'}{o.j ? ' · ' + o.j + ' from judges' : ''}</span>
+      <span className="rp-by bd-k">{pick === o.p.id ? <span className="cr-picked">Picked</span> : null}{W.voting ? '+' + gained(o, W) + ' in 10 min' : 'votes'}</span>
     </span>
   );
 }
@@ -261,7 +261,7 @@ export function Ranking({ W, look, vote, open, mode, spark, from = 0, rows, more
             {rowPics ? <RowPic o={o} P={P} open={open} /> : null}
             <span className="cr-name">
               <button type="button" className="cr-open" onClick={() => open(o)} title={o.p.name}>{mode === 'board' ? <FlapText text={o.p.name} opts={look.flap} className="fp-clip" /> : <span className="cr-nm">{o.p.name}</span>}</button>
-              <span className="cr-by bd-k">{pick === o.p.id ? <span className="cr-picked">Picked</span> : null}@{o.p.handle}{o.j ? ' · ' + o.j + ' from judges' : ''}{sort === 'newest' ? ' · in at ' + hhmm(o.arrive + W.off) : ''}{isCt && byVotes ? ' · catching 3rd, ' + (ct!.gap ? ct!.gap + ' behind' : 'level') : ''}</span>
+              <span className="cr-by bd-k">{pick === o.p.id ? <span className="cr-picked">Picked</span> : null}@{o.p.handle}{sort === 'newest' ? ' · in at ' + hhmm(o.arrive + W.off) : ''}{isCt && byVotes ? ' · catching 3rd, ' + (ct!.gap ? ct!.gap + ' behind' : 'level') : ''}</span>
             </span>
             {mode === 'scope' ? <span className="cr-tr"><Spark o={o} W={W} w={480} h={56} big /></span> : spark ? <span className="cr-sp"><Spark o={o} W={W} /></span> : null}
             <span className="cr-v"><Flash value={o.v} mark={look.mark} delta={countDelta}>{fmtN(o.v)}</Flash><span className="cr-g bd-k">{W.voting ? '+' + gained(o, W) + ' in 10 min' : 'votes'}</span></span>
@@ -338,7 +338,7 @@ export function TopWall({ W, look, vote, open, pick }: { W: CityWorld; look: CLo
           <div className="cw-foot">
             <h3 className="cw-name"><button type="button" className="cr-open" onClick={() => open(o)}><span className="cr-nm">{o.p.name}</span></button></h3>
             <p className="cw-pitch">{o.p.pitch}</p>
-            <p className="cw-act" data-off={W.voting ? undefined : ''}><span className="bd-k">@{o.p.handle}{o.j ? ' · ' + o.j + ' from judges' : ''}</span><VoteCell o={o} W={W} vote={vote} name={o.p.name} /></p>
+            <p className="cw-act" data-off={W.voting ? undefined : ''}><span className="bd-k">@{o.p.handle}</span><VoteCell o={o} W={W} vote={vote} name={o.p.name} /></p>
           </div>
         </article>
       ))}

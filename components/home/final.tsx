@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react';
 import clsx from 'clsx';
-import { EVENT, CITY_WORD_CAP, FINALIST_COUNT, CITY_NOUN } from '@/lib/day-data';
+import { PICKERS, CITY_WORD_CAP, FINALIST_COUNT, CITY_NOUN } from '@/lib/day-data';
 import { dur, hhmm } from '@/lib/format';
 import { cityPrize } from '@/lib/prizes';
 import { LABEL } from '@/components/shared/page-parts';
@@ -36,7 +36,7 @@ export function Diagram({ finRh, curve }: { finRh: number; curve: number }) {
       <div className="ld-cols ld-caps items-start pb-5" id="prizes">
         <p className="ld-ab grid max-w-[48ch] gap-y-1 text-sm text-ink-2"><span className={LABEL}>{CITY_WORD_CAP} {CITY_NOUN}</span>Each builds for {c.buildMin} minutes from {hhmm(c.startHour * 60)} local. Voting is open the whole time and {dur(c.voteAfter)} after.</p>
         <p className="ld-c grid gap-y-1 text-sm text-ink-2"><span className={LABEL}>Top 3 go to the final</span><span><i className="ld-sq" aria-hidden="true" /> {cityPrize(undefined, W.allDone)}</span></p>
-        <p className="ld-d grid gap-y-1 text-sm text-ink-2"><span className={LABEL}>One pick</span>{W.picked ? <>Votes decided the finalists. {EVENT.pickers} picked the winner from them.</> : <>Votes decide the finalists. {EVENT.pickers} pick the winner from them.</>}</p>
+        <p className="ld-d grid gap-y-1 text-sm text-ink-2"><span className={LABEL}>One pick</span>{W.picked ? <>Votes decided the finalists. {PICKERS} picked the winner from them.</> : <>Votes decide the finalists. {PICKERS} pick the winner from them.</>}</p>
       </div>
       <div className="ld-draw relative">
         <ol className="relative">

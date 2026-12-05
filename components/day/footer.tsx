@@ -1,8 +1,8 @@
 'use client';
-import { away } from '@/lib/routes';
+import { at, away } from '@/lib/routes';
 import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import { CITIES, EPOCH, EVENT, CITY_WORD, CITY_NOUN } from '@/lib/day-data';
+import { CITIES, EPOCH, EVENT, PICKERS, CITY_WORD, CITY_NOUN } from '@/lib/day-data';
 import type { HomeWorld } from '@/lib/home';
 import { hhmm } from '@/lib/format';
 import { LUMA_LIVE, lumaHref } from '@/lib/luma';
@@ -49,7 +49,7 @@ export function lastLine(W: HomeWorld): string {
     return open + (next ? next.name + ' opens next, at ' + at + '.' : 'It is the last city of the day.');
   }
   if (!W.done.length) return 'The day has not started. ' + (next ? next.name : CITIES[0].name) + ' opens first, at ' + at + ' on ' + DATE + '.';
-  return W.done.length + ' of ' + CITIES.length + ' cities have closed. ' + (next ? next.name + ' opens next, at ' + at + '.' : '');
+  return (CITIES.length === 1 ? CITIES[0].name + (W.done.length ? ' has closed. ' : ' is still to close. ') : W.done.length + ' of ' + CITIES.length + ' cities have closed. ') + (next ? next.name + ' opens next, at ' + at + '.' : '');
 }
 
 /* true once the page has loaded in a browser: the local times wait for it */
@@ -167,6 +167,7 @@ export function DayFooter({ W, day, href, sound, city, cfg: given, sections, min
           <a href="https://supabase.com/docs">Docs</a>
           <a href="https://supabase.com/privacy">Privacy</a>
           <a href="https://supabase.com/terms">Terms</a>
+          <a href={at('/code-of-conduct')}>Code of Conduct</a>
         </nav>
         <Switches sound={sound} />
       </div>
@@ -234,7 +235,7 @@ function EndMark({ W }: { W: HomeWorld }) {
     const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { wipe(el, dur, 0, tokEase('--ease-out', 'ease-out')); el.removeAttribute('data-wait'); io.disconnect(); } }, { threshold: 0.4 });
     io.observe(el); return () => { io.disconnect(); el.removeAttribute('data-wait'); };
   }, []);
-  const slate: [string, ReactNode][] = [['Event', EVENT.name], ['Date', DATE], ['Cities', CITIES.length + ', east to west'], ['Prizes', globalPrizeName() + ' and ' + cityPrizeName() + ' ×' + CITIES.length], ['Picked by', W.picked ? EVENT.pickers + ': ' + W.final.p.name : EVENT.pickers], ['Made with', 'Supabase']];
+  const slate: [string, ReactNode][] = [['Event', EVENT.name], ['Date', DATE], ['Cities', CITIES.length + ', east to west'], ['Prizes', globalPrizeName() + ' and ' + cityPrizeName() + ' ×' + CITIES.length], ['Picked by', W.picked ? PICKERS + ': ' + W.final.p.name : PICKERS], ['Made with', 'Supabase']];
   return (
     <div className="ft-endb">
       <div ref={ref} className="ft-endb-mark"><BuilderLogo /></div>

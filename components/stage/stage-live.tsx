@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import type { StageCfg } from '@/lib/stage/config';
 import { createLocalDriver, type StageDriver } from '@/lib/stage/driver';
 import { createRealtimeDriver } from '@/lib/stage/realtime';
@@ -26,14 +26,14 @@ const realtime = (id: string, l: Live): StageDriver => createRealtimeDriver({
 });
 
 /* the city's numbers for the wall: its snapshot every few seconds, the other nine every half minute */
-function useNumbers(id: string, on: boolean) {
+function useNumbers(id: string, on: boolean, others = true) {
   const [snap, setSnap] = useState<CitySnap | null>(null);
   const [day, setDay] = useState<DaySnap | null>(null);
   useEffect(() => {
     if (!on) return;
     let stop = false;
     const get = async <T,>(u: string, f: (v: T) => void) => { try { const r = await fetch(at(u), { cache: 'no-store' }); if (r.ok && !stop) f(await r.json() as T); } catch { /* the next read tries again */ } };
-    const city = () => get<CitySnap>('/api/city/' + id + '/snapshot', setSnap), all = () => get<DaySnap>('/api/day/snapshot', setDay);
+    const city = () => get<CitySnap>('/api/city/' + id + '/snapshot', setSnap), all = async () => { if (others) await get<DaySnap>('/api/day/snapshot', setDay); };
     void city(); void all();
     /* a hidden page asks nothing; it reads both again when it is back (below) */
     const seen = () => document.visibilityState === 'visible';
@@ -47,7 +47,7 @@ function useNumbers(id: string, on: boolean) {
       document.removeEventListener('visibilitychange', back); document.removeEventListener('resume', back);
       window.removeEventListener('online', back); window.removeEventListener('pageshow', back);
     };
-  }, [id, on]);
+  }, [id, on, others]);
   return { snap, day };
 }
 
@@ -75,8 +75,29 @@ export function StageLive({ start }: { start: WallStart }) {
   );
 }
 
-export function RemoteLive({ city, name, first, live, event = BD_WALL }: { city: string; name: string; first: number; live: Live; event?: WallEvent }) {
+/* the remote's page on a laptop or any window this wide shows the wall on the left, the remote on the right */
+const WIDE = '(min-width: 1100px)';
+const onWide = (f: () => void) => { const m = window.matchMedia(WIDE); m.addEventListener('change', f); return () => m.removeEventListener('change', f); };
+const useWide = () => useSyncExternalStore(onWide, () => window.matchMedia(WIDE).matches, () => false);
+
+export function RemoteLive({ city, name, first, live, event = BD_WALL, wall }: { city: string; name: string; first: number; live: Live; event?: WallEvent; wall: { cfg: StageCfg; url: string; seed: number } }) {
   const [driver] = useState<StageDriver>(() => realtime(city, live));
   useEffect(() => () => driver.close(), [driver]);
-  return <main className="sp-rm"><StageRemote driver={driver} name={name} first={first} event={event} /></main>;
+  const wide = useWide();
+  /* the city's entries for the host's pick, newest first (the snapshot every few seconds, as the wall reads it); with
+     the wall beside it, the other cities too, as the wall reads them */
+  const { snap, day } = useNumbers(city, true, wide);
+  const entries = snap ? snap.entries.slice().sort((a, b) => b.created - a.created).map((e) => ({ id: String(e.no), name: e.name, by: e.by ?? '', at: e.created })) : null;
+  const by = useCallback((done: boolean) => rankBy(event, done), [event]);
+  const source = useCallback((o: { city: CityLive; now: number; rows: number; arrivals: number }): World => worldFromSnap({ snap, day, ...o, by }), [snap, day, by]);
+  return (
+    <main className="sp-rm" data-wide={wide ? '' : undefined}>
+      {wide ? (
+        <section className="sp-rm-wall" aria-label="What the screen shows">
+          <StageWall driver={driver} cfg={wall.cfg} name={name} url={wall.url} seed={wall.seed} content="seeded" first={first} source={source} event={event} framed mirror />
+        </section>
+      ) : null}
+      <StageRemote driver={driver} name={name} first={first} event={event} entries={entries} />
+    </main>
+  );
 }

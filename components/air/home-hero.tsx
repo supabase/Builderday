@@ -36,7 +36,7 @@ function homeNews(W: HomeWorld): ReactNode {
     );
   }
   if (!W.done.length) { const f = next ?? W.cs[0]; return <>The day starts at {at(f)} in <b>{f.name}</b>.</>; }
-  return <>{W.done.length} of {CITIES.length} cities have closed. {next ? <><b>{next.name}</b> opens next, at {at(next)} local.</> : null}</>;
+  return <>{CITIES.length === 1 ? CITIES[0].name + (W.done.length ? ' has closed. ' : ' is still to close. ') : W.done.length + ' of ' + CITIES.length + ' cities have closed. '}{next ? <><b>{next.name}</b> opens next, at {at(next)} local.</> : null}</>;
 }
 
 const hms = (min: number) => { const t = Math.max(0, Math.floor(min * 60)); return [Math.floor(t / 3600), Math.floor(t / 60) % 60, t % 60].map((n) => String(n).padStart(2, '0')).join(':'); };

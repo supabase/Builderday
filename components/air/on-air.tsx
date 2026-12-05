@@ -17,6 +17,8 @@ import { CODE, PLACE } from '@/lib/places';
 import { hhmm } from '@/lib/format';
 import { zoneText } from '@/components/preview/facts';
 import { dayEvents, deskStart, deskStep, onAir, stubWord, type AirEvent, type AirKind, type DirectorCfg } from './director';
+import { AnimatePresence, m } from 'motion/react';
+import { Moves, Said, rootTimes } from '@/components/shared/moves';
 import './on-air.css';
 
 /* The home on the day: the preview's wheel, on air (live plan, "Wheel on air"). A director (director.ts) picks one
@@ -60,7 +62,9 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
   const [focusIn, setFocusIn] = useState(false);
   const focusRef = useRef(false), moreRef = useRef(false);
   useEffect(() => { focusRef.current = focusIn; });
-  const still = focusIn || hold;
+  /* a mouse resting on the words or the card holds them too, so nothing is swapped under the pointer */
+  const [hoverIn, setHoverIn] = useState(false);
+  const still = focusIn || hold || hoverIn;
   /* the desk (director.ts) moves on once a second of the broadcast's clock */
   const [desk, setDesk] = useState(() => deskStart(W, events, sec, director));
   if (desk.sec !== sec) setDesk(deskStep(desk, W, events, sec, director, still));
@@ -163,7 +167,7 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
   const standWords = (c: HomeCity) => {
     if (c.state === 'next') return `${c.name} opens in ${hms(c.start * 60 - sec)}.`;
     const Wc = tower?.worlds[c.i] ?? null;
-    if (c.state === 'done') { const f = Wc?.ranked[0] ?? null; return f ? `${c.name} has closed. ${f.p.name} is 1st.` : `${c.name} has closed.`; }
+    if (c.state === 'done') { const f = Wc?.ranked[0] ?? null; return f ? (c.unplaced ? `${c.name} has closed. The hosts set 1st to 3rd after the demos.` : `${c.name} has closed. ${f.p.name} is 1st.`) : `${c.name} has closed.`; }
     const shownCounts = !!Wc && !Wc.hidden && Wc.votesOn, lead = shownCounts ? Wc.ranked[0] : null, n = Wc ? Wc.arrived.filter((o) => o.arrive <= Wc.now).length : 0;
     if (lead && lead.votes) return `${lead.p.name} leads ${c.name} with ${lead.votes}. ${left(c)} min left.`;
     return `${c.name} is live, ${left(c)} min left.` + (n ? ` ${n} ${n === 1 ? 'entry' : 'entries'} in.` : '');
@@ -171,16 +175,30 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
   /* the last five minutes say who leads now, not who led when they began (the card under them shows the live order) */
   const lastWords = () => { const Wc = tower?.worlds[e.i] ?? null, lead = Wc && !Wc.hidden && Wc.votesOn ? Wc.ranked[0] : null;
     return `Last five minutes in ${x.name}.` + (lead && lead.votes ? ` ${lead.p.name} leads with ${lead.votes}.` : ''); };
-  const words = (e.kind === 'stand' || e.kind === 'next') && x ? standWords(x) : e.kind === 'last' && x && x.state !== 'done' ? lastWords() : e.kind === 'now' && liveWords ? liveWords : (late && !own ? 'Earlier: ' : '') + e.text;
+  /* the counts and a new lead stay on air for minutes: they say the count as it is now, never the one from when they came */
+  const leadWords = () => { const Wc = tower?.worlds[e.i] ?? null, l = Wc && !Wc.hidden && Wc.votesOn ? Wc.ranked[0] : null;
+    if (!l || !l.votes) return null;
+    return e.kind === 'counts' ? `The counts are in: ${l.p.name} leads ${x.name} with ${l.votes}.`
+      : l.p.name === e.who ? `${l.p.name} takes the lead in ${x.name}, with ${l.votes}.` : `${l.p.name} leads ${x.name} with ${l.votes}.`; };
+  const liveLead = (e.kind === 'counts' || e.kind === 'lead') && x && x.state !== 'done' ? leadWords() : null;
+  const words = (e.kind === 'stand' || e.kind === 'next') && x ? standWords(x) : e.kind === 'last' && x && x.state !== 'done' ? lastWords() : e.kind === 'now' && liveWords ? liveWords : liveLead ?? (late && !own ? 'Earlier: ' : '') + e.text;
   /* a city not open yet reads as its name, then a line for the countdown: the name fills the room above the ticket, and
      the ticking seconds (fixed-width figures) can never rewrap the line */
   const soon = !!x && x.state === 'next' && (e.kind === 'next' || e.kind === 'stand');
-  const said = soon && x ? <>{x.name}<br />opens in <span className="oa-air-t">{hms(x.start * 60 - sec)}</span>.</> : words;
+  /* a new entry reads as two lines: where it came in, then its name */
+  const cut = e.kind === 'entry' && words.endsWith(e.text) ? e.text.indexOf(': ') : -1;
+  const said = soon && x ? <>{x.name}<br />opens in <span className="oa-air-t">{hms(x.start * 60 - sec)}</span>.</>
+    : cut > 0 ? <>{words.slice(0, words.length - e.text.length)}{e.text.slice(0, cut + 1)}<br />{e.text.slice(cut + 2)}</> : words;
   /* measured again only when the words change, not each second of a countdown */
   const fitKey = soon && x ? 'soon:' + x.id : words;
   /* the headline keeps two lines: one that would take three is set a step smaller, measured before it paints, so the words
      above it never move between events */
   const fitRef = useRef<HTMLSpanElement>(null);
+  /* the words of the moment on air: the new ones take the ref, the old ones keep fading out without taking it back */
+  const keepFit = (el: HTMLSpanElement | null) => { if (el) fitRef.current = el; };
+  /* the moment that ends leaves before the next settles (a cross-fade, as a lower third does), quicker than it came */
+  /* (the words come in over --dur-slide, so they leave in 70% of it, on the exit curve) */
+  const leave = (() => { const t = rootTimes(); return { opacity: 0, y: -4, transition: { ...t.exit, duration: (t.move.duration ?? 0.24) * 0.7 } }; })();
   useLayoutEffect(() => {
     const el = fitRef.current;
     if (!el) return;
@@ -192,10 +210,10 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
     }
   }, [fitKey]);
   const lead = (
-    <div className="oa-air-lead">
+    <div className="oa-air-lead" onPointerEnter={(ev) => { if (ev.pointerType === 'mouse') setHoverIn(true); }} onPointerLeave={() => setHoverIn(false)}>
       <p className="oa-air-bug" data-paused={W.live.length ? undefined : ''}>
         {/* Live only while a city is: before the first opens and between cities the broadcast waits for the next */}
-        <span className="oa-air-dot" aria-hidden="true" />{W.picked ? 'Picked' : W.allDone ? 'The final' : W.live.length ? 'Live' : 'Up next'} <span className="oa-air-utc">{utc} UTC</span>
+        {W.picked ? 'Picked' : W.allDone ? 'The final' : W.live.length ? 'Live' : 'Up next'} <span className="oa-air-utc">{utc} UTC</span>
         {/* the score strip: every live city, east to west, with its minute (or, in its last five, the time left); a press turns
             the wheel there, the city on air is lit */}
         {W.live.length ? <span className="oa-strip" role="group" aria-label="Live cities">{[...W.live].sort((a, b) => a.i - b.i).map((c) => {
@@ -207,10 +225,11 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
         {/* with cities live the strip says which is on air (underlined) and takes the wheel back; the chip is for the rest of the day */}
         {browsing && !W.allDone && !W.live.length ? <button type="button" className="oa-air-back" onClick={() => back(true)}><span className="oa-bk-k">On air</span> <span className="oa-bk-n">{W.cs[target].name}</span><span className="oa-bk-c">{CODE[W.cs[target].id]}</span> ↩</button> : null}
       </p>
-      <h1 id="oa-h" ref={headRef} tabIndex={-1}><span className="sr-only">{EVENT.name}, live: </span><span key={e.kind + e.i + e.at} ref={fitRef} className="oa-air-words" data-kind={e.kind} data-soon={soon ? '' : undefined}>{said}</span></h1>
+      <h1 id="oa-h" ref={headRef} tabIndex={-1}><span className="sr-only">{EVENT.name}, live: </span><AnimatePresence mode="popLayout" initial={false}><m.span key={e.kind + e.i + e.at} ref={keepFit} className="oa-air-words" data-kind={e.kind} data-soon={soon ? '' : undefined} exit={leave}><Said>{said}</Said></m.span></AnimatePresence></h1>
       {/* with the furniture up, the program keeps its slot when no project is on air (rule R7) */}
-      {(() => { const card = prog && Wt ? <OnAirCard key={e.kind + e.i + e.at} o={prog} W={Wt} link={tower!.link(Wt.city.id, prog)} open={tower!.open ? () => tower!.open!(Wt.city.id, prog) : undefined} clip={!!tower!.cfg.clip} /> : null;
-        return tower?.column ? <div className="oa-card-slot">{card}</div> : card; })()}
+      {(() => { const card = prog && Wt ? <m.div key={e.kind + e.i + e.at} className="oa-card-go" exit={leave}><OnAirCard o={prog} W={Wt} link={tower!.link(Wt.city.id, prog)} open={tower!.open ? () => tower!.open!(Wt.city.id, prog) : undefined} clip={!!tower!.cfg.clip} /></m.div> : null;
+        const go = <AnimatePresence mode="popLayout" initial={false}>{card}</AnimatePresence>;
+        return tower?.column ? <div className="oa-card-slot">{go}</div> : go; })()}
     </div>
   );
   const mode = tower?.mode ?? 'tower';
@@ -228,6 +247,7 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
   const x0 = W.cs[shown];
   const ledger = tower?.column && mode === 'ledger' ? <Ledger worlds={tower.worlds} on={shown} end={x0 ? close5(x0) : null} lit={prog?.p.id ?? null} n={tower.lRows ?? 3} link={tower.link} open={tower.open} more={more} setMore={setMore} pick={turn} /> : null;
   return (
+    <Moves>
     <section className="oa-air" aria-labelledby="oa-h" data-rm={rm ? '' : undefined} data-hero={tower?.column ? mode : 'wheel'}
       /* input in the hero only keeps the visitor's turn fresh; the turn itself is taken when the wheel reports a city
          reached by hand (onCity), so a nudge that turns nothing never stops the broadcast */
@@ -240,11 +260,12 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
       onFocusCapture={(ev) => { const t = ev.target as HTMLElement; if (t.matches(':focus-visible') && !('quiet' in t.dataset) && t !== headRef.current) setFocusIn(true); }}
       onBlurCapture={(ev) => { const to = ev.relatedTarget as Node | null; if (!to || !ev.currentTarget.contains(to)) setFocusIn(false); }}
       style={{ '--oa-air-hold': director.hold * 1000 + 'ms' } as CSSProperties}>
-      <Wheel cities={cities} cfg={wcfg} mark={wheel.mark} engineRef={eng} start={startAt} date={EVENT.date} caption={'The ' + citiesLine(W.cs.length)} lead={lead} hero={HERO} flow={flow} onCity={onCity} foot={ledger} />
+      <Wheel cities={cities} cfg={wcfg} mark={wheel.mark} engineRef={eng} start={startAt} date={EVENT.date} caption={'The ' + citiesLine(W.cs.length)} lead={lead} hero={HERO} flow={flow} onCity={onCity} foot={ledger} label="Cities on air" />
       {ledger ? <div className="oa-lg-narrow">{ledger}</div> : null}
       {tower?.column && mode === 'float' ? <Tower worlds={tower.worlds} on={shown} W10={tower.ago10} feed={[]} lit={prog?.p.id ?? null} cfg={tower.cfg} clock={clock} first={first} link={tower.link} open={tower.open} float /> : null}
       {tower?.column && mode !== 'tower' && railOn ? <JustInRail feed={justIn(tower.worlds, tower.cfg.feed)} worlds={tower.worlds} on={W.cs[target]?.id} now={tower.worlds[shown]?.now ?? W.now} link={tower.link} open={tower.open} /> : null}
       {tower?.column && mode === 'tower' ? <Tower worlds={tower.worlds} on={shown} W10={tower.ago10} feed={justIn(tower.worlds, tower.cfg.feed)} lit={prog?.p.id ?? null} cfg={tower.cfg} clock={clock} first={first} link={tower.link} open={tower.open} /> : null}
     </section>
+    </Moves>
   );
 }

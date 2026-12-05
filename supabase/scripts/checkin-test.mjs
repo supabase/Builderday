@@ -11,7 +11,7 @@ import { createHmac } from 'node:crypto';
 import { env, rest } from './env.mjs';
 
 const e = env(), args = process.argv.slice(2), SITE = args.includes('--site') ? args[args.indexOf('--site') + 1] : 'http://localhost:4399';
-const A = 'tokyo', D = 'checkin.test', min = 60000;
+const A = process.env.CITY || 'tokyo', D = 'checkin.test', min = 60000;
 const em = (n) => n + '@' + D;
 
 function jar() {
@@ -95,7 +95,8 @@ try {
   const me1b = await l1.go('/api/me');
   check('the guest\'s account now says checked in', me1b.body?.pass?.checkedIn === true, JSON.stringify(me1b.body?.pass));
   const s2 = await formSubmit(l1, 'Gate One');
-  check('checked in: submit goes through', s2.status === 200 && s2.body?.entry?.name === 'Gate One', JSON.stringify(s2));
+  /* the name comes from the page's title, never from the form */
+  check('checked in: submit goes through', s2.status === 200 && !!s2.body?.entry?.name && s2.body.entry.name !== 'Gate One', JSON.stringify(s2));
   const p3 = await passOf(em('l3'));
   await host.go('/api/desk', { action: 'guest.in', city: A, person: p3.id });
   const h2 = await host.go('/api/desk', { action: 'guest.out', city: A, person: p3.id });

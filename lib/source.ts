@@ -20,7 +20,7 @@ import type { Project } from './data';
 import type { CityWorld, Row, Votes } from './city';
 import type { HomeCity, HomeWorld } from './home';
 import { publicSnap, rankOrder, type CitySnap, type DaySnap, type SnapCity, type SnapEntry, type SnapStep } from './event/snapshot';
-import { topTies } from './event/format';
+import { tieOrder, topTies } from './event/format';
 import { at } from '@/lib/routes';
 
 const minOf = (ms: number) => (ms - EPOCH) / 60000;
@@ -38,7 +38,8 @@ function schedOf(c: SnapCity, nowMin: number): Omit<CitySched, 'city'> {
     ...(c.publicAt === undefined ? {} : { pub: start + (c.publicAt ?? 0) }),
     ...(c.judgeAt === undefined ? {} : { jud: start + (c.judgeAt ?? c.publicAt ?? 0) }),
   });
-  if (c.buildStart != null) { const start = minOf(c.buildStart); return { start, buildEnd: minOf(c.buildEnd!), end: minOf(c.voteEnd!), ...hide(start) }; }
+  /* a start without its ends (a row set by hand) keeps the planned length, rather than reading as closed long ago */
+  if (c.buildStart != null) { const start = minOf(c.buildStart), be = c.buildEnd != null ? minOf(c.buildEnd) : start + c.buildMin; return { start, buildEnd: be, end: c.voteEnd != null ? minOf(c.voteEnd) : be + c.voteAfter, ...hide(start) }; }
   const held = minOf(c.planned) <= nowMin, start = held ? Math.ceil(nowMin) + 1 : minOf(c.planned);
   return { start, buildEnd: start + c.buildMin, end: start + c.buildMin + c.voteAfter, ...hide(start), ...(held ? { held } : {}) };
 }
@@ -122,7 +123,7 @@ function liveState(L: LiveCity, city: CitySched['city'], nowMin: number): HomeCi
   if (nowMin < x.start) { o.state = 'next'; o.wait = x.start - nowMin; if (x.held) o.held = true; }
   else if (nowMin < x.buildEnd) { o.state = 'build'; o.f = (nowMin - x.start) / (x.buildEnd - x.start); o.n = N; o.left = x.buildEnd - nowMin; }
   else if (nowMin < x.end) { o.state = 'vote'; o.f = (nowMin - x.buildEnd) / (x.end - x.buildEnd); o.n = N; o.left = x.end - nowMin; }
-  else { o.state = 'done'; o.n = N; }
+  else { o.state = 'done'; o.n = N; if (ranked.length && !ranked.slice(0, EVENT.finalists).every((e) => e.fin != null)) o.unplaced = true; }
   if (o.state !== 'next' && ranked.length && (o.state !== 'done' || N)) o.lead = { p: byNo.get(ranked[0].no)!.p, v: ranked[0].votes };
   /* hidden: the snapshot carries no counts (the server holds them until showAt), so the order is the order entries came in */
   o.showAt = showMin(x); o.hidden = hiddenAt(x, nowMin); o.publicAt = publicMin(x); o.judgeAt = judgeMin(x);
@@ -163,7 +164,9 @@ export function liveCityWorld(base: CityWorld, snap: CitySnap, H: HomeWorld, now
   const hidden = !!st.hidden;
   /* an earlier minute (the pylon's ten minutes ago) is read from the steps; now is the tally itself. The day's snapshot
      has no steps (the home's tower): there the tally stands for a minute a few seconds behind it, never zeros */
-  const past = snap.steps.length > 0 && nowMin < minOf(snap.at) - 0.05;
+  /* past: a look back (the pylon's ten minutes ago, the admin's clock). The board's own minute trails the snapshot by up
+     to its tick (30 s on the city), and that is now, not the past: else the counts lag and a press of yours never shows */
+  const past = snap.steps.length > 0 && nowMin < minOf(snap.at) - 1;
   const count = (no: number) => { let n = 0, j = 0; for (const [, ms, d, judge] of stepsOf(snap.steps, no)) { if (minOf(ms) > nowMin) break; n += d; if (judge) j += d; } return { n, j }; };
   const rows: Row[] = l.ranked.filter((e) => !past || minOf(e.created) <= nowMin).map((e) => {
     const r = l.byNo.get(e.no)!, id = String(e.no), c = past ? count(e.no) : { n: e.votes, j: e.judge };
@@ -173,7 +176,8 @@ export function liveCityWorld(base: CityWorld, snap: CitySnap, H: HomeWorld, now
     return { r, p: r.p, k: r.k, a: r.a, arrive: arriveAt(r, x), v, mine: yours + jm, rank: 0, j: c.j, votes: hidden ? null : v, judges: hidden ? null : c.j, late, tie: null as Row['tie'] };
   });
   const arrived = st.state === 'next' ? [] : rows;
-  const ranked = votesOn ? arrived.slice().sort((a, b) => b.v - a.v || order(l, a) - order(l, b)) : arrived.slice().sort((a, b) => b.a - a.a);
+  const finOf = (o: Row) => past ? null : l.ranked.find((e) => e.no === o.p.id)?.fin ?? null;
+  const ranked = votesOn ? arrived.slice().sort((a, b) => tieOrder(finOf(a), finOf(b)) || b.v - a.v || order(l, a) - order(l, b)) : arrived.slice().sort((a, b) => b.a - a.a);
   ranked.forEach((o, j) => { o.rank = j + 1; });
   /* ties at the top, once voting has closed: the host settles them at the desk (the snapshot's tie order) */
   if (st.state === 'done' && !past) {
@@ -186,6 +190,7 @@ export function liveCityWorld(base: CityWorld, snap: CitySnap, H: HomeWorld, now
   const Wn = { S, x, w0: x.start - 60, w1: S.pickAt + 30 };
   return {
     c: base.c, S, x, Wn, i, city: x.city, off: x.city.offset, sd: l.sd, SD, now: nowMin, st, state: st.state, f, votesOn, voting,
+    unplaced: st.state === 'done' && !past && ranked.length > 0 && !ranked.slice(0, EVENT.finalists).every((o) => l.ranked.find((e) => e.no === o.p.id)?.fin != null),
     rows, arrived, ranked, lead, second: ranked[1], total: arrived.reduce((a, o) => a + o.v, 0), topV: ranked[0]?.v || 0,
     scaleV: Math.max(10, lead ? lead.v : 0),
     picked: H.picked, isPick: pickHere, pickCity: CITIES[H.final.city.i], pickWin: H.final.p, you: null,

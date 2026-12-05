@@ -2,6 +2,7 @@
    dot, drawn from a few shapes (stripes, a disc, a crescent, a star as a handful of dots): the same dot matrix as the
    text globe and the emails, so a flag reads as one of the page's own marks and not as a picture from somewhere else.
    Pure. */
+import { withTestIds } from '@/lib/test-run';
 
 export const FLAG_W = 15, FLAG_H = 10;
 type Fn = (x: number, y: number) => string;
@@ -56,10 +57,10 @@ const FLAGS: Record<string, Fn> = {
 };
 
 /* the flag of each city's country: its two letters */
-export const COUNTRY: Record<string, string> = {
+export const COUNTRY: Record<string, string> = withTestIds({
   seoul: 'KR', singapore: 'SG', peshawar: 'PK', nouakchott: 'MR', london: 'GB', rosario: 'AR', santiago: 'CL', manta: 'EC',
   'new-york': 'US', toronto: 'CA', 'san-salvador': 'SV', austin: 'US', 'mexico-city': 'MX', 'san-francisco': 'US',
-};
+});
 
 /* one SVG path per ink: each dot is a zero-length round-capped stroke, so the whole flag is a handful of nodes */
 const CACHE = new Map<string, { ink: string; d: string }[]>();

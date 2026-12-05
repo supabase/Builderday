@@ -14,6 +14,7 @@ import '@/components/forms/forms.css';
 import type { ArtSubject } from '@/components/forms/art-config';
 import './account.css';
 import { at, away } from '@/lib/routes';
+import { Swap } from '@/components/forms/swap';
 
 /* The account: a cell in the header of every page, and the sheet it opens.
    - The cell. Signed out it says "Sign in". Signed in with a place it shows the place's city code; with no place,
@@ -35,6 +36,14 @@ function localStart(p: NonNullable<Me['pass']>): string {
   if (isNaN(t)) return '';
   const d = new Date(t + (p.offset || 0) * 60000);
   return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
+}
+/* where the person's city is on its clock: before (the planned start), building (closes at), or closed */
+function cityNow(p: NonNullable<Me['pass']>): { state: 'before' | 'build' | 'closed'; at: string } {
+  const s = Date.parse(p.buildStart || ''), e = Date.parse(p.buildEnd || ''), now = Date.now();
+  const hm = (t: number) => { const d = new Date(t + (p.offset || 0) * 60000); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
+  if (isNaN(s) || s > now) return { state: 'before', at: localStart(p) };
+  if (!isNaN(e) && e <= now) return { state: 'closed', at: hm(e) };
+  return { state: 'build', at: isNaN(e) ? '' : hm(e) };
 }
 function clockOf(iso: string | null | undefined): string {
   const t = Date.parse(iso || '');
@@ -149,16 +158,20 @@ export function AccountBody({ me, email, here, onSignOut, onSignIn, claimLook, m
     </>
   );
 
-  const start = localStart(p), other = here && here !== p.city;
+  const start = localStart(p), other = here && here !== p.city, cn = cityNow(p);
   return (
     <>
       <h2 ref={head} id={hid} className={FM_H} tabIndex={-1} aria-describedby={moved ? id + '-mv' : undefined}>You’re in {p.cityName}</h2>
       {moved ? <p id={id + '-mv'} className={FM_P + ' mt-2'} role="status">Your {moved.cityName} place is on this account now.{moved.replaced ? <> It replaces {moved.replaced}.</> : null}</p> : null}
       {/* the day in three rows to scan, not one sentence to read */}
       <dl className="ac-facts">
-        <div><dt>Day</dt><dd>{DAY}</dd></div>
-        {start ? <div><dt>Building starts</dt><dd><span className="oa-tab">{start}</span> {p.cityName} time</dd></div> : null}
-        <div><dt>Check-in</dt><dd data-on={p.checkedIn ? '' : undefined}>{p.checkedIn ? 'Done' : 'At the door, on the day'}</dd></div>
+        {cn.state === 'before' ? <>
+          <div><dt>Day</dt><dd>{DAY}</dd></div>
+          {start ? <div><dt>Building starts</dt><dd><span className="oa-tab">{start}</span> local time</dd></div> : null}
+        </> : cn.state === 'build'
+          ? <div><dt>Building</dt><dd>Now{cn.at ? <>, closes at <span className="oa-tab">{cn.at}</span></> : null}</dd></div>
+          : <div><dt>Building</dt><dd>Closed at <span className="oa-tab">{cn.at}</span></dd></div>}
+        <div><dt>Check-in</dt><dd data-on={p.checkedIn ? '' : undefined}>{p.checkedIn ? 'Done' : cn.state === 'build' ? 'Not yet: ask a host at the door' : cn.state === 'closed' ? 'Not checked in' : 'At the door, on the day'}</dd></div>
         {p.listedAs ? <div><dt>Luma email</dt><dd>{p.listedAs}</dd></div> : null}
       </dl>
       {me?.open && (other || !here) ? <p className={FM_P}><a className="underline-link inline-flex min-h-11 items-center" href={at('/city/' + p.city)}>Go to {p.cityName}’s page</a></p> : null}
@@ -220,7 +233,7 @@ function Claim({ look, onClaimed }: { look?: 'closed' | 'email' | 'code' | 'done
         <ErrBox id={id + '-e'} msg={err} live />
       </div>
       <div className={FM_ACT}>
-        <button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? 'Checking…' : 'Add this email'}</button>
+        <button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}><Swap on={busy} idle="Add this email" busy="Checking…" /></button>
         <button className={FM_T} type="button" onClick={() => { setStep('email'); setErr(''); window.setTimeout(() => em.current?.focus(), 0); }}>Change email</button>
       </div>
     </form>
@@ -233,7 +246,7 @@ function Claim({ look, onClaimed }: { look?: 'closed' | 'email' | 'code' | 'done
         <ErrBox id={id + '-e'} msg={err} />
         <p className={FM_NOTE}>We send it a code. The code moves its place to this account.</p>
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? 'Sending code…' : 'Send a code'}</button>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}><Swap on={busy} idle="Send a code" busy="Sending code…" /></button>
         <button className={FM_T} type="button" disabled={busy} onClick={shut}>Cancel</button></div>
     </form>
   );

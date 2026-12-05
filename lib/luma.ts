@@ -1,6 +1,7 @@
 import { BASE } from './routes';
+import { withTestIds } from '@/lib/test-run';
 /* luma.ts: where to register. Each city has its own Luma event; the address is the event's public page. */
-const EVENT_PAGE: Record<string, string> = {
+const EVENT_PAGE: Record<string, string> = withTestIds({
   'seoul': 'supabase-builder-day-seoul',
   'singapore': 'supabase-builder-day-singapore',
   'peshawar': 'supabase-builder-day-peshawar',
@@ -15,7 +16,7 @@ const EVENT_PAGE: Record<string, string> = {
   'austin': 'supabase-builder-day-austin',
   'mexico-city': 'supabase-builder-day-mexico-city',
   'san-francisco': 'supabase-builder-day-san-francisco',
-};
+});
 const LUMA = 'https://luma.com/';
 /* true: the pages show Register links to the Luma events */
 export const LUMA_LIVE = true;

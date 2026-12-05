@@ -8,6 +8,8 @@ import { clockText, type DeskAct, type DeskCity, type DeskPerson, type DeskState
 import { ago, copyText, More, Pick, Sec, Seg, Status, Tog, usePress, useUnsaved, type Ask } from './parts';
 import { STATUS, TEMPLATE } from './guests';
 import { dayText } from './events';
+import { ImageField } from './image-field';
+import type { Partner } from '@/lib/stage/types';
 import './admin.css';
 
 /* a place's planned start keeps its own day (Luma's), at the time typed, in the place's offset */
@@ -42,12 +44,13 @@ export function Place({ s, c, now, act, ask }: { s: DeskState; c: DeskCity; now:
   if (was !== c.id) { setWas(c.id); setF(formOf(c)); }
   const dirty = JSON.stringify(f) !== JSON.stringify(formOf(c));
   useUnsaved(c.name + '’s settings', dirty);
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((o) => ({ ...o, [k]: e.target.value }));
+  const set = (k: Exclude<keyof typeof f, 'partners'>) => (e: { target: { value: string } }) => setF((o) => ({ ...o, [k]: e.target.value }));
+  const setPt = (i: number, v: Partial<Partner>) => setF((o) => ({ ...o, partners: o.partners.map((x, j) => (j === i ? { ...x, ...v } : x)) }));
   const live = c.buildStart != null, building = live && now < (c.buildEnd ?? 0);
   const save = (e: FormEvent) => {
     e.preventDefault();
     const planned = plannedIso(c, f.start);
-    run('city', 'city.update', { city: c.id, name: f.name, venue: f.venue, luma: f.luma, lumaEvent: f.lumaEvent, editor: f.editor, prize: f.prize, ...(planned && !live ? { planned } : {}) }, () => f.name + ' is saved.');
+    run('city', 'city.update', { city: c.id, name: f.name, venue: f.venue, luma: f.luma, lumaEvent: f.lumaEvent, editor: f.editor, prize: f.prize, partners: f.partners, ...(planned && !live ? { planned } : {}) }, () => f.name + ' is saved.');
   };
 
   const clock = (
@@ -81,6 +84,27 @@ export function Place({ s, c, now, act, ask }: { s: DeskState; c: DeskCity; now:
             <div className="dk-f"><label className="dk-l" htmlFor="dk-c-n">Name</label><input id="dk-c-n" className="fm-i" required minLength={2} maxLength={60} autoComplete="off" value={f.name} onChange={set('name')} /></div>
             <div className="dk-f"><label className="dk-l" htmlFor="dk-c-v">Venue</label><input id="dk-c-v" className="fm-i" maxLength={120} autoComplete="off" value={f.venue} onChange={set('venue')} /></div>
           </div>
+        </fieldset>
+        <fieldset className="da-fs">
+          <legend>Partners</legend>
+          <p className="dk-hint">Shown after Supabase along the bottom of the stage, in this order, each logo in its own colours. None: Supabase alone.</p>
+          {f.partners.length ? (
+            <ol className="da-pts">
+              {f.partners.map((pt, i) => (
+                <li key={i} className="da-pt">
+                  <div className="dk-f"><label className="dk-l" htmlFor={'dk-pt-n' + i}>Name</label><input id={'dk-pt-n' + i} className="fm-i" maxLength={60} autoComplete="off" value={pt.name} onChange={(e) => setPt(i, { name: e.target.value })} /></div>
+                  <ImageField city={c.id} kind="logo" id={'dk-pt-l' + i} label="Logo" clear={false} value={pt.logo} onChange={(v) => setPt(i, { logo: v })} />
+                  <div className="dk-f">
+                    <label className="dk-l" htmlFor={'dk-pt-h' + i}>Height</label>
+                    <input id={'dk-pt-h' + i} className="fm-i" type="number" inputMode="numeric" min={12} max={48} step={1} value={pt.h ?? 32} onChange={(e) => setPt(i, { h: Number(e.target.value) })} aria-describedby="dk-pt-h-h" />
+                  </div>
+                  <button type="button" className="dk-t" onClick={() => setF((o) => ({ ...o, partners: o.partners.filter((_, j) => j !== i) }))}>Remove<span className="sr-only">{' ' + (pt.name || 'partner ' + (i + 1))}</span></button>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+          {f.partners.length ? hint('dk-pt-h-h', 'Height in pixels beside the Supabase logo, which is 40.') : null}
+          {f.partners.length < 4 ? <div className="dk-acts-row"><button type="button" className="fm-b is-quiet" onClick={() => setF((o) => ({ ...o, partners: [...o.partners, { name: '', logo: '', h: 32 }] }))}>Add a partner</button></div> : null}
         </fieldset>
         <fieldset className="da-fs">
           <legend>Time</legend>
@@ -134,7 +158,7 @@ export function Place({ s, c, now, act, ask }: { s: DeskState; c: DeskCity; now:
   /* while the place runs, the clock is what a host came for */
   return live ? <>{clock}{form}</> : <>{form}{clock}</>;
 }
-function formOf(c: DeskCity) { return { name: c.name, prize: c.prize, start: clockText(c.planned, c.offset), venue: c.venue, luma: c.luma, lumaEvent: c.lumaEvent, editor: c.editor }; }
+function formOf(c: DeskCity) { return { name: c.name, prize: c.prize, start: clockText(c.planned, c.offset), venue: c.venue, luma: c.luma, lumaEvent: c.lumaEvent, editor: c.editor, partners: c.partners.map((x) => ({ ...x })) }; }
 
 /* the kinds, in the order the list shows them, with what each can do */
 const KINDS: { id: RoleKind; one: string; many: string; can: string }[] = [
@@ -312,7 +336,12 @@ export function Switches({ s, c, act, ask }: { s: DeskState; c: DeskCity | null;
       ask({ title: 'Pause ' + what + ' in ' + x.name + '?', text: x.name + ' is running now. ' + (what === 'submissions' ? 'Nobody there can submit or edit' : 'Votes there are refused') + ' until you turn it back on.', yes: 'Pause ' + what, danger: true, run: go });
     } else go();
   };
-  const state = (paused: boolean) => <span className={'da-state' + (paused ? ' is-paused' : '')} aria-hidden="true">{paused ? 'Paused' : 'Open'}</span>;
+  /* the switch is a pause; what the word says is what people there can do now: before the start and after the close the
+     clock decides, not the switch */
+  const state = (paused: boolean, x: DeskCity) => {
+    const closed = x.buildStart != null && now >= Math.max(x.voteEnd ?? 0, x.buildEnd ?? 0), before = x.buildStart == null;
+    return <span className={'da-state' + (paused ? ' is-paused' : '')} aria-hidden="true">{paused ? 'Paused' : closed ? 'Closed' : before ? 'Not yet' : 'Open'}</span>;
+  };
   const sorted = s.cities.slice().sort((a, b) => (a.buildStart ?? a.planned) - (b.buildStart ?? b.planned) || a.name.localeCompare(b.name));
 
   return (
@@ -321,13 +350,13 @@ export function Switches({ s, c, act, ask }: { s: DeskState; c: DeskCity | null;
         <Sec title={one.name} id="dk-sw-c" aside={phaseOf(one, now).word}>
           <div className="dk-list da-swcard">
             <div className="dk-sw">
-              <div><b>Submissions</b><span className={one.submissionsPaused ? 'is-paused' : ''}>{one.submissionsPaused ? 'Paused: nobody in ' + one.name + ' can submit or edit.' : 'Open while building runs.'}</span></div>
-              <div className="da-swk">{state(one.submissionsPaused)}<Tog on={!one.submissionsPaused} disabled={busy === 'sub'} label={'Submissions open in ' + one.name} onFlip={() => flip('sub', one, 'submissions')} /></div>
+              <div><b>Submissions</b><span className={one.submissionsPaused ? 'is-paused' : ''}>{one.submissionsPaused ? 'Paused: nobody in ' + one.name + ' can submit or edit.' : (one.buildStart != null && now >= (one.buildEnd ?? 0) ? 'Closed by the clock. The switch only pauses while building runs.' : 'Open while building runs.')}</span></div>
+              <div className="da-swk">{state(one.submissionsPaused, one)}<Tog on={!one.submissionsPaused} disabled={busy === 'sub'} label={'Submissions open in ' + one.name} onFlip={() => flip('sub', one, 'submissions')} /></div>
             </div>
             {voting ? (
               <div className="dk-sw">
                 <div><b>Voting</b><span className={one.votingPaused ? 'is-paused' : ''}>{one.votingPaused ? 'Paused: votes in ' + one.name + ' are refused.' : 'Open from the start of building until voting closes.'}</span></div>
-                <div className="da-swk">{state(one.votingPaused)}<Tog on={!one.votingPaused} disabled={busy === 'vote'} label={'Voting open in ' + one.name} onFlip={() => flip('vote', one, 'voting')} /></div>
+                <div className="da-swk">{state(one.votingPaused, one)}<Tog on={!one.votingPaused} disabled={busy === 'vote'} label={'Voting open in ' + one.name} onFlip={() => flip('vote', one, 'voting')} /></div>
               </div>
             ) : null}
           </div>
@@ -355,8 +384,8 @@ export function Switches({ s, c, act, ask }: { s: DeskState; c: DeskCity | null;
               return (
                 <li key={x.id} className="dk-row dk-swrow da-swrow">
                   <div className="dk-who"><b>{x.name}</b><span className={ph.live ? 'da-live' : undefined}>{ph.word}</span><Status said={said} k={'row' + x.id} /></div>
-                  <label><span className="da-swl">Submissions</span>{state(x.submissionsPaused)}<Tog on={!x.submissionsPaused} disabled={busy === 'row' + x.id} label={'Submissions open in ' + x.name} onFlip={() => flip('row' + x.id, x, 'submissions')} /></label>
-                  {voting ? <label><span className="da-swl">Voting</span>{state(x.votingPaused)}<Tog on={!x.votingPaused} disabled={busy === 'row' + x.id} label={'Voting open in ' + x.name} onFlip={() => flip('row' + x.id, x, 'voting')} /></label> : <span />}
+                  <label><span className="da-swl">Submissions</span>{state(x.submissionsPaused, x)}<Tog on={!x.submissionsPaused} disabled={busy === 'row' + x.id} label={'Submissions open in ' + x.name} onFlip={() => flip('row' + x.id, x, 'submissions')} /></label>
+                  {voting ? <label><span className="da-swl">Voting</span>{state(x.votingPaused, x)}<Tog on={!x.votingPaused} disabled={busy === 'row' + x.id} label={'Voting open in ' + x.name} onFlip={() => flip('row' + x.id, x, 'voting')} /></label> : <span />}
                 </li>
               );
             })}

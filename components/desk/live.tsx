@@ -48,9 +48,11 @@ const NOW: Partial<Record<string, (s: DeskState, p: Record<string, unknown>) => 
   'guest.out': (s, p) => ({ ...s, guests: s.guests.map((g) => (g.person === p.person ? { ...g, inRoom: null } : g)), counts: s.counts && { ...s.counts, inRoom: Math.max(0, s.counts.inRoom - 1) } }),
 };
 
-export function DeskLive({ event: event0, city: city0, mail, tab, initial }: { event: string | null; city: string | null; mail: 'resend' | 'outbox'; tab?: string; initial?: Load }) {
+/* at: the server's clock when it drew the page, so the first render here says the same "20 min ago" as its HTML (the
+   browser's own clock takes over right after) */
+export function DeskLive({ event: event0, city: city0, mail, tab, initial, drawnAt }: { event: string | null; city: string | null; mail: 'resend' | 'outbox'; tab?: string; initial?: Load; drawnAt?: number }) {
   const [load, setLoad] = useState<Load>(initial || { kind: 'loading' });
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => drawnAt ?? Date.now());
   const at0 = initial?.kind === 'ok' ? { event: initial.s.event, city: initial.s.city } : { event: event0, city: city0 };
   const city = useRef(at0.city), event = useRef(at0.event);
   const tabNow = useRef<string | null>(tab || null);
@@ -150,10 +152,11 @@ export function DeskLive({ event: event0, city: city0, mail, tab, initial }: { e
     /* every 10 seconds without Realtime, every 30 with it */
     let quiet = 0;
     const poll = () => { if (document.visibilityState !== 'visible') return; if (liveOn.current && ++quiet < 3) return; quiet = 0; read(); };
-    const a = setInterval(tick, 1000 * 15), b = setInterval(poll, 10000);
+    /* the first tick right away: the first render counted from the server's clock */
+    const t0 = setTimeout(tick, 0), a = setInterval(tick, 1000 * 15), b = setInterval(poll, 10000);
     const vis = () => { if (document.visibilityState === 'visible') read(); };
     document.addEventListener('visibilitychange', vis);
-    return () => { clearInterval(a); clearInterval(b); document.removeEventListener('visibilitychange', vis); };
+    return () => { clearTimeout(t0); clearInterval(a); clearInterval(b); document.removeEventListener('visibilitychange', vis); };
   }, [read]);
 
   const act: DeskAct = useCallback(async (action, p = {}) => {

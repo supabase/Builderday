@@ -79,7 +79,7 @@ export function FoldList({ city, cityId, auto, step }: { city: string; cityId: s
             <div className="rd-ways">
               <article className="rd-way" data-ready={placed ? '' : undefined}>
                 <header><h4>In your browser</h4><span className="rd-state">{placed ? 'Ready' : 'Nothing to set up'}</span></header>
-                <p>On the day, open {mine}’s page and press Submit. Add your preview link and the GitHub repo.</p>
+                <p>On the day, open {mine}’s page and press Submit. Add the link to your app and the GitHub repo.</p>
                 {/* what that form asks, drawn as the editor's line is: the three fields and the key, nothing to press here */}
                 <div className="rd-form" aria-hidden="true">
                   <span><i>Name</i><b>Your project</b></span>

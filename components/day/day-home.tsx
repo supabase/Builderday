@@ -196,7 +196,7 @@ export function DayHome({ saved, parts, q, page, live }: {
               tower={tower ? { mode: cfg.hero as 'tower' | 'ledger' | 'float', lRows: cfg.lRows, column: towerOn || cfg.hero === 'ledger', worlds, ago10, cfg: { rows: cfg.tRows, feed: cfg.tFeed, chart: cfg.tChart, clip: cfg.tClip }, link: (city, o) => routes.project(city, slugOf(o.p)) + carry(bm), open: (city, o) => setOpenP({ city, id: o.p.id }) } : null} /> : null,
             table: <div className="bd dl dl-mix" style={partsVars(P) as CSSProperties} data-face={P.face}><Board W={W} day={day} look={look} href={href} tick={P.tick} pic={!!cfg.leaderPic} /></div>,
           } : null}
-          cfg={{ first: 'flat', order: cfg.order, marks: cfg.marks, startLine: cfg.startLine, final: cfg.final, how: cfg.howFeed, wire: cfg.wire, night: cfg.night, finWait: cfg.finWait }} />
+          cfg={{ first: 'flat', order: cfg.order, marks: cfg.marks, startLine: cfg.startLine, final: cfg.final, how: cfg.howFeed, wire: cfg.wire, night: cfg.night, finWait: cfg.finWait }} open={(city, no) => setOpenP({ city, id: no })} />
           {openP ? <HomeProject key={openP.city + ':' + openP.id} at={openP} seed={day.seed} world={(v) => cityW(openP.city, bm, v)} cityHref={href(openP.city)} live={!!live} close={() => setOpenP(null)} /> : null}
         </>
       ) : (

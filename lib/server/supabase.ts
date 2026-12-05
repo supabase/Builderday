@@ -11,6 +11,7 @@ import { BASE } from '@/lib/routes';
 import { RUN } from '@/lib/day-data';
 import { isStaff } from '@/lib/signin';
 import { SESSION_COOKIE } from '@/lib/session-cookie';
+import { TEST_EVENT, isPersona } from '@/lib/test-run';
 
 /* our cookies stay under our own path: on supabase.com/builderday they must not reach the rest of supabase.com */
 export const COOKIE_PATH = BASE || '/';
@@ -25,6 +26,25 @@ export function admin(): SupabaseClient {
   });
   return adminClient;
 }
+
+/* who a run-through lets in. The internal run: the Supabase team. The test run: the team, the test run's made-up people,
+   and anyone given a role in it (a host or admin of Builder Day opens it from the desk: lib/server/test-run.ts). A
+   role is read once a minute per email in each server. */
+const testers = new Map<string, { at: number; yes: boolean }>();
+export async function runLets(email: string): Promise<boolean> {
+  if (!RUN || isStaff(email)) return true;
+  if (RUN !== 'test') return false;
+  if (isPersona(email)) return true;
+  const e = email.toLowerCase(), k = testers.get(e);
+  if (k && Date.now() - k.at < 60_000) return k.yes;
+  const { data } = await admin().from('people').select('id, roles!roles_person_fkey(id)').eq('email', e).eq('roles.event', TEST_EVENT).maybeSingle();
+  const yes = !!(data && Array.isArray(data.roles) && data.roles.length);
+  if (testers.size > 2000) testers.clear();
+  testers.set(e, { at: Date.now(), yes });
+  return yes;
+}
+/* the server has just given this email a role in the test run */
+export function letTester(email: string) { testers.set(email.toLowerCase(), { at: Date.now(), yes: true }); }
 
 /* a client acting as whoever's cookies came with the request; in a route handler it can set refreshed cookies */
 export async function asUser(): Promise<SupabaseClient> {
@@ -48,7 +68,7 @@ export async function authUserFast(): Promise<{ id: string; email: string } | nu
     const c = data?.claims;
     /* a token from before the user was marked falls through to the Auth server, which knows the mark */
     if (c?.sub && typeof c.email === 'string' && c.email && (c.app_metadata as { hd?: boolean } | undefined)?.hd) {
-      if (RUN && !isStaff(c.email)) return null;
+      if (RUN && !(await runLets(c.email))) return null;
       return { id: c.sub, email: c.email.toLowerCase() };
     }
   } catch { /* asked of the Auth server below */ }
@@ -63,6 +83,6 @@ export async function authUser(): Promise<{ id: string; email: string } | null> 
   /* only a user this site signed in (auth.ts marks them): Auth's own sign-up is open to the anon key and confirms by itself */
   if (!data.user.app_metadata?.hd) return null;
   /* a run-through is for the Supabase team: a session for anyone else (Auth's own sign-up is open to the anon key) counts for nothing */
-  if (RUN && !isStaff(data.user.email)) return null;
+  if (RUN && !(await runLets(data.user.email))) return null;
   return { id: data.user.id, email: data.user.email.toLowerCase() };
 }

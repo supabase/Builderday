@@ -80,12 +80,12 @@ async function readReacts(ent: string[]): Promise<Map<string, Record<string, num
   return out;
 }
 
-const ENTRY_COLS = 'id, no, city, slug, name, pitch, url, repo, video, picture, favicon, clip, products, via, created_at, with_names, people!entries_owner_fkey(name), tie_rank, tally(votes, judge_votes, reached_at)';
+const ENTRY_COLS = 'id, no, city, slug, name, pitch, url, repo, video, picture, favicon, clip, products, via, created_at, with_names, people!entries_owner_fkey(name), tie_rank, final_rank, tally(votes, judge_votes, reached_at)';
 /* every visible entry, in pages: the API answers at most 1000 rows to one read, however high the limit asked for */
 async function entryRows(ids: string[] | null): Promise<Row[]> {
   const out: Row[] = [];
   for (let from = 0; ; from += 1000) {
-    let q = admin().from('entries').select(ENTRY_COLS).is('hidden_at', null);
+    let q = admin().from('entries').select(ENTRY_COLS).is('hidden_at', null).is('held_at', null);
     /* this site's event only: another event's places (a run-through) are never served here */
     q = (ids ? q.in('city', ids) : q).eq('event', EVENT.id);
     const { data, error } = await q.order('id').range(from, from + 999);
@@ -115,7 +115,7 @@ async function build(ids: string[] | null, deep = true): Promise<CitySnap[]> {
       repo: (e.repo as string) || null, video: (e.video as string) || null, picture: (e.picture as string) || null, by: (e.with_names as string) || (p?.name as string) || null,
       via: e.via as 'editor' | 'web', created: ms(e.created_at as string)!,
       votes: (t?.votes as number) || 0, judge: (t?.judge_votes as number) || 0, reached: ms(t?.reached_at as string) || ms(e.created_at as string)!,
-      tie: e.tie_rank == null ? null : Number(e.tie_rank),
+      tie: e.tie_rank == null ? null : Number(e.tie_rank), fin: e.final_rank == null ? null : Number(e.final_rank),
       favicon: (e.favicon as string) || null, clip: (e.clip as string) || null, products: (e.products as string[]) || [], reacts: {},
     });
   });
@@ -132,6 +132,16 @@ async function build(ids: string[] | null, deep = true): Promise<CitySnap[]> {
     let k = deepKeep.get(key);
     if (!k || at - k.fullAt > 60_000) k = { steps: [], who: [], upto: null, fullAt: at, reacts: new Map(), reactAt: 0 };
     await readVotes(k, ent, byId, weight.get(key) || 1);
+    /* what is kept must add up to the tally. It falls short when a vote landed with an earlier time than the last one
+       seen (two commits out of order, or data loaded with past times): read the whole again, at most every 5 s */
+    if (at - k.fullAt > 5_000) {
+      const sum = new Map<string, number>();
+      k.steps.forEach((s, i) => sum.set(k!.who[i], (sum.get(k!.who[i]) || 0) + s[2]));
+      if (Array.from(byId.entries()).some(([id, e]) => (sum.get(id) || 0) !== e.votes)) {
+        k = { steps: [], who: [], upto: null, fullAt: at, reacts: k.reacts, reactAt: k.reactAt };
+        await readVotes(k, ent, byId, weight.get(key) || 1);
+      }
+    }
     if (at - k.reactAt > 15_000) { k.reacts = await readReacts(ent); k.reactAt = at; }
     deepKeep.set(key, k);
     steps.set(key, k.steps.filter((_, i) => byId.has(k!.who[i])));
@@ -145,7 +155,11 @@ async function build(ids: string[] | null, deep = true): Promise<CitySnap[]> {
   });
 }
 
-const cache = new Map<string, { at: number; snap: CitySnap }>(), last = new Map<string, CitySnap>();
+const cache = new Map<string, { at: number; snap: CitySnap }>(), last = new Map<string, CitySnap>(), lastAt = new Map<string, number>();
+/* after a write drops the kept snapshot, one younger than this is still given out at once while a new one is read behind
+   it: a room submitting at once drops it a thousand times, and readers would otherwise each wait for a rebuild under that
+   load (measured: up to 28 s). The submitter has their entry in their own answer. */
+const SERVE_WHILE_READING = 10_000;
 const inflight = new Map<string, Promise<CitySnap[]>>();
 function once(key: string, ids: string[] | null, deep = true): Promise<CitySnap[]> {
   let p = inflight.get(key);
@@ -163,7 +177,7 @@ async function readCity(id: string): Promise<CitySnap | null> {
   const [snap] = await once('city:' + id, [id]);
   downAt = 0;
   if (!snap) return null;
-  cache.set(id, { at: Date.now(), snap }); last.set(id, snap);
+  cache.set(id, { at: Date.now(), snap }); last.set(id, snap); lastAt.set(id, Date.now());
   return snap;
 }
 
@@ -175,6 +189,7 @@ async function citySnapshot(id: string, soon = false): Promise<CitySnap | null> 
   if (hit && Date.now() - hit.at < TTL) return hit.snap;
   if (soon && hit && Date.now() - hit.at < SOON_MS) { quiet(readCity(id).catch((e) => { downAt = Date.now(); throw e; })); return hit.snap; }
   const old = last.get(id);
+  if (old && Date.now() - (lastAt.get(id) || 0) < SERVE_WHILE_READING) { quiet(readCity(id).catch((e) => { downAt = Date.now(); throw e; })); return old; }
   if (old && isDown()) { quiet(readCity(id).catch((e) => { downAt = Date.now(); throw e; })); return { ...old, stale: true }; }
   try {
     return await readCity(id);
@@ -184,7 +199,7 @@ async function citySnapshot(id: string, soon = false): Promise<CitySnap | null> 
   }
 }
 
-let dayHit: { at: number; snap: DaySnap } | null = null, dayLast: DaySnap | null = null;
+let dayHit: { at: number; snap: DaySnap } | null = null, dayLast: DaySnap | null = null, dayLastAt = 0;
 async function readDay(): Promise<DaySnap> {
   /* the global 1st to 3rd, only once an admin has published them on the desk */
   const [cities, pk, ev] = await Promise.all([once('day', null, false), admin().from('pick').select('place, entries(no, city)').eq('event', EVENT.id).order('place'), admin().from('events').select('picks_shown_at').eq('id', EVENT.id).maybeSingle()]);
@@ -194,12 +209,13 @@ async function readDay(): Promise<DaySnap> {
   const picks = shown ? (pk.data || []).map((r) => { const e = r.entries as unknown as { no: number; city: string }; return { place: r.place as number, city: e.city, no: e.no }; }) : [];
   const first = picks.find((x) => x.place === 1);
   const snap: DaySnap = { at: Date.now(), cities, pick: first ? { city: first.city, no: first.no } : null, picks };
-  dayHit = { at: Date.now(), snap }; dayLast = snap;
+  dayHit = { at: Date.now(), snap }; dayLast = snap; dayLastAt = Date.now();
   return snap;
 }
 async function daySnapshot(soon = false): Promise<DaySnap | null> {
   if (dayHit && Date.now() - dayHit.at < TTL) return dayHit.snap;
   if (soon && dayHit && Date.now() - dayHit.at < SOON_MS) { quiet(readDay().catch((e) => { downAt = Date.now(); throw e; })); return dayHit.snap; }
+  if (dayLast && Date.now() - dayLastAt < SERVE_WHILE_READING) { quiet(readDay().catch((e) => { downAt = Date.now(); throw e; })); return dayLast; }
   if (dayLast && isDown()) { quiet(readDay().catch((e) => { downAt = Date.now(); throw e; })); return { ...dayLast, stale: true }; }
   try {
     return await readDay();

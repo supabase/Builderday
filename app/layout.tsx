@@ -10,15 +10,17 @@ import { clampFamily, familyCss } from '@/lib/family';
 import { headScript } from '@/components/ground/head-script';
 import { meHeadScript } from '@/lib/session-cookie';
 import { SITE_URL } from '@/lib/site';
-import { EVENT } from '@/lib/day-data';
+import { EVENT, RUN } from '@/lib/day-data';
+import { TestBar } from '@/components/test-run/test-bar';
+import '@/components/test-run/test-run.css';
 import './globals.css';
 import '@/components/kit/kit.css';
 
 /* Geist 400/500/600 and Geist Mono 500 are the page faces; globals.css reads them through these two variables.
-   Manrope 600 is the Builder Day name in the logo. */
+   Manrope 600 is the Builder Day name in the logo; 500 is the stage wall's display type (the campaign frames). */
 const geist = Geist({ subsets: ['latin', 'latin-ext'], weight: ['400', '500', '600'], variable: '--font-geist' });
-const geistMono = Geist_Mono({ subsets: ['latin', 'latin-ext'], weight: ['500'], variable: '--font-geist-mono' });
-const manrope = Manrope({ subsets: ['latin'], weight: ['600'], variable: '--font-manrope' });
+const geistMono = Geist_Mono({ subsets: ['latin', 'latin-ext'], weight: ['400', '500'], variable: '--font-geist-mono' });
+const manrope = Manrope({ subsets: ['latin'], weight: ['500', '600'], variable: '--font-manrope' });
 
 /* the ground and the arrival are decided before first paint, from the saved looks and the URL */
 const HEAD = headScript({
@@ -52,7 +54,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: ME }} />
         <style dangerouslySetInnerHTML={{ __html: MOTION + FAMILY }} />
       </head>
-      <body>{children}</body>
+      <body>{children}{RUN === 'test' ? <TestBar /> : null}</body>
     </html>
   );
 }
