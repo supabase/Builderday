@@ -11,6 +11,7 @@
 import { EVENT } from '@/lib/day-data';
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { at } from '@/lib/routes';
 import type { DeskAct, DeskState } from '@/lib/event/desk';
 import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/react/menu';
@@ -185,6 +186,7 @@ export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0, live }: {
             </span>
           ) : null}
           {live ? <LiveMark on={live.on} blip={live.blip} /> : null}
+          {s.can.test ? <TestRunKey /> : null}
           <Account name={s.me.name || ''} email={s.me.email} role={role} onSignOut={onSignOut} />
         </nav>
         {lost ? <p className="dk-status is-error dk-lost" role="alert">That could not be opened. Check the connection and try again.</p> : null}
@@ -220,6 +222,29 @@ function LiveMark({ on, blip }: { on: boolean; blip: number }) {
     <span className="dk-live" data-on={on ? '' : undefined} key={blip} data-blip={blip ? '' : undefined} title={on ? 'Changes show here as they happen' : 'Not connected live: reading again every 10 seconds'}>
       <i aria-hidden="true" /><span className="dk-live-t">{on ? 'Live' : 'Every 10 s'}</span>
     </span>
+  );
+}
+
+/* the way into the test run (lib/test-run.ts): a copy of the day where a host or admin can be a builder, a voter or a
+   judge, move the clock and run the stage. Opens in a new tab, signed in as them. The tab is opened at the press (a tab
+   opened after the answer would be blocked as a pop-up) and sent on once the ticket arrives. */
+function TestRunKey() {
+  const [state, setState] = useState<'idle' | 'busy' | 'error'>('idle');
+  const go = async () => {
+    const tab = window.open('', '_blank');
+    setState('busy');
+    try {
+      const r = await fetch(at('/api/test/ticket'), { method: 'POST' });
+      const j = await r.json().catch(() => ({})) as { url?: string };
+      if (!r.ok || !j.url) throw new Error();
+      if (tab) { tab.opener = null; tab.location.href = j.url; } else location.href = j.url;
+      setState('idle');
+    } catch { tab?.close(); setState('error'); }
+  };
+  return (
+    <button type="button" className="dk-testrun" onClick={go} disabled={state === 'busy'} title="A copy of the day to try every part of it: nothing there is real">
+      <span aria-live="polite">{state === 'busy' ? 'Opening…' : state === 'error' ? 'Did not open: try again' : 'Test run'}</span>
+    </button>
   );
 }
 

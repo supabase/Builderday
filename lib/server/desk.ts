@@ -26,7 +26,7 @@ import { events, eventById, forgetEvents, placeEvents as placeMap } from './even
 import { makeEvent, makePlace, removePlace, offsetIn, zoneOK } from './places';
 import { calendarEvents } from './luma';
 import { formatProblem, formatRow, publicVotes, rankValue, ranked, PRESETS, type Format } from '@/lib/event/format';
-import { EVENT } from '@/lib/day-data';
+import { EVENT, RUN } from '@/lib/day-data';
 import { partnerH, partnersOf } from '@/lib/stage/rows';
 import { stageFiles } from './uploads';
 const EVENT_DAY = EVENT.year + '-12-' + String(EVENT.day).padStart(2, '0');
@@ -163,7 +163,9 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
   const n = (r: Row | undefined, k: string) => Number(r?.[k] || 0);
   const state: DeskState = {
     me: { email: d.person.email, name: d.person.name, super: d.super, roles: d.roles.map((r) => ({ role: r.role, event: r.event, city: r.city, budget: r.budget })) },
-    events: list, event: evId, city: cur, cities: mine, can: { host, judge, super: d.super, admin: isAdmin },
+    events: list, event: evId, city: cur, cities: mine, can: { host, judge, super: d.super, admin: isAdmin,
+      /* Builder Day's hosts and admins may open the test run (lib/test-run.ts); not from a run-through's own desk */
+      test: !RUN && (d.super || d.roles.some((r) => (r.role === 'admin' || r.role === 'host') && r.event === EVENT.id)) },
     overview: [], finalists: [], judging: null, supers: ((supers.data || []) as Row[]).map((r) => personOf(r, new Map())),
     counts: null, guests: [], entries: [], scenes: [], onStage: null, people: [], outbox: [], log: [], picks: [], picksShown: null,
     mail: mailDriver(), devCodes: devMail(), luma: lumaOn(), hook: !!process.env.LUMA_WEBHOOK_SECRET,

@@ -63,7 +63,7 @@ export type DeskState = {
   me: { email: string; name: string | null; super: boolean; roles: { role: RoleKind; event: string | null; city: string | null; budget: number }[] };
   /* the events this person sees, the one open (null: the list of events) and the place open in it (null: the event) */
   events: DeskEvent[]; event: string | null;
-  city: string | null; cities: DeskCity[]; can: { host: boolean; judge: boolean; super: boolean; admin: boolean };
+  city: string | null; cities: DeskCity[]; can: { host: boolean; judge: boolean; super: boolean; admin: boolean; test?: boolean };
   /* the event's places at a glance (the event's Overview) and its finalists (Final) */
   overview: DeskPlace[]; finalists: DeskFinalist[];
   /* a judge's own judging in this place: a budget (used, and per project) or their scores per project and criterion */

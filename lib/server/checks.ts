@@ -6,6 +6,7 @@
    Runs after a submit (once the capture is in), every half hour while building runs (only the push log is read when
    nothing new came in, and GitHub does not count it when it has not changed), once after the close, and when a host presses Check again. Never refuses or hides anything:
    a host decides. */
+import { TEST_EVENT } from '@/lib/test-run';
 import { admin } from './supabase';
 import { allRows } from './all-rows';
 import { captureEntry } from './capture';
@@ -250,7 +251,8 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
    each, every entry of a place that has closed. Bounded per run so it never outlasts the function. */
 export async function sweep(budgetMs = 50_000): Promise<{ checked: number; swept: number }> {
   const db = admin(), t0 = Date.now(), now = new Date().toISOString();
-  const { data: live } = await db.from('cities').select('id, build_start, build_end').not('build_start', 'is', null).lte('build_start', now);
+  /* never the test run's places (lib/test-run.ts): their sample projects have made-up repositories */
+  const { data: live } = await db.from('cities').select('id, build_start, build_end').not('build_start', 'is', null).lte('build_start', now).neq('event', TEST_EVENT);
   const ids = (live || []).map((c) => c.id as string);
   if (!ids.length) return { checked: 0, swept: 0 };
   /* a capture that is still queued (Vercel was busy starting sandboxes) or was started and never finished (the function
