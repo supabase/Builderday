@@ -95,7 +95,7 @@ function stalled(s: Row): boolean {
 /* a few runs at once on one server: a room pressing Submit in the same minute would otherwise start hundreds of runs,
    each asking the database a dozen times in its first seconds, and every press and page would wait behind them. The
    rest wait here for a turn (the lease is taken only then); one that waits too long is left for the next ask. */
-const AT_ONCE = 8, GIVE_UP = 240_000;
+const AT_ONCE = 16, GIVE_UP = 240_000;
 let running = 0;
 const turns: (() => void)[] = [];
 async function turn(first = false): Promise<boolean> {
