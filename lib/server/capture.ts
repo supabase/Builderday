@@ -151,7 +151,11 @@ export async function startWorkers(n: number, o: { minutes: number; slots: numbe
   const one = async (): Promise<string | null> => {
     let sb: Sandbox | null = null;
     try {
-      sb = await Sandbox.create({ source: { type: 'snapshot', snapshotId: snap }, timeout: o.minutes * 60_000, resources: { vcpus: o.vcpus } });
+      /* Vercel hands out vCPUs at a rate that grows minute by minute: a refusal (429) waits and asks again */
+      for (let tryN = 0; ; tryN++) {
+        try { sb = await Sandbox.create({ source: { type: 'snapshot', snapshotId: snap }, timeout: o.minutes * 60_000, resources: { vcpus: o.vcpus } }); break; }
+        catch (err) { if (tryN >= 10 || !/429/.test(String(err))) throw err; await new Promise((r) => setTimeout(r, 6000 + Math.random() * 6000)); }
+      }
       await db.from('capture_workers').insert({ id: sb.name, slots: o.slots, until: new Date(until).toISOString() });
       await sb.writeFiles([{ path: 'worker.mjs', content: Buffer.from(WORKER_SCRIPT) }]);
       await sb.runCommand({ cmd: 'node', args: ['worker.mjs'], env: { ...ENV, SITE: o.site, SECRET: secret, WORKER: sb.name, SLOTS: String(o.slots), BYPASS: process.env.VERCEL_AUTOMATION_BYPASS_SECRET || '' }, detached: true });
