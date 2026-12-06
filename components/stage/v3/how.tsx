@@ -14,7 +14,7 @@ const BEATS: { a: string; b: string }[] = [
   { a: 'Build and submit', b: 'the whole 90 minutes.' },
   { a: 'Anyone can vote', b: 'In this room or anywhere, from the start. Counts stay hidden.' },
   { a: 'Counts show at 60', b: 'Judges vote too.' },
-  { a: 'All closes at 90', b: 'The top 3 demo. The hosts pick the order.' },
+  { a: 'All closes at 90', b: 'The top 3 demo. The judges pick the winner.' },
 ];
 
 export function How(p: P) {
