@@ -39,7 +39,7 @@ export function HowItWorks({ f, compact = false, id = 'how', scope, day, level =
   const steps = [
     { scene: 'build' as const, k: 'Build', t: f.buildMin + ' minutes to build', p: 'Build something new with Supabase. Submit it in your browser or from your agent.' },
     { scene: 'vote' as const, k: 'Vote', t: 'Get votes', p: 'Voting opens at ' + (EVENT.publicAt ? 'minute ' + EVENT.publicAt : 'the start') + '. The counts show from minute ' + (EVENT.showAt ?? 0) + ', when the judges join. Everything closes at ' + (f.buildMin + SCHED.voteAfter) + '.' },
-    { scene: 'final' as const, k: 'Final', t: fin + ' finalists, 3 winners', p: 'The top ' + top + ' in each city go to the final; first place wins the city. ' + cap(EVENT.pickers) + ' picks the global 1st, 2nd and 3rd.' },
+    { scene: 'final' as const, k: 'Final', t: fin + ' finalists, 3 winners', p: 'The top ' + top + ' by votes in each city demo on stage, and the hosts pick 1st, 2nd and 3rd. All ' + top + ' go to the final. ' + cap(EVENT.pickers) + ' picks the global 1st, 2nd and 3rd.' },
   ];
   const accent = { ['--ex-accent' as string]: cfg.accent === 'orange' ? '#ff7a1a' : '#3ecf8e' };
   /* one tube for the day: the step-through */
