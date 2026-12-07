@@ -44,7 +44,9 @@ export function worldFromSnap(o: { snap: CitySnap | null; day: DaySnap | null; c
   /* and by the clock the wall already has: just after a Start the numbers read before it carry no hidden stretch yet, and
      must not show their counts for the moment until the next read */
   const showAt = o.snap?.city.showAt, s0 = city.build_start, close = city.vote_end ?? Infinity;
-  const hidden = (!!o.snap?.hidden && now < o.snap.hidden.until) || (showAt != null && s0 != null && now >= s0 && now < s0 + showAt * 60000 && now < close);
+  /* a snapshot read while hidden has no counts in it, even once the hidden stretch is over: it stays hidden until a read
+     after the reveal brings them (a moment later: stage-live reads right after the reveal), rather than show zeros */
+  const hidden = (!!o.snap?.hidden && (now < o.snap.hidden.until || o.snap.at < o.snap.hidden.until)) || (showAt != null && s0 != null && now >= s0 && now < s0 + showAt * 60000 && now < close);
   const entries = (o.snap?.entries ?? []).filter((e) => e.created <= now || phase === 'done');
   /* the steps that count: all of them, the public ones (the people's choice), or the judges' */
   const all = o.snap?.steps ?? [], steps = by === 'public' ? all.filter((x) => !x[3]) : by === 'judge' ? all.filter((x) => x[3]) : all;
