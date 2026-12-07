@@ -35,6 +35,8 @@ insert into public.people (email) values ('owner.done@t.test'), ('owner.next@t.t
 insert into public.entries (id, city, owner, slug, name, url) values
   ('10000000-0000-0000-0000-0000000000d0', 't-done', (select id from public.people where email = 'owner.done@t.test'), 'd', 'Entry D', 'https://d.test'),
   ('10000000-0000-0000-0000-0000000000e0', 't-next', (select id from public.people where email = 'owner.next@t.test'), 'n', 'Entry N', 'https://n.test');
+-- a new entry is held until its submit has been checked (20261204100000_hold_and_order); these are checked already
+update public.entries set held_at = null where city in ('t-live', 't-done', 't-next');
 insert into public.roles (person, role, city, event) values
   ((select id from public.people where email = 'judge.d@t.test'), 'judge', 't-live', 'builder-day-2026'),
   ((select id from public.people where email = 'judge.e@t.test'), 'judge', 't-done', 'builder-day-2026'),
