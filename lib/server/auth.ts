@@ -10,7 +10,7 @@ import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 
 import { COOKIE_PATH, admin, runLets } from './supabase';
 import { DESK_COOKIE, deskMark } from './keys';
 import { send } from './mail';
-import { bootstrapSuper, ensurePerson, norm, passOf, type Person } from './people';
+import { bootstrapSuper, ensurePerson, norm, passOf, personBySupabaseId, type Person } from './people';
 import { need, siteUrl } from './env';
 import { RESEND_S } from '@/lib/forms';
 import { lookUpOnLuma } from './registrations';
@@ -33,7 +33,9 @@ async function markDesk(person: string) {
    desk's mark; SUPER_ADMINS get their role. A supabase.com account once is for good; an account only ever signed in by
    an email code votes only with a place on a list (cast_vote), since anyone can make new addresses. */
 async function afterSignIn(email: string, via: 'supabase' | 'code', lookUp = false, name?: string | null, supabaseId?: string | null): Promise<Person> {
-  const p = await ensurePerson(email, name), db = admin(), at = new Date().toISOString();
+  /* the supabase.com account is who they are (as the Launch Week site keys tickets by it): the person who signed in with
+     it before, even if the account's email has changed since; else the person under this email */
+  const p = (supabaseId && await personBySupabaseId(supabaseId)) || await ensurePerson(email, name), db = admin(), at = new Date().toISOString();
   const { error } = await db.from('people').update(via === 'supabase' ? { signed_in_via: 'supabase', signed_in_at: at } : { signed_in_at: at }).eq('id', p.id);
   if (error) throw new Error('could not mark the sign-in: ' + error.message);
   if (via === 'code') await db.from('people').update({ signed_in_via: 'code' }).eq('id', p.id).is('signed_in_via', null);

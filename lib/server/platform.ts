@@ -31,5 +31,5 @@ export async function platformUser(token: string): Promise<PlatformResult> {
   if (!u || !emailOK(email)) return { ok: false, status: 403, error: 'Your Supabase account has no email we can use. Add one on supabase.com.' };
   if (!u.email_confirmed_at && !u.confirmed_at) return { ok: false, status: 403, error: 'Confirm your email on supabase.com first, then come back.' };
   const m = u.user_metadata || {}, pick = (k: string) => (typeof m[k] === 'string' && (m[k] as string).trim() ? (m[k] as string).trim().slice(0, 60) : null);
-  return { ok: true, user: { email, name: pick('full_name') || pick('name') || pick('user_name'), createdAt: typeof u.created_at === 'string' ? u.created_at : null, id: typeof u.id === 'string' && /^[0-9a-f-]{36}$/i.test(u.id) ? u.id : null } };
+  return { ok: true, user: { email, name: pick('full_name') || pick('name') || pick('user_name'), createdAt: typeof u.created_at === 'string' ? u.created_at : null, id: !STAND_IN && typeof u.id === 'string' && /^[0-9a-f-]{36}$/i.test(u.id) ? u.id : null } };   /* a stand-in account's id is not a supabase.com account */
 }

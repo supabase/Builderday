@@ -23,6 +23,11 @@ async function personByEmail(email: string): Promise<Person | null> {
   const { data } = await admin().from('people').select('id, email, name, signed_in_at').eq('email', norm(email)).maybeSingle();
   return data as Person | null;
 }
+/* the person who signed in with this supabase.com account before */
+export async function personBySupabaseId(id: string): Promise<Person | null> {
+  const { data } = await admin().from('people').select('id, email, name, signed_in_at').eq('supabase_id', id).maybeSingle();
+  return data as Person | null;
+}
 /* the person a session names (session.ts); none if they have been removed since */
 export async function personById(id: string): Promise<Person | null> {
   const { data } = await admin().from('people').select('id, email, name, signed_in_at').eq('id', id).maybeSingle();
