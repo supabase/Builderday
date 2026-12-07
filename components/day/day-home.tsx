@@ -23,7 +23,7 @@ import { DayFooter } from './footer';
 import { clampFoot, type FootCfg } from './footer-config';
 import footSaved from '@/saved/footer.config.json';
 import { useRealClock, pageQuery } from './page-clock';
-import { liveCityWorld, liveHome, useSnapshots } from '@/lib/source';
+import { liveCityWorld, liveHome, marksOf, useSnapshots } from '@/lib/source';
 import type { DaySnap } from '@/lib/event/snapshot';
 import '@/components/board/board.css';
 import '@/components/home/day.css';
@@ -137,7 +137,8 @@ export function DayHome({ saved, parts, q, page, live }: {
   const set = useCallback((k: string, v: unknown) => setCfg((c) => ({ ...c, [k]: v })), []);
   const day = useMemo(() => dayOf(cfg.worst), [cfg.worst]), S = sched(day);
   const ms = homeMoments({ ...HOME_DEF, ...day } as HomeCfg).map(([id, label, t]) => [id, label, nowOf(t, S)] as [string, string, number]);
-  const clock = useLabClock(cfg.t, !!cfg.live, cfg.speed), bm = useTick(clock, cfg.t, P.tick), snaps = useSnapshots(!!live, null, !!live?.day), dSnap = snaps.day || live?.day || null;
+  const clock = useLabClock(cfg.t, !!cfg.live, cfg.speed), snaps = useSnapshots(!!live, null, !!live?.day, live), dSnap = snaps.day || live?.day || null;
+  const marks = useMemo(() => (live ? marksOf(dSnap?.cities.map((c) => c.city) ?? []) : undefined), [live, dSnap]), bm = useTick(clock, cfg.t, P.tick, marks);
   /* the home's world at the board's minute: the seeded one, or the live snapshot over it; built once a tick, so the
      parts that memoise on it (the map, the globe, the wire) keep their work between ticks */
   const W = useMemo(() => { const W0 = homeAt(day, bm); return live && dSnap ? liveHome(W0, dSnap, bm) : W0; }, [day, bm, live, dSnap]), dayFinal = dayFinalOf(W);

@@ -44,6 +44,19 @@ function schedOf(c: SnapCity, nowMin: number): Omit<CitySched, 'city'> {
   const held = minOf(c.planned) <= nowMin, start = held ? Math.ceil(nowMin) + 1 : minOf(c.planned);
   return { start, buildEnd: start + c.buildMin, end: start + c.buildMin + c.voteAfter, ...hide(start), ...(held ? { held } : {}) };
 }
+/* The minutes at which a started city's page changes state: the start, voting and judges opening, the counts shown,
+   building's end and the close. The board's minute moves on its tick (30 s), but crosses these the moment they pass
+   (useTick's marks), and the snapshots are read again right after each (useSnapshots), so a start, the reveal or the
+   close shows on the second. Cities not started yet have none: their start is the host's press, read from the snapshot. */
+export function marksOf(cities: readonly (SnapCity | null | undefined)[]): number[] {
+  const out = new Set<number>();
+  for (const c of cities) {
+    if (!c || c.buildStart == null) continue;
+    const x = schedOf(c, 0);
+    [x.start, x.buildEnd, x.end, x.show, x.pub, x.jud].forEach((m) => { if (m != null && isFinite(m)) out.add(m); });
+  }
+  return [...out].sort((a, b) => a - b);
+}
 /* the day's schedule with every city's own times; cities without a snapshot keep the seeded schedule */
 function liveSched(base: Sched, cities: SnapCity[], nowMin: number, pickAfter = 60): Sched {
   const cs = base.cs.map((x) => { const c = cities.find((y) => y.id === x.city.id); return c ? { city: x.city, ...schedOf(c, nowMin) } : x; });
@@ -211,9 +224,13 @@ function order(l: LiveCity, o: Row): number { return l.ranked.findIndex((e) => e
    primed: the server already handed the page its first snapshots, so the first read waits for the interval. */
 /* the test run reads more often, and at once when its console says something changed (lib/test-run.ts) */
 const EVERY = RUN === 'test' ? 2000 : 4000;
-export function useSnapshots(on: boolean, city: string | null, primed = false): { day: DaySnap | null; city: CitySnap | null } {
-  const [s, setS] = useState<{ day: DaySnap | null; city: CitySnap | null }>({ day: null, city: null });
-  const busy = useRef(false);
+/* while a city is waiting for its host's Start (doors passed, not started), its page reads every second and the home every
+   two, so the press shows at once; the server keeps those answers a second at most (lib/server/snapshot.ts cacheFor) */
+const waits = (c: SnapCity | undefined, ms: number) => !!c && c.buildStart == null && c.planned <= ms && ms - c.planned < 6 * 3600_000;
+export function useSnapshots(on: boolean, city: string | null, primed = false, init?: { day?: DaySnap | null; city?: CitySnap | null } | null): { day: DaySnap | null; city: CitySnap | null } {
+  const [s, setS] = useState<{ day: DaySnap | null; city: CitySnap | null }>(() => ({ day: init?.day ?? null, city: init?.city ?? null }));
+  const busy = useRef(false), readNow = useRef<() => void>(() => {}), sRef = useRef(s);
+  useEffect(() => { sRef.current = s; }, [s]);
   useEffect(() => {
     if (!on) return;
     let dead = false;
@@ -229,13 +246,31 @@ export function useSnapshots(on: boolean, city: string | null, primed = false): 
       } finally { busy.current = false; }
     };
     if (!primed) read();
-    const t = setInterval(read, EVERY);
+    /* the next read: sooner while a Start is awaited (see waits) */
+    let t = 0;
+    const loop = () => {
+      const ms = Date.now(), cur = sRef.current;
+      const every = city ? (waits(cur.city?.city, ms) ? 1000 : EVERY) : cur.day?.cities.some((c) => waits(c.city, ms)) ? Math.min(2000, EVERY) : EVERY;
+      t = window.setTimeout(() => { void read(); loop(); }, every);
+    };
+    loop();
     const vis = () => { if (document.visibilityState === 'visible') read(); };
     /* the console's news: read now, or right after a read already under way */
     const now = () => { if (!busy.current) { void read(); return; } const w = setInterval(() => { if (!busy.current) { clearInterval(w); void read(); } }, 100); };
+    readNow.current = now;
     document.addEventListener('visibilitychange', vis);
     window.addEventListener(REFRESH_EVENT, now);
-    return () => { dead = true; clearInterval(t); document.removeEventListener('visibilitychange', vis); window.removeEventListener(REFRESH_EVENT, now); };
+    return () => { dead = true; window.clearTimeout(t); document.removeEventListener('visibilitychange', vis); window.removeEventListener(REFRESH_EVENT, now); };
   }, [on, city, primed]);
+  /* read again just after the next mark (marksOf): the reveal's counts and the close's order come from the server, which
+     decides what is hidden at the moment it answers; a second read covers a browser clock a little ahead of the server's */
+  useEffect(() => {
+    if (!on) return;
+    const now = Date.now();
+    const next = marksOf([...(s.day?.cities.map((c) => c.city) ?? []), s.city?.city]).map((m) => EPOCH + m * 60000).find((t) => t > now - 200);
+    if (next == null || next - now > 6 * 3600_000) return;
+    const ids = [300, 1500].map((d) => window.setTimeout(() => readNow.current(), Math.max(0, next - now) + d));
+    return () => ids.forEach((t) => window.clearTimeout(t));
+  }, [on, s]);
   return s;
 }
