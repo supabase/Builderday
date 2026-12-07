@@ -1,6 +1,6 @@
 import day from '@/saved/day.config.json';
 import { CODE, PLACE } from '@/lib/places';
-import { RULES, SERVER } from '@/lib/hackday-server';
+import { MCP_ON, RULES, SERVER } from '@/lib/hackday-server';
 import { CITIES, EPOCH, EVENT, SCHED, mulberry32, sched } from '@/lib/day-data';
 import { hhmm } from '@/lib/format';
 import { PRIZES, PRIZE_SHEET, credits, prizeLine } from '@/lib/prizes';
@@ -60,7 +60,7 @@ export function ourWheel(live?: Record<string, { people: number; status: WheelSt
     how: [
       ['How do I enter?', `Register for your city on Luma and come on ${EVENT.day} December. You get ${cfg.buildMin} minutes to build something new with Supabase.`],
       ['When does building start?', `Doors open at the time on your city’s Luma page, and the evening runs until the end time there, talks included. Your host starts the ${cfg.buildMin} minutes of building in the room, after the welcome; voting and the close follow that clock.`],
-      ['How do I submit?', `In your browser on your city’s page, or from your editor with the Builder Day server. Your host checks you in at the door first: only people on the list who are checked in can submit.${SERVER.live ? '' : ' The editor server opens soon.'}`],
+      ['How do I submit?', `${MCP_ON ? 'In your browser on your city’s page, or from your editor with the Builder Day server.' : 'In your browser on your city’s page, with your GitHub repo and the link to your app.'} Your host checks you in at the door first: only people on the list who are checked in can submit.${!MCP_ON || SERVER.live ? '' : ' The editor server opens soon.'}`],
       ['What is checked?', RULES.join(' ')],
       ['Who can vote?', `Anyone signed in with a Supabase account. Voting is open for everyone ${EVENT.publicAt ? 'from minute ' + EVENT.publicAt : 'from the start'}. The counts stay hidden until minute ${EVENT.showAt ?? 0}, then show live until everything closes at minute ${cfg.buildMin}.`],
       ['Who goes to the final?', `The top ${top} by votes in each city, ${fin} in all. Votes only pick the ${top}. They demo on stage, and the hosts watch the demos and set 1st, 2nd and 3rd. 1st wins the city: ${prizeLine(PRIZE_SHEET.city.winner)}. The other two get ${prizeLine(PRIZE_SHEET.city.finalist)} each.`],

@@ -4,7 +4,7 @@ import { emailOK } from '@/lib/forms';
 import { CODE } from '@/lib/places';
 import { CITIES, DAY_SHORT, EVENT } from '@/lib/day-data';
 import { LUMA_LIVE, lumaHref } from '@/lib/luma';
-import { checkIt } from '@/lib/hackday-server';
+import { MCP_ON, checkIt } from '@/lib/hackday-server';
 import { Say } from '@/components/day/get-ready';
 import { EditorFold } from '@/components/forms/editor-fold';
 import { claimLive, meKnown, meLoaded, meNow, store, useFormsState, type Me, useMe } from '@/components/forms/store';
@@ -179,7 +179,7 @@ export function AccountBody({ me, email, here, onSignOut, onSignIn, claimLook, m
       <p className={FM_P}>{me?.open ? 'To submit, ask a host at the door to add you to the list.' : 'To submit, register for a city on Luma. Waiting for approval? Your place shows here once Luma approves you.'}</p>
       {store.isLive() || claimLook ? <Claim look={claimLook} onClaimed={onClaimed} /> : <p className={FM_NOTE + ' mt-6'}>This site has no lists yet.</p>}
       {LUMA_LIVE && !me?.open ? <p className="mt-2"><a className={FM_T} href={lumaHref()} {...away(lumaHref())}>Register on Luma</a></p> : null}
-      <EditorFold label="Submit from your editor" url={null} />
+      {MCP_ON ? <EditorFold label="Submit from your editor" url={null} /> : null}
       {Out}
     </>
   );
@@ -201,11 +201,11 @@ export function AccountBody({ me, email, here, onSignOut, onSignIn, claimLook, m
         {p.listedAs ? <div><dt>Luma email</dt><dd>{p.listedAs}</dd></div> : null}
       </dl>
       {me?.open && (other || !here) ? <p className={FM_P}><a className="underline-link inline-flex min-h-11 items-center" href={at('/city/' + p.city)}>Go to {p.cityName}’s page</a></p> : null}
-      <EditorFold city={p.cityName} label="Submit from your editor" url={me?.editor?.url || null} connected={!!(me?.editor && p.editorSeen)}>
+      {MCP_ON ? <EditorFold city={p.cityName} label="Submit from your editor" url={me?.editor?.url || null} connected={!!(me?.editor && p.editorSeen)}>
         {me?.editor ? (p.editorSeen
           ? <p className="ac-st">Last heard from {clockOf(p.editorSeen)}</p>
           : <><p className="ac-st">Not connected yet. Add the line, then say this to test it:</p><Say say={checkIt()} /></>) : null}
-      </EditorFold>
+      </EditorFold> : null}
       {me ? <ScoutFacts me={me} here={here} /> : null}
       {Out}
     </>
