@@ -13,6 +13,7 @@ import { stageCity, stageDrive } from '@/app/desk/[city]/remote/actions';
 import { StageWall } from './wall';
 import { StageRemote } from './remote';
 import { useSnap } from './use';
+import { useAfterMarks } from '@/lib/after-marks';
 import { at } from '@/lib/routes';
 
 /* The real wall (/city/<id>/stage) and the real remote (/desk/<id>/remote). With the backend reachable both run on
@@ -60,13 +61,7 @@ function useNumbers(id: string, on: boolean, others = true, live?: CityLive) {
   /* and just after each of the wall's own moments (the reveal, the close): what is hidden is decided by the server at the
      moment it answers, so the counts come with the first read after; a second read covers a clock a little ahead */
   const marks = useMemo(() => (live ? stageMarks(live, snap) : []), [live, snap]);
-  useEffect(() => {
-    if (!on) return;
-    const now = Date.now(), next = marks.find((t) => t > now - 200);
-    if (next == null || next - now > 6 * 3600_000) return;
-    const ids = [300, 1500].map((d) => window.setTimeout(() => readCity.current(), Math.max(0, next - now) + d));
-    return () => ids.forEach((t) => window.clearTimeout(t));
-  }, [on, marks]);
+  useAfterMarks(on, marks, readCity);
   return { snap, day, marks };
 }
 
