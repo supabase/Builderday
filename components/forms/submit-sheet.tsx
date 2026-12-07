@@ -7,7 +7,7 @@ import { FM_ACT, FM_DONE, FM_F, FM_FORM, FM_H, FM_L, FM_NOTE, FM_P, FM_T, ErrBox
 import { useForms } from './forms-provider';
 import { EditorFold } from './editor-fold';
 import type { Who } from './sign-in-sheet';
-import { SERVER } from '@/lib/hackday-server';
+import { SERVER, MCP_ON } from '@/lib/hackday-server';
 import { submit } from '@/lib/submit';
 import { NOT_SAVED, checkInStep, notListedAnywhere } from '@/lib/event/rule';
 import { at } from '@/lib/routes';
@@ -246,7 +246,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
           </div>
         ) : null}
       </form>
-      {edit || !SERVER.live ? null : <EditorFold city={cityName || undefined} label="Or submit from your agent" roomNote={false} />}
+      {edit || !SERVER.live || !MCP_ON ? null : <EditorFold city={cityName || undefined} label="Or submit from your agent" roomNote={false} />}
       </>}
       </div>
     </>
@@ -335,7 +335,7 @@ export function DoneView({ edit, entry, cityName, until: untilT, again, share }:
 /* A submit on the live site: taken at once, then checked step by step, each step shown as it moves. The entry reaches
    the city page only at the last step. */
 const STEP_WORDS: Record<StepId, string> = {
-  link: 'Your app’s link opens', repo: 'Repository is yours and new', key: 'No editor line in the repository',
+  link: 'Your app’s link opens', repo: 'Repository is yours and new',
   capture: 'Screenshot and video of the page', checks: 'Fair-play checks', publish: 'On the city page',
 };
 const STATE_WORDS = { wait: 'Waiting', run: 'Checking', ok: 'Done', warn: 'Look', fail: 'Stopped', skip: '' } as const;

@@ -43,7 +43,7 @@ reset role;
 -- 4. the functions the public may call: exactly these, and none returns a person
 select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
   where p.pronamespace = 'public'::regnamespace and has_function_privilege('anon', p.oid, 'execute')),
-  array['counts_hidden', 'event_of', 'is_admin', 'is_host', 'is_judge', 'is_super', 'me', 'phase', 'voting_open'], 'the public can call only the role checks and the clock');
+  array['counts_hidden', 'event_of', 'is_admin', 'is_host', 'is_scout', 'is_super', 'me', 'phase', 'voting_open'], 'the public can call only the role checks and the clock');
 select is((select count(*)::int from pg_proc p
   where p.pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', p.oid, 'execute')
     and pg_get_function_result(p.oid) ilike any (array['%people%', '%email%', '%passes%', '%outbox%'])),

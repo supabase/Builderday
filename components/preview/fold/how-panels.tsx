@@ -31,7 +31,7 @@ const BEATS: Beat[] = [
 ];
 const RUN = 3;
 export type Way = 'browser' | 'editor';
-export const BuildTerm = memo(function BuildTerm({ p, way, setWay, you }: { p: number; way: Way; setWay: (w: Way) => void; you: City }) {
+export const BuildTerm = memo(function BuildTerm({ p, way, setWay, you }: { p: number; way: Way; setWay?: (w: Way) => void; you: City }) {
   const m = p * END_MIN, sent = m >= SUBMIT_AT + RUN, at = Math.min(m, SUBMIT_AT);
   const now = [...BEATS].reverse().find((b) => m >= b.at)?.at ?? 0;
   const st = (from: number): CSSProperties => { const v = smooth((m - from) / 2.5); return { opacity: Math.max(v, 0.0001), transform: `translateY(${(1 - v) * 4}px)` }; };
@@ -63,12 +63,12 @@ export const BuildTerm = memo(function BuildTerm({ p, way, setWay, you }: { p: n
           <span className="how-stamp" data-on={sent ? '' : undefined}><b>Submitted</b><span>min {SUBMIT_AT}</span></span>
         </div>
       </div>
-      <div className="how-ways" role="group" aria-label="Two ways to submit">
+      {setWay ? <div className="how-ways" role="group" aria-label="Two ways to submit">
         <span className="wk">Submit</span>
         {(['browser', 'editor'] as const).map((w) => (
           <button key={w} type="button" aria-pressed={way === w} onClick={() => setWay(w)}>{w === 'browser' ? 'In your browser' : 'From your agent'}</button>
         ))}
-      </div>
+      </div> : null}
     </div>
   );
 });

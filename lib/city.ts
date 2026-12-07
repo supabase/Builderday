@@ -6,7 +6,7 @@
    moves under the pointer or focus; one winner, one cut line; nothing listed twice; vote where you look, no toast; no
    ranking while building; vote traces are step lines; every vote lands as a tick at the now line; the rest of the
    day is always one click away; the winner's mark is the city's seal. */
-import { CITIES, EVENT, all, arriveAt, cityState, countMin, frozenOrder, hiddenAt, showMin, judgeMin, judgeOf, publicMin, sched, seedFor, slug, votesAtMin, type CitySched, type CityState, type Entry, type Sched, type SeedCity, type SeedDay } from './day-data';
+import { CITIES, EVENT, all, arriveAt, cityState, countMin, frozenOrder, hiddenAt, showMin, scoutMin, scoutOf, publicMin, sched, seedFor, slug, votesAtMin, type CitySched, type CityState, type Entry, type Sched, type SeedCity, type SeedDay } from './day-data';
 import type { Project } from './data';
 import { clamp } from './format';
 
@@ -58,15 +58,15 @@ export function moments(c: CityCfg): Moment[] {
 
 /* ---------------- the world ---------------- */
 export type Votes = Readonly<Record<string, 1>>;
-/* v: votes now, yours included; mine: yours (one as a visitor, any number as a judge); j: how many are judges' (a
-   judge's own included).
+/* v: votes now, yours included; mine: yours (one as a visitor, any number as a scout); j: how many are scouts' (a
+   scout's own included).
    While the city's counts are hidden (W.hidden): v and j are the counts as they stood when hiding began (no later vote, not
-   even yours, moves them), rank is the frozen order, and votes and judges are null; mine still says which are yours.
-   Otherwise votes is v and judges is j. A page prints votes and judges; v stays for the bars and traces. late: came in
-   after hiding began (it sits at the bottom, in the order it came). j and judges are in counted votes (a judge's vote at
-   EVENT.judgeWeight). tie: once voting has closed, in a tie on votes that touches the top EVENT.finalists, 'open' until
+   even yours, moves them), rank is the frozen order, and votes and scouts are null; mine still says which are yours.
+   Otherwise votes is v and scouts is j. A page prints votes and scouts; v stays for the bars and traces. late: came in
+   after hiding began (it sits at the bottom, in the order it came). j and scouts are in counted votes (a scout's vote at
+   EVENT.scoutWeight). tie: once voting has closed, in a tie on votes that touches the top EVENT.finalists, 'open' until
    the host has settled it at the desk, then 'settled' (the order is the host's); null otherwise */
-export type Row = { r: Entry; p: Project; k: number; a: number; arrive: number; v: number; mine: number; rank: number; j: number; votes: number | null; judges: number | null; late: boolean; tie: 'open' | 'settled' | null };
+export type Row = { r: Entry; p: Project; k: number; a: number; arrive: number; v: number; mine: number; rank: number; j: number; votes: number | null; scouts: number | null; late: boolean; tie: 'open' | 'settled' | null };
 export type CityWorld = {
   /* voting has closed and the hosts have not set 1st to 3rd yet: the top 3 show as the top 3, with no places */
   unplaced?: boolean;
@@ -79,14 +79,14 @@ export type CityWorld = {
   hidden: boolean; showAt: number | null;
   /* while hidden on a live day: the minute each vote so far landed, for no entry in particular (the vote tape) */
   cast?: number[] | null;
-  /* publicAt: the minute voting opens, for everyone; publicOpen: voting is on and that minute has come. judgeAt and
-     judgeOpen: the same for judges. judgeWeight: what one judge's vote counts */
-  publicAt: number; publicOpen: boolean; judgeAt: number; judgeOpen: boolean; judgeWeight: number;
+  /* publicAt: the minute voting opens, for everyone; publicOpen: voting is on and that minute has come. scoutAt and
+     scoutOpen: the same for scouts. scoutWeight: what one scout's vote counts */
+  publicAt: number; publicOpen: boolean; scoutAt: number; scoutOpen: boolean; scoutWeight: number;
 };
-/* voted: this visitor's own votes, by project id. judged: a judge's own votes (several may go on one project); they
+/* voted: this visitor's own votes, by project id. scouted: a scout's own votes (several may go on one project); they
    move the order like anyone's. Both show while voting is open; once it closes, the day's data is the count both
    pages show */
-export function world(c: CityCfg, voted: Votes, judged?: Readonly<Record<string, number>>): CityWorld {
+export function world(c: CityCfg, voted: Votes, scouted?: Readonly<Record<string, number>>): CityWorld {
   const Wn = win(c), S = Wn.S, x = Wn.x, i = cityIndex(c), SD = seedFor(c), sd = SD.cities[i], entries = all(sd), now = minuteOf(c, Wn);
   const st = cityState(x, sd, now), city = x.city, off = city.offset;
   /* voting opens with building: votes show from the first entry; you can vote while building or voting is on */
@@ -94,10 +94,10 @@ export function world(c: CityCfg, voted: Votes, judged?: Readonly<Record<string,
   const hidden = hiddenAt(x, now), cm = countMin(x, now);
   const rows: Row[] = entries.map((r) => {
     const late = hidden && arriveAt(r, x) > cm;
-    const v = votesOn && !late ? votesAtMin(r, x, cm) : 0, jm = voting && judged ? judged[r.p.id] || 0 : 0, mine = (voting && voted[r.p.id] ? 1 : 0) + jm;
-    /* your own presses on the count: a visitor's one vote, a judge's votes at their weight */
-    const vv = hidden ? v : v + (mine - jm) + jm * EVENT.judgeWeight, jj = hidden ? judgeOf(r, v) : judgeOf(r, v) + jm * EVENT.judgeWeight;
-    return { r, p: r.p, k: r.k, a: r.a, arrive: arriveAt(r, x), v: vv, mine, rank: 0, j: jj, votes: hidden ? null : vv, judges: hidden ? null : jj, late, tie: null as Row['tie'] };
+    const v = votesOn && !late ? votesAtMin(r, x, cm) : 0, jm = voting && scouted ? scouted[r.p.id] || 0 : 0, mine = (voting && voted[r.p.id] ? 1 : 0) + jm;
+    /* your own presses on the count: a visitor's one vote, a scout's votes at their weight */
+    const vv = hidden ? v : v + (mine - jm) + jm * EVENT.scoutWeight, jj = hidden ? scoutOf(r, v) : scoutOf(r, v) + jm * EVENT.scoutWeight;
+    return { r, p: r.p, k: r.k, a: r.a, arrive: arriveAt(r, x), v: vv, mine, rank: 0, j: jj, votes: hidden ? null : vv, scouts: hidden ? null : jj, late, tie: null as Row['tie'] };
   });
   const arrived = st.state === 'next' ? [] : st.state === 'build' ? rows.filter((o) => o.a < st.n!) : rows;
   let ranked: Row[];
@@ -118,9 +118,18 @@ export function world(c: CityCfg, voted: Votes, judged?: Readonly<Record<string,
     inDay: now >= S.winStart && now <= S.winEnd,
     day: S.cs.map((y, j) => cityState(y, SD.cities[j], now)),
     hidden, showAt: showMin(x),
-    publicAt: publicMin(x), publicOpen: voting && now >= publicMin(x), judgeAt: judgeMin(x), judgeOpen: voting && now >= judgeMin(x), judgeWeight: EVENT.judgeWeight,
+    publicAt: publicMin(x), publicOpen: voting && now >= publicMin(x), scoutAt: scoutMin(x), scoutOpen: voting && now >= scoutMin(x), scoutWeight: EVENT.scoutWeight,
   };
 }
+
+/* this visitor's public votes left in the place, one per project (budget: the event's votes per person; null: no
+   limit). Only the entries on show count, so a vote on one hidden since holds no place, as on the server (cast_vote).
+   A scout's own votes are apart */
+export function votesLeft(W: CityWorld, voted: Votes, budget: number | null): number | null {
+  if (budget == null) return null;
+  return Math.max(0, budget - W.rows.filter((o) => voted[String(o.p.id)]).length);
+}
+export const noVotesLeft = (budget: number, city: string) => 'You have used your ' + budget + ' votes in ' + city + '. Take one back to vote for this project.';
 
 export function slugOf(p: Project): string { return p.slug || slug(p.name); }
 

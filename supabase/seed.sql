@@ -43,7 +43,7 @@ begin
       ('tour', 'The site', 'The city page, live. One part a press.', false),
       ('submit', 'How to submit', 'From the editor, then the web. Both need a check-in at the door. Not on the list: a host adds them on the desk; they can vote meanwhile.', false),
       ('questions', 'Questions?', 'Then go to Live and start the clock.', false),
-      ('building', 'Live', 'Start the clock from here. Building and voting run together for the whole block; the counts are hidden until minute 60, then show live and judges vote. Add minutes if the room needs them. Read the top out from minute 60.', false),
+      ('building', 'Live', 'Start the clock from here. Building and voting run together for the whole block; the counts are hidden until minute 60, then show live and scouts vote. Add minutes if the room needs them. Read the top out from minute 60.', false),
       ('top3', 'The top 3', 'Call the three up; start the talk timer as each demos. Then the hosts set 1st, 2nd and 3rd on the desk, and one press per place reveals them, third first.', false),
       ('final', 'The final', 'Where to watch the final.', false)
     ) as t(kind, title, notes, hidden) loop
@@ -57,23 +57,23 @@ begin
   end loop;
 end $$;
 
--- people: a super admin, two hosts, two judges, builders and voters
+-- people: a super admin, two hosts, two scouts, builders and voters
 insert into public.people (email, name) values
   ('owner@hackday.test', 'Owner'),
   ('host.berlin@hackday.test', 'Lena Vogel'),
   ('host.london@hackday.test', 'Sam Okafor'),
-  ('judge.berlin@hackday.test', 'Ines Duarte'),
-  ('judge.all@hackday.test', 'Kofi Mensah'),
+  ('scout.berlin@hackday.test', 'Ines Duarte'),
+  ('scout.all@hackday.test', 'Kofi Mensah'),
   ('dion.zeneli@supabase.io', 'Dion')
 on conflict (email) do nothing;
 insert into public.roles (person, role, city, event, budget)
-select p.id, r.role, r.city, case when r.role = 'super' then null else 'builder-day-2026' end, case when r.role = 'judge' then 10 else 50 end from (values
+select p.id, r.role, r.city, case when r.role = 'super' then null else 'builder-day-2026' end, case when r.role = 'scout' then 10 else 50 end from (values
   ('owner@hackday.test', 'super', null),
   ('dion.zeneli@supabase.io', 'super', null),
   ('host.berlin@hackday.test', 'host', 'berlin'),
   ('host.london@hackday.test', 'host', 'london'),
-  ('judge.berlin@hackday.test', 'judge', 'berlin'),
-  ('judge.all@hackday.test', 'judge', null)
+  ('scout.berlin@hackday.test', 'scout', 'berlin'),
+  ('scout.all@hackday.test', 'scout', null)
 ) as r(email, role, city) join public.people p on p.email = r.email
 where not exists (select 1 from public.roles x where x.person = p.id and x.role = r.role and x.city is not distinct from r.city);
 
@@ -117,5 +117,5 @@ join public.people p on p.email like 'voter%@voter.test'
 where abs(hashtext(e.slug || p.email)) % 100 < (case e.slug when 'rowboat' then 70 when 'pulse-table' then 55 when 'keyring' then 50 when 'glass-index' then 60 else 25 end)
 on conflict do nothing;
 insert into public.votes (entry, person, kind, n, created_at)
-select e.id, p.id, 'judge', 6, now() - interval '20 minutes'
-from public.entries e, public.people p where e.slug = 'keyring' and p.email = 'judge.berlin@hackday.test' on conflict do nothing;
+select e.id, p.id, 'scout', 6, now() - interval '20 minutes'
+from public.entries e, public.people p where e.slug = 'keyring' and p.email = 'scout.berlin@hackday.test' on conflict do nothing;

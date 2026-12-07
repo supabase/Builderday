@@ -23,7 +23,7 @@ Time runs across. Things hang on it in rows. One green line marks now. On the ho
 | The final | The top 3 projects by votes in each city go to the final: 30 finalists. Ties at 3rd go to the earlier entry (placeholder: the tie rule is not confirmed). |
 | Winners | Each city's first place wins the city prize. Ant and Copple pick one global winner from the 30, who wins the global prize. |
 | Prizes | City prize: a MacBook Neo. Global prize: $10,000. Both live in `lib/prizes.ts`. |
-| Judges | Each judge has 50 votes and may put several on one project. Judge votes add to the same tally as everyone's and are marked on the row ("12 from judges"). Judges are added through an admin panel, later. |
+| Scouts | Each scout has 50 votes and may put several on one project. Scout votes add to the same tally as everyone's and are marked on the row ("12 from scouts"). Scouts are added through an admin panel, later. |
 | Who votes | Anyone with the link, after confirming an email once. Sharing a project while building is a main action. |
 
 The family is the row, not a colour. A row is always a name, a strip and a slot, on the same grid, with the same hairlines. A 400px square cropped from the home and one from a city page should look like the same drawing.
@@ -53,7 +53,7 @@ The family is the row, not a colour. A row is always a name, a strip and a slot,
 16. First place and the rest share one row. First place differs by order, one label, the seal and the prize.
 17. The page always has a finished state. After the day, the home is the results sheet: the pick, ten city winners, 30 finalists. The past hackathons list goes.
 18. A prize is named once per page, next to the thing that wins it.
-19. Judge votes are in the count and are marked. A row never hides where its votes came from.
+19. Scout votes are in the count and are marked. A row never hides where its votes came from.
 20. The wire: every line is one real event with a time, shown in one place. It speaks only at thresholds (a city opens, entry milestones, a lead change, round numbers, entries close, finalists, the pick), at most one new line every few seconds. Never a toast, never a banner.
 
 Rules 12, 13, 16, 17 and 23 describe the revamp's target. Until the new layouts are picked in the tuning pages and built, today's pages still show one winner per city and the cut under first place.
@@ -134,7 +134,7 @@ The values live in `saved/motion.config.json` and are tuned at `/lab/motion`; th
 - The ground: night, paper or mint.
 - The ten cities and the date. Whether the day is tied to Launch Week (no copy says "Launch Week" until it is).
 - The global prize, and whether 2nd and 3rd in a city get anything.
-- Judges: 50 per city or for the whole day, whether a judge votes in more than one city, and in which window.
+- Scouts: 50 per city or for the whole day, whether a scout votes in more than one city, and in which window.
 - The tie rule at 3rd place.
 - What the final is: only the founders' pick, or do finalists present something.
 - Where a project's picture comes from: an upload, or a capture of the demo link.

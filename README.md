@@ -1,8 +1,8 @@
 # Supabase Builder Day
 
-The site for Supabase Builder Day: fourteen in-person hackathons on 10 December 2026, each city starting at its own Luma event's time. In each city people build for 90 minutes and vote while they build. The counts stay hidden for the first 60 minutes; from then on they show live and the judges vote too (10 votes each, worth 5). Everything closes at 90. The top 3 in each city go to the final, first place wins the city, and the Supabase team picks the global 1st, 2nd and 3rd. The prizes are in `lib/prizes.ts`.
+The site for Supabase Builder Day: fourteen in-person hackathons on 10 December 2026, each city starting at its own Luma event's time. In each city people build for 90 minutes and vote while they build. The counts stay hidden for the first 60 minutes; from then on they show live and the scouts vote too (10 votes each, worth 5). Everything closes at 90. The top 3 in each city go to the final, first place wins the city, and the Supabase team picks the global 1st, 2nd and 3rd. The prizes are in `lib/prizes.ts`.
 
-A Next.js app (App Router, TypeScript). With the Supabase variables set it runs on the backend in `supabase/`; without them every page draws seeded sample data.
+A Next.js app (App Router, TypeScript). With the Supabase variables set it runs on the backend in `supabase/`; without them every page draws seeded sample data. `DEVELOPMENT.md` says which database to work against (the local stack or the cloud project) and how a migration reaches the cloud.
 
 ## Run it
 
@@ -29,7 +29,7 @@ npm run build
 
 ## Try it on your machine with data
 
-This runs the whole site on a local Supabase stack with made-up builders, entries, votes and judges, and a stand-in for the supabase.com sign-in. You need Docker running.
+This runs the whole site on a local Supabase stack with made-up builders, entries, votes and scouts, and a stand-in for the supabase.com sign-in. You need Docker running.
 
 1. Start the local stack and load the database (migrations, then `supabase/seed.sql`):
 
@@ -82,7 +82,7 @@ Add `city=minute` to move one city: minutes since its building started, or minut
 |---|---|
 | `london=-10` | Starting in 10 minutes |
 | `london=30` | Building, counts hidden |
-| `london=62` | Counts just shown, judges voting |
+| `london=62` | Counts just shown, scouts voting |
 | `london=86` | In its last minutes |
 | `london=120` | Closed, with its top 3 |
 
@@ -96,7 +96,7 @@ Press Sign in on any page. On this machine it opens `/dev/sign-in` instead of su
 |---|---|
 | `bd.admin@hackday.test` | Super admin: every place on the desk (`/desk`) |
 | `bd.host.london@hackday.test` | London's host: check-in, entries, the stage and its remote |
-| `bd.london.judge0@hackday.test` | A London judge (once London is past minute 60) |
+| `bd.london.scout0@hackday.test` | A London scout (once London is past minute 60) |
 | `bd.london.0@hackday.test` | A London builder, checked in, with an entry |
 | any new address | A visitor: can vote and react, not submit |
 
@@ -110,7 +110,7 @@ Any `@supabase.io` or `@supabase.com` address is a super admin too. To submit as
 | `/city/<id>` | One city on the day: its clock, the vote chart, the ranking, and Submit while it builds. `london`, `seoul`, `new-york` and the rest, as in `lib/day-data.ts`. |
 | `/city/<id>/p/<slug>` | The city page with that project open in its sheet, with its own share image. |
 | `/city/<id>/stage` | The room's screen. The host drives it from the desk or the phone remote. |
-| `/desk` | The desk: places, guests, check-in, entries and their checks, the stage, the final, switches. Needs a host, judge or admin. |
+| `/desk` | The desk: places, guests, check-in, entries and their checks, the stage, the final, switches. Needs a host, scout or admin. |
 
 Every real page takes `?admin`: a panel with the moments, the clock, the look and Save. Save writes `saved/*.config.json` on the dev server only; on a deployed site it copies the config to the clipboard.
 
@@ -128,7 +128,7 @@ With no Supabase variables, the pages draw sample data at any moment you ask for
 | `admin` | Shows the panel |
 | `city` on the preview | `0` to `13`: the city the wheel opens on |
 
-The home and every city page read one model, so they must agree. This checks three cities at three moments (top 3, vote counts, judge votes):
+The home and every city page read one model, so they must agree. This checks three cities at three moments (top 3, vote counts, scout votes):
 
 ```bash
 node tools/agree.mjs
@@ -159,7 +159,7 @@ Tailwind CSS 4, set up in CSS (`app/globals.css`, through `postcss.config.mjs`).
 | `components/board/` | The parts of the day pages: the header row, the announcement line, split-flap text, the segment countdown, test cards, the boarding pass, the bug, the globe as the day's clock, the day's clock store, and `day-model.ts`, which reads the home's and a city's world for them. Their look comes from `saved/parts.config.json`. |
 | `lib/` | Plain typed modules with no React: the clock, the sample data, the home and city models, the palette, the seal drawing, the form checks. |
 | `lib/palette.ts` | The three grounds, written once as OKLCH. |
-| `lib/day-data.ts`, `lib/data.ts` | The sample data: cities, schedules, projects, arrivals, votes, judge votes, the top 3, past events, questions. |
+| `lib/day-data.ts`, `lib/data.ts` | The sample data: cities, schedules, projects, arrivals, votes, scout votes, the top 3, past events, questions. |
 | `lib/wire.ts` | The wire: the day's events (a city opens, entry milestones, lead changes, entries close, finalists, the pick), each with a minute and one sentence, and the live sentence. |
 | `lib/prizes.ts` | The prizes: the city prize for each first place, and the global 1st to 3rd. |
 | `lib/pictures.ts` | Draws the sample project pictures. One function returns a project's picture URL, so real image URLs can replace it. |
@@ -170,7 +170,7 @@ Tailwind CSS 4, set up in CSS (`app/globals.css`, through `postcss.config.mjs`).
 
 ## Not real yet
 
-- **Without the backend**, projects, votes, judge votes and pictures are generated from a seed. With it, hosts and judges are added at the desk (`/desk`).
+- **Without the backend**, projects, votes, scout votes and pictures are generated from a seed. With it, hosts and scouts are added at the desk (`/desk`).
 - **Venues.** The Luma events give only the city, so no venue is named yet.
 - **The Supabase mark** in the masthead is a redrawn stand-in. Replace it with the official asset.
 - **Past hackathons** list three events and no winners.

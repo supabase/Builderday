@@ -5,10 +5,11 @@
      a signed cookie (ME_COOKIE), so they can be someone else and come back.
    - A test place is a copy of its city's row (name, zone, partners, deck) under the test event, with no Luma event, so
      nothing from Luma reaches it and nothing in it reaches Builder Day. Made the first time someone opens it.
-   - The people a tester can be have addresses on persona.test: one builder, one voter and one judge for each tester,
+   - The people a tester can be have addresses on persona.test: one builder, one voter and one scout for each tester,
      and the sample builders and voters of each place. Every control checks the place is a test place first. */
 import { cookies } from 'next/headers';
 import { admin, COOKIE_PATH, letTester } from './supabase';
+import { nudgeStage } from './stage-nudge';
 import { seal, unseal } from './keys';
 import { ensurePerson, rolesOf, type Person } from './people';
 import { signInPerson } from './auth';
@@ -128,7 +129,7 @@ export async function arrive(m: Omit<Me, 'x'>): Promise<{ ok: true; first: strin
 const tag = (p: string) => p.replace(/-/g, '').slice(0, 8);
 export const personaEmail = (as: Exclude<AsWho, 'me'>, me: Me) => as + '.' + tag(me.p) + '@' + PERSONA_DOMAIN;
 const firstName = (m: Me) => (m.n || m.e.split('@')[0]).split(/[ .]/)[0];
-const personaName = (as: Exclude<AsWho, 'me'>, m: Me) => ({ builder: 'Builder', voter: 'Voter', judge: 'Judge' })[as] + ' (' + firstName(m) + '’s test)';
+const personaName = (as: Exclude<AsWho, 'me'>, m: Me) => ({ builder: 'Builder', voter: 'Voter', scout: 'Scout' })[as] + ' (' + firstName(m) + '’s test)';
 
 function placeOK(m: Me, city: string) {
   if (!isTestId(city) || !placesOf(m).includes(city)) throw new Error('That is not one of your test places.');
@@ -151,11 +152,11 @@ export async function be(m: Me, as: AsWho, city: string): Promise<{ ok: true } |
     if (!pass) await db.from('passes').insert({ person: p.id, city, event: TEST_EVENT, source: 'host', list_email: email, added_by: m.p });
     else if (pass.city !== city) await db.from('passes').update({ city, checked_in_at: null, checked_in_how: null, checked_in_by: null }).eq('id', pass.id);
   }
-  if (as === 'judge') {
-    const { data: roles } = await db.from('roles').select('id, city').eq('person', p.id).eq('event', TEST_EVENT).eq('role', 'judge');
+  if (as === 'scout') {
+    const { data: roles } = await db.from('roles').select('id, city').eq('person', p.id).eq('event', TEST_EVENT).eq('role', 'scout');
     if (!(roles || []).some((r) => r.city === city)) {
       if (roles?.length) await db.from('roles').delete().in('id', roles.map((r) => r.id));
-      await db.from('roles').insert({ person: p.id, role: 'judge', event: TEST_EVENT, city, budget: EVENT.judgeVotes, added_by: m.p });
+      await db.from('roles').insert({ person: p.id, role: 'scout', event: TEST_EVENT, city, budget: EVENT.scoutVotes, added_by: m.p });
     }
   }
   const s = await signInPerson(email, p.name);
@@ -192,7 +193,7 @@ export async function setClock(m: Me, city: string, at: number | null) {
     }).eq('id', city);
   }
   await db.from('log').insert({ who: m.p, what: at == null ? 'test run: clock back to doors' : 'test run: clock to minute ' + at, city, event: TEST_EVENT });
-  forget(city);
+  forget(city); await nudgeStage({ city });
 }
 
 /* ---------------- sample projects and votes ---------------- */
@@ -211,7 +212,7 @@ const SURNAMES = ['Ito', 'Okafor', 'Silva', 'Novak', 'Haddad', 'Kim', 'Moreau', 
 const REACTS = ['fire', 'mind', 'love', 'lol', 'clap', 'ship'];
 
 /* n sample projects from sample builders (checked in), and votes on every project of the place from sample voters,
-   spread over the time so far; judges' votes too once minute 60 has passed. Starts the clock at minute 40 if it has
+   spread over the time so far; scouts' votes too once minute 60 has passed. Starts the clock at minute 40 if it has
    not started. */
 export async function fill(m: Me, city: string, n = 8): Promise<{ added: number; votes: number }> {
   placeOK(m, city);
@@ -265,13 +266,13 @@ export async function fill(m: Me, city: string, n = 8): Promise<{ added: number;
       }
     }
     if (minute > 60) for (let j = 0; j < 2; j++) {
-      const judge = await ensurePerson('judge' + (j + 1) + '.' + short + '@' + PERSONA_DOMAIN, 'Sample judge ' + (j + 1));
-      const { data: jr } = await db.from('roles').select('id').eq('person', judge.id).eq('event', TEST_EVENT).eq('city', city).eq('role', 'judge').maybeSingle();
-      if (!jr) await db.from('roles').insert({ person: judge.id, role: 'judge', event: TEST_EVENT, city, budget: EVENT.judgeVotes, added_by: m.p });
-      const { count } = await db.from('votes').select('id', { count: 'exact', head: true }).eq('person', judge.id).eq('kind', 'judge');
+      const scout = await ensurePerson('scout' + (j + 1) + '.' + short + '@' + PERSONA_DOMAIN, 'Sample scout ' + (j + 1));
+      const { data: jr } = await db.from('roles').select('id').eq('person', scout.id).eq('event', TEST_EVENT).eq('city', city).eq('role', 'scout').maybeSingle();
+      if (!jr) await db.from('roles').insert({ person: scout.id, role: 'scout', event: TEST_EVENT, city, budget: EVENT.scoutVotes, added_by: m.p });
+      const { count } = await db.from('votes').select('id', { count: 'exact', head: true }).eq('person', scout.id).eq('kind', 'scout');
       if (count) continue;
       const pool = [...list].sort(() => Math.random() - 0.5).slice(0, 3);
-      [4, 3, 3].slice(0, pool.length).forEach((nv, q) => rows.push({ entry: pool[q].id, person: judge.id, kind: 'judge', n: nv, created_at: new Date(start + (60.5 + Math.random() * Math.max(0.5, minute - 61)) * MIN).toISOString() }));
+      [4, 3, 3].slice(0, pool.length).forEach((nv, q) => rows.push({ entry: pool[q].id, person: scout.id, kind: 'scout', n: nv, created_at: new Date(start + (60.5 + Math.random() * Math.max(0.5, minute - 61)) * MIN).toISOString() }));
     }
     for (let i = 0; i < rows.length; i += 200) { const { error } = await db.from('votes').insert(rows.slice(i, i + 200)); if (error) throw new Error(error.message); }
     if (reacts.length) await db.from('reactions').upsert(reacts, { onConflict: 'entry,person,kind', ignoreDuplicates: true });

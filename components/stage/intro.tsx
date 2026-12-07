@@ -280,7 +280,7 @@ export function Prizes(props: SceneProps) {
 function EventPrizes({ step }: SceneProps) {
   const { ev } = useWall(), final = hasFinal(ev);
   const place = ev.placePrize ? cap(ev.placePrize) : 'To be announced';
-  const who = ev.decide === 'apart' ? 'For the judges’ pick here' : ev.decide === 'judges' ? 'For the judges’ 1st place here' : 'For 1st place here';
+  const who = ev.decide === 'apart' ? 'For the scouts’ pick here' : ev.decide === 'scouts' ? 'For the scouts’ 1st place here' : 'For 1st place here';
   return (
     <div className="st-sc st-prizes">
       <div className="st-prize">

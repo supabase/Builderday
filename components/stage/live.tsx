@@ -68,19 +68,19 @@ function Arrivals({ world }: { world: World }) {
    green; on the switch, the chart of the top ten over time in its place */
 export function Voting(props: LiveProps) {
   const { ev } = useWall();
-  return ev.decide === 'judges' ? <Judging {...props} /> : <VotingBoard {...props} />;
+  return ev.decide === 'scouts' ? <Scouting {...props} /> : <VotingBoard {...props} />;
 }
-/* where the judges decide alone: what was built, newest first, with no numbers and no order, and the line that the
-   judges decide and the result comes at the end. Once all has closed, a judged event that votes with a budget shows
-   its ranking (the judges' votes); one that scores never shows its scores here. */
-function Judging({ world, ranked, url }: LiveProps) {
+/* where the scouts decide alone: what was built, newest first, with no numbers and no order, and the line that the
+   scouts decide and the result comes at the end. Once all has closed, a scouted event that votes with a budget shows
+   its ranking (the scouts' votes); one that scores never shows its scores here. */
+function Scouting({ world, ranked, url }: LiveProps) {
   const done = world.phase === 'done', before = world.phase === 'before', left = world.phase === 'build' || world.phase === 'vote';
   return (
     <div className="st-sc st-voting">
       <p className="st-vote-h st-h">
-        {before ? 'The judges decide.' : done ? 'Judging is closed.' : world.phase === 'build' ? <>Building closes in <span className="st-num st-vote-n">{mmss(world.left)}</span></> : <>Judging closes in <span className="st-num st-vote-n">{mmss(world.left)}</span></>}
+        {before ? 'The scouts decide.' : done ? 'Scouting is closed.' : world.phase === 'build' ? <>Building closes in <span className="st-num st-vote-n">{mmss(world.left)}</span></> : <>Scouting closes in <span className="st-num st-vote-n">{mmss(world.left)}</span></>}
       </p>
-      <p className={'st-l st-key' + (before ? ' st-hide' : '')}>{done ? (ranked.ranking.length ? 'The judges’ votes.' : 'The judges’ result is read out here.') : 'The judges decide. The result comes at the end.'}{left && url ? ' Entries at ' + bare(url) + '.' : ''}</p>
+      <p className={'st-l st-key' + (before ? ' st-hide' : '')}>{done ? (ranked.ranking.length ? 'The scouts’ votes.' : 'The scouts’ result is read out here.') : 'The scouts decide. The result comes at the end.'}{left && url ? ' Entries at ' + bare(url) + '.' : ''}</p>
       {done && ranked.ranking.length ? <Ranking w={ranked} ev={null} /> : <Built world={world} />}
     </div>
   );
@@ -113,7 +113,7 @@ function VotingBoard({ world, ranked, chart, url }: LiveProps) {
         {before ? 'Voting opens with building.' : done ? 'Voting is closed.' : world.phase === 'build' ? <>Voting is open. Building closes in <span className="st-num st-vote-n">{mmss(world.left)}</span></> : <>Building is closed. Voting closes in <span className="st-num st-vote-n">{mmss(world.left)}</span></>}
       </p>
       {/* voting is open to anyone (said apart from submitting, which needs the list and the code) */}
-      <p className={'st-l st-key' + (before || done ? ' st-hide' : '')}>{(url ? TO_VOTE.replace('Anyone can vote', 'Anyone can vote at ' + bare(url)) : TO_VOTE) + (apart ? ' This is the people’s choice; the judges pick the winner.' : '')}</p>
+      <p className={'st-l st-key' + (before || done ? ' st-hide' : '')}>{(url ? TO_VOTE.replace('Anyone can vote', 'Anyone can vote at ' + bare(url)) : TO_VOTE) + (apart ? ' This is the people’s choice; the scouts pick the winner.' : '')}</p>
       {chart && !ranked.hidden ? <Chart w={ranked} /> : <Ranking w={ranked} ev={ev} />}
     </div>
   );
@@ -162,7 +162,7 @@ function Ranking({ w, ev }: { w: World; ev: WallEvent | null }) {
     </>
   );
 }
-/* hidden: the count prints a fixed placeholder, padded to the column, and no judges' share */
+/* hidden: the count prints a fixed placeholder, padded to the column, and no scouts' share */
 function Row({ r, cut, hidden }: { r: Ranked; cut: number; hidden?: boolean }) {
   const first = r.place === 1;
   return (
@@ -170,7 +170,7 @@ function Row({ r, cut, hidden }: { r: Ranked; cut: number; hidden?: boolean }) {
       <span className="st-row-p">{r.place}</span>
       <Pic p={r.p} className="st-row-pic" />
       <span className="st-row-n" title={r.p.name}>{r.p.name}</span>
-      <span className="st-row-j">{hidden ? '' : r.tie ? 'Level' : r.j ? r.j + ' from judges' : ''}</span>
+      <span className="st-row-j">{hidden ? '' : r.tie ? 'Level' : r.j ? r.j + ' from scouts' : ''}</span>
       <span className="st-row-v">{hidden ? <Num v={'··'.padStart(4)} width={4} /> : <Num v={String(r.v)} width={4} />}</span>
     </li>
   );
@@ -251,15 +251,15 @@ export function Top3({ step, world, now, talkEnds }: LiveProps) {
   const { ev } = useWall();
   const top = world.ranking.slice(0, EVENT.finalists), shown = placesShown(step);
   /* what the places are and what first wins: Builder Day's as always; another event's from its format */
-  const apart = !ev.bd && ev.decide === 'apart', judged = !ev.bd && ev.decide === 'judges';
+  const apart = !ev.bd && ev.decide === 'apart', scouted = !ev.bd && ev.decide === 'scouts';
   const prize = ev.bd ? ev.placePrize || null : apart ? null : ev.placePrize || null;
-  const unit = (v: number) => judged ? v + (v === 1 ? ' judge’s vote' : ' judges’ votes') : v + (v === 1 ? ' vote' : ' votes');
+  const unit = (v: number) => scouted ? v + (v === 1 ? ' scout’s vote' : ' scouts’ votes') : v + (v === 1 ? ' vote' : ' votes');
   const title = apart ? (world.phase === 'done' ? 'The people’s choice' : 'The people’s choice so far') : world.phase === 'done' ? 'The top 3' : 'The top 3 so far';
-  /* where the judges decide and their result is not on the wall (scores, or before the close): the host reads it */
-  if (judged && !top.length) return (
+  /* where the scouts decide and their result is not on the wall (scores, or before the close): the host reads it */
+  if (scouted && !top.length) return (
     <div className="st-sc st-mid">
-      <h1 className="st-d2"><Words v="The judges’ result" /></h1>
-      <p className="st-h st-2">{world.phase === 'done' ? 'The judges name the winner here.' : 'The judges decide when judging closes.'}</p>
+      <h1 className="st-d2"><Words v="The scouts’ result" /></h1>
+      <p className="st-h st-2">{world.phase === 'done' ? 'The scouts name the winner here.' : 'The scouts decide when scouting closes.'}</p>
       {prize ? <p className="st-b st-g" data-g="">1st wins {prize}.</p> : null}
     </div>
   );
@@ -293,7 +293,7 @@ export function Top3({ step, world, now, talkEnds }: LiveProps) {
       )}
       {/* a tie at third is said when third opens: who reached the count first keeps the place */}
       {shown >= 1 && world.tieNote ? <p className="st-l st-2">{world.tieNote}</p> : null}
-      {apart ? <p className="st-l st-2">The judges pick the winner.</p> : null}
+      {apart ? <p className="st-l st-2">The scouts pick the winner.</p> : null}
     </div>
   );
 }
@@ -320,7 +320,7 @@ function EventFinal() {
   return (
     <div className="st-sc st-mid">
       <h1 className="st-d2"><Words v="The winner" /></h1>
-      <p className="st-h st-2">{ev.decide === 'votes' ? 'The most votes wins, named here.' : 'The judges name the winner here.'}</p>
+      <p className="st-h st-2">{ev.decide === 'votes' ? 'The most votes wins, named here.' : 'The scouts name the winner here.'}</p>
       {ev.placePrize ? <p className="st-b st-g" data-g="">1st wins {ev.placePrize}.</p> : null}
     </div>
   );
@@ -331,7 +331,7 @@ function RunFinal({ world }: LiveProps) {
   return (
     <div className="st-sc st-mid">
       <h1 className="st-d2"><Words v={w ? w.p.name : 'The winner'} /></h1>
-      <p className="st-h st-2">{w ? 'By ' + w.p.handle + ', with ' + w.v + (w.v === 1 ? ' vote' : ' votes') + ', the judges’ included.' : 'The most votes at the close wins, judges’ votes included.'}</p>
+      <p className="st-h st-2">{w ? 'By ' + w.p.handle + ', with ' + w.v + (w.v === 1 ? ' vote' : ' votes') + ', the scouts’ included.' : 'The most votes at the close wins, scouts’ votes included.'}</p>
     </div>
   );
 }

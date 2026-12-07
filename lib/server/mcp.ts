@@ -20,7 +20,7 @@ import { isEditorToken, readEditorToken } from './keys';
 import { challenge, endEditorTokens, type Door } from './oauth';
 import { entryOf } from './me';
 import { repoFacts, submitEntry } from './entries';
-import { settle, type StepId } from './submit-job';
+import { settle } from './submit-job';
 import { admin } from './supabase';
 import { siteUrl } from './env';
 import { rankOrder } from '@/lib/event/snapshot';
@@ -32,7 +32,6 @@ import { nameOfCity } from './room';
 import { eventById, eventOfCity } from './events';
 import { HOW_TO_SUBMIT } from '@/lib/event/rule';
 import { dayGate } from './gate';
-import { guardKey } from './repo-key';
 import { whenLocal } from './time';
 import { hit } from './limit';
 
@@ -151,10 +150,8 @@ async function call(w: Who, name: string, a: Record<string, unknown>, req: Reque
     const v = (await settle(r.submission.id, 45_000)) || r.submission;
     const e = (await entryOf(who.person.id, ev)) || r.entry;
     const url = site + '/city/' + e.city + '/p/' + e.slug;
-    const said = (k: StepId) => v.steps[k]?.say;
     if (v.state === 'refused') return text('Not entered: ' + (v.error || 'the checks refused it.') + ' Fix it and submit again.', true, { refused: true, field: v.field });
     const notes: string[] = [];
-    if (said('key')) notes.push(said('key')!);
     if (v.state === 'published') notes.push((r.entry.held ? 'You are in: ' : 'Your entry is updated: ') + url, 'It is called ' + (v.name || e.name) + '.');
     else if (v.state === 'held') notes.push('Your submit is in and waits for a host before it shows' + (v.note ? ': ' + v.note : '.') + ' A host will look at it with you.');
     else notes.push('Your submit is in, at ' + new Date(v.pressedAt).toISOString().slice(11, 16) + ' UTC, which is the time that counts. Its checks are still running; it shows on the page once they pass. Call status to see where it stands.');
@@ -198,8 +195,6 @@ async function practice(who: Placed, repo: string) {
     who.pass.checked_in_at ? 'A host has checked you in.' : 'On the day: a host checks you in at the door, then you can submit.',
   ];
   if (repo) {
-    const leak = await guardKey(who.pass, repo);
-    if (leak) return text(lines.concat(leak.say).join(' '), true, { keyFound: leak.found });
     const f = await repoFacts(repo, null);
     const say = (id: string, v: Record<string, string>) => CHECKS.find((x) => x.id === id)!.say!(v);
     if (!f) lines.push('GitHub did not answer, so the repository was not checked. Try again in a minute.');
@@ -224,7 +219,7 @@ async function eventInfo(site: string) {
   return text([
     EVENT_NAME + ', ' + EVENT.date + ', in ' + cities.length + (cities.length === 1 ? ' place' : ' cities') + ', in person.',
     'Each city builds for ' + (f?.buildMin ?? 90) + ' minutes from when its host starts the clock. Doors open at: ' + cities.map((c) => c.name + ' ' + whenLocal(c.planned_start, c.offset_min)).join(', ') + ' (local times).',
-    'Anyone signed in can vote from the start; counts are hidden until ' + (f?.showAt ?? 60) + ' minutes in, then shown live and judges vote. Everything closes at ' + (f?.buildMin ?? 90) + ' minutes.' + (f?.finalOn === false ? '' : ' The top ' + (f?.finalists ?? 3) + ' in each city go to the final.'),
+    'Anyone signed in can vote from the start; counts are hidden until ' + (f?.showAt ?? 60) + ' minutes in, then shown live and scouts vote. Everything closes at ' + (f?.buildMin ?? 90) + ' minutes.' + (f?.finalOn === false ? '' : ' The top ' + (f?.finalists ?? 3) + ' in each city go to the final.'),
     HOW_TO_SUBMIT, 'The rules: ' + RULES.join(' '),
     'Register, prizes and every city: ' + site,
   ].join('\n'));

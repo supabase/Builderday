@@ -107,14 +107,14 @@
   .dl-ent-more { grid-column: 2; grid-row: 2; }
 }
 
-/* a judge's votes: the count, then one group of keys */
-.dl-judge { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); padding-top: var(--s-3); box-shadow: inset 0 1px 0 var(--c-line); }
-.dl-judge-n { font-size: var(--t-sm); color: var(--c-ink-2); }
-.dl-judge-n b { margin-right: var(--s-1); font-size: var(--t-md); }
-.dl-judge-k { display: inline-flex; gap: var(--s-1); }
-.dl-judge-k .fm-b { min-width: 48px; min-height: 40px; padding: 0 var(--s-2); font-variant-numeric: tabular-nums; transition: transform var(--dur-press) var(--ease-out); }
-.dl-judge-k .fm-b:active:not(:disabled) { transform: scale(var(--press)); }
-@media (pointer: coarse) { .dl-judge-k .fm-b { min-height: 44px; } }
+/* a scout's votes: the count, then one group of keys */
+.dl-scout { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); padding-top: var(--s-3); box-shadow: inset 0 1px 0 var(--c-line); }
+.dl-scout-n { font-size: var(--t-sm); color: var(--c-ink-2); }
+.dl-scout-n b { margin-right: var(--s-1); font-size: var(--t-md); }
+.dl-scout-k { display: inline-flex; gap: var(--s-1); }
+.dl-scout-k .fm-b { min-width: 48px; min-height: 40px; padding: 0 var(--s-2); font-variant-numeric: tabular-nums; transition: transform var(--dur-press) var(--ease-out); }
+.dl-scout-k .fm-b:active:not(:disabled) { transform: scale(var(--press)); }
+@media (pointer: coarse) { .dl-scout-k .fm-b { min-height: 44px; } }
 .dl-scores { padding-top: var(--s-3); box-shadow: inset 0 1px 0 var(--c-line); }
 
 /* the entry's links: one group of quiet keys, each opening a new tab */
@@ -204,7 +204,7 @@
 @media (max-width: 559px) { .dl-step { display: none; } .dl-sl { gap: var(--s-2); } .dl-sl-sub { max-width: none; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .dl-fold-b, .dl-ck-b, .dl-fold-t i::after, .dl-chev::before, .dl-step, .dl-link, .dl-judge-k .fm-b, .dk .fm-b.dl-quiet { transition: none; }
+  .dl-fold-b, .dl-ck-b, .dl-fold-t i::after, .dl-chev::before, .dl-step, .dl-link, .dl-scout-k .fm-b, .dk .fm-b.dl-quiet { transition: none; }
 }
 }
 /* a quiet key in the decision row lines its word up with the text above it */

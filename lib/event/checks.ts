@@ -55,7 +55,7 @@ const STEP: Partial<Record<SignalId, string[]>> = {
   'fork-old': ['Open the repository it was forked from: what was in it before today?'],
   'own-template': ['Open the template it was made from: it is the builder’s own. What was in it before today?'],
   others: ['Ask who the other committers are. Builder Day is solo: only their own work counts.'],
-  'late-push': ['Compare the live page with the picture taken at the close: the work judged is the work at the close.'],
+  'late-push': ['Compare the live page with the picture taken at the close: the work scouted is the work at the close.'],
   gone: ['Ask them to make the repository public again.'],
   elsewhere: [DASH], archived: [DASH, 'The Wayback Machine has this address from before the day: open the link and compare.'],
   'no-supabase': ['Open their Supabase dashboard and have them show where the app reads or writes.'],

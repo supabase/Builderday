@@ -22,7 +22,7 @@ const CONTENT: Content[] = ['seeded', 'none', 'many', 'long', 'tie'];
 
 export function StageBench({ first, show: start }: { first: number; show?: string }) {
   const [driver] = useState(() => {
-    /* the sample deck, with What was built shown so it can be judged */
+    /* the sample deck, with What was built shown so it can be scouted */
     const deck = defaultDeck(CITY, true).map((s) => (s.kind === 'showcase' ? { ...s, hidden: false } : s));
     return createLocalDriver({ deck, row: labRow(CITY, visible(deck)[0].id), city: labCity(CITY, first), channel: 'dev-stage-v4' });
   });

@@ -1,9 +1,9 @@
 // NOTE (2026-12-02): the multi-event desk is switched off for Builder Day (ONE_EVENT in lib/server/desk.ts), and the format was
 // trimmed on 2026-12-01 (fixed criteria, no free-form criteria names). Run it on a site with ONE_EVENT off; 8 of its 46
-// checks (scores with no judges, criteria ids, three saves at once, votes-and-judges settings) describe the older format
+// checks (scores with no scouts, criteria ids, three saves at once, votes-and-scouts settings) describe the older format
 // and are left to be rewritten when the desk goes general after the event.
 // events-test.mjs: many events on one desk, against the real routes on the local stack. A super admin makes an event
-// and a place; an event admin runs that event and nothing else; a judge of the whole event and a judge of one place
+// and a place; an event admin runs that event and nothing else; a scout of the whole event and a scout of one place
 // score entries by the event's criteria; the format's rules hold (scores or votes, the criteria, 1 to 5); a place with
 // an entry stays; then everything made here is removed. Needs the dev server (SITE, default http://localhost:4320).
 //   node supabase/scripts/events-test.mjs
@@ -50,11 +50,11 @@ const today = new Date().toISOString().slice(0, 10);
 let ev = null, place = null, owner = null;
 try {
   // 1. a super admin makes an event and its place
-  const made = await act(sup, { action: 'event.create', name: 'Events Test Hack', short: 'Test Hack', day: today, preset: 'judged' }, 200, 'super: event.create (judged)');
+  const made = await act(sup, { action: 'event.create', name: 'Events Test Hack', short: 'Test Hack', day: today, preset: 'scouted' }, 200, 'super: event.create (scouted)');
   ev = made.body?.id;
   check('the event id is from the short name and the year', /^test-hack-\d{4}/.test(ev || ''), ev);
-  const [row] = await rest(e, 'events?id=eq.' + ev + '&select=decide,judging,criteria,demo_required');
-  check('the judged preset: judges decide by scores, with criteria', row.decide === 'judges' && row.judging === 'scores' && row.criteria.length >= 1, JSON.stringify(row));
+  const [row] = await rest(e, 'events?id=eq.' + ev + '&select=decide,scouting,criteria,demo_required');
+  check('the scouted preset: scouts decide by scores, with criteria', row.decide === 'scouts' && row.scouting === 'scores' && row.criteria.length >= 1, JSON.stringify(row));
   await act(sup, { action: 'event.create', name: 'x', day: today }, 400, 'super: event.create with a one-letter name');
   const start = new Date(Date.now() - 10 * 60000).toISOString();
   const pl = await act(sup, { action: 'place.add', event: ev, name: 'Events Test Lisbon', zone: 'Europe/Lisbon', start }, 200, 'super: place.add');
@@ -63,11 +63,11 @@ try {
   check('the place is in the event, with its offset, stage and deck', prow.event === ev && prow.offset_min === 0 && prow.scenes.length > 3 && prow.stage, JSON.stringify({ ...prow, scenes: prow.scenes.length }));
   await act(sup, { action: 'place.add', event: ev, name: 'Nowhere', zone: 'Mars/Olympus', start }, 400, 'super: place.add with a made-up zone');
 
-  // 2. roles: an event admin, a judge of the whole event, a judge of one place
+  // 2. roles: an event admin, a scout of the whole event, a scout of one place
   await act(sup, { action: 'role.add', event: ev, email: 'admin' + D, role: 'admin' }, 200, 'super: role.add admin');
-  await act(sup, { action: 'role.add', event: ev, email: 'judge.all' + D, role: 'judge' }, 200, 'super: role.add judge (whole event)');
-  await act(sup, { action: 'role.add', email: 'judge.one' + D, role: 'judge', roleCity: place }, 200, 'super: role.add judge (one place, event from the place)');
-  await act(sup, { action: 'role.add', event: 'builder-day-2026', email: 'judge.x' + D, role: 'judge', roleCity: place }, 404, 'super: role.add with a place from another event');
+  await act(sup, { action: 'role.add', event: ev, email: 'scout.all' + D, role: 'scout' }, 200, 'super: role.add scout (whole event)');
+  await act(sup, { action: 'role.add', email: 'scout.one' + D, role: 'scout', roleCity: place }, 200, 'super: role.add scout (one place, event from the place)');
+  await act(sup, { action: 'role.add', event: 'builder-day-2026', email: 'scout.x' + D, role: 'scout', roleCity: place }, 404, 'super: role.add with a place from another event');
   const adm = await signIn('admin' + D);
   const as = await adm.go('/api/desk/state');
   check('the event admin sees only their event, and runs it', as.body.events.length === 1 && as.body.events[0].id === ev && as.body.can.admin, JSON.stringify({ events: as.body.events?.map((x) => x.id), can: as.body.can }));
@@ -81,48 +81,48 @@ try {
   await act(adm, { action: 'role.add', event: ev, email: 'host' + D, role: 'host', roleCity: place }, 200, 'admin: role.add host for their place');
 
   // 3. the format: a bad mix is refused, criteria are saved as ids
-  await act(adm, { action: 'event.update', event: ev, f: { decide: 'votes', judging: 'scores' } }, 400, 'admin: scores with no judges');
+  await act(adm, { action: 'event.update', event: ev, f: { decide: 'votes', scouting: 'scores' } }, 400, 'admin: scores with no scouts');
   await act(adm, { action: 'event.update', event: ev, f: { criteria: [] } }, 400, 'admin: scores with no criteria');
   await act(adm, { action: 'event.update', event: ev, f: { criteria: [{ name: 'Idea' }, { name: 'Craft' }] } }, 200, 'admin: two criteria');
   const [crow] = await rest(e, 'events?id=eq.' + ev + '&select=criteria');
   check('criteria get ids from their names', crow.criteria.map((c) => c.id).join() === 'idea,craft', JSON.stringify(crow.criteria));
 
-  // 4. scoring: the clock runs, one entry, two judges
+  // 4. scoring: the clock runs, one entry, two scouts
   await act(adm, { action: 'clock.start', city: place }, 200, 'admin: start building');
   const [p] = await rest(e, 'people', { method: 'POST', body: JSON.stringify({ email: 'maker' + D, name: 'Maker' }) });
   owner = p.id;
   const [en] = await rest(e, 'entries', { method: 'POST', body: JSON.stringify({ city: place, owner, slug: 'thing', name: 'Thing', pitch: 'A thing', repo: 'https://github.com/supabase/supabase' }) });
   check('an entry gets its event from its place, and a demo link is optional', en.event === ev && en.url === null, JSON.stringify({ event: en.event, url: en.url }));
-  const ja = await signIn('judge.all' + D), jo = await signIn('judge.one' + D);
+  const ja = await signIn('scout.all' + D), jo = await signIn('scout.one' + D);
   const js = await ja.go('/api/desk/state?event=' + ev + '&city=' + place);
-  check('the judge of the whole event sees the place, its entries and the criteria', js.body.city === place && js.body.entries.length === 1 && !!js.body.judging?.scores, JSON.stringify({ city: js.body.city, n: js.body.entries?.length, judging: js.body.judging }));
-  await act(ja, { action: 'judge.score', city: place, no: en.no, crit: 'idea', val: 4 }, 200, 'judge (event): score idea 4');
-  await act(jo, { action: 'judge.score', city: place, no: en.no, crit: 'idea', val: 2 }, 200, 'judge (place): score idea 2');
-  await act(jo, { action: 'judge.score', city: place, no: en.no, crit: 'craft', val: 6 }, 409, 'judge: a 6');
-  await act(jo, { action: 'judge.score', city: place, no: en.no, crit: 'luck', val: 3 }, 409, 'judge: a criterion that is not one');
-  await act(jo, { action: 'judge.vote', city: place, no: en.no, delta: 3 }, 409, 'judge: a vote where judges score');
-  await act(jo, { action: 'judge.score', city: 'tokyo', no: 1, crit: 'idea', val: 3 }, 403, 'judge (place): in another event');
+  check('the scout of the whole event sees the place, its entries and the criteria', js.body.city === place && js.body.entries.length === 1 && !!js.body.scouting?.scores, JSON.stringify({ city: js.body.city, n: js.body.entries?.length, scouting: js.body.scouting }));
+  await act(ja, { action: 'scout.score', city: place, no: en.no, crit: 'idea', val: 4 }, 200, 'scout (event): score idea 4');
+  await act(jo, { action: 'scout.score', city: place, no: en.no, crit: 'idea', val: 2 }, 200, 'scout (place): score idea 2');
+  await act(jo, { action: 'scout.score', city: place, no: en.no, crit: 'craft', val: 6 }, 409, 'scout: a 6');
+  await act(jo, { action: 'scout.score', city: place, no: en.no, crit: 'luck', val: 3 }, 409, 'scout: a criterion that is not one');
+  await act(jo, { action: 'scout.vote', city: place, no: en.no, delta: 3 }, 409, 'scout: a vote where scouts score');
+  await act(jo, { action: 'scout.score', city: 'tokyo', no: 1, crit: 'idea', val: 3 }, 403, 'scout (place): in another event');
   const [t1] = await rest(e, 'tally?entry=eq.' + en.id + '&select=score_sum,score_n');
   check('the tally keeps the score sum and count', t1.score_sum === 6 && t1.score_n === 2, JSON.stringify(t1));
-  await act(ja, { action: 'judge.score', city: place, no: en.no, crit: 'idea', val: null }, 200, 'judge (event): take a score back');
+  await act(ja, { action: 'scout.score', city: place, no: en.no, crit: 'idea', val: null }, 200, 'scout (event): take a score back');
   const [t2] = await rest(e, 'tally?entry=eq.' + en.id + '&select=score_sum,score_n');
   check('taking a score back takes it off the tally', t2.score_sum === 2 && t2.score_n === 1, JSON.stringify(t2));
 
   // saves landing at the same moment still add up
   const par = await Promise.all([
-    jo.go('/api/desk', { action: 'judge.score', city: place, no: en.no, crit: 'craft', val: 5 }),
-    ja.go('/api/desk', { action: 'judge.score', city: place, no: en.no, crit: 'craft', val: 3 }),
-    ja.go('/api/desk', { action: 'judge.score', city: place, no: en.no, crit: 'idea', val: 1 }),
+    jo.go('/api/desk', { action: 'scout.score', city: place, no: en.no, crit: 'craft', val: 5 }),
+    ja.go('/api/desk', { action: 'scout.score', city: place, no: en.no, crit: 'craft', val: 3 }),
+    ja.go('/api/desk', { action: 'scout.score', city: place, no: en.no, crit: 'idea', val: 1 }),
   ]);
   const all = await rest(e, 'scores?entry=eq.' + en.id + '&select=score');
   const [t3] = await rest(e, 'tally?entry=eq.' + en.id + '&select=score_sum,score_n');
   check('three saves at once: the tally matches the scores', par.every((r) => r.status === 200) && t3.score_sum === all.reduce((a, x) => a + x.score, 0) && t3.score_n === 2, JSON.stringify({ t3, all: all.length, st: par.map((r) => r.status) }));
 
-  // 5. switch the event to votes and judges with a budget
-  await act(adm, { action: 'event.update', event: ev, f: { decide: 'both', judging: 'budget', judgeBudget: 10 } }, 200, 'admin: votes and judges, 10 votes each');
-  await act(jo, { action: 'judge.vote', city: place, no: en.no, delta: 7 }, 200, 'judge: 7 votes');
-  await act(jo, { action: 'judge.vote', city: place, no: en.no, delta: 7 }, 409, 'judge: 7 more, over the budget');
-  await act(jo, { action: 'judge.score', city: place, no: en.no, crit: 'idea', val: 3 }, 409, 'judge: a score where judges vote');
+  // 5. switch the event to votes and scouts with a budget
+  await act(adm, { action: 'event.update', event: ev, f: { decide: 'both', scouting: 'budget', scoutBudget: 10 } }, 200, 'admin: votes and scouts, 10 votes each');
+  await act(jo, { action: 'scout.vote', city: place, no: en.no, delta: 7 }, 200, 'scout: 7 votes');
+  await act(jo, { action: 'scout.vote', city: place, no: en.no, delta: 7 }, 409, 'scout: 7 more, over the budget');
+  await act(jo, { action: 'scout.score', city: place, no: en.no, crit: 'idea', val: 3 }, 409, 'scout: a score where scouts vote');
 
   // 6. a place with an entry stays; archiving
   await act(adm, { action: 'place.remove', event: ev, place }, 400, 'admin: remove a place that has an entry');
@@ -135,7 +135,7 @@ finally {
   // everything made here goes
   try {
     if (place) {
-      for (const t of ['scores', 'judge_votes', 'votes']) await rest(e, t + '?entry=in.(select)', { method: 'DELETE' }).catch(() => {});
+      for (const t of ['scores', 'scout_votes', 'votes']) await rest(e, t + '?entry=in.(select)', { method: 'DELETE' }).catch(() => {});
       await rest(e, 'entries?city=eq.' + place, { method: 'DELETE' });
       await rest(e, 'passes?city=eq.' + place, { method: 'DELETE' });
     }

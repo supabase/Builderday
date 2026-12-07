@@ -19,7 +19,7 @@ export type Verdict = {
   ok: boolean;
   /* blocks: the entry does not go in, and each says how to fix it */
   refused: Refusal[];
-  /* flags: for the hosts and judges, never shown on the public page */
+  /* flags: for the hosts and scouts, never shown on the public page */
   flags: string[];
   /* this entry replaces the person's earlier one */
   replaces: boolean;
