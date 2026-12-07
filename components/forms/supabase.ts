@@ -2,7 +2,7 @@
 /* supabase.ts (browser): the supabase.com login this page shares with supabase.com and its dashboard.
    On supabase.com (lib/signin.ts, SIGNIN_HOSTS) it runs the same auth client as Supabase's own pages: the same auth
    server, storage key and lock, so a token refresh here and one in a dashboard tab never collide. It only reads the
-   session; signing in and out of supabase.com happens on supabase.com. Elsewhere there is no shared login, except the
+   session and, at Sign out here, ends it in this browser (signOutShared); signing in happens on supabase.com. Elsewhere there is no shared login, except the
    stand-in on a dev server (FAKE_SUPABASE). */
 import { useSyncExternalStore } from 'react';
 import { AuthClient, navigatorLock, type AuthChangeEvent } from '@supabase/supabase-js';
@@ -50,6 +50,17 @@ export async function current(): Promise<Account | null> {
     const s = data.session, email = s?.user?.email;
     return s?.access_token && email ? { email: email.toLowerCase(), token: s.access_token } : null;
   } catch { return null; }
+}
+
+/* Sign out here signs this browser out of supabase.com too (owner, 2026-12-07), so the next Sign in can be another
+   account. Only this browser's session ends (scope local): other devices stay signed in. The client drops the stored
+   session before it asks the server, so a failed request still signs out here; the keys are cleared by hand if not. */
+export async function signOutShared(): Promise<void> {
+  const m = mode();
+  if (m === 'fake') { try { localStorage.removeItem(FAKE_KEY); } catch { /* storage blocked */ } window.dispatchEvent(new Event(FAKE_EVENT)); return; }
+  if (m !== 'shared') return;
+  try { await auth().signOut({ scope: 'local' }); } catch { /* checked below */ }
+  if (await current()) { try { localStorage.removeItem(PLATFORM.key); localStorage.removeItem(PLATFORM.key + '-user'); } catch { /* storage blocked */ } }
 }
 
 /* calls fn when the login changes here or in another tab (a sign-in on supabase.com, a sign-out there) */

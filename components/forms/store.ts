@@ -25,7 +25,7 @@ export type Me = {
   /* the latest submit while its checks run, it waits for a host, or it was just refused (lib/server/submit-job.ts) */
   submission?: Submission | null;
 };
-export type StepId = 'link' | 'repo' | 'key' | 'capture' | 'checks' | 'publish';
+export type StepId = 'link' | 'repo' | 'capture' | 'checks' | 'publish';
 export type Submission = { id: string; state: 'checking' | 'published' | 'held' | 'refused' | 'replaced'; steps: Record<StepId, { s: 'wait' | 'run' | 'ok' | 'warn' | 'fail' | 'skip'; say?: string }>;
   error: string | null; field: string | null; note: string | null; pressedAt: string; doneAt: string | null; name: string | null };
 type Result<T = unknown> = { ok: true; data: T } | { ok: false; error: string; wait?: number; field?: string };
@@ -200,10 +200,12 @@ const live = {
   claimVerify(email: string, code: string): Promise<Result<{ claimed: boolean; city: string | null; cityName: string | null; replaced: string | null; roles: string | null }>> {
     return call<{ claimed: boolean; city: string | null; cityName: string | null; replaced: string | null; roles: string | null }>('/api/auth/claim/verify', 'POST', { email, code }).then(async (r) => { if (r.ok) await loadMe(); return r; });
   },
-  /* signing out here leaves supabase.com signed in, so this browser stops following that login until Sign in is pressed */
+  /* signing out here signs this browser out of supabase.com too, when the session came from it, so the next Sign in
+     can be another account; out-of still holds this browser back from that login until Sign in is pressed */
   signOut() {
-    const was = me?.email || null;
-    return call('/api/auth/out', 'POST').then(() => {
+    const was = me?.email || null, fromSupa = read<string | null>('via', null) === 'supabase';
+    return call('/api/auth/out', 'POST').then(async () => {
+      if (fromSupa) await supa.signOutShared();
       me = null; write('code', null); write('via', null); if (was) write('out-of', was); emit();
       /* a run for the team only: signed out, the page goes back behind its wall (the server draws it) */
       if (RUN) location.reload();
