@@ -239,7 +239,8 @@ export async function fill(m: Me, city: string, n = 8): Promise<{ added: number;
     const when = at(k, fresh.length);
     const { data: e, error } = await db.from('entries').insert({
       held_at: null, city, event: TEST_EVENT, owner: b.id, slug, name, pitch, url: 'https://supabase.com', repo: 'https://github.com/supabase/supabase',
-      picture: '/sample/projects/' + slug + '.jpg', picture_from: 'shot', products: ['database', 'auth'], created_at: when, updated_at: when, via: 'web',
+      /* with the base: a video's poster is not passed through at() */
+      picture: (process.env.NEXT_PUBLIC_BASE_PATH || '') + '/sample/projects/' + slug + '.jpg', picture_from: 'shot', products: ['database', 'auth'], created_at: when, updated_at: when, via: 'web',
     }).select('id').single();
     if (error || !e) throw new Error(error?.message || 'no entry');
     /* checked and cleared, so no check looks at the made-up repository and no sweep holds it */
@@ -303,7 +304,7 @@ export async function builderProject(m: Me, city: string, fault: boolean) {
   const { data: e, error } = await db.from('entries').insert({
     held_at: fault ? now : null, city, event: TEST_EVENT, owner: p.id, slug: 'launch-week', name: 'Launch Week',
     pitch: 'Five days of launches from Supabase, one a day.', url: 'https://supabase.com/launch-week', repo: 'https://github.com/supabase/supabase',
-    picture: '/sample/shot.jpg', picture_from: 'shot', favicon: base + '/sample/icon.png', clip: base + '/sample/clip.mp4', products: ['database', 'auth', 'storage'],
+    picture: base + '/sample/shot.jpg', picture_from: 'shot', favicon: base + '/sample/icon.png', clip: base + '/sample/clip.mp4', products: ['database', 'auth', 'storage'],
     created_at: now, updated_at: now, via: 'web',
   }).select('id').single();
   if (error || !e) throw new Error(error?.message || 'no entry');
