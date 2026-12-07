@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { dbAnonKey, dbUrl } from '@/lib/server/env';
 import { createHash } from 'node:crypto';
 import { DeskLive, type Load } from '@/components/desk/live';
 import { mailDriver } from '@/lib/server/mail';
@@ -17,7 +18,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
   const q = await searchParams;
   const one = (v: string | string[] | undefined) => (typeof v === 'string' && /^[a-z0-9-]{1,60}$/.test(v) ? v : null);
   const event = one(q.event), city = one(q.city), tab = one(q.tab);
-  return <DeskLive event={event} city={city} tab={tab || undefined} mail={mailDriver()} initial={await first(event, city, tab)} drawnAt={drawnAt()} />;
+  return <DeskLive event={event} city={city} tab={tab || undefined} mail={mailDriver()} initial={await first(event, city, tab)} drawnAt={drawnAt()} db={{ url: dbUrl(), anon: dbAnonKey() }} />;
 }
 
 /* when the server drew the page (the desk's first render counts minutes from it) */

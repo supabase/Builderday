@@ -11,7 +11,7 @@
 import { cookies } from 'next/headers';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { seal, unseal } from './keys';
-import { need } from './env';
+import { dbServiceKey, dbUrl } from './env';
 import { COOKIE_PATH } from './supabase';
 import { SESSION_COOKIE, SIGNED_IN_COOKIE } from '@/lib/session-cookie';
 
@@ -54,7 +54,7 @@ export async function sessionOf(): Promise<Session | null> {
 /* the service role acting as this person: database functions see them as public.me(). The service role passes row
    security, so only call functions that check who is acting (cast_vote, scout_vote, the clock, settle_tie). */
 export function asPerson(person: string): SupabaseClient {
-  return createClient(need('NEXT_PUBLIC_SUPABASE_URL'), need('SUPABASE_SERVICE_ROLE_KEY'), {
+  return createClient(dbUrl(), dbServiceKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { 'x-hd-person': person } },
   });

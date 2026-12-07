@@ -4,7 +4,7 @@
      scout_vote, the clock) run as them, so the rules in the database hold whatever the route does.
    Sessions are the site's own signed cookie (session.ts); this project keeps no Auth users. */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { need } from './env';
+import { dbServiceKey, dbUrl } from './env';
 import { BASE } from '@/lib/routes';
 import { RUN } from '@/lib/day-data';
 import { isStaff } from '@/lib/signin';
@@ -16,7 +16,7 @@ export const COOKIE_PATH = BASE || '/';
 
 let adminClient: SupabaseClient | null = null;
 export function admin(): SupabaseClient {
-  if (!adminClient) adminClient = createClient(need('NEXT_PUBLIC_SUPABASE_URL'), need('SUPABASE_SERVICE_ROLE_KEY'), {
+  if (!adminClient) adminClient = createClient(dbUrl(), dbServiceKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   return adminClient;

@@ -8,6 +8,7 @@
    The refusal words come from lib/submit.ts, so the form and the tool say the same thing.
    The picture: the person's upload first; with no upload, the demo page's own share image, copied into our bucket, until
    the capture (capture.ts, after the answer) puts a screenshot, a scroll clip and the page's icon in. */
+import { onLocalDb } from './env';
 import { lookup } from 'node:dns/promises';
 import { lookup as dnsLookup } from 'node:dns';
 import { Agent, fetch as ufetch } from 'undici';
@@ -92,7 +93,7 @@ export async function repoFacts(repo: string, dayStart: string | null): Promise<
   if (!m) return { readable: false };
   /* the local stack only: a stand-in GitHub that reads every repository as made now, for local tests and the load run.
      Never on a real project: it needs the database to be on this machine. */
-  if (process.env.HACKDAY_FAKE_GITHUB === '1' && /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(process.env['NEXT_PUBLIC_SUPABASE_URL'] || '')) return { readable: !/not-found/.test(repo), createdAt: new Date().toISOString(), fork: /fork/.test(repo), dayStart: dayStart || undefined };
+  if (process.env.HACKDAY_FAKE_GITHUB === '1' && onLocalDb()) return { readable: !/not-found/.test(repo), createdAt: new Date().toISOString(), fork: /fork/.test(repo), dayStart: dayStart || undefined };
   /* through gh(): a 403 with none left is the rate limit (not a refused token), and once GitHub says none are left
      nothing is asked until the hour turns */
   /* one GraphQL query (its own allowance, and the fair-play checks reuse its answer); REST when it cannot be asked */

@@ -11,7 +11,7 @@ import { COOKIE_PATH, admin, runLets } from './supabase';
 import { DESK_COOKIE, deskMark } from './keys';
 import { send } from './mail';
 import { bootstrapSuper, ensurePerson, norm, passOf, personBySupabaseId, type Person } from './people';
-import { need, siteUrl } from './env';
+import { need, onLocalDb, onStaging, siteUrl } from './env';
 import { RESEND_S } from '@/lib/forms';
 import { lookUpOnLuma } from './registrations';
 import { platformUser } from './platform';
@@ -114,12 +114,12 @@ export async function confirmToken(token: string): Promise<{ ok: true; person: P
    becomes <name>.<domain>@standin.test (no staff domain, no Luma place, no one else's roles), and it counts as a code
    sign-in (it votes only with a place on a list). A role for it is given by hand on the desk. Off on the local database
    (unless STAND_IN_GUARD=on, to test this) and on the staging branch a preview uses (next.config.ts sets it off). */
-const localDb = () => /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(process.env.NEXT_PUBLIC_SUPABASE_URL || '');
 export const standInGuarded = () => {
   if (!STAND_IN) return false;
-  const g = (process.env.STAND_IN_GUARD || '').trim().toLowerCase();
-  /* off only where next.config.ts says the database is staging; on for a real one, and on the local one when asked */
-  return g === 'on' || (g !== 'off' && !localDb());
+  /* off only where the database in use (env.ts, at runtime) is the staging branch or the local stack */
+  if (onStaging()) return false;
+  if (onLocalDb()) return (process.env.STAND_IN_GUARD || '').trim().toLowerCase() === 'on';
+  return true;
 };
 export const STAND_IN_DOMAIN = 'standin.test';
 export function standInEmail(email: string): string {

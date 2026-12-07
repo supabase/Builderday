@@ -24,10 +24,6 @@ if (process.env.VERCEL_ENV === 'production' && !RUN && (!BASE || !process.env.SI
 
 /* the stand-in sign-in is allowed here: not production, not a run */
 const STAND_IN = process.env.VERCEL_ENV !== 'production' && !RUN;
-/* a preview of a pull request uses the staging branch of the database (Builder Day's "staging" branch), never the real
-   one: STAGING_SUPABASE_URL, STAGING_SUPABASE_ANON_KEY and STAGING_SUPABASE_SERVICE_ROLE_KEY, all three or none. The
-   runs are previews too but keep the real database (they are the real thing for the team). */
-const STAGING = process.env.VERCEL_ENV === 'preview' && !RUN && !!(process.env.STAGING_SUPABASE_URL && process.env.STAGING_SUPABASE_ANON_KEY && process.env.STAGING_SUPABASE_SERVICE_ROLE_KEY);
 
 /* The old static URLs keep working: /index.html is the home.
    /city.html?city=<id> is handled in proxy.ts, because a redirect here would keep ?city= in the new address. */
@@ -45,13 +41,6 @@ const nextConfig: NextConfig = {
        are served on supabase.com, where the real login is) */
     NEXT_PUBLIC_STAND_IN_AUTH: STAND_IN ? process.env.STAND_IN_AUTH_URL || '' : '',
     NEXT_PUBLIC_STAND_IN_KEY: STAND_IN ? process.env.STAND_IN_AUTH_KEY || '' : '',
-    /* on staging the stand-in's accounts may act as who they say (the data is not real); elsewhere the guard holds
-       (lib/server/auth.ts standInGuarded) */
-    STAND_IN_GUARD: STAGING ? 'off' : process.env.STAND_IN_GUARD || '',
-    ...(STAGING ? {
-      NEXT_PUBLIC_SUPABASE_URL: process.env.STAGING_SUPABASE_URL!, NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.STAGING_SUPABASE_ANON_KEY!,
-      SUPABASE_SERVICE_ROLE_KEY: process.env.STAGING_SUPABASE_SERVICE_ROLE_KEY!,
-    } : {}),
     /* the one install line's address. Builder Day: supabase.com/builderday/mcp, whose sign-in documents live at SELF's
        root (lib/server/oauth.ts, the site door). A run keeps its own domain's root. Empty on a dev server or a preview:
        the page uses its own origin. */

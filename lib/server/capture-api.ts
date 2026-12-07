@@ -4,6 +4,7 @@
    nothing else. */
 import { timingSafeEqual } from 'node:crypto';
 import { admin } from './supabase';
+import { dbAnonKey } from './env';
 import { workerSecret, capPaths, publicUrl, productsOf, keyFacts, type CapOut } from './capture';
 
 export function readerAllowed(req: Request): boolean {
@@ -25,7 +26,7 @@ export async function claim(worker: string, n: number): Promise<Job[]> {
   const db = admin();
   const { data, error } = await db.rpc('claim_captures', { w: worker, n: Math.max(0, Math.min(8, n)), lease_s: 150 });
   if (error) { console.error('claim', error.message); return []; }
-  const apikey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+  const apikey = dbAnonKey();
   const sign = async (bucket: 'pictures' | 'clips', path: string): Promise<Up | null> => {
     const r = await db.storage.from(bucket).createSignedUploadUrl(path, { upsert: true });
     return r.data ? { url: r.data.signedUrl, apikey } : null;
