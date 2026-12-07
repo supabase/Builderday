@@ -3,7 +3,7 @@
 import { SERVER } from '@/lib/hackday-server';
 import { admin } from './supabase';
 import { siteUrl } from './env';
-import { EVENT_ID, editorKeyFor, passOf, rolesOf, type Person, type Role } from './people';
+import { EVENT_ID, deskRoles, editorKeyFor, passOf, rolesOf, type Person, type Role } from './people';
 import { dayGate } from './gate';
 import { latestOf, type SubmissionView } from './submit-job';
 import { builderWords, standingOf, waiting, type Review, type Signal } from '@/lib/event/checks';
@@ -74,7 +74,7 @@ function checkFor(raw: unknown): EntryCheck | null {
 export async function meOf(p: Person, req?: Request): Promise<Me> {
   const db = admin();
   const [pass, roles, entry, votes, gate, submission] = await Promise.all([
-    passOf(p.id), rolesOf(p.id), entryOf(p.id),
+    passOf(p.id), rolesOf(p.id).then(deskRoles), entryOf(p.id),
     db.from('votes').select('n, kind, entries(no, city)').eq('person', p.id),
     dayGate(), latestOf(p.id, EVENT_ID),
   ]);

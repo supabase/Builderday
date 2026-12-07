@@ -8,7 +8,7 @@
 import { cookies } from 'next/headers';
 import { admin, asUser } from './supabase';
 import { DESK_COOKIE, deskMarkOk } from './keys';
-import { bootstrapSuper, rolesOf, type Person, type Role } from './people';
+import { bootstrapSuper, deskRoles, rolesOf, type Person, type Role } from './people';
 import { events, placeEvents } from './events';
 
 export type Desk = {
@@ -35,8 +35,8 @@ export async function deskUser(): Promise<Desk | { error: string; status: number
   /* only a sign-in this server checked links an Auth user to a person (auth.ts) */
   if (!row) return { error: 'Sign in to the desk with your email.', status: 401 };
   const p = { id: row.id, email: row.email, name: row.name, auth_user: row.auth_user } as Person;
-  let roles = (row.roles || []) as Role[];
-  if (await bootstrapSuper(p, roles)) roles = await rolesOf(p.id);
+  let roles = deskRoles((row.roles || []) as Role[]);
+  if (await bootstrapSuper(p, roles)) roles = deskRoles(await rolesOf(p.id));
   if (!roles.length) return { error: 'This email has no role on the desk. Ask a super admin to add you.', status: 403 };
   return deskOf(p, roles, places);
 }

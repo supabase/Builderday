@@ -83,6 +83,8 @@ export const EVENT = {
   judges: 2,
   judgeVotes: 10,
   judgeWeight: 5,
+  /* each voter's votes in their city, one per project (owner, 2026-12-07, the FAQ: "You get 10 votes"); scouts too */
+  voteBudget: 10 as number | null,
   /* One block per city (owner, 2026-11-25: "there will be no seperate voting part anymore"): build and submit for the
      whole 90 minutes; voting opens for everyone this many minutes in. Owner, 2026-11-26: voting is open from the start,
      only the counts wait (showAt). null: from the start */

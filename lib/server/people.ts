@@ -12,7 +12,7 @@ export type Pass = {
   sent_at: string | null; opened_at: string | null; checked_in_at: string | null; checked_in_how: 'room' | 'host' | null;
   list_email: string; luma_status: string | null; luma_registered_at: string | null; claimed_at: string | null; editor_seen_at: string | null;
 };
-export type Role = { id: string; role: 'super' | 'admin' | 'host' | 'judge'; event: string | null; city: string | null; budget: number };
+export type Role = { id: string; role: 'super' | 'admin' | 'host' | 'judge' | 'scout'; event: string | null; city: string | null; budget: number };
 
 export const PASS_COLS = 'id, person, city, source, key_version, editor_version, sent_at, opened_at, checked_in_at, checked_in_how, list_email, luma_status, luma_registered_at, claimed_at, editor_seen_at';
 /* the public site's event (Builder Day): the default wherever a caller does not name one */
@@ -93,6 +93,10 @@ export async function dropLumaPass(email: string, city: string): Promise<'gone' 
   await admin().from('passes').delete().eq('id', old.id);
   return 'gone';
 }
+
+/* the roles that open the desk: every one but a scout's. A scout votes on the city page like anyone and must look like
+   anyone, so nothing a screen shows (the desk link, the early pages, the desk itself) may know about the role */
+export const deskRoles = (roles: Role[]): Role[] => roles.filter((r) => r.role !== 'scout');
 
 export async function rolesOf(person: string): Promise<Role[]> {
   const { data } = await admin().from('roles').select('id, role, event, city, budget').eq('person', person);

@@ -42,7 +42,7 @@ export type DeskCheck = {
   review: Review; reviewNote: string; reviewBy: string; reviewAt: number | null; builderNote: string; steps: string[];
 };
 export type DeskScene = { id: string; position: number; kind: string; title: string; data: Record<string, unknown>; notes: string; hidden: boolean; event: boolean };
-export type RoleKind = 'super' | 'admin' | 'host' | 'judge';
+export type RoleKind = 'super' | 'admin' | 'host' | 'judge' | 'scout';
 export type DeskPerson = { role: string; kind: RoleKind; event: string | null; city: string | null; budget: number; person: string; email: string; name: string; signedIn: boolean; used: number; scored: number;
   /* why the last email telling them their role did not arrive, when it did not */
   mailFailed?: string };

@@ -16,6 +16,8 @@ export type SnapCity = {
   judgeAt: number | null;
   /* what one judge's vote counts; votes and judge below, and the steps, are already counted at it */
   judgeWeight: number;
+  /* each voter's votes in the place, one per project (vote_budget); null: no limit */
+  voteBudget: number | null;
 };
 export type SnapEntry = {
   no: number; slug: string; name: string; pitch: string; url: string; repo: string | null; video: string | null;

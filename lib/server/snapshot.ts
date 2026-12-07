@@ -20,18 +20,19 @@ function cityOf(r: Row, rules: Map<string, Rules>): SnapCity {
     planned: ms(r.planned_start as string)!, buildMin: r.build_min as number, voteAfter: r.vote_after as number,
     buildStart: ms(r.build_start as string), buildEnd: ms(r.build_end as string), voteEnd: ms(r.vote_end as string),
     submissionsPaused: !!r.submissions_paused, votingPaused: !!r.voting_paused,
-    ...(rules.get(r.event as string) || { showAt: EVENT.showAt, publicAt: EVENT.publicAt, judgeAt: EVENT.judgeAt, judgeWeight: EVENT.judgeWeight }),
+    ...(rules.get(r.event as string) || { showAt: EVENT.showAt, publicAt: EVENT.publicAt, judgeAt: EVENT.judgeAt, judgeWeight: EVENT.judgeWeight, voteBudget: EVENT.voteBudget }),
   };
 }
-type Rules = { showAt: number | null; publicAt: number | null; judgeAt: number | null; judgeWeight: number };
-/* each event's voting rules (show_at, public_at, judge_at, judge_weight); when the columns are not there yet (a
+type Rules = { showAt: number | null; publicAt: number | null; judgeAt: number | null; judgeWeight: number; voteBudget: number | null };
+/* each event's voting rules (show_at, public_at, judge_at, judge_weight, vote_budget); when the columns are not there yet (a
    database without the migrations) every place keeps the event's own defaults */
 async function rulesOf(): Promise<Map<string, Rules>> {
   const m = new Map<string, Rules>();
-  const { data, error } = await admin().from('events').select('id, show_at, public_at, judge_at, judge_weight');
+  const { data, error } = await admin().from('events').select('id, show_at, public_at, judge_at, judge_weight, vote_budget');
   if (!error) (data || []).forEach((r: Row) => m.set(r.id as string, {
     showAt: r.show_at == null ? null : Number(r.show_at), publicAt: r.public_at == null ? null : Number(r.public_at),
     judgeAt: r.judge_at == null ? null : Number(r.judge_at), judgeWeight: Number(r.judge_weight) || 1,
+    voteBudget: r.vote_budget == null ? null : Number(r.vote_budget),
   }));
   return m;
 }
@@ -41,20 +42,21 @@ const CITY_COLS = 'id, i, event, name, offset_min, venue, luma_url, editor_name,
 type Deep = { steps: SnapStep[]; who: string[]; upto: string | null; fullAt: number; reacts: Map<string, Record<string, number>>; reactAt: number };
 const deepKeep = new Map<string, Deep>();
 
-/* the votes of these entries after what is kept, oldest first, a judge's at its event's weight, as the tally counts it */
+/* the votes of these entries after what is kept, oldest first, a judge's at its event's weight and a public one at its
+   own (a scout's counts more), as the tally counts it. The weight stays here: the steps carry the sum, never who. */
 async function readVotes(k: Deep, ent: string[], byId: Map<string, SnapEntry & { city: string }>, judgeWeight: number): Promise<void> {
   const db = admin();
   for (let c = 0; c < ent.length; c += 150) {
     const chunk = ent.slice(c, c + 150);
     for (let from = 0; ; from += 1000) {
-      let q = db.from('votes').select('entry, n, kind, created_at').in('entry', chunk);
+      let q = db.from('votes').select('entry, n, kind, weight, created_at').in('entry', chunk);
       if (k.upto) q = q.gt('created_at', k.upto);
       const { data, error } = await q.order('created_at').order('id').range(from, from + 999);
       if (error) throw new Error(error.message);
       (data || []).forEach((v: Row) => {
         const e = byId.get(v.entry as string); if (!e) return;
         const judge = v.kind === 'judge', t = ms(v.created_at as string)!;
-        k.steps.push([e.no, t, (v.n as number) * (judge ? judgeWeight : 1), judge ? 1 : 0]); k.who.push(v.entry as string);
+        k.steps.push([e.no, t, (v.n as number) * (judge ? judgeWeight : Number(v.weight) || 1), judge ? 1 : 0]); k.who.push(v.entry as string);
         if (!k.upto || (v.created_at as string) > k.upto) k.upto = v.created_at as string;
       });
       if (!data || data.length < 1000) break;
