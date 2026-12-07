@@ -14,7 +14,8 @@
 
    Minutes are UTC minutes from 10 December 00:00, as everywhere in the model. The pages' project id is the entry's
    number (votes are keyed by it on the server too). Pure, except useSnapshots at the end. */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useAfterMarks } from './after-marks';
 import { CITIES, EPOCH, EVENT, RUN, arriveAt, hiddenAt, showMin, judgeMin, publicMin, type CitySched, type CityState, type Entry, type JudgeVote, type Sched, type SeedCity, type SeedDay, type Top } from './day-data';
 import type { Project } from './data';
 import type { CityWorld, Row, Votes } from './city';
@@ -264,13 +265,7 @@ export function useSnapshots(on: boolean, city: string | null, primed = false, i
   }, [on, city, primed]);
   /* read again just after the next mark (marksOf): the reveal's counts and the close's order come from the server, which
      decides what is hidden at the moment it answers; a second read covers a browser clock a little ahead of the server's */
-  useEffect(() => {
-    if (!on) return;
-    const now = Date.now();
-    const next = marksOf([...(s.day?.cities.map((c) => c.city) ?? []), s.city?.city]).map((m) => EPOCH + m * 60000).find((t) => t > now - 200);
-    if (next == null || next - now > 6 * 3600_000) return;
-    const ids = [300, 1500].map((d) => window.setTimeout(() => readNow.current(), Math.max(0, next - now) + d));
-    return () => ids.forEach((t) => window.clearTimeout(t));
-  }, [on, s]);
+  const wake = useMemo(() => marksOf([...(s.day?.cities.map((c) => c.city) ?? []), s.city?.city]).map((m) => EPOCH + m * 60000), [s]);
+  useAfterMarks(on, wake, readNow);
   return s;
 }
