@@ -4,7 +4,7 @@
    page reloads after it. */
 import { useState } from 'react';
 import { at } from '@/lib/routes';
-import { AS_LABEL, JUMPS, TEST_EVENT, type AsWho } from '@/lib/test-run';
+import { AS_LABEL, JUMPS, TEST_EVENT, tellTabs, type AsWho } from '@/lib/test-run';
 import type { PlaceState } from '@/lib/server/test-run';
 
 const WHO: { as: AsWho; line: string }[] = [
@@ -29,6 +29,7 @@ export function Console({ me, places, city, as, asCity, state: first }: {
       const j = await r.json().catch(() => ({})) as { state?: PlaceState; error?: string };
       if (!r.ok || !j.state) { setMsg({ text: j.error || 'That did not work. Try again.', bad: true }); return false; }
       setS(j.state);
+      tellTabs({ kind: payload.do === 'be' ? 'who' : 'data', city });
       if (done) setMsg({ text: done });
       return true;
     } catch { setMsg({ text: 'No connection. Try again.', bad: true }); return false; }

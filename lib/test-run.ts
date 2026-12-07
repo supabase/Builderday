@@ -44,3 +44,13 @@ export function withTestIds<T>(m: Record<string, T>): Record<string, T> {
   for (const k of Object.keys(m)) out[TEST_PREFIX + k] = m[k];
   return out;
 }
+
+/* the console tells the test run's other tabs in this browser what changed, so they show it at once instead of at their
+   next read: 'data' (the clock, projects, votes, a reset: read the numbers again) or 'who' (signed in as someone else:
+   reload). Pages listen for the window event REFRESH_EVENT, sent by the test bar (components/test-run/test-bar.tsx). */
+export const TEST_CHANNEL = 'hd-test-run';
+export const REFRESH_EVENT = 'hd:test-refresh';
+export type TestNews = { kind: 'data' | 'who'; city: string };
+export function tellTabs(n: TestNews) {
+  try { const c = new BroadcastChannel(TEST_CHANNEL); c.postMessage(n); c.close(); } catch { /* an old browser: the pages read again on their own */ }
+}
