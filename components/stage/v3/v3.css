@@ -27,13 +27,16 @@
 .v3-head .stc-mark-s .stc-logo { width: calc(56 * var(--px)); height: calc(56 * var(--px)); }
 .v3-head-cells > span { padding: calc(14 * var(--px)) calc(24 * var(--px)); }
 .v3-head-s { color: var(--ink-2); }
-.v3-foot .stc-hosted { font-size: calc(30 * var(--px)); color: var(--ink-2); }
+.v3-foot .stc-hosted { flex: none; font-size: calc(30 * var(--px)); color: var(--ink-2); }
 .v3-foot .stc-sb { height: calc(40 * var(--px)); }
 /* the lockup (owner, 2026-12-04: "sponsor logo and supabase logo same size"): matched by eye, not by box. Supabase's
    wordmark is a heavy sans with a tall symbol; a partner's is set a little taller so its letters read as the same size,
    and in white, so the only colour in the band is Supabase's green symbol. */
 /* the ticker: the other cities' codes, the live ones in ink with a green point */
 .v3-ticker { list-style: none; margin: 0; padding: 0; display: flex; gap: calc(22 * var(--px)); font: 400 calc(30 * var(--px))/1 var(--font-geist-mono), monospace; color: #5c5c5c; }
+/* one line always: with many partners on the left, the codes that do not fit drop to a second row, which is cut off */
+.v3-ticker { flex: 1 1 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; row-gap: calc(30 * var(--px)); height: calc(30 * var(--px)); overflow: hidden; }
+.v3-ticker li { white-space: nowrap; }
 .v3-ticker li[data-on] { color: var(--ink); }
 .v3-ticker li[data-on]::before { content: ""; display: inline-block; width: calc(10 * var(--px)); height: calc(10 * var(--px)); margin-right: calc(8 * var(--px)); background: var(--g); vertical-align: middle; transform: translateY(calc(-3 * var(--px))); }
 .v3-ticker b { font-weight: 400; }
