@@ -96,7 +96,7 @@ function FinalOrder({ s, c, f, now, act }: { s: DeskState; c: DeskCity; f: Forma
     <div className="dk-ties dk-final-order">
       <p className="dk-scout-line">
         <b>{saved && !moved ? 'Places set' : 'Set the places'}</b>
-        {saved && !moved ? '. The pages and the wall show this order.' : '. Votes picked these ' + top.length + '. After the demos, put them in order: the wall reveals 3rd, then 2nd, then 1st.'}
+        {saved && !moved ? '. The pages and the wall show this order.' : '. Votes picked these ' + top.length + '. After the demos, the judges pick the winner: put them in the order they tell you. The wall reveals 3rd, then 2nd, then 1st.'}
       </p>
       {wait.length ? <p className="dk-note">Check {wait.map((e) => '#' + e.no + ' ' + e.name).join(', ')} first.</p> : null}
       <ol className="dk-tie-list">

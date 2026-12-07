@@ -69,7 +69,7 @@ export function defaultDeck(city: string, sample = false): SceneRow[] {
     sc(city, p(), 'questions', 'Questions?', 'Then go to Live and start the clock.'),
     sc(city, p(), 'building', 'Live', BUILD_NOTES),
     sc(city, p(), 'showcase', 'What was built', 'Off by default. The entries in turn: picture, name, who built it, the pitch.', {}, true),
-    sc(city, p(), 'top3', 'The top 3', 'Call the three up; start the talk timer as each demos. Then the hosts set 1st, 2nd and 3rd on the desk, and one press per place reveals them, third first.'),
+    sc(city, p(), 'top3', 'The top 3', 'Call the three up; start the talk timer as each demos. The judges pick the winner and tell the host, who sets 1st, 2nd and 3rd on the desk; one press per place reveals them, third first.'),
     HAS_FINAL
       ? sc(city, p(), 'final', 'The final', 'Where to watch the final.')
       : sc(city, p(), 'final', 'The winner', 'Names the 1st once voting has closed.'),

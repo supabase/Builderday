@@ -58,7 +58,7 @@ function cityEvents(c: HomeCity, x: CitySched, now: number): AirEvent[] {
   }
   if (now >= x.end) {
     const first = c.top[0];
-    ev.push({ kind: 'close', i: c.i, at: x.end, text: first ? (c.unplaced ? `${name} has closed. The top 3 demo now; the hosts pick the winner.` : `${name} has closed. ${first.p.name} is 1st; the top 3 ${toFinal()}.`) : `${name} has closed.`, who: first?.p.name });
+    ev.push({ kind: 'close', i: c.i, at: x.end, text: first ? (c.unplaced ? `${name} has closed. The top 3 demo now; the judges pick the winner.` : `${name} has closed. ${first.p.name} is 1st; the top 3 ${toFinal()}.`) : `${name} has closed.`, who: first?.p.name });
   }
   return ev.sort((a, b) => a.at - b.at);
 }
