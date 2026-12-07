@@ -19,13 +19,15 @@ export type MailData = {
   when?: string;          /* the start in the city's own time, "09:00 on 10 December" */
   link?: string;          /* the one link */
   code?: string;          /* six digits */
-  role?: 'host' | 'judge' | 'super';
+  role?: 'host' | 'judge' | 'scout' | 'super';
+  votes?: number | null;  /* a scout: the votes each person has in a place (null: no limit) */
+  weight?: number;        /* a scout: what one of their votes counts */
   name?: string;          /* the person's public name, when known */
   account?: string;       /* claim: the email of the account asking for the place */
 };
 export type Mail = { subject: string; text: string; html: string };
 
-const ROLE: Record<string, string> = { host: 'a host', judge: 'a judge', super: 'a super admin' };
+const ROLE: Record<string, string> = { host: 'a host', judge: 'a judge', scout: 'a scout', super: 'a super admin' };
 const SAVED = clampEmail(saved as Partial<EmailLook>);
 const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const DAY = EVENT.day + ' ' + MON[EVENT.month - 1];
@@ -62,12 +64,17 @@ function letter(t: Template, d: MailData): Letter {
       return {
         subject: 'You are ' + ROLE[role] + (d.city ? ' for ' + d.city : '') + ' at ' + EVENT.name,
         pre: 'You were added as ' + ROLE[role] + (d.city ? ' for ' + d.city : ' for every city') + '.',
-        word: role === 'super' ? 'DESK' : role.toUpperCase(), stub: stub(role === 'judge' ? 'Judge' : role === 'super' ? 'Desk' : 'Host'), board: board(role === 'judge' ? 'Judge' : 'Host'),
+        word: role === 'super' ? 'DESK' : role.toUpperCase(), stub: stub(role === 'judge' ? 'Judge' : role === 'scout' ? 'Scout' : role === 'super' ? 'Desk' : 'Host'), board: board(role === 'judge' ? 'Judge' : role === 'scout' ? 'Scout' : 'Host'),
         head: hi + (hi ? 'you' : 'You') + ' were added as ' + ROLE[role] + (d.city ? ' for ' + d.city : ' for every city') + '.',
-        lines: [role === 'judge' ? 'You have ' + EVENT.judgeVotes + ' votes for the day' + (EVENT.judgeWeight > 1 ? ', and each counts ' + EVENT.judgeWeight + ' times' : '') + '. You can put more than one on a project. Voting opens on the city pages' + opens() + '.'
+        /* a scout gets no desk: they vote on the city page like everyone, and nobody may know who they are */
+        lines: role === 'scout' ? [
+          (d.votes ? 'You have ' + d.votes + ' votes, one per project, like everyone in the room.' : 'You vote like everyone in the room, one vote per project.') + ' Each of yours counts as ' + (d.weight || 1) + '.',
+          'Vote on the city page, signed in with the Supabase account that uses this email.',
+          'Nobody knows who the scouts are. Please keep it that way.',
+        ] : [role === 'judge' ? 'You have ' + EVENT.judgeVotes + ' votes for the day' + (EVENT.judgeWeight > 1 ? ', and each counts ' + EVENT.judgeWeight + ' times' : '') + '. You can put more than one on a project. Voting opens on the city pages' + opens() + '.'
           : 'The desk is where you run the day: the guest list, the entries, the stage and the door.',
           'Sign in with the Supabase account that uses this email.'],
-        link: d.link ? { href: d.link, label: role === 'judge' ? 'Open ' + (d.city || 'the cities') : 'Open the desk' } : undefined,
+        link: d.link ? { href: d.link, label: role === 'judge' || role === 'scout' ? 'Open ' + (d.city || 'the cities') : 'Open the desk' } : undefined,
         why: why('You are getting this because this email was added to the team for'),
       };
     }

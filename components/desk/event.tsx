@@ -280,9 +280,10 @@ export function Places({ s, now, act, ask, open }: { s: DeskState; now: number; 
 
 /* ---------------------------------------------------------------- Format */
 /* the seven rules the desk keeps (owner, 2026-12-01), each in minutes or a count; locked once any place has started */
-type Rules = Pick<Format, 'buildMin' | 'publicAt' | 'showAt' | 'judgeAt' | 'judgeBudget' | 'judgeWeight' | 'finalists'>;
-const rulesOf = (f: Format): Rules => ({ buildMin: f.buildMin, publicAt: f.publicAt ?? 0, showAt: f.showAt ?? 0, judgeAt: f.judgeAt ?? f.publicAt ?? 0, judgeBudget: f.judgeBudget, judgeWeight: f.judgeWeight, finalists: f.finalists });
-const RULE_KEYS: (keyof Rules)[] = ['buildMin', 'publicAt', 'showAt', 'judgeAt', 'judgeBudget', 'judgeWeight', 'finalists'];
+/* and the scouts' weight and the votes per person (2026-12-07); the votes per person is 0 here for no limit (null saved) */
+type Rules = Pick<Format, 'buildMin' | 'publicAt' | 'showAt' | 'judgeAt' | 'judgeBudget' | 'judgeWeight' | 'scoutWeight' | 'finalists'> & { voteBudget: number };
+const rulesOf = (f: Format): Rules => ({ buildMin: f.buildMin, publicAt: f.publicAt ?? 0, showAt: f.showAt ?? 0, judgeAt: f.judgeAt ?? f.publicAt ?? 0, judgeBudget: f.judgeBudget, judgeWeight: f.judgeWeight, scoutWeight: f.scoutWeight, voteBudget: f.voteBudget ?? 0, finalists: f.finalists });
+const RULE_KEYS: (keyof Rules)[] = ['buildMin', 'publicAt', 'showAt', 'judgeAt', 'judgeBudget', 'judgeWeight', 'scoutWeight', 'voteBudget', 'finalists'];
 
 export function FormatTab({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a: Ask) => void }) {
   const ev = evOf(s);
@@ -304,7 +305,7 @@ export function FormatTab({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a
   const changed = n > 0;
   useUnsaved('Format', changed);
   const reset = () => { setF(rulesOf(ev.f)); setHead({ name: ev.name, short: ev.short, day: ev.day }); };
-  const save = (e: FormEvent) => { e.preventDefault(); run('fmt', 'event.update', { event: ev.id, ...head, ...(rulesChanged && !locked ? { f } : {}) }, () => 'Saved.'); };
+  const save = (e: FormEvent) => { e.preventDefault(); run('fmt', 'event.update', { event: ev.id, ...head, ...(rulesChanged && !locked ? { f: { ...f, voteBudget: f.voteBudget || null } } : {}) }, () => 'Saved.'); };
   const end = f.buildMin;
   const bad = rulesChanged && !locked && !!problem;
   return (
@@ -347,6 +348,8 @@ export function FormatTab({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a
         <div className="dk-two">
           <Num id="dk-f-po" label="Voting opens at minute" hint="For everyone signed in." min={0} max={end - 1} value={f.publicAt ?? 0} onNum={(v) => set('publicAt', v)} />
           <Num id="dk-f-sh" label="Counts shown from minute" hint="Before this, the ranking is in arrival order." min={0} max={end - 1} value={f.showAt ?? 0} onNum={(v) => set('showAt', v)} />
+          <Num id="dk-f-vb" label="Votes per person" hint="In one place, one per project. 0: no limit." min={0} max={100} value={f.voteBudget} onNum={(v) => set('voteBudget', v)} />
+          <Num id="dk-f-sw" label="A scout’s vote counts as" unit="votes" hint="Scouts vote on the city page like everyone. Add them under People." min={1} max={20} value={f.scoutWeight} onNum={(v) => set('scoutWeight', v)} />
         </div>
       </fieldset>
       <fieldset className="de-grp" disabled={locked}>

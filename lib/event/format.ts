@@ -19,6 +19,9 @@ export type Format = {
   judgeAt: number | null;
   /* what one judge's vote counts in the tally (judge_weight); judgeBudget is in the judge's own votes */
   judgeWeight: number;
+  /* what one scout's vote counts (scout_weight): a scout votes on the city page like anyone, and nobody sees who they
+     are; and each voter's votes in a place, one per project (vote_budget; null: no limit). 20261207100000_scouts.sql */
+  scoutWeight: number; voteBudget: number | null;
   roomCode: boolean; repoRequired: boolean; repoNew: boolean; demoRequired: boolean;
   prize: string; placePrize: string;
 };
@@ -30,7 +33,7 @@ const CRITERIA: Criterion[] = [{ id: 'idea', name: 'Idea' }, { id: 'build', name
 export const BUILDER_DAY: Format = {
   decide: 'both', judging: 'budget', judgeBudget: 10, criteria: CRITERIA,
   finalOn: true, finalists: 3, finalBy: 'pickers', pickers: 'the Supabase team',
-  buildMin: 90, voteAfter: 0, showAt: 60, publicAt: 0, judgeAt: 60, judgeWeight: 5,
+  buildMin: 90, voteAfter: 0, showAt: 60, publicAt: 0, judgeAt: 60, judgeWeight: 5, scoutWeight: 5, voteBudget: 10,
   roomCode: true, repoRequired: true, repoNew: true, demoRequired: true,
   prize: 'A MacBook Pro', placePrize: 'A Meta Quest 3',
 };
@@ -53,6 +56,7 @@ export function formatOf(r: Row): Format {
     buildMin: Number(r.build_min) || 90, voteAfter: Number(r.vote_after ?? 0),
     showAt: r.show_at == null ? null : Number(r.show_at),
     publicAt: r.public_at == null ? null : Number(r.public_at), judgeAt: r.judge_at == null ? null : Number(r.judge_at), judgeWeight: Number(r.judge_weight) || 1,
+    scoutWeight: Number(r.scout_weight) || 1, voteBudget: r.vote_budget == null ? null : Number(r.vote_budget),
     roomCode: r.room_code !== false, repoRequired: r.repo_required !== false, repoNew: r.repo_new !== false, demoRequired: r.demo_required === true,
     prize: String(r.prize ?? ''), placePrize: String(r.place_prize ?? ''),
   };
@@ -73,6 +77,8 @@ export function formatRow(f: Partial<Format>): Row {
   if (f.publicAt !== undefined) o.public_at = f.publicAt;
   if (f.judgeAt !== undefined) o.judge_at = f.judgeAt;
   if (f.judgeWeight != null) o.judge_weight = f.judgeWeight;
+  if (f.scoutWeight != null) o.scout_weight = f.scoutWeight;
+  if (f.voteBudget !== undefined) o.vote_budget = f.voteBudget;
   if (f.roomCode != null) o.room_code = f.roomCode;
   if (f.repoRequired != null) o.repo_required = f.repoRequired;
   if (f.repoNew != null) o.repo_new = f.repoNew;
@@ -96,6 +102,8 @@ export function formatProblem(f: Format): string | null {
   if (!ok(f.showAt)) return 'Counts are shown from between the start and the close, or never hidden.';
   if (!(Number.isInteger(f.judgeWeight) && f.judgeWeight >= 1 && f.judgeWeight <= 20)) return 'A judge’s vote counts as between 1 and 20 votes.';
   if (!(f.judgeBudget >= 1 && f.judgeBudget <= 1000)) return 'A judge has between 1 and 1000 votes.';
+  if (!(Number.isInteger(f.scoutWeight) && f.scoutWeight >= 1 && f.scoutWeight <= 20)) return 'A scout’s vote counts as between 1 and 20 votes.';
+  if (f.voteBudget != null && !(Number.isInteger(f.voteBudget) && f.voteBudget >= 1 && f.voteBudget <= 100)) return 'Each person has between 1 and 100 votes, or no limit.';
   if (!f.repoRequired && !f.demoRequired) return null;
   return null;
 }

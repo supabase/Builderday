@@ -238,6 +238,14 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
   return state;
 }
 
+/* the email for a role: the desk link, or for a scout the city page (the site, for the whole event) and their votes,
+   never the desk: a scout votes like anyone */
+function roleMail(kind: string, event: string | null, rc: string | null, city: string | undefined, name: string | undefined, base: string, f?: Format) {
+  const role = (kind === 'admin' ? 'host' : kind) as 'host' | 'judge' | 'scout' | 'super';
+  if (role === 'scout') return { role, city, name, link: base + (rc ? '/city/' + rc : '/'), votes: f?.voteBudget ?? null, weight: f?.scoutWeight };
+  return { role, city, name, link: base + '/desk' + (event ? '?event=' + event + (rc ? '&city=' + rc : '') : '') };
+}
+
 function personOf(r: Row, used: Map<string, number>, scored?: Map<string, Set<string>>): DeskPerson {
   const p = r.people as Row;
   return { role: r.id as string, kind: r.role as DeskPerson['kind'], event: (r.event as string) || null, city: (r.city as string) || null, budget: r.budget as number, person: p.id as string, email: p.email as string, name: (p.name as string) || '', signedIn: !!p.auth_user, used: used.get(p.id as string) || 0, scored: scored?.get(p.id as string)?.size || 0 };
@@ -561,7 +569,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
     case 'role.add': {
       const email = norm(String(a.email || '')), kind = String(a.role), rc = a.roleCity ? String(a.roleCity) : null;
       if (!emailOK(email)) return { ok: false, error: 'Check the email. It needs an @ and a domain.' };
-      if (['admin', 'host', 'judge', 'super'].indexOf(kind) < 0) return { ok: false, error: 'Choose admin, host, judge or super admin.' };
+      if (['admin', 'host', 'judge', 'scout', 'super'].indexOf(kind) < 0) return { ok: false, error: 'Choose admin, host, judge, scout or super admin.' };
       if ((kind === 'super' || kind === 'admin') && rc) return { ok: false, error: kind === 'super' ? 'A super admin is for every event.' : 'An admin is for the whole event.' };
       if (kind !== 'super' && !event) return { ok: false, error: 'Choose the event first.' };
       if (rc && d.eventOf(rc) !== event) return { ok: false, error: 'That place is not in this event.' };
@@ -570,8 +578,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       const { error } = await db.from('roles').insert({ person: p.id, role: kind, event: kind === 'super' ? null : event, city: rc, budget, added_by: d.person.id });
       if (error) return { ok: false, error: error.code === '23505' ? email + ' already has that role.' : 'The role was not added. Try again.' };
       const cn = rc ? ((await cityRow(rc))?.name as string) : undefined, base = siteUrl(req);
-      const link = base + '/desk' + (kind === 'super' ? '' : '?event=' + event + (rc ? '&city=' + rc : ''));
-      await send(p.email, 'role', { role: (kind === 'admin' ? 'host' : kind) as 'host' | 'judge' | 'super', city: cn || (kind === 'super' ? undefined : evRec?.short), name: p.name || undefined, link }, rc);
+      await send(p.email, 'role', roleMail(kind, kind === 'super' ? null : event, rc, cn || (kind === 'super' ? undefined : evRec?.short), p.name || undefined, base, evRec?.f), rc);
       await log(d, 'add ' + kind, rc, p.id, {}, kind === 'super' ? null : event);
       return { ok: true };
     }
@@ -587,8 +594,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       const { data } = await db.from('roles').select('role, event, city, people!roles_person_fkey(email, name)').eq('id', String(a.id)).maybeSingle();
       if (!data) return { ok: false, error: 'That role is gone.', status: 404 };
       const p = data.people as unknown as Row, rc = data.city as string | null, base = siteUrl(req);
-      const link = base + '/desk' + (data.event ? '?event=' + data.event + (rc ? '&city=' + rc : '') : '');
-      await send(p.email as string, 'role', { role: (data.role === 'admin' ? 'host' : data.role) as 'host', city: rc ? ((await cityRow(rc))?.name as string) : evRec?.short, name: (p.name as string) || undefined, link }, rc);
+      await send(p.email as string, 'role', roleMail(data.role as string, (data.event as string) || null, rc, rc ? ((await cityRow(rc))?.name as string) : evRec?.short, (p.name as string) || undefined, base, evRec?.f), rc);
       return { ok: true };
     }
     case 'switch': {
@@ -711,8 +717,8 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       /* the seven settings the desk keeps (owner, 2026-12-01); the rest of the format stays as it is */
       const raw = (a.f && typeof a.f === 'object' ? a.f : {}) as Record<string, unknown>, f: Partial<Format> = {};
       const num = (v: unknown) => (v === null ? null : Math.trunc(Number(v)));
-      (['buildMin', 'judgeBudget', 'judgeWeight', 'finalists'] as const).forEach((k) => { if (raw[k] != null) f[k] = num(raw[k]) as number; });
-      (['publicAt', 'showAt', 'judgeAt'] as const).forEach((k) => { if (raw[k] !== undefined) f[k] = num(raw[k]); });
+      (['buildMin', 'judgeBudget', 'judgeWeight', 'scoutWeight', 'finalists'] as const).forEach((k) => { if (raw[k] != null) f[k] = num(raw[k]) as number; });
+      (['publicAt', 'showAt', 'judgeAt', 'voteBudget'] as const).forEach((k) => { if (raw[k] !== undefined) f[k] = num(raw[k]); });
       if (Object.keys(f).length) {
         const { count: started } = await db.from('cities').select('id', { count: 'exact', head: true }).eq('event', event!).not('build_start', 'is', null);
         if (started) return { ok: false, error: 'A place has started, so the rules are locked until the event is over.' };

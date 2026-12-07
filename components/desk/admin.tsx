@@ -165,6 +165,7 @@ const KINDS: { id: RoleKind; one: string; many: string; can: string }[] = [
   { id: 'admin', one: 'Admin', many: 'Admins', can: 'Everything in this event: its places, people, format and final.' },
   { id: 'host', one: 'Host', many: 'Hosts', can: 'Runs a place on the day: the guest list, the door, the stage and the clock.' },
   { id: 'judge', one: 'Judge', many: 'Judges', can: 'Votes on the entries from the minute judges come in, and sees their flags.' },
+  { id: 'scout', one: 'Scout', many: 'Scouts', can: 'Votes on the city page like everyone, and each vote counts more (Format sets how much). Nobody sees who they are, and they get no desk.' },
   { id: 'super', one: 'Super admin', many: 'Super admins', can: 'Everything in every event, and makes new events.' },
 ];
 const asA = (k: RoleKind) => (k === 'admin' ? 'an admin' : 'a ' + KINDS.find((x) => x.id === k)!.one.toLowerCase());
@@ -199,7 +200,7 @@ export function People({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a: A
 
   const row = (p: DeskPerson, kind: (typeof KINDS)[number], showWhere: boolean) => {
     const k = 'r:' + p.role;
-    const where = kind.id === 'super' ? 'Every event' : kind.id === 'admin' ? 'The whole event' : p.city ? cityName(p.city) : kind.id === 'judge' ? 'The whole event' : 'Every place';
+    const where = kind.id === 'super' ? 'Every event' : kind.id === 'admin' ? 'The whole event' : p.city ? cityName(p.city) : kind.id === 'judge' || kind.id === 'scout' ? 'The whole event' : 'Every place';
     const work = kind.id !== 'judge' ? null : ev.f.judging === 'scores' ? p.scored + (p.scored === 1 ? ' project scored' : ' projects scored') : budgets ? p.used + ' of ' + p.budget + ' votes used' : null;
     const who = p.name || p.email;
     const removable = p.email !== s.me.email || (kind.id !== 'super' && kind.id !== 'admin');
@@ -248,12 +249,12 @@ export function People({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a: A
               </div>
               <p className="dk-hint" id="dk-p-rh">{KINDS.find((k) => k.id === f.role)!.can}</p>
             </div>
-            {f.role === 'host' || f.role === 'judge' ? (
+            {f.role === 'host' || f.role === 'judge' || f.role === 'scout' ? (
               <div className="dk-two">
                 {many ? (
                   <div className="dk-f"><span className="dk-l" id="dk-p-cl">Where</span>
                     <Pick id="dk-p-c" label="Where" labelledBy="dk-p-cl" wide value={f.city} onPick={(v) => set('city')({ target: { value: v } })}
-                      items={[{ value: '', label: f.role === 'judge' ? 'The whole event' : 'Every place' }].concat(s.cities.map((x) => ({ value: x.id, label: x.name })))} /></div>
+                      items={[{ value: '', label: f.role === 'judge' || f.role === 'scout' ? 'The whole event' : 'Every place' }].concat(s.cities.map((x) => ({ value: x.id, label: x.name })))} /></div>
                 ) : null}
                 {f.role === 'judge' && budgets ? <div className="dk-f"><label className="dk-l" htmlFor="dk-p-b">Votes{' '}<small>{f.city || !many ? 'For this place' : 'Across the event'}</small></label><input id="dk-p-b" className="fm-i" type="number" inputMode="numeric" min={1} max={1000} value={f.budget} onChange={set('budget')} /></div> : null}
               </div>
