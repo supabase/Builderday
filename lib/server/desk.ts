@@ -28,6 +28,7 @@ import { calendarEvents } from './luma';
 import { formatProblem, formatRow, publicVotes, rankValue, ranked, PRESETS, type Format } from '@/lib/event/format';
 import { EVENT, RUN } from '@/lib/day-data';
 import { partnerH, partnersOf } from '@/lib/stage/rows';
+import { MAX_PARTNERS } from '@/lib/stage/types';
 import { stageFiles } from './uploads';
 const EVENT_DAY = EVENT.year + '-12-' + String(EVENT.day).padStart(2, '0');
 
@@ -544,7 +545,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       if (typeof a.editor === 'string') patch.editor_name = a.editor.slice(0, 40) || null;
       if (typeof a.prize === 'string') patch.prize = a.prize.trim().slice(0, 120) || null;
       if (Array.isArray(a.partners)) {
-        const list = (a.partners as unknown[]).slice(0, 4).map((x) => (x && typeof x === 'object' ? x : {}) as { name?: unknown; logo?: unknown; h?: unknown })
+        const list = (a.partners as unknown[]).slice(0, MAX_PARTNERS).map((x) => (x && typeof x === 'object' ? x : {}) as { name?: unknown; logo?: unknown; h?: unknown })
           .map((x) => ({ name: String(x.name || '').trim().slice(0, 60), logo: String(x.logo || '').trim().slice(0, 400), h: partnerH(x.h) }))
           .filter((x) => x.name || x.logo);
         const bad = list.find((x) => !x.logo || !(/^(https:\/\/|\/stage\/partners\/)/.test(x.logo) || x.logo.startsWith(stageFiles())));

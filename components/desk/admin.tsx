@@ -9,7 +9,7 @@ import { ago, copyText, More, Pick, Sec, Seg, Status, Tog, usePress, useUnsaved,
 import { STATUS, TEMPLATE } from './guests';
 import { dayText } from './events';
 import { ImageField } from './image-field';
-import type { Partner } from '@/lib/stage/types';
+import { MAX_PARTNERS, type Partner } from '@/lib/stage/types';
 import './admin.css';
 
 /* a place's planned start keeps its own day (Luma's), at the time typed, in the place's offset */
@@ -87,7 +87,7 @@ export function Place({ s, c, now, act, ask }: { s: DeskState; c: DeskCity; now:
         </fieldset>
         <fieldset className="da-fs">
           <legend>Partners</legend>
-          <p className="dk-hint">Shown after Supabase along the bottom of the stage, in this order, each logo in its own colours. None: Supabase alone.</p>
+          <p className="dk-hint">Shown after Supabase along the bottom of the stage, in this order, each logo in its own colours. Up to {MAX_PARTNERS}. None: Supabase alone.</p>
           {f.partners.length ? (
             <ol className="da-pts">
               {f.partners.map((pt, i) => (
@@ -104,7 +104,7 @@ export function Place({ s, c, now, act, ask }: { s: DeskState; c: DeskCity; now:
             </ol>
           ) : null}
           {f.partners.length ? hint('dk-pt-h-h', 'Height in pixels beside the Supabase logo, which is 40.') : null}
-          {f.partners.length < 4 ? <div className="dk-acts-row"><button type="button" className="fm-b is-quiet" onClick={() => setF((o) => ({ ...o, partners: [...o.partners, { name: '', logo: '', h: 32 }] }))}>Add a partner</button></div> : null}
+          {f.partners.length < MAX_PARTNERS ? <div className="dk-acts-row"><button type="button" className="fm-b is-quiet" onClick={() => setF((o) => ({ ...o, partners: [...o.partners, { name: '', logo: '', h: 32 }] }))}>Add a partner</button></div> : null}
         </fieldset>
         <fieldset className="da-fs">
           <legend>Time</legend>
