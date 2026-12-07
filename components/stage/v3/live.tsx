@@ -6,6 +6,7 @@ import { EVENT } from '@/lib/day-data';
 import type { Project } from '@/lib/data';
 import { REACTS, productNames } from '@/lib/reactions';
 import { placeTime } from '@/lib/stage/rows';
+import { sec } from '@/lib/stage/live-world';
 import { hasVote } from '@/lib/stage/event';
 import type { LiveView } from '@/lib/stage/types';
 import type { Series, World } from '@/lib/stage/world';
@@ -78,7 +79,7 @@ function leadChange(series: Series[], from: number): number | null {
 }
 
 export function Live(p: P) {
-  const shot = direct({ world: p.world, ranked: p.ranked, now: p.now, start: p.city.build_start, set: p.live, pick: p.pick, pickAt: p.pickAt, time: (ms) => placeTime(p.city, ms) });
+  const shot = direct({ world: p.world, ranked: p.ranked, now: p.now, start: sec(p.city.build_start), set: p.live, pick: p.pick, pickAt: p.pickAt, time: (ms) => placeTime(p.city, ms) });
   const V = shot.view === 'chart' ? ChartView : shot.view === 'ranking' ? RankingView : shot.view === 'spot' && shot.p ? SpotView : Overview;
   /* a view leaves before the next comes in (a cut read as a blink): a quiet fade, half the enter */
   const t = wallTimes();

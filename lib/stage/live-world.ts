@@ -29,6 +29,9 @@ function votesAt(steps: SnapStep[], t: number): Map<number, { v: number; j: numb
 }
 
 /* by: what the ranking counts (lib/stage/event.ts, from the place's event and the phase); Builder Day counts every vote */
+/* the wall's clock steps on whole seconds (useSecond), so its moments are taken to the nearest one: a reveal or close at
+   12:00:00.47 shows at 12:00:00, not at 12:00:01 */
+export const sec = (v: number | null) => (v == null ? v : Math.round(v / 1000) * 1000);
 /* The moments the wall changes on its own (ms): the start, the counts shown, building's end and the close. The ranking
    moves on the board tick, but crosses these the moment they pass, and the numbers are read again right after each,
    so the reveal and the close show on the second. */
@@ -36,17 +39,17 @@ export function stageMarks(city: CityLive, snap: CitySnap | null): number[] {
   if (city.build_start == null) return [];
   const s = city.build_start, be = city.build_end ?? s + city.build_min * 60000, end = city.vote_end ?? be + city.vote_after * 60000;
   const showAt = snap?.city.showAt, show = snap?.hidden?.until ?? (showAt == null ? null : s + showAt * 60000);
-  return [...new Set([s, be, end, ...(show != null ? [Math.min(show, end)] : [])])].sort((a, b) => a - b);
+  return [...new Set([s, be, end, ...(show != null ? [Math.min(show, end)] : [])].map((v) => sec(v)!))].sort((a, b) => a - b);
 }
 export function worldFromSnap(o: { snap: CitySnap | null; day: DaySnap | null; city: CityLive; now: number; rows: number; arrivals: number; by?: (done: boolean) => RankBy }): World {
-  const { city, now } = o, phase = phaseOf(city, now), by = o.by ? o.by(phase === 'done') : 'votes';
+  const { now } = o, city = { ...o.city, build_start: sec(o.city.build_start), build_end: sec(o.city.build_end), vote_end: sec(o.city.vote_end) }, phase = phaseOf(city, now), by = o.by ? o.by(phase === 'done') : 'votes';
   /* the public snapshot is frozen while the counts are hidden; the wall then prints no count and nothing moves */
   /* and by the clock the wall already has: just after a Start the numbers read before it carry no hidden stretch yet, and
      must not show their counts for the moment until the next read */
   const showAt = o.snap?.city.showAt, s0 = city.build_start, close = city.vote_end ?? Infinity;
   /* a snapshot read while hidden has no counts in it, even once the hidden stretch is over: it stays hidden until a read
      after the reveal brings them (a moment later: stage-live reads right after the reveal), rather than show zeros */
-  const hidden = (!!o.snap?.hidden && (now < o.snap.hidden.until || o.snap.at < o.snap.hidden.until)) || (showAt != null && s0 != null && now >= s0 && now < s0 + showAt * 60000 && now < close);
+  const hidden = (!!o.snap?.hidden && (now < sec(o.snap.hidden.until)! || o.snap.at < o.snap.hidden.until)) || (showAt != null && s0 != null && now >= s0 && now < s0 + showAt * 60000 && now < close);
   const entries = (o.snap?.entries ?? []).filter((e) => e.created <= now || phase === 'done');
   /* the steps that count: all of them, the public ones (the people's choice), or the judges' */
   const all = o.snap?.steps ?? [], steps = by === 'public' ? all.filter((x) => !x[3]) : by === 'judge' ? all.filter((x) => x[3]) : all;
