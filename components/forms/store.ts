@@ -9,6 +9,7 @@ import { useSyncExternalStore } from 'react';
 import { slugOf } from '@/lib/forms';
 import { at } from '@/lib/routes';
 import { RUN } from '@/lib/day-data';
+import { isPersona } from '@/lib/test-run';
 import * as supa from './supabase';
 
 export type Session = { email: string; handle: string; voter: boolean };
@@ -313,6 +314,8 @@ function follow(): Promise<void> {
   if (!liveOn() || !loaded) return Promise.resolve();
   if (followRun) return followRun;
   followRun = (async () => {
+    /* a test persona (the test run's console) is never swapped for the supabase.com login, nor signed out for its absence */
+    if (me && isPersona(me.email)) return;
     const mayIn = followOn || returned || pressed || (!!me && read<string | null>('via', null) === 'supabase');
     if (!mayIn) return;
     const acct = await supa.current();
