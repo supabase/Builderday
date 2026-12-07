@@ -39,7 +39,7 @@ export const SUPA: Supa[] = [
   { key: 'storage', name: 'Storage', line: 'Files, pictures and video. Every project’s picture lives here.' },
   { key: 'realtime', name: 'Realtime', line: 'Every change, on every screen, as it happens. This wall included.' },
   { key: 'functions', name: 'Edge Functions', line: 'Your own code, run on the server. The Builder Day server you submit with is one.' },
-  { key: 'one', name: 'One project.', line: 'All of it in one place.' },
+  { key: 'one', name: 'One project.', line: 'Everything your app needs.' },
 ];
 export const SUPA_PRODUCTS = SUPA.filter((x) => x.key !== 'ask' && x.key !== 'one');
 

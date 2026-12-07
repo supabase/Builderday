@@ -29,7 +29,7 @@ export function SupabaseTour(p: P) {
   );
   if (s.key === 'one') return (
     <div className="v3-sc v3-bands">
-      <h1 className="v3-two v3-d"><span>One project.</span><span className="v3-g">All of it in one place.</span></h1>
+      <h1 className="v3-two v3-d"><span>One project.</span><span className="v3-g">Everything your app needs.</span></h1>
       <div className="v3-cells v3-supa-all">{[...SUPA_PRODUCTS.map((x) => x.name), 'Vector'].map((x) => <span key={x} data-on="">{x}</span>)}</div>
     </div>
   );
