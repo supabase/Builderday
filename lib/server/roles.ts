@@ -37,7 +37,7 @@ export async function deskUser(): Promise<Desk | { error: string; status: number
   const p = { id: row.id, email: row.email, name: row.name, auth_user: row.auth_user } as Person;
   let roles = (row.roles || []) as Role[];
   if (await bootstrapSuper(p, roles)) roles = await rolesOf(p.id);
-  if (!roles.length) return { error: p.email + ' has no role on the desk. Were you added with another email? Add it below, or ask an admin to add you.', status: 403 };
+  if (!roles.length) return { error: p.email + ' has no role on the desk. Were you added with another email? Add it to this account below, or ask an admin to add you.', status: 403 };
   return deskOf(p, roles, places);
 }
 
