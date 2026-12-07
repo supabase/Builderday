@@ -96,7 +96,7 @@ function FinalOrder({ s, c, f, now, act }: { s: DeskState; c: DeskCity; f: Forma
     <div className="dk-ties dk-final-order">
       <p className="dk-scout-line">
         <b>{saved && !moved ? 'Places set' : 'Set the places'}</b>
-        {saved && !moved ? '. The pages and the wall show this order.' : '. Votes picked these ' + top.length + '. After the demos, put them in order: the wall reveals 3rd, then 2nd, then 1st.'}
+        {saved && !moved ? '. The pages and the wall show this order.' : '. Votes picked these ' + top.length + '. After the demos, the judges pick the winner: put them in the order they tell you. The wall reveals 3rd, then 2nd, then 1st.'}
       </p>
       {wait.length ? <p className="dk-note">Check {wait.map((e) => '#' + e.no + ' ' + e.name).join(', ')} first.</p> : null}
       <ol className="dk-tie-list">
@@ -208,7 +208,7 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
                     <span>{e.by || 'No name'}{e.byEmail ? ' · ' + e.byEmail : ''}</span>
                     <p className="dl-words">
                       <span>{ago(e.created, now)}</span>
-                      <span>{e.via === 'editor' ? 'From an editor' : 'From the web'}</span>
+                      <span>{e.via === 'editor' ? 'From an agent' : 'From the web'}</span>
                       {e.hidden ? <span className="dk-mark-box">Hidden</span> : null}
                       {e.pending?.state === 'held' ? <span className="dk-mark-box">Waiting for you</span> : e.pending ? <span className="dk-mark-box">Checking</span> : e.held && !e.hidden ? <span className="dk-mark-box">{e.check ? 'Not public until cleared' : 'Not shown'}</span> : null}
                     </p>
@@ -270,7 +270,7 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
         </ul>
       ) : all.length ? (
         <div className="dk-empty"><b>Nothing matches</b>{show === 'look' ? 'No entry is waiting for a look.' : show === 'cleared' ? 'No entry has been cleared yet.' : show === 'voted' ? (scores ? 'You have not scored a project yet.' : 'You have not put votes on a project yet.') : 'No project or builder has “' + q + '”.'} <button type="button" className="dk-t" onClick={() => { setQ(''); setShow('all'); }}>Show every entry</button></div>
-      ) : <div className="dk-empty"><b>No entries yet</b>They appear here the moment someone submits, from the web or an editor.</div>}
+      ) : <div className="dk-empty"><b>No entries yet</b>They appear here the moment someone submits, from the web or an agent.</div>}
     </section>
   );
 }

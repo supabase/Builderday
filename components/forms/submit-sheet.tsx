@@ -246,7 +246,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
           </div>
         ) : null}
       </form>
-      {edit || !SERVER.live || !MCP_ON ? null : <EditorFold city={cityName || undefined} label="Or submit from your editor" roomNote={false} />}
+      {edit || !SERVER.live || !MCP_ON ? null : <EditorFold city={cityName || undefined} label="Or submit from your agent" roomNote={false} />}
       </>}
       </div>
     </>

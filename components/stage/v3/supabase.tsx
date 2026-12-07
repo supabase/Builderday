@@ -29,7 +29,7 @@ export function SupabaseTour(p: P) {
   );
   if (s.key === 'one') return (
     <div className="v3-sc v3-bands">
-      <h1 className="v3-two v3-d"><span>One project.</span><span className="v3-g">All of it in one place.</span></h1>
+      <h1 className="v3-two v3-d"><span>One project.</span><span className="v3-g">Everything your app needs.</span></h1>
       <div className="v3-cells v3-supa-all">{[...SUPA_PRODUCTS.map((x) => x.name), 'Vector'].map((x) => <span key={x} data-on="">{x}</span>)}</div>
     </div>
   );
@@ -117,9 +117,9 @@ function Proof({ p, k }: { p: P; k: string }) {
     case 'functions': return (
       <Panel head="functions / mcp" count="Edge Function">
         <pre className="v3-code">
-          <span className="v3-dim">{'// you say it in your editor'}</span>{'\n'}
+          <span className="v3-dim">{'// you say it to your agent'}</span>{'\n'}
           <span className="v3-ink">“{sayIt(name)}”</span>{'\n\n'}
-          <span className="v3-dim">{'// your editor calls'}</span>{'\n'}
+          <span className="v3-dim">{'// your agent calls'}</span>{'\n'}
           <span className="v3-gr">POST</span> /functions/v1/mcp{'\n'}
           {'{ "tool": "submit" }'}{'\n\n'}
           <span className="v3-gr">200</span> Entry {p.world.total + 1} is in.
