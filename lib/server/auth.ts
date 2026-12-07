@@ -18,7 +18,7 @@ import { platformUser } from './platform';
 import { startSession } from './session';
 import { RUN } from '@/lib/day-data';
 import { isPersona } from '@/lib/test-run';
-import { STAFF_ONLY } from '@/lib/signin';
+import { STAFF_ONLY, STAND_IN } from '@/lib/signin';
 
 /* a run-through signs in the Supabase team only (lib/signin.ts); the test run also its testers (supabase.ts runLets) */
 const refused = async (email: string) => !!RUN && !(await runLets(email));
@@ -108,6 +108,21 @@ export async function confirmToken(token: string): Promise<{ ok: true; person: P
   return { ok: true, person: await afterSignIn(email, 'code', true) };
 }
 
+/* ---------------- the stand-in (previews) ---------------- */
+/* A preview signs in to a stand-in project (lib/signin.ts), whose accounts prove nothing about who someone is, and
+   previews use the real database. So there a stand-in account is a test person of its own, never a real one: its email
+   becomes <name>.<domain>@standin.test (no staff domain, no Luma place, no one else's roles), and it counts as a code
+   sign-in (it votes only with a place on a list). A role for it is given by hand on the desk. On a dev server with the
+   local database the stand-in is the real thing there, unless STAND_IN_GUARD=on (to test this). */
+const localDb = () => /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(process.env.NEXT_PUBLIC_SUPABASE_URL || '');
+export const standInGuarded = () => !!STAND_IN && (!localDb() || process.env.STAND_IN_GUARD === 'on');
+export const STAND_IN_DOMAIN = 'standin.test';
+export function standInEmail(email: string): string {
+  const e = norm(email), at = e.lastIndexOf('@');
+  const clean = (x: string) => x.replace(/[^a-z0-9.-]+/g, '-').replace(/^[.-]+|[.-]+$/g, '').slice(0, 40) || 'x';
+  return clean(e.slice(0, at)) + '.' + clean(e.slice(at + 1)) + '@' + STAND_IN_DOMAIN;
+}
+
 /* ---------------- a supabase.com account ---------------- */
 /* the token of the supabase.com login: its confirmed email signs in here and may open the desk (it proves the inbox
    as well as a code does). The token is not kept. */
@@ -116,9 +131,10 @@ export async function supabaseSignIn(token: string): Promise<{ ok: true; person:
   if (!u.ok) return u;
   if (await refused(u.user.email)) return { ok: false, status: 403, error: STAFF_ONLY };
   let person: Person;
-  try { person = await afterSignIn(u.user.email, 'supabase', true, u.user.name, u.user.id); }
+  const guarded = standInGuarded();
+  try { person = guarded ? await afterSignIn(standInEmail(u.user.email), 'code', false, u.user.name) : await afterSignIn(u.user.email, 'supabase', true, u.user.name, u.user.id); }
   catch (e) { console.error('sign-in failed:', e instanceof Error ? e.message : e); return { ok: false, status: 502, error: 'Signing in didn’t go through.' }; }
-  if (u.user.createdAt && Number.isFinite(Date.parse(u.user.createdAt))) await admin().from('people').update({ account_created_at: u.user.createdAt }).eq('id', person.id);
+  if (!guarded && u.user.createdAt && Number.isFinite(Date.parse(u.user.createdAt))) await admin().from('people').update({ account_created_at: u.user.createdAt }).eq('id', person.id);
   return { ok: true, person };
 }
 
