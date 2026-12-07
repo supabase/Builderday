@@ -9,6 +9,7 @@ import { useSyncExternalStore } from 'react';
 import { slugOf } from '@/lib/forms';
 import { at } from '@/lib/routes';
 import { RUN } from '@/lib/day-data';
+import { isPersona } from '@/lib/test-run';
 import * as supa from './supabase';
 
 export type Session = { email: string; handle: string; voter: boolean };
@@ -25,7 +26,7 @@ export type Me = {
   /* the latest submit while its checks run, it waits for a host, or it was just refused (lib/server/submit-job.ts) */
   submission?: Submission | null;
 };
-export type StepId = 'link' | 'repo' | 'key' | 'capture' | 'checks' | 'publish';
+export type StepId = 'link' | 'repo' | 'capture' | 'checks' | 'publish';
 export type Submission = { id: string; state: 'checking' | 'published' | 'held' | 'refused' | 'replaced'; steps: Record<StepId, { s: 'wait' | 'run' | 'ok' | 'warn' | 'fail' | 'skip'; say?: string }>;
   error: string | null; field: string | null; note: string | null; pressedAt: string; doneAt: string | null; name: string | null };
 type Result<T = unknown> = { ok: true; data: T } | { ok: false; error: string; wait?: number; field?: string };
@@ -313,6 +314,8 @@ function follow(): Promise<void> {
   if (!liveOn() || !loaded) return Promise.resolve();
   if (followRun) return followRun;
   followRun = (async () => {
+    /* a test persona (the test run's console) is never swapped for the supabase.com login, nor signed out for its absence */
+    if (me && isPersona(me.email)) return;
     const mayIn = followOn || returned || pressed || (!!me && read<string | null>('via', null) === 'supabase');
     if (!mayIn) return;
     const acct = await supa.current();

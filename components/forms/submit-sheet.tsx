@@ -335,7 +335,7 @@ export function DoneView({ edit, entry, cityName, until: untilT, again, share }:
 /* A submit on the live site: taken at once, then checked step by step, each step shown as it moves. The entry reaches
    the city page only at the last step. */
 const STEP_WORDS: Record<StepId, string> = {
-  link: 'Your app’s link opens', repo: 'Repository is yours and new', key: 'No editor line in the repository',
+  link: 'Your app’s link opens', repo: 'Repository is yours and new',
   capture: 'Screenshot and video of the page', checks: 'Fair-play checks', publish: 'On the city page',
 };
 const STATE_WORDS = { wait: 'Waiting', run: 'Checking', ok: 'Done', warn: 'Look', fail: 'Stopped', skip: '' } as const;
