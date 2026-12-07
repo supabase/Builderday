@@ -9,6 +9,7 @@
      and the sample builders and voters of each place. Every control checks the place is a test place first. */
 import { cookies } from 'next/headers';
 import { admin, COOKIE_PATH, letTester } from './supabase';
+import { nudgeStage } from './stage-nudge';
 import { seal, unseal } from './keys';
 import { ensurePerson, rolesOf, type Person } from './people';
 import { signInPerson } from './auth';
@@ -192,7 +193,7 @@ export async function setClock(m: Me, city: string, at: number | null) {
     }).eq('id', city);
   }
   await db.from('log').insert({ who: m.p, what: at == null ? 'test run: clock back to doors' : 'test run: clock to minute ' + at, city, event: TEST_EVENT });
-  forget(city);
+  forget(city); await nudgeStage({ city });
 }
 
 /* ---------------- sample projects and votes ---------------- */
