@@ -8,9 +8,11 @@
    of each answer, so no cache can carry a count into the hidden stretch or hold one back after it. citySnapshot/daySnapshot are the truth and stay inside this file. */
 import { hiddenSpan, publicSnap, type CitySnap, type DaySnap, type SnapCity, type SnapEntry, type SnapStep } from '@/lib/event/snapshot';
 import { admin } from './supabase';
-import { EVENT } from '@/lib/day-data';
+import { EVENT, RUN } from '@/lib/day-data';
 
-const TTL = 2000;
+/* the test run (lib/test-run.ts) is a handful of testers pressing the clock and wanting to see it at once: it keeps nothing */
+const FRESH = RUN === 'test';
+const TTL = FRESH ? 0 : 2000;
 const ms = (v: string | null) => (v ? new Date(v).getTime() : null);
 type Row = Record<string, unknown>;
 
@@ -159,7 +161,7 @@ const cache = new Map<string, { at: number; snap: CitySnap }>(), last = new Map<
 /* after a write drops the kept snapshot, one younger than this is still given out at once while a new one is read behind
    it: a room submitting at once drops it a thousand times, and readers would otherwise each wait for a rebuild under that
    load (measured: up to 28 s). The submitter has their entry in their own answer. */
-const SERVE_WHILE_READING = 10_000;
+const SERVE_WHILE_READING = FRESH ? 0 : 10_000;
 const inflight = new Map<string, Promise<CitySnap[]>>();
 function once(key: string, ids: string[] | null, deep = true): Promise<CitySnap[]> {
   let p = inflight.get(key);
@@ -183,7 +185,7 @@ async function readCity(id: string): Promise<CitySnap | null> {
 
 /* soon: a page's first draw takes a snapshot up to a minute old at once and reads a new one behind it (the page reads
    again every few seconds anyway; what is hidden is decided at the moment it is given, in publicSnap) */
-const SOON_MS = 60_000;
+const SOON_MS = FRESH ? 0 : 60_000;
 async function citySnapshot(id: string, soon = false): Promise<CitySnap | null> {
   const hit = cache.get(id);
   if (hit && Date.now() - hit.at < TTL) return hit.snap;

@@ -15,13 +15,14 @@
    Minutes are UTC minutes from 10 December 00:00, as everywhere in the model. The pages' project id is the entry's
    number (votes are keyed by it on the server too). Pure, except useSnapshots at the end. */
 import { useEffect, useRef, useState } from 'react';
-import { CITIES, EPOCH, EVENT, arriveAt, hiddenAt, showMin, judgeMin, publicMin, type CitySched, type CityState, type Entry, type JudgeVote, type Sched, type SeedCity, type SeedDay, type Top } from './day-data';
+import { CITIES, EPOCH, EVENT, RUN, arriveAt, hiddenAt, showMin, judgeMin, publicMin, type CitySched, type CityState, type Entry, type JudgeVote, type Sched, type SeedCity, type SeedDay, type Top } from './day-data';
 import type { Project } from './data';
 import type { CityWorld, Row, Votes } from './city';
 import type { HomeCity, HomeWorld } from './home';
 import { publicSnap, rankOrder, type CitySnap, type DaySnap, type SnapCity, type SnapEntry, type SnapStep } from './event/snapshot';
 import { tieOrder, topTies } from './event/format';
 import { at } from '@/lib/routes';
+import { REFRESH_EVENT } from '@/lib/test-run';
 
 const minOf = (ms: number) => (ms - EPOCH) / 60000;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -208,7 +209,8 @@ function order(l: LiveCity, o: Row): number { return l.ranked.findIndex((e) => e
 /* Polls the snapshots every few seconds while the tab is showing; never while hidden. On a failed read the last good
    snapshot stays (the server marks a stale one). city: also the city's own snapshot, with its vote steps.
    primed: the server already handed the page its first snapshots, so the first read waits for the interval. */
-const EVERY = 4000;
+/* the test run reads more often, and at once when its console says something changed (lib/test-run.ts) */
+const EVERY = RUN === 'test' ? 2000 : 4000;
 export function useSnapshots(on: boolean, city: string | null, primed = false): { day: DaySnap | null; city: CitySnap | null } {
   const [s, setS] = useState<{ day: DaySnap | null; city: CitySnap | null }>({ day: null, city: null });
   const busy = useRef(false);
@@ -229,8 +231,11 @@ export function useSnapshots(on: boolean, city: string | null, primed = false): 
     if (!primed) read();
     const t = setInterval(read, EVERY);
     const vis = () => { if (document.visibilityState === 'visible') read(); };
+    /* the console's news: read now, or right after a read already under way */
+    const now = () => { if (!busy.current) { void read(); return; } const w = setInterval(() => { if (!busy.current) { clearInterval(w); void read(); } }, 100); };
     document.addEventListener('visibilitychange', vis);
-    return () => { dead = true; clearInterval(t); document.removeEventListener('visibilitychange', vis); };
+    window.addEventListener(REFRESH_EVENT, now);
+    return () => { dead = true; clearInterval(t); document.removeEventListener('visibilitychange', vis); window.removeEventListener(REFRESH_EVENT, now); };
   }, [on, city, primed]);
   return s;
 }

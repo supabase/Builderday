@@ -8,6 +8,7 @@ import type { CityLive, StageRow, SceneRow, StageSnap } from '@/lib/stage/types'
 import type { World } from '@/lib/stage/world';
 import { BD_WALL, rankBy, type WallEvent } from '@/lib/stage/event';
 import type { CitySnap, DaySnap } from '@/lib/event/snapshot';
+import { REFRESH_EVENT } from '@/lib/test-run';
 import { stageCity, stageDrive } from '@/app/desk/[city]/remote/actions';
 import { StageWall } from './wall';
 import { StageRemote } from './remote';
@@ -41,8 +42,10 @@ function useNumbers(id: string, on: boolean, others = true) {
     /* a page that was hidden, frozen or offline reads both again as soon as it is back */
     const back = () => { if (document.visibilityState === 'visible') { void city(); void all(); } };
     document.addEventListener('visibilitychange', back); document.addEventListener('resume', back);
+    window.addEventListener(REFRESH_EVENT, back);
     window.addEventListener('online', back); window.addEventListener('pageshow', back);
     return () => {
+      window.removeEventListener(REFRESH_EVENT, back);
       stop = true; window.clearInterval(a); window.clearInterval(b);
       document.removeEventListener('visibilitychange', back); document.removeEventListener('resume', back);
       window.removeEventListener('online', back); window.removeEventListener('pageshow', back);
