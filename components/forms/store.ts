@@ -195,10 +195,10 @@ const live = {
     supaRun = { email: acct.email, p };
     return p;
   },
-  /* "Add the email you used on Luma": a code to the address on the list, then the place moves to this account */
+  /* "Registered with another email?": a code to that address, then its place and desk roles move to this account */
   claim(email: string): Promise<Result<{ sent: boolean; wait: number }>> { return call('/api/auth/claim', 'POST', { email }); },
-  claimVerify(email: string, code: string): Promise<Result<{ claimed: boolean; city: string; cityName: string; replaced: string | null }>> {
-    return call<{ claimed: boolean; city: string; cityName: string; replaced: string | null }>('/api/auth/claim/verify', 'POST', { email, code }).then(async (r) => { if (r.ok) await loadMe(); return r; });
+  claimVerify(email: string, code: string): Promise<Result<{ claimed: boolean; city: string | null; cityName: string | null; replaced: string | null; roles: string | null }>> {
+    return call<{ claimed: boolean; city: string | null; cityName: string | null; replaced: string | null; roles: string | null }>('/api/auth/claim/verify', 'POST', { email, code }).then(async (r) => { if (r.ok) await loadMe(); return r; });
   },
   /* signing out here leaves supabase.com signed in, so this browser stops following that login until Sign in is pressed */
   signOut() {
@@ -278,6 +278,8 @@ const live = {
   reset() { live.signOut(); },
 };
 const RESEND = 30;
+/* the claim straight to the server, for pages without the forms provider (the desk) */
+export const claimLive = { claim: live.claim, claimVerify: live.claimVerify };
 
 type Driver = typeof standIn & Partial<Pick<typeof live, 'deleteEntry' | 'claim' | 'claimVerify'>>;
 let driver: Driver = standIn;

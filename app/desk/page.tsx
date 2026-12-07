@@ -27,7 +27,7 @@ async function first(event: string | null, city: string | null, tab: string | nu
   if (offline()) return { kind: 'loading' };
   try {
     const d = await deskUser();
-    if ('error' in d) return d.status === 401 ? { kind: 'in', why: /code from your email/.test(d.error) ? d.error : undefined } : { kind: 'no', text: d.error };
+    if ('error' in d) return d.status === 401 ? { kind: 'in', why: /code from your email/.test(d.error) ? d.error : undefined } : { kind: 'no', text: d.error, role: d.status === 403 };
     const s = await deskState(d, { event, city, tab });
     /* the same tag the state route gives, so the first poll is a 304 */
     const etag = '"' + createHash('sha1').update(JSON.stringify(s)).digest('base64url').slice(0, 22) + '"';
