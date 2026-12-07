@@ -7,6 +7,7 @@ import { EVENT_ID, ensurePass, ensurePerson, norm, passOf } from './people';
 import { checkIn, uncheck } from './room';
 import { send } from './mail';
 import { forget } from './snapshot';
+import { nudgeStage } from './stage-nudge';
 import { refreshPicture } from './entries';
 import { publish } from './submit-job';
 import { checkEntry, setHeld } from './checks';
@@ -492,7 +493,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
         : a.action === 'clock.add' ? await sb.rpc('add_minutes', { c: city, what: a.what === 'vote' ? 'vote' : 'build', mins: Math.trunc(Number(a.mins) || 5) })
           : await sb.rpc('end_early', { c: city, what: a.what === 'vote' ? 'vote' : 'build' });
       if (r.error) return { ok: false, error: r.error.message, status: 409 };
-      forget(city!);
+      forget(city!); await nudgeStage({ city: city! });
       return { ok: true };
     }
     case 'scene.add': {
@@ -598,7 +599,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       if (!Object.keys(patch).length) return { ok: false, error: 'Nothing to switch.' };
       if (a.all === true) await db.from('cities').update(patch).eq('event', event!);
       else { if (!city) return { ok: false, error: 'Choose a place.' }; await db.from('cities').update(patch).eq('id', city); }
-      forget(a.all === true ? undefined : city!); await log(d, 'switch', a.all === true ? null : city, null, patch, event);
+      forget(a.all === true ? undefined : city!); await nudgeStage(a.all === true ? { event: event! } : { city: city! }); await log(d, 'switch', a.all === true ? null : city, null, patch, event);
       return { ok: true };
     }
     /* the Supabase team's global 1st, 2nd and 3rd, from the finalists of places whose voting has closed */
@@ -674,7 +675,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       }
       const r = await (await asUser()).rpc('settle_tie', { c: city!, entry_ids: ids });
       if (r.error) return { ok: false, error: r.error.message, status: 409 };
-      forget(city!);
+      forget(city!); await nudgeStage({ city: city! });
       return { ok: true };
     }
     /* a judge's press on the desk, as the judge, so the database's own rules hold (budget, scope, the clock) */
@@ -687,7 +688,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
         ? await sb.rpc('judge_vote', { entry_id: e.id, delta: Math.trunc(Number(a.delta) || 0) })
         : await sb.rpc('judge_score', { entry_id: e.id, crit: String(a.crit || ''), val: a.val == null ? null : Math.trunc(Number(a.val)) });
       if (r.error) return { ok: false, error: r.error.message, status: 409 };
-      forget(city!);
+      forget(city!); await nudgeStage({ city: city! });
       return { ok: true };
     }
     /* ---- events ---- */
