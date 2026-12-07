@@ -59,6 +59,7 @@ type DeskPlace = { id: string; listed: number; inRoom: number; entries: number |
 type DeskFinalist = { no: number; name: string; city: string; by: string; value: number; place: number; picture: string | null; url: string; repo: string; clip: string | null; products: string[] };
 export type DeskOutbox = { id: string; to: string; template: string; city: string | null; status: string; error: string; at: number; link: string; code: string };
 export type DeskLog = { id: number; what: string; city: string | null; target: string; at: number; who: string };
+export type DeskScout = { id: string; email: string; name: string | null; signedIn: boolean };
 export type DeskState = {
   me: { email: string; name: string | null; super: boolean; roles: { role: RoleKind; event: string | null; city: string | null; budget: number }[] };
   /* the events this person sees, the one open (null: the list of events) and the place open in it (null: the event) */
@@ -76,6 +77,8 @@ export type DeskState = {
   /* the slide the stage shows now (a host's place) */
   onStage?: string | null;
   people: DeskPerson[]; outbox: DeskOutbox[]; log: DeskLog[];
+  /* a host's place: its scouts, named by its hosts (2026-12-07); the role row's id, to remove one */
+  scouts: DeskScout[];
   /* the Supabase team's global 1st to 3rd, and when they went on the site (null: not yet) */
   picks: DeskPick[]; picksShown: number | null;
   mail: 'resend' | 'outbox'; devCodes: boolean;

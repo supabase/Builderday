@@ -168,7 +168,7 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
       /* Builder Day's hosts and admins may open the test run (lib/test-run.ts); not from a run-through's own desk */
       test: !RUN && (d.super || d.roles.some((r) => (r.role === 'admin' || r.role === 'host') && r.event === EVENT.id)) },
     overview: [], finalists: [], judging: null, supers: ((supers.data || []) as Row[]).map((r) => personOf(r, new Map())),
-    counts: null, guests: [], entries: [], scenes: [], onStage: null, people: [], outbox: [], log: [], picks: [], picksShown: null,
+    counts: null, guests: [], entries: [], scenes: [], onStage: null, people: [], outbox: [], log: [], scouts: [], picks: [], picksShown: null,
     mail: mailDriver(), devCodes: devMail(), luma: lumaOn(), hook: !!process.env.LUMA_WEBHOOK_SECRET,
     gate, has: slices,
   };
@@ -212,6 +212,10 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
       const byEntry = new Map((subs || []).map((x) => [x.entry as string, x]));
       const ids = new Map(((placeEntries.data || []) as Row[]).map((e) => [e.no as number, e.id as string]));
       state.entries.forEach((e) => { const x = byEntry.get(ids.get(e.no) || ''); if (x) { const dr = (x.draft || {}) as Row; e.pending = { id: x.id as string, state: x.state as 'checking' | 'held', note: (x.note as string) || null, name: (dr.name as string) || null, url: (dr.url as string) || null }; } });
+    }
+    if (host) {
+      const { data: sc } = await db.from('roles').select('id, people!roles_person_fkey(email, name, auth_user)').eq('role', 'scout').eq('city', cur).order('created_at');
+      state.scouts = ((sc || []) as Row[]).map((x) => { const p = x.people as Row; return { id: x.id as string, email: p.email as string, name: (p.name as string) || null, signedIn: !!p.auth_user }; });
     }
     const r = per.get(cur);
     state.counts = { listed: n(r, 'listed'), signedIn: n(r, 'signed_in'), inRoom: n(r, 'in_room'), editors: n(r, 'editors'), entries: state.entries.filter((e) => !e.hidden && !e.held).length, votes: state.entries.reduce((a, e) => a + e.votes, 0), judge: state.entries.reduce((a, e) => a + e.judge, 0) };
@@ -263,7 +267,7 @@ const NEEDS: Record<string, Need> = {
   'entry.hide': 'host', 'entry.show': 'host', 'submission.publish': 'host', 'entry.check': 'host', 'entry.clear': 'host', 'entry.remove': 'host', 'entry.hold': 'host', 'entry.reopen': 'super', 'tie.settle': 'host', 'tie.clear': 'host', 'final.order': 'host', 'final.clear': 'host', 'entry.picture': 'host', 'clock.add': 'host', 'clock.start': 'host',
   'scene.add': 'host', 'scene.update': 'host', 'scene.move': 'host', 'scene.remove': 'host',
   'judge.vote': 'judge-or-host', 'judge.score': 'judge-or-host',
-  'import.all': 'admin', 'clock.end': 'super', 'city.update': 'admin', 'role.add': 'admin', 'role.remove': 'admin', 'role.again': 'admin', 'switch': 'admin',
+  'import.all': 'admin', 'clock.end': 'super', 'city.update': 'admin', 'role.add': 'admin', 'role.remove': 'admin', 'role.again': 'admin', 'scout.add': 'host', 'scout.remove': 'host', 'switch': 'admin',
   'pick.set': 'admin', 'pick.clear': 'admin', 'picks.show': 'admin', 'outbox.retry': 'admin', 'event.update': 'admin', 'place.add': 'admin', 'place.remove': 'admin', 'luma.events': 'admin',
   'gate.set': 'super', 'event.create': 'super', 'event.archive': 'super',
 };
@@ -596,6 +600,26 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       if (!data) return { ok: false, error: 'That role is gone.', status: 404 };
       const p = data.people as unknown as Row, rc = data.city as string | null, base = siteUrl(req);
       await send(p.email as string, 'role', roleMail(data.role as string, (data.event as string) || null, rc, rc ? ((await cityRow(rc))?.name as string) : evRec?.short, (p.name as string) || undefined, base, evRec?.f), rc);
+      return { ok: true };
+    }
+    /* a host names the scouts of their own place (owner, 2026-12-07: "Hosts name scouts in the platform before the
+       event"). About one for every ten on the list, a guide the Scouts tab shows, never a limit */
+    case 'scout.add': {
+      const email = norm(String(a.email || ''));
+      if (!emailOK(email)) return { ok: false, error: 'Check the email. It needs an @ and a domain.' };
+      const p = await ensurePerson(email, String(a.name || '').trim() || null);
+      const { error } = await db.from('roles').insert({ person: p.id, role: 'scout', event, city, budget: 50, added_by: d.person.id });
+      if (error) return { ok: false, error: error.code === '23505' ? email + ' is already a scout here.' : 'The scout was not added. Try again.' };
+      const cn = (await cityRow(city!))?.name as string | undefined;
+      await send(p.email, 'role', roleMail('scout', event, city, cn, p.name || undefined, siteUrl(req), evRec?.f), city);
+      await log(d, 'add scout', city, p.id, {}, event);
+      return { ok: true };
+    }
+    case 'scout.remove': {
+      const { data } = await db.from('roles').select('id, person').eq('id', String(a.id || '')).eq('role', 'scout').eq('city', city!).maybeSingle();
+      if (!data) return { ok: false, error: 'That scout is already gone.', status: 404 };
+      await db.from('roles').delete().eq('id', data.id);
+      await log(d, 'remove scout', city, data.person as string, {}, event);
       return { ok: true };
     }
     case 'switch': {

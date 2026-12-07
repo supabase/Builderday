@@ -5,7 +5,7 @@
    - Events: every event this person sees; a super admin makes new ones here.
    - An event: Overview (its places at a glance), Places, People, Format, Final, Switches, Log, for its
      admins; someone who sees all its places but runs none (a judge of the whole event) gets the Overview.
-   - A place: Today, Guests, Entries, Stage, Check-in for its hosts (Today and Entries for a judge), and Place (its
+   - A place: Today, Guests, Entries, Stage, Check-in, Scouts for its hosts (Today and Entries for a judge), and Place (its
      settings and clock) for the event's admins. An event with one place opens straight on it, with the event's own
      tabs after a rule. */
 import { EVENT } from '@/lib/day-data';
@@ -19,6 +19,7 @@ import { Announcer, Pick, Toasts, unsavedNow, useAsk } from './parts';
 import { Today, useSecond, left } from './today';
 import type { DeskCity } from '@/lib/event/desk';
 import { Guests } from './guests';
+import { Scouts } from './scouts';
 import { Entries } from './entries';
 import { Deck } from './deck';
 import { CheckIn } from './door';
@@ -40,7 +41,7 @@ const Final = dynamic(() => import('./event').then((m) => m.Final));
 const LAZY = new Set(['place', 'log', 'people', 'switches', 'overview', 'places', 'format', 'final', 'events']);
 
 type Tab = { id: string; label: string };
-const HOST: Tab[] = [{ id: 'today', label: 'Today' }, { id: 'door', label: 'Check-in' }, { id: 'guests', label: 'Guests' }, { id: 'entries', label: 'Entries' }, { id: 'stage', label: 'Stage' }];
+const HOST: Tab[] = [{ id: 'today', label: 'Today' }, { id: 'door', label: 'Check-in' }, { id: 'guests', label: 'Guests' }, { id: 'entries', label: 'Entries' }, { id: 'stage', label: 'Stage' }, { id: 'scouts', label: 'Scouts' }];
 const JUDGE: Tab[] = [{ id: 'today', label: 'Today' }, { id: 'entries', label: 'Entries' }];
 
 function tabsFor(s: DeskState): { place: Tab[]; event: Tab[] } {
@@ -142,6 +143,7 @@ export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0, live }: {
                               : !c ? <p className="dk-p">{s.cities.length ? 'Choose a place above.' : 'This event has no places yet.'}</p>
                                 : tab === 'today' ? <Today s={s} c={c} now={now} act={act} ask={ask} go={toTab} />
                                   : tab === 'guests' ? <Guests s={s} c={c} now={now} act={act} ask={ask} />
+                                  : tab === 'scouts' ? <Scouts s={s} c={c} act={act} ask={ask} />
                                     : tab === 'entries' ? <Entries s={s} c={c} now={now} act={act} />
                                       : tab === 'stage' ? <Deck s={s} c={c} act={act} ask={ask} />
                                         : tab === 'door' ? <CheckIn s={s} c={c} now={now} act={act} />

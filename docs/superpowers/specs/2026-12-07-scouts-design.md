@@ -11,7 +11,9 @@ The FAQ says a few invited people in each city, the scouts, vote like everyone e
 
 - A scout votes on the public city page, with the same buttons, rules and clock as everyone. Nothing on screen tells
   them or anyone else apart. The platform adds the scout weight (5) per scout vote instead of 1.
-- Admins add and remove scouts at the desk (People), per city or for the whole event.
+- Admins add and remove scouts at the desk (People), per city or for the whole event. Hosts name the scouts of their
+  own place in a Scouts tab (added 2026-12-07): about one for every 10 people on the guest list, shown as a guide,
+  never enforced.
 - Every voter, scouts included, has 10 votes per city, one per project (FAQ). Builders still cannot vote for their
   own project; the FAQ is updated to say so.
 
