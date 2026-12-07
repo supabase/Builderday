@@ -313,7 +313,8 @@ export async function builderProject(m: Me, city: string, fault: boolean) {
     { id: 'old-commits', w: 0.6, say: 'Commits dated before the start: the first is from years ago.', link: repo + '/commits' },
     { id: 'big-first', w: 0.35, say: 'The first push already held a large finished project.', link: repo },
   ] : [];
-  await db.from('entry_checks').upsert({ entry: e.id, score: fault ? 0.74 : 0, signals, notes: [], checked_at: now, swept_at: now });
+  /* read at the press, as a submit's checks are (swept_at would say it was read after the close) */
+  await db.from('entry_checks').upsert({ entry: e.id, score: fault ? 0.74 : 0, signals, notes: [], checked_at: now, swept_at: null });
   await db.from('log').insert({ who: m.p, what: 'test run: builder project ' + (fault ? 'with a fault' : 'with no fault'), city, event: TEST_EVENT });
   forget(city); await nudgeStage({ city });
 }
