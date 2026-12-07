@@ -12,7 +12,7 @@ import { EVENT, RUN } from '@/lib/day-data';
 
 /* the test run (lib/test-run.ts) is a handful of testers pressing the clock and wanting to see it at once: it keeps nothing */
 const FRESH = RUN === 'test';
-const TTL = FRESH ? 0 : 2000;
+const TTL = FRESH ? 0 : 1000;
 const ms = (v: string | null) => (v ? new Date(v).getTime() : null);
 type Row = Record<string, unknown>;
 
@@ -241,12 +241,17 @@ export async function publicDay(ms = Date.now(), soon = false): Promise<DaySnap 
   const d = await daySnapshot(soon);
   return d ? { ...d, cities: d.cities.map((c) => ({ ...publicSnap(c, ms), steps: [], cast: undefined })) } : null;
 }
+/* doors passed (within six hours), no Start pressed yet */
+export function waiting(c: SnapCity, ms = Date.now()): boolean { return c.buildStart == null && c.planned <= ms && ms - c.planned < 6 * 3600_000; }
 /* How long an answer may be kept at the edge: the usual two seconds, unless a city's counts freeze or come back within
    the time a kept answer could still be served (s-maxage plus stale-while-revalidate); then not at all, so no cache
    serves a count past its freeze or a frozen one past the close. */
 export function cacheFor(cities: SnapCity[], ms = Date.now()): string {
   const near = cities.some((c) => { const h = hiddenSpan(c); return !!h && [h.from, h.until].some((t) => t > ms - 1000 && t - ms < 35000); });
-  return near ? 'no-store' : 'public, max-age=0, s-maxage=2, stale-while-revalidate=30';
+  if (near) return 'no-store';
+  /* a city whose doors have passed and whose host has not pressed Start: the press must reach every page within a second
+     or two, so a kept answer is never more than a second old */
+  return cities.some((c) => waiting(c, ms)) ? 'public, max-age=0, s-maxage=1, stale-while-revalidate=1' : 'public, max-age=0, s-maxage=2, stale-while-revalidate=30';
 }
 
 /* what a real page is given on its first render when the backend is on: the day (without vote steps) and, for a city

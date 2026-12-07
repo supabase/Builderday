@@ -16,7 +16,7 @@ import type { HomeWorld } from '@/lib/home';
 import { useForms } from '@/components/forms/forms-provider';
 import { store, useVotes } from '@/components/forms/store';
 import { YouLine } from '@/components/forms/you-line';
-import { liveCityWorld, liveHome, useSnapshots } from '@/lib/source';
+import { liveCityWorld, liveHome, marksOf, useSnapshots } from '@/lib/source';
 import type { CitySnap, DaySnap } from '@/lib/event/snapshot';
 import type { Group } from '@/components/admin/kit';
 import { DayScreen, dayOf, useLabClock } from './shared';
@@ -139,14 +139,16 @@ export function DayCity({ saved, parts, q, page, live }: {
   const chart = useMemo(() => chOf(cfg), [cfg]);
   const day = useMemo(() => dayOf(cfg.worst), [cfg.worst]), S = sched(day), i = CITIES.findIndex((c) => c.id === cfg.city);
   const ms = momentsOf(cfg.city, cfg.worst);
-  const clock = useLabClock(cfg.t, !!cfg.live, cfg.speed), bm = useTick(clock, cfg.t, P.tick), moved = useRealClock(clock, !demo, q);
+  const clock = useLabClock(cfg.t, !!cfg.live, cfg.speed);
+  /* live: the snapshots; your own press shows at once and until the next snapshot counts it (adj) */
+  const snaps = useSnapshots(!!live, cfg.city, !!(live?.day && live?.city), live), dSnap = snaps.day || live?.day || null, cSnap = snaps.city || live?.city || null;
+  const marks = useMemo(() => (live ? marksOf([...(dSnap?.cities.map((c) => c.city) ?? []), cSnap?.city]) : undefined), [live, dSnap, cSnap]);
+  const bm = useTick(clock, cfg.t, P.tick, marks), moved = useRealClock(clock, !demo, q);
   const [view, setView] = useState<RankView>(q.view === 'time' ? 'time' : 'list'), [hot, setHot] = useState<number | null>(null);
 
   /* votes: kept in the forms' store per city and seed (the same key the old page used) */
   const forms = useForms(), voteKey = cfg.city + ':' + day.seed, voted = useVotes(voteKey);
   const [more, setMore] = useState(false);
-  /* live: the snapshots; your own press shows at once and until the next snapshot counts it (adj) */
-  const snaps = useSnapshots(!!live, cfg.city, !!(live?.day && live?.city)), dSnap = snaps.day || live?.day || null, cSnap = snaps.city || live?.city || null;
   /* a press: [+1 or -1, the count the snapshot had when you pressed]. It stays until a snapshot's count has moved past
      that (a snapshot read that started before the vote was written carries a newer stamp and the old count, and the
      browser's clock is not the server's), or until your vote is no longer what the press said (a refused vote) */
