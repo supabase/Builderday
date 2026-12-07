@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import dynamic from 'next/dynamic';
 import { CITIES, EPOCH, EVENT, sched } from '@/lib/day-data';
-import { tellNoVotes, tellVote, VoteToasts } from '@/components/air/vote-toast';
-import { slugOf, votesLeft, type CityWorld, type Row, type Votes } from '@/lib/city';
+import { tellVote, VoteToasts } from '@/components/air/vote-toast';
+import { noVotesLeft, slugOf, votesLeft, type CityWorld, type Row, type Votes } from '@/lib/city';
 import { realMinute } from '@/lib/clock';
 import { hhmm } from '@/lib/format';
 import { clampParts, partsVars, type PartsCfg } from '@/components/board/config';
@@ -16,7 +16,7 @@ import { cityAt, cityWord, homeAt, wireItems, CODE, type Day } from '@/component
 import type { HomeWorld } from '@/lib/home';
 import { useForms } from '@/components/forms/forms-provider';
 import type { VoteSide } from '@/components/air/city';
-import { store, useScouted, useScouting, useVotes } from '@/components/forms/store';
+import { sayVote, store, useScouted, useScouting, useVotes } from '@/components/forms/store';
 import { YouLine } from '@/components/forms/you-line';
 import { liveCityWorld, liveHome, marksOf, useSnapshots } from '@/lib/source';
 import type { CitySnap, DaySnap } from '@/lib/event/snapshot';
@@ -191,8 +191,8 @@ export function DayCity({ saved, parts, q, page, live }: {
     if (!W.voting) return;
     const mine = store.votes(voteKey);
     if (mine[id]) { const n = { ...mine }; delete n[id]; setPresses((o) => ({ ...o, [id]: [-1, countNow(id)] })); store.setVotes(voteKey, n); step(P.sound === 'steps'); return; }
-    if (budget != null && votesLeft(W, mine, budget) === 0) { tellNoVotes(budget, W.city.name); return; }
-    (forms ? forms.ensureVoter() : Promise.resolve(true)).then((ok) => { if (ok) { setPresses((o) => ({ ...o, [id]: [1, countNow(id)] })); const n = { ...store.votes(voteKey), [id]: 1 as const }; store.setVotes(voteKey, n); step(P.sound === 'steps'); tellVote(voteKey, votesLeft(W, n, budget), budget, W.city.name); } });
+    if (budget != null && votesLeft(W, mine, budget) === 0) { sayVote(noVotesLeft(budget, W.city.name)); return; }
+    (forms ? forms.ensureVoter() : Promise.resolve(true)).then((ok) => { if (ok) { setPresses((o) => ({ ...o, [id]: [1, countNow(id)] })); const n = { ...store.votes(voteKey), [id]: 1 as const }; store.setVotes(voteKey, n); step(P.sound === 'steps'); tellVote(votesLeft(W, n, budget), budget, W.city.name); } });
   };
   /* reactions: the same sign-in as a vote; counts hidden with the vote counts */
   const ensure = useCallback(() => (forms ? forms.ensureVoter() : Promise.resolve(true)), [forms]);

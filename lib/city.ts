@@ -129,6 +129,7 @@ export function votesLeft(W: CityWorld, voted: Votes, budget: number | null): nu
   if (budget == null) return null;
   return Math.max(0, budget - W.rows.filter((o) => voted[String(o.p.id)]).length);
 }
+export const noVotesLeft = (budget: number, city: string) => 'You have used your ' + budget + ' votes in ' + city + '. Take one back to vote for this project.';
 
 export function slugOf(p: Project): string { return p.slug || slug(p.name); }
 
