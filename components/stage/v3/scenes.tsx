@@ -4,7 +4,7 @@ import { withTestIds } from '@/lib/test-run';
 import { CITIES, EVENT, HAS_FINAL, PICK_WHEN } from '@/lib/day-data';
 import { CODE } from '@/lib/places';
 import { PRIZES, PRIZE_SHEET, credits } from '@/lib/prizes';
-import { sayIt } from '@/lib/hackday-server';
+import { sayIt, MCP_ON } from '@/lib/hackday-server';
 import { TOP3_DECIDE, TOP3_PRESENT, editorOf, placesShown } from '@/lib/stage/deck';
 import { placeTime } from '@/lib/stage/rows';
 import type { Other, Ranked } from '@/lib/stage/world';
@@ -184,6 +184,21 @@ function Prizes({ step }: P) {
 function Submit({ s, step, url }: P) {
   const { name } = useWall();
   return (
+    /* with the editor way hidden (MCP_ON off), the web alone, from the first step */
+    !MCP_ON ? (
+      <div className="v3-sc v3-split">
+        <div>
+          <Label>On the web</Label>
+          {url ? <Door url={url} /> : null}
+          <span className="v3-tag">Submit on your city’s page</span>
+        </div>
+        <div>
+          <Label>You need</Label>
+          <p className="v3-b">Your GitHub repo and the link to your app.</p>
+          <p className="v3-b v3-dim">It works once a host has checked you in.</p>
+        </div>
+      </div>
+    ) :
     <div className="v3-sc v3-split">
       <div>
         <Label>From {editorOf(s)}, say</Label>
