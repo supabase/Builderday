@@ -8,9 +8,11 @@
    of each answer, so no cache can carry a count into the hidden stretch or hold one back after it. citySnapshot/daySnapshot are the truth and stay inside this file. */
 import { hiddenSpan, publicSnap, type CitySnap, type DaySnap, type SnapCity, type SnapEntry, type SnapStep } from '@/lib/event/snapshot';
 import { admin } from './supabase';
-import { EVENT } from '@/lib/day-data';
+import { EVENT, RUN } from '@/lib/day-data';
 
-const TTL = 2000;
+/* the test run (lib/test-run.ts) is a handful of testers pressing the clock and wanting to see it at once: it keeps nothing */
+const FRESH = RUN === 'test';
+const TTL = FRESH ? 0 : 1000;
 const ms = (v: string | null) => (v ? new Date(v).getTime() : null);
 type Row = Record<string, unknown>;
 
@@ -20,18 +22,19 @@ function cityOf(r: Row, rules: Map<string, Rules>): SnapCity {
     planned: ms(r.planned_start as string)!, buildMin: r.build_min as number, voteAfter: r.vote_after as number,
     buildStart: ms(r.build_start as string), buildEnd: ms(r.build_end as string), voteEnd: ms(r.vote_end as string),
     submissionsPaused: !!r.submissions_paused, votingPaused: !!r.voting_paused,
-    ...(rules.get(r.event as string) || { showAt: EVENT.showAt, publicAt: EVENT.publicAt, judgeAt: EVENT.judgeAt, judgeWeight: EVENT.judgeWeight }),
+    ...(rules.get(r.event as string) || { showAt: EVENT.showAt, publicAt: EVENT.publicAt, scoutAt: EVENT.scoutAt, scoutWeight: EVENT.scoutWeight, voteBudget: EVENT.voteBudget }),
   };
 }
-type Rules = { showAt: number | null; publicAt: number | null; judgeAt: number | null; judgeWeight: number };
-/* each event's voting rules (show_at, public_at, judge_at, judge_weight); when the columns are not there yet (a
+type Rules = { showAt: number | null; publicAt: number | null; scoutAt: number | null; scoutWeight: number; voteBudget: number | null };
+/* each event's voting rules (show_at, public_at, scout_at, scout_weight); when the columns are not there yet (a
    database without the migrations) every place keeps the event's own defaults */
 async function rulesOf(): Promise<Map<string, Rules>> {
   const m = new Map<string, Rules>();
-  const { data, error } = await admin().from('events').select('id, show_at, public_at, judge_at, judge_weight');
+  const { data, error } = await admin().from('events').select('id, show_at, public_at, scout_at, scout_weight, vote_budget');
   if (!error) (data || []).forEach((r: Row) => m.set(r.id as string, {
     showAt: r.show_at == null ? null : Number(r.show_at), publicAt: r.public_at == null ? null : Number(r.public_at),
-    judgeAt: r.judge_at == null ? null : Number(r.judge_at), judgeWeight: Number(r.judge_weight) || 1,
+    scoutAt: r.scout_at == null ? null : Number(r.scout_at), scoutWeight: Number(r.scout_weight) || 1,
+    voteBudget: r.vote_budget == null ? null : Number(r.vote_budget),
   }));
   return m;
 }
@@ -41,8 +44,8 @@ const CITY_COLS = 'id, i, event, name, offset_min, venue, luma_url, editor_name,
 type Deep = { steps: SnapStep[]; who: string[]; upto: string | null; fullAt: number; reacts: Map<string, Record<string, number>>; reactAt: number };
 const deepKeep = new Map<string, Deep>();
 
-/* the votes of these entries after what is kept, oldest first, a judge's at its event's weight, as the tally counts it */
-async function readVotes(k: Deep, ent: string[], byId: Map<string, SnapEntry & { city: string }>, judgeWeight: number): Promise<void> {
+/* the votes of these entries after what is kept, oldest first, a scout's at its event's weight, as the tally counts it */
+async function readVotes(k: Deep, ent: string[], byId: Map<string, SnapEntry & { city: string }>, scoutWeight: number): Promise<void> {
   const db = admin();
   for (let c = 0; c < ent.length; c += 150) {
     const chunk = ent.slice(c, c + 150);
@@ -53,8 +56,8 @@ async function readVotes(k: Deep, ent: string[], byId: Map<string, SnapEntry & {
       if (error) throw new Error(error.message);
       (data || []).forEach((v: Row) => {
         const e = byId.get(v.entry as string); if (!e) return;
-        const judge = v.kind === 'judge', t = ms(v.created_at as string)!;
-        k.steps.push([e.no, t, (v.n as number) * (judge ? judgeWeight : 1), judge ? 1 : 0]); k.who.push(v.entry as string);
+        const scout = v.kind === 'scout', t = ms(v.created_at as string)!;
+        k.steps.push([e.no, t, (v.n as number) * (scout ? scoutWeight : 1), scout ? 1 : 0]); k.who.push(v.entry as string);
         if (!k.upto || (v.created_at as string) > k.upto) k.upto = v.created_at as string;
       });
       if (!data || data.length < 1000) break;
@@ -80,7 +83,7 @@ async function readReacts(ent: string[]): Promise<Map<string, Record<string, num
   return out;
 }
 
-const ENTRY_COLS = 'id, no, city, slug, name, pitch, url, repo, video, picture, favicon, clip, products, via, created_at, with_names, people!entries_owner_fkey(name), tie_rank, final_rank, tally(votes, judge_votes, reached_at)';
+const ENTRY_COLS = 'id, no, city, slug, name, pitch, url, repo, video, picture, favicon, clip, products, via, created_at, with_names, people!entries_owner_fkey(name), tie_rank, final_rank, tally(votes, scout_votes, reached_at)';
 /* every visible entry, in pages: the API answers at most 1000 rows to one read, however high the limit asked for */
 async function entryRows(ids: string[] | null): Promise<Row[]> {
   const out: Row[] = [];
@@ -114,14 +117,14 @@ async function build(ids: string[] | null, deep = true): Promise<CitySnap[]> {
       city: e.city as string, no: e.no as number, slug: e.slug as string, name: e.name as string, pitch: e.pitch as string, url: e.url as string,
       repo: (e.repo as string) || null, video: (e.video as string) || null, picture: (e.picture as string) || null, by: (e.with_names as string) || (p?.name as string) || null,
       via: e.via as 'editor' | 'web', created: ms(e.created_at as string)!,
-      votes: (t?.votes as number) || 0, judge: (t?.judge_votes as number) || 0, reached: ms(t?.reached_at as string) || ms(e.created_at as string)!,
+      votes: (t?.votes as number) || 0, scout: (t?.scout_votes as number) || 0, reached: ms(t?.reached_at as string) || ms(e.created_at as string)!,
       tie: e.tie_rank == null ? null : Number(e.tie_rank), fin: e.final_rank == null ? null : Number(e.final_rank),
       favicon: (e.favicon as string) || null, clip: (e.clip as string) || null, products: (e.products as string[]) || [], reacts: {},
     });
   });
-  /* a judge's vote at its event's weight, as the tally counts it */
+  /* a scout's vote at its event's weight, as the tally counts it */
   const weight = new Map<string, number>();
-  (cities.data || []).forEach((c: Row) => weight.set(c.id as string, rules.get(c.event as string)?.judgeWeight || 1));
+  (cities.data || []).forEach((c: Row) => weight.set(c.id as string, rules.get(c.event as string)?.scoutWeight || 1));
   /* the vote steps, oldest first, and the reactions, for a city's own page. A busy city has thousands of votes, and
      this runs every two seconds on every server instance that has a reader: so the steps are kept and only the votes
      after the last one seen are read; the whole is read again each minute (a vote taken back is dropped then), the
@@ -159,7 +162,7 @@ const cache = new Map<string, { at: number; snap: CitySnap }>(), last = new Map<
 /* after a write drops the kept snapshot, one younger than this is still given out at once while a new one is read behind
    it: a room submitting at once drops it a thousand times, and readers would otherwise each wait for a rebuild under that
    load (measured: up to 28 s). The submitter has their entry in their own answer. */
-const SERVE_WHILE_READING = 10_000;
+const SERVE_WHILE_READING = FRESH ? 0 : 10_000;
 const inflight = new Map<string, Promise<CitySnap[]>>();
 function once(key: string, ids: string[] | null, deep = true): Promise<CitySnap[]> {
   let p = inflight.get(key);
@@ -183,7 +186,7 @@ async function readCity(id: string): Promise<CitySnap | null> {
 
 /* soon: a page's first draw takes a snapshot up to a minute old at once and reads a new one behind it (the page reads
    again every few seconds anyway; what is hidden is decided at the moment it is given, in publicSnap) */
-const SOON_MS = 60_000;
+const SOON_MS = FRESH ? 0 : 60_000;
 async function citySnapshot(id: string, soon = false): Promise<CitySnap | null> {
   const hit = cache.get(id);
   if (hit && Date.now() - hit.at < TTL) return hit.snap;
@@ -239,12 +242,17 @@ export async function publicDay(ms = Date.now(), soon = false): Promise<DaySnap 
   const d = await daySnapshot(soon);
   return d ? { ...d, cities: d.cities.map((c) => ({ ...publicSnap(c, ms), steps: [], cast: undefined })) } : null;
 }
+/* doors passed (within six hours), no Start pressed yet */
+export function waiting(c: SnapCity, ms = Date.now()): boolean { return c.buildStart == null && c.planned <= ms && ms - c.planned < 6 * 3600_000; }
 /* How long an answer may be kept at the edge: the usual two seconds, unless a city's counts freeze or come back within
    the time a kept answer could still be served (s-maxage plus stale-while-revalidate); then not at all, so no cache
    serves a count past its freeze or a frozen one past the close. */
 export function cacheFor(cities: SnapCity[], ms = Date.now()): string {
   const near = cities.some((c) => { const h = hiddenSpan(c); return !!h && [h.from, h.until].some((t) => t > ms - 1000 && t - ms < 35000); });
-  return near ? 'no-store' : 'public, max-age=0, s-maxage=2, stale-while-revalidate=30';
+  if (near) return 'no-store';
+  /* a city whose doors have passed and whose host has not pressed Start: the press must reach every page within a second
+     or two, so a kept answer is never more than a second old */
+  return cities.some((c) => waiting(c, ms)) ? 'public, max-age=0, s-maxage=1, stale-while-revalidate=1' : 'public, max-age=0, s-maxage=2, stale-while-revalidate=30';
 }
 
 /* what a real page is given on its first render when the backend is on: the day (without vote steps) and, for a city

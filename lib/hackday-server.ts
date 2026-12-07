@@ -30,7 +30,7 @@ export const RULES = [
 ];
 
 /* Every check, named by what it catches, where it reads from, and what it does. A block stops the entry and says how to fix it; a flag goes to
-   the hosts and judges and never shows on the public page. "Created before the day" is a block on the plan's advice,
+   the hosts and scouts and never shows on the public page. "Created before the day" is a block on the plan's advice,
    because the rule is printed ahead in Get ready; the owner has not decided it. */
 export type Check = { id: string; what: string; from: string; does: 'block' | 'flag' | 'update'; say?: (v: Record<string, string>) => string };
 export const CHECKS: Check[] = [

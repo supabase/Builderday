@@ -1,0 +1,50 @@
+/* The test run (lib/test-run.ts): its console (app/try) and the bar on its other pages. In the desk's look: the night
+   ground, Geist, square edges, hairlines; green kept for the one thing to do. Prefix tr-. */
+.tr { box-sizing: border-box; min-height: 100dvh; max-width: 880px; margin: 0 auto; padding: var(--s-8, 48px) var(--s-6, 24px) 96px; background: var(--c-ground); color: var(--c-ink); font: 400 var(--t-md)/1.45 var(--font-sans); }
+:root:has(.tr) { background: var(--c-ground); }
+.tr-head { display: flex; flex-wrap: wrap; gap: var(--s-4, 16px) var(--s-6, 24px); align-items: end; justify-content: space-between; padding-bottom: var(--s-6, 24px); box-shadow: inset 0 -1px 0 var(--c-line); }
+.tr-kicker { margin: 0; font-size: var(--t-sm); color: var(--green, #3ecf8e); }
+.tr-h1 { margin: 4px 0 0; font-size: var(--t-h1); line-height: 1.15; font-weight: 500; letter-spacing: -0.01em; }
+.tr-h2 { margin: 0; font-size: var(--t-lg); font-weight: 500; }
+.tr-p { margin: var(--s-2, 8px) 0 0; color: var(--c-ink-2); max-width: 60ch; text-wrap: pretty; }
+.tr-note { margin: var(--s-3, 12px) 0 0; font-size: var(--t-sm); color: var(--c-ink-3); max-width: 64ch; text-wrap: pretty; }
+.tr-pick { display: grid; gap: 4px; font-size: var(--t-sm); color: var(--c-ink-2); }
+.tr-pick select { min-width: 200px; height: 40px; padding: 0 12px; font: inherit; font-size: var(--t-md); color: var(--c-ink); background: var(--c-paper); border: 0; border-radius: 0; box-shadow: inset 0 0 0 1px var(--c-line); }
+.tr-pick select:focus-visible { outline: 2px solid var(--c-ink); outline-offset: 2px; }
+.tr-msg { min-height: 1.45em; margin: var(--s-4, 16px) 0 0; font-size: var(--t-sm); color: var(--c-ink-2); }
+.tr-msg.is-bad { color: #ff8f7a; }
+.tr-sec { padding: var(--s-6, 24px) 0; box-shadow: inset 0 -1px 0 var(--c-line); }
+.tr-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin-top: var(--s-4, 16px); }
+.tr-card { display: grid; align-content: start; gap: 6px; padding: 16px; text-align: left; font: inherit; color: inherit; background: transparent; border: 0; border-radius: 0; box-shadow: inset 0 0 0 1px var(--c-line); cursor: pointer; transition: box-shadow var(--dur-hover, 150ms) var(--ease-out, ease-out), background-color var(--dur-hover, 150ms) var(--ease-out, ease-out); }
+.tr-card b { display: flex; justify-content: space-between; gap: 8px; font-weight: 500; }
+.tr-card span { font-size: var(--t-sm); color: var(--c-ink-2); text-wrap: pretty; }
+.tr-card[aria-pressed='true'] { box-shadow: inset 0 0 0 1.5px var(--c-ink); }
+.tr-card .tr-now { font-size: var(--t-xs); color: var(--green, #3ecf8e); }
+@media (hover: hover) { .tr-card:hover:not(:disabled) { background: var(--c-tint-1); } }
+.tr-card:active:not(:disabled) { background: var(--c-tint-2); }
+.tr-card:focus-visible, .tr-key:focus-visible, .tr-links a:focus-visible, .tr-bar a:focus-visible { outline: 2px solid var(--c-ink); outline-offset: 2px; }
+.tr-card:disabled { cursor: default; }
+.tr-keys { display: flex; flex-wrap: wrap; gap: 8px; margin-top: var(--s-4, 16px); }
+.tr-key { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; font: inherit; font-size: var(--t-sm); color: var(--c-ink); text-decoration: none; background: transparent; border: 0; border-radius: 0; box-shadow: inset 0 0 0 1px var(--c-line); cursor: pointer; font-variant-numeric: tabular-nums; transition: background-color var(--dur-hover, 150ms) var(--ease-out, ease-out); }
+@media (hover: hover) { .tr-key:hover:not(:disabled) { background: var(--c-tint-1); } }
+.tr-key:active:not(:disabled) { background: var(--c-tint-2); }
+.tr-key:disabled { color: var(--c-tint-3); cursor: default; }
+.tr-key.is-main { color: #0b0b0b; background: var(--green, #3ecf8e); box-shadow: none; }
+@media (hover: hover) { .tr-key.is-main:hover:not(:disabled) { background: color-mix(in oklch, var(--green, #3ecf8e) 88%, white); } }
+.tr-key.is-bad { color: #ff8f7a; box-shadow: inset 0 0 0 1px color-mix(in oklch, #ff8f7a 60%, transparent); }
+.tr-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; margin: var(--s-4, 16px) 0 0; padding: 0; list-style: none; }
+.tr-links a { position: relative; display: grid; gap: 2px; padding: 14px 40px 14px 16px; color: inherit; text-decoration: none; box-shadow: inset 0 0 0 1px var(--c-line); transition: background-color var(--dur-hover, 150ms) var(--ease-out, ease-out); }
+.tr-links b { font-weight: 500; }
+.tr-links span { font-size: var(--t-sm); color: var(--c-ink-2); }
+.tr-links i { position: absolute; top: 14px; right: 16px; font-style: normal; color: var(--c-ink-3); }
+@media (hover: hover) { .tr-links a:hover { background: var(--c-tint-1); } }
+.tr-steps { list-style: decimal; margin: var(--s-4, 16px) 0 0; padding-left: 1.4em; color: var(--c-ink-2); display: grid; gap: 6px; max-width: 64ch; }
+.tr-steps li::marker { color: var(--c-ink-3); font-variant-numeric: tabular-nums; }
+
+/* the bar on the test run's other pages */
+.tr-bar { position: fixed; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 2147483000; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; font: 400 13px/1.2 var(--font-sans); color: #f2f2ee; background: #151515; box-shadow: inset 0 0 0 1px #3ecf8e66, 0 4px 16px #0006; }
+.tr-bar b { font-weight: 500; color: #3ecf8e; }
+.tr-bar span { color: #c9c9c2; }
+.tr-bar a { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; color: #f2f2ee; text-decoration: none; box-shadow: inset 0 0 0 1px #ffffff33; }
+@media (hover: hover) { .tr-bar a:hover { background: #ffffff14; } }
+@media print { .tr-bar { display: none; } }

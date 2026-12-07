@@ -1,5 +1,5 @@
 // day-seed.mjs: puts the local stack's Builder Day at one moment of the day, with made-up builders, entries, votes,
-// judges and reactions in every city that has started, so every state of every page can be tried on this machine.
+// scouts and reactions in every city that has started, so every state of every page can be tried on this machine.
 // Local stack only (it refuses anything else). Run it again at any time: it clears what it made before.
 //
 //   node supabase/scripts/day-seed.mjs [moment] [city=minute ...]
@@ -11,7 +11,7 @@
 //   done     every city closed, waiting on the global pick
 //   picked   every city closed and the global 1st to 3rd published
 // city=minute moves one city: minutes since its building started, or minutes until it starts when negative.
-//   london=30 (counts hidden), london=62 (counts just shown, judges in), london=86 (the last minutes), london=-10
+//   london=30 (counts hidden), london=62 (counts just shown, scouts in), london=86 (the last minutes), london=-10
 //
 // Everything it makes has an address ending in @hackday.test. The tests' places Tokyo and Berlin (supabase/seed.sql)
 // are removed, since the site does not draw them; `npx supabase db reset` brings them back.
@@ -104,13 +104,13 @@ CITIES.forEach((city, ci) => {
       if (rnd() < 0.5) out.push(`insert into reactions (entry, person, kind, created_at) values (${eid(pick.slug)}, ${pid(email)}, ${q(['fire', 'mind', 'love', 'lol', 'clap', 'ship'][Math.floor(rnd() * 6)])}, ${ago(M - m)}) on conflict do nothing;`);
     }
   }
-  // two judges per city after minute 60, 10 votes each worth 5
+  // two scouts per city after minute 60, 10 votes each worth 5
   if (now > 60 && ents.length > 2) for (let j = 0; j < 2; j++) {
-    const email = `bd.${city}.judge${j}@hackday.test`;
-    out.push(`insert into people (email, name) values (${q(email)}, ${q('Judge ' + (j + 1) + ' ' + city)});`);
-    out.push(`insert into roles (person, role, event, city, budget) values (${pid(email)}, 'judge', ${q(EV)}, ${q(city)}, 10);`);
+    const email = `bd.${city}.scout${j}@hackday.test`;
+    out.push(`insert into people (email, name) values (${q(email)}, ${q('Scout ' + (j + 1) + ' ' + city)});`);
+    out.push(`insert into roles (person, role, event, city, budget) values (${pid(email)}, 'scout', ${q(EV)}, ${q(city)}, 10);`);
     const given = [[ents[(j + ci) % ents.length], 4], [ents[(j + ci + 2) % ents.length], 3]];
-    for (const [e, k] of given) { tallies.set(e.slug, (tallies.get(e.slug) || 0) + k * 5); out.push(`insert into votes (entry, person, kind, n, created_at) values (${eid(e.slug)}, ${pid(email)}, 'judge', ${k}, ${ago(M - 61 - j)});`); }
+    for (const [e, k] of given) { tallies.set(e.slug, (tallies.get(e.slug) || 0) + k * 5); out.push(`insert into votes (entry, person, kind, n, created_at) values (${eid(e.slug)}, ${pid(email)}, 'scout', ${k}, ${ago(M - 61 - j)});`); }
   }
   // one entry whose checks need a host's look, where a city has enough
   if (ents.length > 4) out.push(`insert into entry_checks (entry, score, signals, notes, checked_at) values (${eid(ents[3].slug)}, 0.45, ${q(JSON.stringify([{ id: 'no-supabase', w: 0.45, say: 'The page called no Supabase project while it was captured.' }]))}::jsonb, '[]'::jsonb, now());`);

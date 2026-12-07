@@ -54,7 +54,7 @@ function DeskSupabase({ m, onIn, why }: { m: supa.Mode; onIn: () => void; why?: 
         <p className="dk-kicker">Supabase events · Desk</p>
         <div>
           <h1 className="dk-h">Sign in to the desk</h1>
-          <p className="dk-p">{m === 'away' ? SIGNIN_ELSEWHERE : acct ? <>Signing in as <b>{acct.email}</b>…</> : 'For the people who run an event: admins, hosts and judges. Use the Supabase account with the email your role was given to.'}</p>
+          <p className="dk-p">{m === 'away' ? SIGNIN_ELSEWHERE : acct ? <>Signing in as <b>{acct.email}</b>…</> : 'For the people who run an event: admins, hosts and scouts. Use the Supabase account with the email your role was given to.'}</p>
         </div>
         {m === 'fake' && !acct ? (
           <form className="dk-form" onSubmit={stand}>
@@ -123,7 +123,7 @@ function DeskEmailSignIn({ onIn, why, mail }: { onIn: () => void; why?: string; 
         <p className="dk-kicker">Supabase events · Desk</p>
         <div>
           <h1 className="dk-h">{step === 'email' ? 'Sign in to the desk' : 'Enter the code'}</h1>
-          <p className="dk-p">{step === 'email' ? 'For the people who run an event: admins, hosts and judges. We email you a six-digit code.' : <>Sent to <b>{email.trim()}</b>. It works for one hour.</>}</p>
+          <p className="dk-p">{step === 'email' ? 'For the people who run an event: admins, hosts and scouts. We email you a six-digit code.' : <>Sent to <b>{email.trim()}</b>. It works for one hour.</>}</p>
         </div>
         {step === 'email' ? (
           <form className="dk-form" onSubmit={send}>

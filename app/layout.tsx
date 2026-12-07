@@ -10,7 +10,9 @@ import { clampFamily, familyCss } from '@/lib/family';
 import { headScript } from '@/components/ground/head-script';
 import { meHeadScript } from '@/lib/session-cookie';
 import { SITE_URL } from '@/lib/site';
-import { EVENT } from '@/lib/day-data';
+import { EVENT, RUN } from '@/lib/day-data';
+import { TestBar } from '@/components/test-run/test-bar';
+import '@/components/test-run/test-run.css';
 import './globals.css';
 import '@/components/kit/kit.css';
 
@@ -52,7 +54,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: ME }} />
         <style dangerouslySetInnerHTML={{ __html: MOTION + FAMILY }} />
       </head>
-      <body>{children}</body>
+      <body>{children}{RUN === 'test' ? <TestBar /> : null}</body>
     </html>
   );
 }

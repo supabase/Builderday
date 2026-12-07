@@ -2,7 +2,7 @@
    subject always give the same characters, so a saved look is exactly what goes out.
 
    What it draws, on one grid of `cols` columns:
-   - the word (a six-digit code, a city's three letters, HOST or JUDGE) in a 5 by 7 dot matrix, the departure board's
+   - the word (a six-digit code, a city's three letters, HOST or SCOUT) in a 5 by 7 dot matrix, the departure board's
      letters; each dot is `dotW` columns by `dotH` rows of the globe's hatch, `:` with `|` on every third diagonal;
    - the print's offset shadow, `shadow` cells down and right, in a dim `:`;
    - the dotted grid behind, a dim `.` every `grid` cells;

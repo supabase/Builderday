@@ -93,7 +93,7 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
   };
   if (boards && s?.kind === 'building' && started(c)) ctl.push(...viewKeys());
   /* Broadcast's Live: what the wall shows (Auto lets the wall choose), and one project in the spotlight for a minute.
-     The chart is votes over time: no Chart key where the judges decide alone. */
+     The chart is votes over time: no Chart key where the scouts decide alone. */
   const t = snap.row.timer, liveOn = !boards && s?.kind === 'building';
   const pickLeft = t.pick && t.pick_at ? Math.min(PICK_HOLD, Math.max(0, PICK_HOLD - (now - t.pick_at))) : 0, picked = pickLeft > 0 ? entries?.find((e) => e.id === t.pick) ?? null : null;
   const views = LIVE_VIEWS.filter(([v]) => v !== 'spot' && (v !== 'chart' || hasVote(event)));

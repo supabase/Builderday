@@ -1,7 +1,7 @@
 'use client';
 /* An entry's checks, for the hosts: where it stands and why, each reason with where to look, GitHub's pushes on the
    building clock, what to do in the room, the builder's word, and the decision (Cleared, or Removed with a reason the
-   builder reads). A super admin can take a decision back. Judges read it and decide nothing. */
+   builder reads). A super admin can take a decision back. Scouts read it and decide nothing. */
 import { useId, useRef, useState } from 'react';
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
 import { pct, waiting } from '@/lib/event/checks';

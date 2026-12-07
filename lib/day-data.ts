@@ -8,9 +8,10 @@
 
    The home's seeding is kept call-for-call (same seed, same random draws, same winner and counts); each city then
    gets its full list of entries on top, with arrival times and a vote history. Projects 1-20 come from data.ts; the
-   rest of each city's entries are generated here from the seed. Judge votes and the pick's place come from their own
+   rest of each city's entries are generated here from the seed. Scout votes and the pick's place come from their own
    generators, after everything else, so adding them changed no count and no winner. Pure: no window, no DOM. */
 import { SAMPLE_PROJECTS, type Project } from './data';
+import { TEST_EVENT, TEST_PREFIX } from './test-run';
 
 /* start and ends: local minutes the city's Luma event opens its doors and ends (talks and the prizes included); the
    90 minutes of building sit somewhere inside, started by the host */
@@ -21,8 +22,11 @@ function hm(s: string): number { const p = s.split(':'); return +p[0] * 60 + +p[
    with the backend on, the pages follow Luma's own times: lib/server/signups.ts) */
 /* A run-through: this site for another event on another date, set by NEXT_PUBLIC_RUN on that run's own deploy (and its
    local dev server). The production site never sets it. 'internal': the internal Builder Day, Friday 4 December 2026,
-   one place from 14:00 to 16:30 UTC (its Luma event: supabase-o4ll), with its own row in the database. */
-export const RUN: 'internal' | null = process.env.NEXT_PUBLIC_RUN === 'internal' ? 'internal' : null;
+   one place from 14:00 to 16:30 UTC (its Luma event: supabase-o4ll), with its own row in the database. 'test': the test
+   run (lib/test-run.ts), Builder Day's fourteen cities as test places (test-london), for hosts and admins to try it all. */
+const RUN_ENV = process.env.NEXT_PUBLIC_RUN;
+export const RUN: 'internal' | 'test' | null = RUN_ENV === 'internal' || RUN_ENV === 'test' ? RUN_ENV : null;
+const INTERNAL = RUN === 'internal', TEST = RUN === 'test';
 const RUN_C: [string, string, number, string, string, string, string][] = [
   ['internal', 'Internal', 0, '07:59', '15:51', '14:00', '16:30'],
 ];
@@ -42,7 +46,7 @@ const DAY_C: [string, string, number, string, string, string, string][] = [
   ['mexico-city', 'Mexico City', -360, '07:05', '18:00', '18:00', '21:00'],
   ['san-francisco', 'San Francisco', -480, '07:14', '16:51', '17:30', '21:30'],
 ];
-const C = RUN ? RUN_C : DAY_C;
+const C = INTERNAL ? RUN_C : TEST ? DAY_C.map((r) => [TEST_PREFIX + r[0], ...r.slice(1)] as typeof r) : DAY_C;
 /* east to west, always (rule 1) */
 export const CITIES: City[] = C.map((r, i) => ({ i, id: r[0], name: r[1], offset: r[2], rise: hm(r[3]), set: hm(r[4]), start: hm(r[5]), ends: hm(r[6]) }));
 export const CITY_IDS: string[] = CITIES.map((c) => c.id);
@@ -64,27 +68,30 @@ export const CITY_NOUN = CITY_COUNT === 1 ? 'place' : 'cities';
 
 export const EVENT = {
   /* the event's row in the database (events.id): one event per site; a later event is a new row */
-  id: RUN ? 'internal-2026' : 'builder-day-2026',
-  date: RUN ? '4 December 2026' : '10 December 2026',
-  year: 2026, month: 12, day: RUN ? 4 : 10,
+  id: INTERNAL ? 'internal-2026' : TEST ? TEST_EVENT : 'builder-day-2026',
+  date: INTERNAL ? '4 December 2026' : '10 December 2026',
+  year: 2026, month: 12, day: INTERNAL ? 4 : 10,
   /* the name where it stands alone (tab title, share text, an email's subject), and where Supabase is already beside it */
-  name: RUN ? 'Supabase Internal Builder Day' : 'Supabase Builder Day',
-  short: RUN ? 'Internal Builder Day' : 'Builder Day',
+  name: INTERNAL ? 'Supabase Internal Builder Day' : TEST ? 'Supabase Builder Day test run' : 'Supabase Builder Day',
+  short: INTERNAL ? 'Internal Builder Day' : TEST ? 'Builder Day test' : 'Builder Day',
   /* who picks the global 1st, 2nd and 3rd from the finalists (prize sheet, 2026-11-25) */
   pickers: 'the Supabase team',
   /* the top this many in each city go to the final */
   finalists: 3,
-  /* judges per city (PLACEHOLDER), each judge's votes and what one counts (owner, 2026-11-23: "judges only have 10 votes
+  /* scouts per city (PLACEHOLDER), each scout's votes and what one counts (owner, 2026-11-23: "scouts only have 10 votes
      and each vote is 5 normal votes worth") */
-  judges: 2,
-  judgeVotes: 10,
-  judgeWeight: 5,
+  scouts: 2,
+  scoutVotes: 10,
+  scoutWeight: 5,
+  /* each person's votes in their city, one per project (owner, 2026-12-07: PR 18's 10 votes, scouts' own votes apart);
+     null: no limit */
+  voteBudget: 10 as number | null,
   /* One block per city (owner, 2026-11-25: "there will be no seperate voting part anymore"): build and submit for the
      whole 90 minutes; voting opens for everyone this many minutes in. Owner, 2026-11-26: voting is open from the start,
      only the counts wait (showAt). null: from the start */
   publicAt: 0 as number | null,
-  /* judges vote from this many minutes in (null: with everyone) */
-  judgeAt: 60 as number | null,
+  /* scouts vote from this many minutes in (null: with everyone) */
+  scoutAt: 60 as number | null,
   /* the counts are hidden from the start until this many minutes in, then shown live until the close ("first 60
      minutes all votes will be hidden then last 30 minutes all shown"). null: never hidden */
   showAt: 60 as number | null,
@@ -116,14 +123,14 @@ export type SchedCfg = { schedule: ScheduleKind | string; startHour: number; bui
 export const SCHED: SchedCfg = { schedule: 'luma', startHour: 18, buildMin: 90, voteAfter: 0, pickAfter: 60, showAt: EVENT.showAt };
 
 /* show: the minute the counts are shown (start + showAt), null when they are never hidden; absent, start + EVENT.showAt.
-   pub: the minute voting opens, for everyone. jud: the minute judges may vote. Absent, from EVENT. */
+   pub: the minute voting opens, for everyone. jud: the minute scouts may vote. Absent, from EVENT. */
 /* held: the doors (the Luma start) have passed and the host has not started the clock yet; start is then pushed to just
    after now, so the city still reads "next", and the pages say building starts soon instead of printing that minute */
 export type CitySched = { city: City; start: number; buildEnd: number; end: number; show?: number | null; pub?: number; jud?: number; held?: boolean };
 /* the minute voting opens in a city */
 export function publicMin(x: { start: number; pub?: number }): number { return x.pub !== undefined ? x.pub : x.start + (EVENT.publicAt ?? 0); }
-/* the minute judges may vote in a city */
-export function judgeMin(x: { start: number; pub?: number; jud?: number }): number { return x.jud !== undefined ? x.jud : EVENT.judgeAt == null ? publicMin(x) : x.start + EVENT.judgeAt; }
+/* the minute scouts may vote in a city */
+export function scoutMin(x: { start: number; pub?: number; jud?: number }): number { return x.jud !== undefined ? x.jud : EVENT.scoutAt == null ? publicMin(x) : x.start + EVENT.scoutAt; }
 /* the minute a city's counts are shown, or null when they are never hidden */
 export function showMin(x: { start: number; show?: number | null }): number | null { return x.show !== undefined ? x.show : EVENT.showAt == null ? null : x.start + EVENT.showAt; }
 /* whether a city's counts are hidden at minute m: from its start until they are shown (never after the close) */
@@ -150,7 +157,7 @@ export function sched(c: SchedCfg): Sched {
   const h = showAtOf(c);
   const cs = CITIES.map((city) => {
     const start = c.schedule === 'same' ? c.startHour * 60 : (c.schedule === 'sun' ? c.startHour * 60 : city.start) - city.offset;
-    return { city, start, buildEnd: start + c.buildMin, end: start + c.buildMin + c.voteAfter, show: h == null ? null : start + h, pub: start + (EVENT.publicAt ?? 0), jud: start + (EVENT.judgeAt ?? EVENT.publicAt ?? 0) };
+    return { city, start, buildEnd: start + c.buildMin, end: start + c.buildMin + c.voteAfter, show: h == null ? null : start + h, pub: start + (EVENT.publicAt ?? 0), jud: start + (EVENT.scoutAt ?? EVENT.publicAt ?? 0) };
   });
   const first = Math.min(...cs.map((x) => x.start)), last = Math.max(...cs.map((x) => x.end));
   const pickAt = Math.ceil((last + c.pickAfter) / 15) * 15, winStart = Math.floor((first - 60) / 60) * 60;
@@ -173,13 +180,13 @@ const HS = ['.dev', '_b', '.sh', '.codes', '.app', '', '.io', '_k'];
 export function slug(s: string): string { return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 
 type TopEntry = { p: Project; votes: number; e: number };
-/* Judge votes: some of an entry's own votes, marked as a judge's. { n, c } says its votes numbered n - c + 1 to n were
-   one judge's press (c votes at once), so they land when the entry reaches its n-th vote. They are carved out of the
-   total, never added to it: every count and every winner is what it was before judges existed. */
-export type JudgeVote = { n: number; c: number };
+/* Scout votes: some of an entry's own votes, marked as a scout's. { n, c } says its votes numbered n - c + 1 to n were
+   one scout's press (c votes at once), so they land when the entry reaches its n-th vote. They are carved out of the
+   total, never added to it: every count and every winner is what it was before scouts existed. */
+export type ScoutVote = { n: number; c: number };
 /* one entry in a city: k is its place in the home's order, a its arrival order, af its arrival as a fraction of the
-   build, jv its judge votes (ordered by n) */
-export type Entry = TopEntry & { k: number; a: number; af: number; jv: JudgeVote[]; steps?: Steps; arrived?: number };
+   build, jv its scout votes (ordered by n) */
+export type Entry = TopEntry & { k: number; a: number; af: number; jv: ScoutVote[]; steps?: Steps; arrived?: number };
 /* Live data only (lib/source.ts fills these from the database; the seeded world never has them). steps: the entry's
    real votes, at[i] the minute of a press and n[i] its count after it, oldest first. arrived: the minute it was
    submitted. When they are there, the functions below read them and nothing else: no curve is drawn between or past
@@ -266,30 +273,30 @@ export function all(sd: SeedCity): Entry[] {
   /* arrival order: a seeded shuffle; the first arrives as building opens. The home counts entries as
      max(1, round(N * f^0.85)), and these arrivals are placed so that count is exactly the number already in. */
   shuffle(full, Rx).forEach((r, a) => { r.a = a; r.af = a ? Math.pow((a + 0.5) / N, 1 / 0.85) : 0; });
-  judge(full, sd);
+  scout(full, sd);
   return (sd._all = full);
 }
-/* The judges' votes: each judge spends up to a full budget, a few votes at a time, mostly on the stronger entries.
-   Each press is carved out of an entry's own count (see JudgeVote), above the share of it an entry can have before the
-   judges start: an entry voted on from the opening reaches f = (judgeAt - publicAt) / (close - publicAt) of its window
+/* The scouts' votes: each scout spends up to a full budget, a few votes at a time, mostly on the stronger entries.
+   Each press is carved out of an entry's own count (see ScoutVote), above the share of it an entry can have before the
+   scouts start: an entry voted on from the opening reaches f = (scoutAt - publicAt) / (close - publicAt) of its window
    then, so votes^(f^e) with the flattest curve (e 0.55); later arrivals reach less. */
-const JUDGE_FLOOR = (() => {
-  const open = EVENT.publicAt ?? 0, close = SCHED.buildMin + SCHED.voteAfter, j = EVENT.judgeAt ?? open;
+const SCOUT_FLOOR = (() => {
+  const open = EVENT.publicAt ?? 0, close = SCHED.buildMin + SCHED.voteAfter, j = EVENT.scoutAt ?? open;
   const f = close > open ? Math.min(1, Math.max(0, (j - open) / (close - open))) : 0;
   return Math.min(0.9, Math.pow(f, 0.55) + 0.04);
 })();
-function judge(full: Entry[], sd: SeedCity) {
+function scout(full: Entry[], sd: SeedCity) {
   const Rj = mulberry32(sd.seed * 1000 + sd.i * 104729 + 424243), pool = full.slice().sort((a, b) => b.votes - a.votes || a.k - b.k).slice(0, 24);
-  for (let j = 0; j < EVENT.judges; j++) {
-    /* left counts the judge's own votes; c is what a press adds to the count (each of the judge's votes at its weight) */
-    let left = EVENT.judgeVotes;
+  for (let j = 0; j < EVENT.scouts; j++) {
+    /* left counts the scout's own votes; c is what a press adds to the count (each of the scout's votes at its weight) */
+    let left = EVENT.scoutVotes;
     for (let g = 0; g < 40 && left > 0; g++) {
-      const r = pool[Math.floor(Math.pow(Rj(), 1.6) * pool.length)], press = Math.min(left, 1 + Math.floor(Rj() * 2)), c = press * EVENT.judgeWeight;
+      const r = pool[Math.floor(Math.pow(Rj(), 1.6) * pool.length)], press = Math.min(left, 1 + Math.floor(Rj() * 2)), c = press * EVENT.scoutWeight;
       const taken = r.jv.reduce((a, v) => a + v.c, 0), free = r.votes - taken;
       if (free < c + 2) continue;
-      /* the press lands above the floor (after the judges start), on a vote no other press holds */
-      let n = Math.round(r.votes * (JUDGE_FLOOR + Rj() * (1 - JUDGE_FLOOR)));
-      n = Math.min(r.votes, Math.max(c + Math.ceil(r.votes * JUDGE_FLOOR), n));
+      /* the press lands above the floor (after the scouts start), on a vote no other press holds */
+      let n = Math.round(r.votes * (SCOUT_FLOOR + Rj() * (1 - SCOUT_FLOOR)));
+      n = Math.min(r.votes, Math.max(c + Math.ceil(r.votes * SCOUT_FLOOR), n));
       if (n > r.votes) continue;
       if (r.jv.some((v) => n - c < v.n && v.n - v.c < n)) continue;
       r.jv.push({ n, c }); left -= press;
@@ -315,19 +322,19 @@ export function inAt(sd: SeedCity, x: CitySched, m: number): number {
 }
 /* the first minute an entry can be voted on: its arrival, or when voting opens if that is later */
 function voteFrom(r: Entry, x: CitySched): number { return Math.min(x.end - 1, Math.max(arriveAt(r, x), publicMin(x))); }
-/* a judge's press lands whole: a count that falls inside one stays below it until all of it is in */
+/* a scout's press lands whole: a count that falls inside one stays below it until all of it is in */
 function whole(r: Entry, v: number): number { for (const p of r.jv) if (p.n - p.c < v && v < p.n) return p.n - p.c; return v; }
 export function votesAtMin(r: Entry, x: CitySched, m: number): number { if (r.steps) return stepsAt(r.steps, m); const a = voteFrom(r, x); return m >= x.end ? r.votes : m <= a ? 0 : whole(r, votesAt(r, (m - a) / (x.end - a))); }
 /* the minute an entry reached its n-th vote (live: the minute of the press that took it there; not reached yet: its
    last press) */
 export function minOfVote(r: Entry, x: CitySched, n: number): number {
   if (r.steps) { const s = r.steps; if (n <= 0 || !s.at.length) return arriveAt(r, x); const i = s.n.findIndex((v) => v >= n); return i >= 0 ? s.at[i] : s.at[s.at.length - 1]; }
-  /* a vote inside a judge's press landed with the press's last one */
+  /* a vote inside a scout's press landed with the press's last one */
   const p = r.jv.find((q) => q.n - q.c < n && n < q.n), a = voteFrom(r, x); return a + fOfVote(r, p ? p.n : n) * (x.end - a);
 }
-/* how many of an entry's votes are judges' once it has v votes; at minute m */
-export function judgeOf(r: Entry, v: number): number { let j = 0; for (const x of r.jv) { if (x.n <= v) j += x.c; else if (x.n - x.c < v) j += v - (x.n - x.c); } return j; }
-export function judgeAtMin(r: Entry, x: CitySched, m: number): number { return judgeOf(r, votesAtMin(r, x, m)); }
+/* how many of an entry's votes are scouts' once it has v votes; at minute m */
+export function scoutOf(r: Entry, v: number): number { let j = 0; for (const x of r.jv) { if (x.n <= v) j += x.c; else if (x.n - x.c < v) j += v - (x.n - x.c); } return j; }
+export function scoutAtMin(r: Entry, x: CitySched, m: number): number { return scoutOf(r, votesAtMin(r, x, m)); }
 export type Lead = { p: Project; v: number; r?: Entry };
 /* the leader at minute m among the entries already in; ties go to the earlier entry in the home's order */
 export function leader(sd: SeedCity, x: CitySched, m: number): Lead | null {
@@ -335,14 +342,14 @@ export function leader(sd: SeedCity, x: CitySched, m: number): Lead | null {
   all(sd).forEach((r) => { if (r.a >= n) return; const v = votesAtMin(r, x, m); if (!best || v > best.v) best = { p: r.p, v, r }; });
   return best;
 }
-/* A finalist (or a contender for it): its votes at the minute, and how many of them are judges'. place is 1 to 3. */
+/* A finalist (or a contender for it): its votes at the minute, and how many of them are scouts'. place is 1 to 3. */
 export type Top = { p: Project; v: number; j: number; r: Entry; place: number };
 /* The top n at minute m among the entries already in, by votes; ties go to the earlier entry in the home's order, the
    leader's rule. (Not confirmed: the real tie rule at 3rd.) Before a city starts there is no ranking: empty. */
 function topAt(sd: SeedCity, x: CitySched, m: number, n: number = EVENT.finalists): Top[] {
   if (m < x.start) return [];
   const k = inAt(sd, x, m), out: Top[] = [];
-  all(sd).forEach((r) => { if (r.a < k) { const v = votesAtMin(r, x, m); out.push({ p: r.p, v, j: judgeOf(r, v), r, place: 0 }); } });
+  all(sd).forEach((r) => { if (r.a < k) { const v = votesAtMin(r, x, m); out.push({ p: r.p, v, j: scoutOf(r, v), r, place: 0 }); } });
   out.sort((a, b) => b.v - a.v || a.r.k - b.r.k);
   return out.slice(0, n).map((t, i) => ({ ...t, place: i + 1 }));
 }
@@ -355,7 +362,7 @@ export function frozenOrder(sd: SeedCity, x: CitySched, m: number): Top[] {
   const cm = countMin(x, m), k = inAt(sd, x, m), kf = inAt(sd, x, cm), early: Top[] = [], late: Top[] = [];
   all(sd).forEach((r) => {
     if (r.a >= k) return;
-    if (r.a < kf) { const v = votesAtMin(r, x, cm); early.push({ p: r.p, v, j: judgeOf(r, v), r, place: 0 }); }
+    if (r.a < kf) { const v = votesAtMin(r, x, cm); early.push({ p: r.p, v, j: scoutOf(r, v), r, place: 0 }); }
     else late.push({ p: r.p, v: 0, j: 0, r, place: 0 });
   });
   early.sort((a, b) => b.v - a.v || a.r.k - b.r.k);
@@ -372,8 +379,8 @@ export type CityState = {
   /* the counts and order are hidden (from the start until showAt): top is the order entries came in, with no counts;
      showAt is the minute they are shown (null: this city never hides) */
   hidden?: boolean; showAt?: number | null;
-  /* the minute voting opens (for everyone), and the minute judges may vote */
-  publicAt?: number; judgeAt?: number;
+  /* the minute voting opens (for everyone), and the minute scouts may vote */
+  publicAt?: number; scoutAt?: number;
   /* the top 3 now: the contenders while live, the finalists once voting has closed; empty before the city starts */
   top: Top[];
 };
@@ -389,7 +396,7 @@ export function cityState(x: CitySched, sd: SeedCity, now: number): CityState {
   else if (now < x.buildEnd) { o.state = 'build'; o.f = (now - x.start) / (x.buildEnd - x.start); o.n = inAt(sd, x, now); o.left = x.buildEnd - now; }
   else if (now < x.end) { o.state = 'vote'; o.f = (now - x.buildEnd) / (x.end - x.buildEnd); o.n = sd.entries; o.left = x.end - now; }
   else { o.state = 'done'; o.n = sd.entries; if (sd.entries) o.lead = { p: sd.list[0].p, v: sd.list[0].votes }; }
-  o.showAt = showMin(x); o.hidden = hidden; o.publicAt = publicMin(x); o.judgeAt = judgeMin(x);
+  o.showAt = showMin(x); o.hidden = hidden; o.publicAt = publicMin(x); o.scoutAt = scoutMin(x);
   if (o.hidden) {
     const f = frozenOrder(sd, x, now); o.top = f.slice(0, EVENT.finalists);
     if (f.length) o.lead = { p: f[0].p, v: f[0].v };

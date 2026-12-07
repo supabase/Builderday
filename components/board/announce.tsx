@@ -4,7 +4,7 @@ import { FlapText, type FlapOpts } from './flap';
 import type { AnnounceMode } from './config';
 
 /* The announcement line, under the header row: the day's wire, one real event per item, with its time and city code
-   ("09:42 BER Bucket List takes the lead"). Three modes, judged in the lab:
+   ("09:42 BER Bucket List takes the lead"). Three modes, scouted in the lab:
    - flipper: one item at a time; every `dwell` seconds the line turns to the next: the time and code as flaps, the
      sentence as one flap, so it never shows as noise. The default.
    - crawl: the items run right to left in one line, at `crawl` px a second.

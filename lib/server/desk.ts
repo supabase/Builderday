@@ -7,6 +7,7 @@ import { EVENT_ID, ensurePass, ensurePerson, norm, passOf } from './people';
 import { checkIn, uncheck } from './room';
 import { send } from './mail';
 import { forget } from './snapshot';
+import { nudgeStage } from './stage-nudge';
 import { refreshPicture } from './entries';
 import { publish } from './submit-job';
 import { checkEntry, setHeld } from './checks';
@@ -26,7 +27,7 @@ import { events, eventById, forgetEvents, placeEvents as placeMap } from './even
 import { makeEvent, makePlace, removePlace, offsetIn, zoneOK } from './places';
 import { calendarEvents } from './luma';
 import { formatProblem, formatRow, publicVotes, rankValue, ranked, PRESETS, type Format } from '@/lib/event/format';
-import { EVENT } from '@/lib/day-data';
+import { EVENT, RUN } from '@/lib/day-data';
 import { partnerH, partnersOf } from '@/lib/stage/rows';
 import { stageFiles } from './uploads';
 const EVENT_DAY = EVENT.year + '-12-' + String(EVENT.day).padStart(2, '0');
@@ -52,21 +53,21 @@ function cityOf(r: Row): DeskCity {
 
 /* signs of stuffing: lib/server/votes-check.ts (shared with the stage's hold before the top 3) */
 
-/* the role words for the desk ("Host, London", "Judge, every place") */
+/* the role words for the desk ("Host, London", "Scout, every place") */
 function roleWords(d: Desk, ev: string, names: Map<string, string>): string {
   if (d.super) return 'Super admin';
   const mine = d.roles.filter((r) => r.event === ev);
   if (mine.some((r) => r.role === 'admin')) return 'Admin';
-  return mine.map((r) => (r.role === 'host' ? 'Host' : 'Judge') + ', ' + (r.city ? names.get(r.city) || r.city : 'every place')).join(' · ');
+  return mine.map((r) => (r.role === 'host' ? 'Host' : 'Scout') + ', ' + (r.city ? names.get(r.city) || r.city : 'every place')).join(' · ');
 }
 
-const ENTRY_COLS = 'id, no, city, slug, name, pitch, url, repo, picture, picture_from, clip, favicon, products, via, flags, hidden_at, held_at, final_rank, created_at, tie_rank, with_names, people!entries_owner_fkey(name, email), tally(votes, judge_votes, score_sum, score_n, reached_at), entry_checks(score, signals, notes, pushes, commits, checked_at, swept_at, review, review_sig, review_note, review_at, builder_note, people!entry_checks_review_by_fkey(name, email))';
+const ENTRY_COLS = 'id, no, city, slug, name, pitch, url, repo, picture, picture_from, clip, favicon, products, via, flags, hidden_at, held_at, final_rank, created_at, tie_rank, with_names, people!entries_owner_fkey(name, email), tally(votes, scout_votes, score_sum, score_n, reached_at), entry_checks(score, signals, notes, pushes, commits, checked_at, swept_at, review, review_sig, review_note, review_at, builder_note, people!entry_checks_review_by_fkey(name, email))';
 function entryOfRow(e: Row, host: boolean, stuffed?: Map<string, Stuffed>): DeskEntry {
   const st = stuffed?.get(e.id as string);
   const t = (Array.isArray(e.tally) ? e.tally[0] : e.tally) as Row | null, p = e.people as Row | null;
   return { no: e.no as number, slug: e.slug as string, name: e.name as string, pitch: e.pitch as string, url: (e.url as string) || '', repo: (e.repo as string) || '', picture: (e.picture as string) || null,
     pictureFrom: (e.picture_from as string) || null, via: e.via as string, by: (e.with_names as string) || (p?.name as string) || '', byEmail: host ? String(p?.email || '') : '', city: e.city as string,
-    flags: st?.flags || [], hidden: !!e.hidden_at, held: !!e.held_at, fin: e.final_rank == null ? null : Number(e.final_rank), created: ms(e.created_at)!, votes: (t?.votes as number) || 0, judge: (t?.judge_votes as number) || 0,
+    flags: st?.flags || [], hidden: !!e.hidden_at, held: !!e.held_at, fin: e.final_rank == null ? null : Number(e.final_rank), created: ms(e.created_at)!, votes: (t?.votes as number) || 0, scout: (t?.scout_votes as number) || 0,
     scoreSum: (t?.score_sum as number) || 0, scoreN: (t?.score_n as number) || 0, reached: ms(t?.reached_at) || ms(e.created_at)!, tie: e.tie_rank == null ? null : Number(e.tie_rank),
     check: deskCheck(e.entry_checks, st), votesClean: st ? st.total - st.flagged : undefined,
     clip: (e.clip as string) || null, favicon: (e.favicon as string) || null, products: (e.products as string[]) || [] };
@@ -118,11 +119,11 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
   const mineIds = inEv.filter((c) => scope === 'all' || scope.indexOf(c) >= 0);
   let cur = want.city && mineIds.indexOf(want.city) >= 0 ? want.city : null;
   if (!cur && mineIds.length === 1 && (want.event == null || inEv.length === 1)) cur = mineIds[0];
-  const host = cur ? d.hosts(cur) : false, judge = cur ? d.judges(cur) : false;
+  const host = cur ? d.hosts(cur) : false, scout = cur ? d.scouts(cur) : false;
   const seesAll = isAdmin || scope === 'all';
   const none = Promise.resolve({ data: null as Row[] | null, count: null as number | null });
 
-  const [cityRes, gate, supers, counts, evEntries, roleRes, outRes, logRes, pickRes, jvRes, scRes, placeEntries, votesRes, scoresRes, judging, guestRes, sceneRes, evCounts, stageRes] = await Promise.all([
+  const [cityRes, gate, supers, counts, evEntries, roleRes, outRes, logRes, pickRes, jvRes, scRes, placeEntries, votesRes, scoresRes, scouting, guestRes, sceneRes, evCounts, stageRes] = await Promise.all([
     db.from('cities').select('*').order('i'),
     d.super && evId === EVENT.id ? dayGate(Date.now(), true) : Promise.resolve(null),
     d.super ? db.from('roles').select('id, role, event, city, budget, people!roles_person_fkey(id, email, name, auth_user)').eq('role', 'super').order('created_at') : none,
@@ -132,12 +133,12 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
     isAdmin ? outboxRows(slices.indexOf('log') >= 0 ? 200 : 60) : none,
     isAdmin && slices.indexOf('log') >= 0 ? db.from('log').select('id, what, city, target, data, at, people(name, email)').eq('event', evId!).order('at', { ascending: false }).limit(200) : none,
     isAdmin ? db.from('pick').select('place, at, entries(no, name, city)').eq('event', evId!).order('place') : none,
-    isAdmin ? db.from('votes').select('person, n, entries!inner(event)').eq('kind', 'judge').eq('entries.event', evId!) : none,
-    isAdmin && ev?.f.judging === 'scores' ? db.from('scores').select('judge, entry, entries!inner(event)').eq('entries.event', evId!) : none,
-    cur && (host || judge) ? db.from('entries').select(ENTRY_COLS).eq('city', cur).order('created_at', { ascending: false }) : none,
-    cur && (host || judge) && slices.indexOf('votes') >= 0 ? paged((a, b) => db.from('votes').select(VOTE_COLS).eq('entries.city', cur).eq('kind', 'public').order('id').range(a, b)) : none,
-    cur && judge && ev?.f.judging === 'scores' ? db.from('scores').select('criterion, score, entries!inner(no, city)').eq('judge', d.person.id).eq('entries.city', cur) : none,
-    cur && judge && ev?.f.judging !== 'scores' ? asUser().then((sb) => sb.rpc('my_judging', { c: cur })) : none,
+    isAdmin ? db.from('votes').select('person, n, entries!inner(event)').eq('kind', 'scout').eq('entries.event', evId!) : none,
+    isAdmin && ev?.f.scouting === 'scores' ? db.from('scores').select('scout, entry, entries!inner(event)').eq('entries.event', evId!) : none,
+    cur && (host || scout) ? db.from('entries').select(ENTRY_COLS).eq('city', cur).order('created_at', { ascending: false }) : none,
+    cur && (host || scout) && slices.indexOf('votes') >= 0 ? paged((a, b) => db.from('votes').select(VOTE_COLS).eq('entries.city', cur).eq('kind', 'public').order('id').range(a, b)) : none,
+    cur && scout && ev?.f.scouting === 'scores' ? db.from('scores').select('criterion, score, entries!inner(no, city)').eq('scout', d.person.id).eq('entries.city', cur) : none,
+    cur && scout && ev?.f.scouting !== 'scores' ? asUser().then((sb) => sb.rpc('my_scouting', { c: cur })) : none,
     cur && host ? db.from('passes').select('id, source, created_at, checked_in_at, checked_in_how, list_email, editor_seen_at, people!passes_person_fkey(id, email, name, auth_user, entries!entries_owner_fkey(no, event))').eq('city', cur).order('created_at', { ascending: false }).limit(5000) : none,
     cur && host ? db.from('scenes').select('id, position, kind, title, data, notes, hidden, event').eq('city', cur).order('position') : none,
     d.super && all.length > 1 ? paged((a, b) => db.from('passes').select('event').order('id').range(a, b)) : none,
@@ -163,9 +164,11 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
   const n = (r: Row | undefined, k: string) => Number(r?.[k] || 0);
   const state: DeskState = {
     me: { email: d.person.email, name: d.person.name, super: d.super, roles: d.roles.map((r) => ({ role: r.role, event: r.event, city: r.city, budget: r.budget })) },
-    events: list, event: evId, city: cur, cities: mine, can: { host, judge, super: d.super, admin: isAdmin },
-    overview: [], finalists: [], judging: null, supers: ((supers.data || []) as Row[]).map((r) => personOf(r, new Map())),
-    counts: null, guests: [], entries: [], scenes: [], onStage: null, people: [], outbox: [], log: [], picks: [], picksShown: null,
+    events: list, event: evId, city: cur, cities: mine, can: { host, scout, super: d.super, admin: isAdmin,
+      /* Builder Day's hosts and admins may open the test run (lib/test-run.ts); not from a run-through's own desk */
+      test: !RUN && (d.super || d.roles.some((r) => (r.role === 'admin' || r.role === 'host') && r.event === EVENT.id)) },
+    overview: [], finalists: [], scouting: null, supers: ((supers.data || []) as Row[]).map((r) => personOf(r, new Map())),
+    counts: null, guests: [], entries: [], scenes: [], onStage: null, people: [], outbox: [], log: [], scouts: [], picks: [], picksShown: null,
     mail: mailDriver(), devCodes: devMail(), luma: lumaOn(), hook: !!process.env.LUMA_WEBHOOK_SECRET,
     gate, has: slices,
   };
@@ -185,7 +188,7 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
   }
   if (isAdmin) {
     const used = new Map<string, number>(); ((jvRes.data || []) as Row[]).forEach((v) => used.set(v.person as string, (used.get(v.person as string) || 0) + (v.n as number)));
-    const scored = new Map<string, Set<string>>(); ((scRes.data || []) as Row[]).forEach((v) => { const s = scored.get(v.judge as string) || new Set(); s.add(v.entry as string); scored.set(v.judge as string, s); });
+    const scored = new Map<string, Set<string>>(); ((scRes.data || []) as Row[]).forEach((v) => { const s = scored.get(v.scout as string) || new Set(); s.add(v.entry as string); scored.set(v.scout as string, s); });
     const out = ((outRes.data || []) as Row[]).map(outOf(state.devCodes));
     /* the last role email to each address, so a failed one shows on that person's row */
     const lastRole = new Map<string, DeskOutbox>(); out.forEach((o) => { if (o.template === 'role' && !lastRole.has(o.to)) lastRole.set(o.to, o); });
@@ -200,7 +203,7 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
   if (!cur) return state;
 
   /* the place */
-  if (host || judge) {
+  if (host || scout) {
     const stuffed = slices.indexOf('votes') >= 0 ? stuffing((votesRes.data || []) as Row[]) : undefined;
     state.entries = ((placeEntries.data || []) as Row[]).map((e) => entryOfRow(e, host, stuffed)).filter((e) => host || !e.held);
     /* the submits still being checked or kept for a host, on their entries */
@@ -210,17 +213,22 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
       const ids = new Map(((placeEntries.data || []) as Row[]).map((e) => [e.no as number, e.id as string]));
       state.entries.forEach((e) => { const x = byEntry.get(ids.get(e.no) || ''); if (x) { const dr = (x.draft || {}) as Row; e.pending = { id: x.id as string, state: x.state as 'checking' | 'held', note: (x.note as string) || null, name: (dr.name as string) || null, url: (dr.url as string) || null }; } });
     }
+    /* the place's own scouts, named by its hosts (2026-12-07); the role row's id, to remove one */
+    if (host) {
+      const { data: jr } = await db.from('roles').select('id, budget, people!roles_person_fkey(email, name, auth_user)').eq('role', 'scout').eq('city', cur).order('created_at');
+      state.scouts = ((jr || []) as Row[]).map((x) => { const p = x.people as Row; return { id: x.id as string, email: p.email as string, name: (p.name as string) || null, signedIn: !!p.auth_user, budget: x.budget as number }; });
+    }
     const r = per.get(cur);
-    state.counts = { listed: n(r, 'listed'), signedIn: n(r, 'signed_in'), inRoom: n(r, 'in_room'), editors: n(r, 'editors'), entries: state.entries.filter((e) => !e.hidden && !e.held).length, votes: state.entries.reduce((a, e) => a + e.votes, 0), judge: state.entries.reduce((a, e) => a + e.judge, 0) };
+    state.counts = { listed: n(r, 'listed'), signedIn: n(r, 'signed_in'), inRoom: n(r, 'in_room'), editors: n(r, 'editors'), entries: state.entries.filter((e) => !e.hidden && !e.held).length, votes: state.entries.reduce((a, e) => a + e.votes, 0), scout: state.entries.reduce((a, e) => a + e.scout, 0) };
   }
-  if (judge) {
-    if (ev.f.judging === 'scores') {
+  if (scout) {
+    if (ev.f.scouting === 'scores') {
       const sc: Record<string, Record<string, number>> = {};
       ((scoresRes.data || []) as Row[]).forEach((r) => { const no = String((r.entries as Row).no); (sc[no] = sc[no] || {})[r.criterion as string] = r.score as number; });
-      state.judging = { scores: sc };
+      state.scouting = { scores: sc };
     } else {
-      const jr = (judging as { data: unknown }).data, r = (Array.isArray(jr) ? jr[0] : jr) as Row | null;
-      if (r) state.judging = { budget: r.budget as number, used: r.used as number, per: (r.per as Record<string, number>) || {} };
+      const jr = (scouting as { data: unknown }).data, r = (Array.isArray(jr) ? jr[0] : jr) as Row | null;
+      if (r) state.scouting = { budget: r.budget as number, used: r.used as number, per: (r.per as Record<string, number>) || {} };
     }
   }
   if (host) {
@@ -234,6 +242,14 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
     state.onStage = ((stageRes.data as Row | null)?.scene as string | null) ?? null;
   }
   return state;
+}
+
+/* the email for a role: the desk for a host, admin or super admin; for a scout the city page (the site for the whole
+   event), never the desk: a scout votes on the city page */
+function roleMail(kind: string, event: string | null, rc: string | null, city: string | undefined, name: string | undefined, base: string) {
+  const role = (kind === 'admin' ? 'host' : kind) as 'host' | 'scout' | 'super';
+  const link = role === 'scout' ? base + (rc ? '/city/' + rc : '/') : base + '/desk' + (event ? '?event=' + event + (rc ? '&city=' + rc : '') : '');
+  return { role, city, name, link };
 }
 
 function personOf(r: Row, used: Map<string, number>, scored?: Map<string, Set<string>>): DeskPerson {
@@ -251,8 +267,8 @@ const NEEDS: Record<string, Need> = {
   'guest.editor': 'host',
   'entry.hide': 'host', 'entry.show': 'host', 'submission.publish': 'host', 'entry.check': 'host', 'entry.clear': 'host', 'entry.remove': 'host', 'entry.hold': 'host', 'entry.reopen': 'super', 'tie.settle': 'host', 'tie.clear': 'host', 'final.order': 'host', 'final.clear': 'host', 'entry.picture': 'host', 'clock.add': 'host', 'clock.start': 'host',
   'scene.add': 'host', 'scene.update': 'host', 'scene.move': 'host', 'scene.remove': 'host',
-  'judge.vote': 'judge-or-host', 'judge.score': 'judge-or-host',
-  'import.all': 'admin', 'clock.end': 'super', 'city.update': 'admin', 'role.add': 'admin', 'role.remove': 'admin', 'role.again': 'admin', 'switch': 'admin',
+  'scout.vote': 'scout-or-host', 'scout.score': 'scout-or-host',
+  'import.all': 'admin', 'clock.end': 'super', 'city.update': 'admin', 'role.add': 'admin', 'role.remove': 'admin', 'role.again': 'admin', 'scout.add': 'host', 'scout.remove': 'host', 'switch': 'admin',
   'pick.set': 'admin', 'pick.clear': 'admin', 'picks.show': 'admin', 'outbox.retry': 'admin', 'event.update': 'admin', 'place.add': 'admin', 'place.remove': 'admin', 'luma.events': 'admin',
   'gate.set': 'super', 'event.create': 'super', 'event.archive': 'super',
 };
@@ -292,7 +308,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
   }
   if (a.action === 'role.add' && a.role === 'super') superRole = true;
   const needNow: Need = superRole ? 'super' : need;
-  if ((needNow === 'host' || needNow === 'judge-or-host') && !city) return { ok: false, error: 'Choose a place first.', status: 400 };
+  if ((needNow === 'host' || needNow === 'scout-or-host') && !city) return { ok: false, error: 'Choose a place first.', status: 400 };
   if (!allowed(d, needNow, event, city)) return { ok: false, error: needNow === 'super' ? 'Only a super admin can do that.' : needNow === 'admin' ? 'Only an admin of this event can do that.' : 'Only a host for this place can do that.', status: 403 };
   const evRec = event ? await eventById(event) : null;
 
@@ -490,7 +506,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
         : a.action === 'clock.add' ? await sb.rpc('add_minutes', { c: city, what: a.what === 'vote' ? 'vote' : 'build', mins: Math.trunc(Number(a.mins) || 5) })
           : await sb.rpc('end_early', { c: city, what: a.what === 'vote' ? 'vote' : 'build' });
       if (r.error) return { ok: false, error: r.error.message, status: 409 };
-      forget(city!);
+      forget(city!); await nudgeStage({ city: city! });
       return { ok: true };
     }
     case 'scene.add': {
@@ -559,17 +575,16 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
     case 'role.add': {
       const email = norm(String(a.email || '')), kind = String(a.role), rc = a.roleCity ? String(a.roleCity) : null;
       if (!emailOK(email)) return { ok: false, error: 'Check the email. It needs an @ and a domain.' };
-      if (['admin', 'host', 'judge', 'super'].indexOf(kind) < 0) return { ok: false, error: 'Choose admin, host, judge or super admin.' };
+      if (['admin', 'host', 'scout', 'super'].indexOf(kind) < 0) return { ok: false, error: 'Choose admin, host, scout or super admin.' };
       if ((kind === 'super' || kind === 'admin') && rc) return { ok: false, error: kind === 'super' ? 'A super admin is for every event.' : 'An admin is for the whole event.' };
       if (kind !== 'super' && !event) return { ok: false, error: 'Choose the event first.' };
       if (rc && d.eventOf(rc) !== event) return { ok: false, error: 'That place is not in this event.' };
       const p = await ensurePerson(email, String(a.name || '').trim() || null);
-      const budget = kind === 'judge' ? Math.max(1, Math.min(1000, Math.trunc(Number(a.budget) || evRec?.f.judgeBudget || 50))) : 50;
+      const budget = kind === 'scout' ? Math.max(1, Math.min(1000, Math.trunc(Number(a.budget) || evRec?.f.scoutBudget || 50))) : 50;
       const { error } = await db.from('roles').insert({ person: p.id, role: kind, event: kind === 'super' ? null : event, city: rc, budget, added_by: d.person.id });
       if (error) return { ok: false, error: error.code === '23505' ? email + ' already has that role.' : 'The role was not added. Try again.' };
       const cn = rc ? ((await cityRow(rc))?.name as string) : undefined, base = siteUrl(req);
-      const link = base + '/desk' + (kind === 'super' ? '' : '?event=' + event + (rc ? '&city=' + rc : ''));
-      await send(p.email, 'role', { role: (kind === 'admin' ? 'host' : kind) as 'host' | 'judge' | 'super', city: cn || (kind === 'super' ? undefined : evRec?.short), name: p.name || undefined, link }, rc);
+      await send(p.email, 'role', roleMail(kind, kind === 'super' ? null : event, rc, cn || (kind === 'super' ? undefined : evRec?.short), p.name || undefined, base), rc);
       await log(d, 'add ' + kind, rc, p.id, {}, kind === 'super' ? null : event);
       return { ok: true };
     }
@@ -585,8 +600,27 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       const { data } = await db.from('roles').select('role, event, city, people!roles_person_fkey(email, name)').eq('id', String(a.id)).maybeSingle();
       if (!data) return { ok: false, error: 'That role is gone.', status: 404 };
       const p = data.people as unknown as Row, rc = data.city as string | null, base = siteUrl(req);
-      const link = base + '/desk' + (data.event ? '?event=' + data.event + (rc ? '&city=' + rc : '') : '');
-      await send(p.email as string, 'role', { role: (data.role === 'admin' ? 'host' : data.role) as 'host', city: rc ? ((await cityRow(rc))?.name as string) : evRec?.short, name: (p.name as string) || undefined, link }, rc);
+      await send(p.email as string, 'role', roleMail(data.role as string, (data.event as string) || null, rc, rc ? ((await cityRow(rc))?.name as string) : evRec?.short, (p.name as string) || undefined, base), rc);
+      return { ok: true };
+    }
+    /* a host names the scouts of their own place (owner, 2026-12-07, from PR 18's scouts): about one for every ten on the
+       list, a guide the tab shows, never a limit. A scout votes on the city page and has no desk */
+    case 'scout.add': {
+      const email = norm(String(a.email || ''));
+      if (!emailOK(email)) return { ok: false, error: 'Check the email. It needs an @ and a domain.' };
+      const p = await ensurePerson(email, String(a.name || '').trim() || null);
+      const { error } = await db.from('roles').insert({ person: p.id, role: 'scout', event, city, budget: evRec?.f.scoutBudget || EVENT.scoutVotes, added_by: d.person.id });
+      if (error) return { ok: false, error: error.code === '23505' ? email + ' is already a scout here.' : 'The scout was not added. Try again.' };
+      const cn = (await cityRow(city!))?.name as string | undefined;
+      await send(p.email, 'role', roleMail('scout', event, city, cn, p.name || undefined, siteUrl(req)), city);
+      await log(d, 'add scout', city, p.id, {}, event);
+      return { ok: true };
+    }
+    case 'scout.remove': {
+      const { data } = await db.from('roles').select('id, person').eq('id', String(a.id || '')).eq('role', 'scout').eq('city', city!).maybeSingle();
+      if (!data) return { ok: false, error: 'That scout is already gone.', status: 404 };
+      await db.from('roles').delete().eq('id', data.id);
+      await log(d, 'remove scout', city, data.person as string, {}, event);
       return { ok: true };
     }
     case 'switch': {
@@ -596,7 +630,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       if (!Object.keys(patch).length) return { ok: false, error: 'Nothing to switch.' };
       if (a.all === true) await db.from('cities').update(patch).eq('event', event!);
       else { if (!city) return { ok: false, error: 'Choose a place.' }; await db.from('cities').update(patch).eq('id', city); }
-      forget(a.all === true ? undefined : city!); await log(d, 'switch', a.all === true ? null : city, null, patch, event);
+      forget(a.all === true ? undefined : city!); await nudgeStage(a.all === true ? { event: event! } : { city: city! }); await log(d, 'switch', a.all === true ? null : city, null, patch, event);
       return { ok: true };
     }
     /* the Supabase team's global 1st, 2nd and 3rd, from the finalists of places whose voting has closed */
@@ -672,20 +706,20 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       }
       const r = await (await asUser()).rpc('settle_tie', { c: city!, entry_ids: ids });
       if (r.error) return { ok: false, error: r.error.message, status: 409 };
-      forget(city!);
+      forget(city!); await nudgeStage({ city: city! });
       return { ok: true };
     }
-    /* a judge's press on the desk, as the judge, so the database's own rules hold (budget, scope, the clock) */
-    case 'judge.vote':
-    case 'judge.score': {
+    /* a scout's press on the desk, as the scout, so the database's own rules hold (budget, scope, the clock) */
+    case 'scout.vote':
+    case 'scout.score': {
       const { data: e } = await db.from('entries').select('id').eq('city', city!).eq('no', Number(a.no)).maybeSingle();
       if (!e) return { ok: false, error: 'That entry is not in this place.', status: 404 };
       const sb = await asUser();
-      const r = a.action === 'judge.vote'
-        ? await sb.rpc('judge_vote', { entry_id: e.id, delta: Math.trunc(Number(a.delta) || 0) })
-        : await sb.rpc('judge_score', { entry_id: e.id, crit: String(a.crit || ''), val: a.val == null ? null : Math.trunc(Number(a.val)) });
+      const r = a.action === 'scout.vote'
+        ? await sb.rpc('scout_vote', { entry_id: e.id, delta: Math.trunc(Number(a.delta) || 0) })
+        : await sb.rpc('scout_score', { entry_id: e.id, crit: String(a.crit || ''), val: a.val == null ? null : Math.trunc(Number(a.val)) });
       if (r.error) return { ok: false, error: r.error.message, status: 409 };
-      forget(city!);
+      forget(city!); await nudgeStage({ city: city! });
       return { ok: true };
     }
     /* ---- events ---- */
@@ -709,8 +743,8 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       /* the seven settings the desk keeps (owner, 2026-12-01); the rest of the format stays as it is */
       const raw = (a.f && typeof a.f === 'object' ? a.f : {}) as Record<string, unknown>, f: Partial<Format> = {};
       const num = (v: unknown) => (v === null ? null : Math.trunc(Number(v)));
-      (['buildMin', 'judgeBudget', 'judgeWeight', 'finalists'] as const).forEach((k) => { if (raw[k] != null) f[k] = num(raw[k]) as number; });
-      (['publicAt', 'showAt', 'judgeAt'] as const).forEach((k) => { if (raw[k] !== undefined) f[k] = num(raw[k]); });
+      (['buildMin', 'scoutBudget', 'scoutWeight', 'finalists'] as const).forEach((k) => { if (raw[k] != null) f[k] = num(raw[k]) as number; });
+      (['publicAt', 'showAt', 'scoutAt', 'voteBudget'] as const).forEach((k) => { if (raw[k] !== undefined) f[k] = num(raw[k]); });
       if (Object.keys(f).length) {
         const { count: started } = await db.from('cities').select('id', { count: 'exact', head: true }).eq('event', event!).not('build_start', 'is', null);
         if (started) return { ok: false, error: 'A place has started, so the rules are locked until the event is over.' };
@@ -719,10 +753,10 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       const why = formatProblem(next);
       if (why) return { ok: false, error: why };
       Object.assign(patch, formatRow(f));
-      /* a judge's budget follows the event's, for the judges who had the event's old one */
+      /* a scout's budget follows the event's, for the scouts who had the event's old one */
       const { error } = await db.from('events').update(patch).eq('id', event!);
       if (error) return { ok: false, error: 'The event was not saved. Check the values and try again.' };
-      if (f.judgeBudget != null && f.judgeBudget !== evRec!.f.judgeBudget) await db.from('roles').update({ budget: f.judgeBudget }).eq('event', event!).eq('role', 'judge').eq('budget', evRec!.f.judgeBudget);
+      if (f.scoutBudget != null && f.scoutBudget !== evRec!.f.scoutBudget) await db.from('roles').update({ budget: f.scoutBudget }).eq('event', event!).eq('role', 'scout').eq('budget', evRec!.f.scoutBudget);
       /* every place builds for the event's minutes (none has started: the rules lock once one has) */
       if (f.buildMin != null) await db.from('cities').update({ build_min: f.buildMin, vote_after: 0 }).eq('event', event!).is('build_start', null);
       forgetEvents(); forget(); await log(d, 'edit event', null, null, { fields: Object.keys(patch) }, event);
@@ -791,7 +825,7 @@ export async function topWaiting(city: string): Promise<{ no: number; name: stri
   return byVotes(list, f).slice(0, f.finalists).filter((e) => e.check && waiting(e.check.standing)).map((e) => ({ no: e.no, name: e.name }));
 }
 
-/* the place's top by votes as the public pages count them (the judges' votes at their weight, the host's order in a
+/* the place's top by votes as the public pages count them (the scouts' votes at their weight, the host's order in a
    tie), never by the hosts' 1st to 3rd: the three the hosts may order */
 function byVotes(list: DeskEntry[], f: Format): DeskEntry[] {
   return ranked(list.map((e) => ({ ...e, fin: null })), f, (e) => e.votes);
