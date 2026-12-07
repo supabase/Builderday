@@ -23,7 +23,7 @@ import { DayFooter } from './footer';
 import { clampFoot, type FootCfg } from './footer-config';
 import footSaved from '@/saved/footer.config.json';
 import { useRealClock, pageQuery } from './page-clock';
-import { liveCityWorld, liveHome, useSnapshots } from '@/lib/source';
+import { liveCityWorld, liveHome, marksOf, useSnapshots } from '@/lib/source';
 import type { DaySnap } from '@/lib/event/snapshot';
 import '@/components/board/board.css';
 import '@/components/home/day.css';
@@ -44,8 +44,8 @@ import { cityAt, focusCity } from '@/components/board/day-model';
 import { clampTower, TOWER_BOUNDS, TOWER_DEF } from '@/components/air/tower';
 import { sampleFirst } from './day-city';
 import { routes } from '@/lib/routes';
-import { slugOf } from '@/lib/city';
-import { store, useFormsState, useVotes, useMe } from '@/components/forms/store';
+import { noVotesLeft, slugOf, votesLeft } from '@/lib/city';
+import { sayVote, store, useFormsState, useVotes, useMe } from '@/components/forms/store';
 import { useForms } from '@/components/forms/forms-provider';
 import { HomePass } from '@/components/air/city';
 import { useReacts } from '@/components/air/reacts';
@@ -137,7 +137,8 @@ export function DayHome({ saved, parts, q, page, live }: {
   const set = useCallback((k: string, v: unknown) => setCfg((c) => ({ ...c, [k]: v })), []);
   const day = useMemo(() => dayOf(cfg.worst), [cfg.worst]), S = sched(day);
   const ms = homeMoments({ ...HOME_DEF, ...day } as HomeCfg).map(([id, label, t]) => [id, label, nowOf(t, S)] as [string, string, number]);
-  const clock = useLabClock(cfg.t, !!cfg.live, cfg.speed), bm = useTick(clock, cfg.t, P.tick), snaps = useSnapshots(!!live, null, !!live?.day), dSnap = snaps.day || live?.day || null;
+  const clock = useLabClock(cfg.t, !!cfg.live, cfg.speed), snaps = useSnapshots(!!live, null, !!live?.day, live), dSnap = snaps.day || live?.day || null;
+  const marks = useMemo(() => (live ? marksOf(dSnap?.cities.map((c) => c.city) ?? []) : undefined), [live, dSnap]), bm = useTick(clock, cfg.t, P.tick, marks);
   /* the home's world at the board's minute: the seeded one, or the live snapshot over it; built once a tick, so the
      parts that memoise on it (the map, the globe, the wire) keep their work between ticks */
   const W = useMemo(() => { const W0 = homeAt(day, bm); return live && dSnap ? liveHome(W0, dSnap, bm) : W0; }, [day, bm, live, dSnap]), dayFinal = dayFinalOf(W);
@@ -196,7 +197,7 @@ export function DayHome({ saved, parts, q, page, live }: {
               tower={tower ? { mode: cfg.hero as 'tower' | 'ledger' | 'float', lRows: cfg.lRows, column: towerOn || cfg.hero === 'ledger', worlds, ago10, cfg: { rows: cfg.tRows, feed: cfg.tFeed, chart: cfg.tChart, clip: cfg.tClip }, link: (city, o) => routes.project(city, slugOf(o.p)) + carry(bm), open: (city, o) => setOpenP({ city, id: o.p.id }) } : null} /> : null,
             table: <div className="bd dl dl-mix" style={partsVars(P) as CSSProperties} data-face={P.face}><Board W={W} day={day} look={look} href={href} tick={P.tick} pic={!!cfg.leaderPic} /></div>,
           } : null}
-          cfg={{ first: 'flat', order: cfg.order, marks: cfg.marks, startLine: cfg.startLine, final: cfg.final, how: cfg.howFeed, wire: cfg.wire, night: cfg.night, finWait: cfg.finWait }} />
+          cfg={{ first: 'flat', order: cfg.order, marks: cfg.marks, startLine: cfg.startLine, final: cfg.final, how: cfg.howFeed, wire: cfg.wire, night: cfg.night, finWait: cfg.finWait }} open={(city, no) => setOpenP({ city, id: no })} />
           {openP ? <HomeProject key={openP.city + ':' + openP.id} at={openP} seed={day.seed} world={(v) => cityW(openP.city, bm, v)} cityHref={href(openP.city)} live={!!live} close={() => setOpenP(null)} /> : null}
         </>
       ) : (
@@ -241,6 +242,7 @@ function HomeProject({ at: open, seed, world, cityHref, live, close }: {
     if (!W.voting) return;
     const mine = store.votes(voteKey);
     if (mine[id]) { const n = { ...mine }; delete n[id]; store.setVotes(voteKey, n); return; }
+    if (EVENT.voteBudget != null && votesLeft(W, mine, EVENT.voteBudget) === 0) { sayVote(noVotesLeft(EVENT.voteBudget, W.city.name)); return; }
     (forms ? forms.ensureVoter() : Promise.resolve(true)).then((ok) => { if (ok) store.setVotes(voteKey, { ...store.votes(voteKey), [id]: 1 }); });
   };
   if (!o) return null;

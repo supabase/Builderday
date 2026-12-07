@@ -62,7 +62,7 @@ async function dropAll() {
 }
 
 const [city0] = await rest(e, 'cities?id=eq.' + CITY + '&select=build_start,build_end,vote_end,voting_paused,submissions_paused');
-const [ev0] = await rest(e, 'events?id=eq.' + EV + '&select=open,show_at,public_at,judge_at');
+const [ev0] = await rest(e, 'events?id=eq.' + EV + '&select=open,show_at,public_at,scout_at');
 if (!city0 || !ev0) { console.error('London or Builder Day is not in the local database.'); process.exit(2); }
 check('the event hides counts until minute 60, voting from the start', ev0.show_at === 60 && ev0.public_at === 0, JSON.stringify(ev0));
 await dropAll();
@@ -112,7 +112,7 @@ try {
     check(label + ': the desk sees every vote (A has 5)', dA?.votes === 5, JSON.stringify(dA && { votes: dA.votes }) + ' ' + desk.status);
     if (want === 'hidden') {
       check(label + ': city snapshot is marked hidden, from the start until minute 60', !!cs.hidden && cs.hidden.from === start && cs.hidden.until === start + 60 * MIN, JSON.stringify(cs.hidden) + ' want ' + start);
-      check(label + ': every count is 0', a.votes === 0 && b.votes === 0 && l.votes === 0 && a.judge === 0, [a.votes, b.votes, l.votes].join(' '));
+      check(label + ': every count is 0', a.votes === 0 && b.votes === 0 && l.votes === 0 && a.scout === 0, [a.votes, b.votes, l.votes].join(' '));
       check(label + ': no step from the start on, none for our entries', cs.steps.every((x) => x[1] < start) && !cs.steps.some((x) => [a.no, b.no, l.no].includes(x[0])), String(cs.steps.filter((x) => x[1] >= start).length));
       check(label + ': the order is the order they came (B, A, late)', order.join(',') === 'hid-b,hid-a,hid-late', order.join(','));
       check(label + ': day snapshot hidden too, counts 0, no steps', !!ds.hidden && da.votes === 0 && db.votes === 0 && ds.steps.length === 0, JSON.stringify([da.votes, db.votes, ds.steps.length]));

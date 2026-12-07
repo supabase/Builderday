@@ -62,3 +62,8 @@
 @media (max-width: 420px) { .ac-facts > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 
 .ac-facts + .fm-fold { border-top: 0; margin-top: 0; }
+/* a scout's part (2026-12-07): its own heading line, then the same fact rows as the place */
+.ac-scout { margin-top: var(--s-6, 24px); }
+.ac-scout-h { margin: 0; color: var(--c-ink); font-size: var(--t-sm, 14px); font-weight: 500; line-height: 1.5; }
+.ac-scout .ac-facts { margin-top: var(--s-2, 8px); }
+.ac-scout > p:not(.ac-scout-h) { margin-top: var(--s-3, 12px); }

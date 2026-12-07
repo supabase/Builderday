@@ -1,5 +1,6 @@
 'use client';
-import { CITIES, EVENT, CITY_WORD, SCHED, CITY_NOUN } from '@/lib/day-data';
+import { CITIES, EVENT, PICKERS, CITY_WORD, SCHED, CITY_NOUN } from '@/lib/day-data';
+import { MCP_ON } from '@/lib/hackday-server';
 import { PRIZES } from '@/lib/prizes';
 import { CODE } from '@/lib/places';
 import savedScope from '@/saved/explain.config.json';
@@ -37,8 +38,8 @@ const H = ({ level, id, children }: { level: 2 | 3; id: string; children: string
 export function HowItWorks({ f, compact = false, id = 'how', scope, day, level = 2, speed, onClock, strip }: { f: ExplainFacts; compact?: boolean; id?: string; scope?: ScopeCfg; day?: DayFinal; level?: 2 | 3; speed?: number; onClock?: (c: LineClock | null) => void; strip?: React.ReactNode }) {
   const cfg = scope ?? SAVED, top = EVENT.finalists, F = facts(f, day), fin = F.finalists ?? top * CITIES.length, layout = cfg.layout;
   const steps = [
-    { scene: 'build' as const, k: 'Build', t: f.buildMin + ' minutes to build', p: 'Build something new with Supabase. Submit it in your browser or from your editor.' },
-    { scene: 'vote' as const, k: 'Vote', t: 'Share it, get votes', p: 'Anyone with the link votes from ' + (EVENT.publicAt ? 'minute ' + EVENT.publicAt : 'the start') + '. The counts show from minute ' + (EVENT.showAt ?? 0) + ', when the judges join. Everything closes at ' + (f.buildMin + SCHED.voteAfter) + '.' },
+    { scene: 'build' as const, k: 'Build', t: f.buildMin + ' minutes to build', p: 'Build something new with Supabase. Submit it ' + (MCP_ON ? 'in your browser or from your editor.' : 'on your city’s page.') },
+    { scene: 'vote' as const, k: 'Vote', t: 'Share it, get votes', p: 'Anyone with the link votes from ' + (EVENT.publicAt ? 'minute ' + EVENT.publicAt : 'the start') + '. The counts show from minute ' + (EVENT.showAt ?? 0) + ', when the scouts join. Everything closes at ' + (f.buildMin + SCHED.voteAfter) + '.' },
     { scene: 'final' as const, k: 'Final', t: fin + ' finalists, 3 winners', p: 'The top ' + top + ' in each city go to the final; first place wins the city. ' + cap(EVENT.pickers) + ' picks the global 1st, 2nd and 3rd.' },
   ];
   const accent = { ['--ex-accent' as string]: cfg.accent === 'orange' ? '#ff7a1a' : '#3ecf8e' };
@@ -76,7 +77,7 @@ export function PrizeBlock({ compact = false, id = 'prize', winner, scope, f, da
       <div className="ex-top"><H level={level} id={id + '-h'}>Prizes</H></div>
       <p className="ex-k ex-dk-k">Global 1st</p>
       <dl className="ex-dk">
-        <div><dt>Prize</dt><dd className="ex-dk-big">{amount}</dd></div><div><dt>To whom</dt><dd>{winner ? winner : 'Three of the ' + fin + ' finalists'}</dd></div><div><dt>Picked by</dt><dd>{EVENT.pickers}</dd></div>
+        <div><dt>Prize</dt><dd className="ex-dk-big">{amount}</dd></div><div><dt>To whom</dt><dd>{winner ? winner : 'Three of the ' + fin + ' finalists'}</dd></div><div><dt>Picked by</dt><dd>{PICKERS}</dd></div>
       </dl>
       <p className="ex-k ex-dk-k">City prize</p>
       <dl className="ex-dk">

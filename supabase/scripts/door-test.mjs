@@ -185,13 +185,8 @@ try {
   const ci = await tok.go('/api/desk', { action: 'guest.in', city: 'tokyo', person: (await placeOf(em('jo'))).person });
   const wi = await tool(key, 'whoami');
   check('editor: on the day, a host checks the person in and whoami says so', ci.status === 200 && /Checked in by a host/.test(wi.text), JSON.stringify(ci.body) + ' | ' + wi.text);
-  const before = await placeOf(em('jo'));
-  const lk = await tool(key, 'submit', { name: 'Leaky App', pitch: 'Carries its key', repo: 'https://github.com/door-test/leak-app', link: 'https://example.com/', by: 'Jo' });
-  const afterLeak = await placeOf(em('jo')), ent = (await rest(e, 'entries?owner=eq.' + before.person + '&select=flags'))[0];
-  check('editor: the key found in the repository is replaced, the entry kept, the hosts flagged, the builder told', !lk.error && /You are in/.test(lk.text) && /we replaced it/i.test(lk.text) && afterLeak.editor_version === before.editor_version + 1 && afterLeak.key_version === before.key_version && (ent?.flags || []).includes('key'), lk.text + JSON.stringify(ent));
-  const old = await tool(key, 'whoami');
-  check('editor: the old line stops; the new one works', old.error && !(await tool(keyFor(afterLeak), 'whoami')).error, old.text);
-  key = keyFor(afterLeak);
+  const lk = await tool(key, 'submit', { name: 'First App', pitch: 'A first entry', repo: 'https://github.com/door-test/first-app', link: 'https://example.com/', by: 'Jo' });
+  check('editor: a checked-in builder submits from the editor', !lk.error && /You are in/.test(lk.text), lk.text);
 
   const bad1 = await tool(key, 'submit', { name: 'Missing', pitch: 'x', repo: 'https://github.com/door-test/not-found' });
   const jw = await signIn(em('jo'));

@@ -19,7 +19,8 @@ import { forget } from '@/lib/server/snapshot';
 import { said } from '@/lib/server/http';
 import { eventForCity, placeEvents } from '@/lib/server/events';
 import { act } from './act';
-import { topWaiting } from '@/lib/server/desk';
+import { TOP3_REVEAL } from './deck';
+import { topByVotes, topWaiting } from '@/lib/server/desk';
 import { BD_WALL, wallEvent, type WallEvent } from './event';
 import { CITY_COLS, cityFrom, deckFrom, stageFrom, stageTo } from './rows';
 import type { CityLive, SceneRow, Seen, StageAction, StageRow } from './types';
@@ -109,6 +110,9 @@ export async function drive(id: string, a: StageAction, talkMin: number, seen?: 
   if (to?.kind === 'top3' && r.row.step > 0 && (r.row.scene !== s.row.scene || r.row.step > s.row.step)) {
     const held = await topWaiting(id);
     if (held.length) return { ok: false, why: 'Check ' + (held.length === 1 ? 'one entry' : held.length + ' entries') + ' in the top first, on the desk’s Entries: ' + held.map((e) => '#' + e.no + ' ' + e.name).join(', ') + '.' };
+    /* and the places are the hosts' to give: third, second and first are called up once they have set the order */
+    const t = await topByVotes(id);
+    if (r.row.step >= TOP3_REVEAL && t.closed && t.top.length && !t.ordered) return { ok: false, why: 'Set 1st, 2nd and 3rd on the desk’s Entries first. The wall reveals them in that order.' };
   }
   const me = await asUser();
   let city = s.city;

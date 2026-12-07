@@ -1,12 +1,8 @@
 # Supabase Builder Day
 
-The site for Supabase Builder Day: fourteen city hackathons on one day, 10 December 2026, each from its own Luma event's start time (18:00 local in most). Each city builds for 90 minutes and votes while it builds, with 30 more minutes of voting after building closes. The top 3 projects by votes in each city go to the final, so there are 42 finalists. Each city's first place wins the city prize, and Ant and Copple pick one global winner from the 42.
+The site for Supabase Builder Day: fourteen in-person hackathons on 10 December 2026, each city starting at its own Luma event's time. In each city people build for 90 minutes and vote while they build. The counts stay hidden for the first 60 minutes; from then on they show live and the scouts vote too (10 votes each, worth 5). Everything closes at 90. The top 3 in each city go to the final, first place wins the city, and the Supabase team picks the global 1st, 2nd and 3rd. The prizes are in `lib/prizes.ts`.
 
-- **Who votes:** anyone with the link, after confirming an email once.
-- **Judges:** each judge has 50 votes and may put several on one project. Their votes count in the same tally and are marked on the row ("12 from judges").
-- **Prizes:** a MacBook Neo for each city's first place and $10,000 for the pick. They are kept in `lib/prizes.ts`.
-
-It is a Next.js app (App Router, TypeScript, Tailwind CSS 4). With the Supabase variables set (`env.example`) it runs on the backend in `supabase/`; without them every page draws seeded sample data.
+A Next.js app (App Router, TypeScript). With the Supabase variables set it runs on the backend in `supabase/`; without them every page draws seeded sample data. `DEVELOPMENT.md` says which database to work against (the local stack or the cloud project) and how a migration reaches the cloud.
 
 ## Run it
 
@@ -15,34 +11,112 @@ npm install
 npm run dev
 ```
 
-Then open `http://localhost:4320/`.
+Then open `http://localhost:4320/`. With no `.env.local` the pages draw sample data and nothing is saved.
 
 Before a change goes in, all three must pass:
 
 ```bash
 npm run lint
+```
+
+```bash
 npm run typecheck
+```
+
+```bash
 npm run build
 ```
+
+## Try it on your machine with data
+
+This runs the whole site on a local Supabase stack with made-up builders, entries, votes and scouts, and a stand-in for the supabase.com sign-in. You need Docker running.
+
+1. Start the local stack and load the database (migrations, then `supabase/seed.sql`):
+
+   ```bash
+   npx supabase start
+   ```
+
+   ```bash
+   npx supabase db reset
+   ```
+
+2. Make `.env.local` (git ignores it). Take the URL, anon key and service role key from `npx supabase status`:
+
+   ```bash
+   NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:55421
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon key>
+   SUPABASE_SERVICE_ROLE_KEY=<service role key>
+   HACKDAY_KEY_SECRET=<any long random string>
+   # the stand-in sign-in at /dev/sign-in (never in production)
+   HACKDAY_FAKE_SUPABASE=1
+   NEXT_PUBLIC_FAKE_SUPABASE=1
+   # every GitHub repository reads as public and new, so test entries pass the checks
+   HACKDAY_FAKE_GITHUB=1
+   # emails print in the dev server's log instead of being sent
+   HACKDAY_DEV_MAIL=1
+   ```
+
+3. Put the day at a moment, then start the site:
+
+   ```bash
+   node supabase/scripts/day-seed.mjs mix
+   ```
+
+   ```bash
+   npm run dev
+   ```
+
+The seed script only runs against the local stack. Run it again whenever you like; it clears what it made before. The moments:
+
+| Command | What you see |
+|---|---|
+| `day-seed.mjs before` | No city has started. The home counts down to the first. |
+| `day-seed.mjs mix` | Three cities closed long ago, one just closed, three building (72, 48 and 15 minutes in), the rest still to come. |
+| `day-seed.mjs done` | Every city closed, waiting on the global pick. |
+| `day-seed.mjs picked` | Every city closed and the global 1st to 3rd published. |
+
+Add `city=minute` to move one city: minutes since its building started, or minutes until it starts when negative.
+
+| Example | London is |
+|---|---|
+| `london=-10` | Starting in 10 minutes |
+| `london=30` | Building, counts hidden |
+| `london=62` | Counts just shown, scouts voting |
+| `london=86` | In its last minutes |
+| `london=120` | Closed, with its top 3 |
+
+The pages keep each day snapshot for up to a minute, so a reload may show the old moment for a few seconds. The desk updates at once.
+
+### Signing in
+
+Press Sign in on any page. On this machine it opens `/dev/sign-in` instead of supabase.com: type any email and you are signed in as that person. Useful ones after the seed:
+
+| Email | Who |
+|---|---|
+| `bd.admin@hackday.test` | Super admin: every place on the desk (`/desk`) |
+| `bd.host.london@hackday.test` | London's host: check-in, entries, the stage and its remote |
+| `bd.london.scout0@hackday.test` | A London scout (once London is past minute 60) |
+| `bd.london.0@hackday.test` | A London builder, checked in, with an entry |
+| any new address | A visitor: can vote and react, not submit |
+
+Any `@supabase.io` or `@supabase.com` address is a super admin too. To submit as someone new, sign in, then check them in from London's Check-in tab on the desk (add them there first if they are not on the list).
 
 ## Pages
 
 | Route | What it is |
 |---|---|
-| `/preview` | The preview home, until the day: the city wheel with our facts, opening on the visitor's nearest city by time zone, each city with its countdown and a link to register on Luma. "How it works" opens a sheet with the day, the drawings of how it works and the prizes, and the questions. Its look is `saved/wheel.config.json`; the drawings are `saved/explain.config.json`. |
-| `/` | The home on the day: the header row and the wire, the next city and its countdown, the departures board of the ten cities (state, leader and picture, votes, entries, what comes next), the final as thirty cells, how it works and the prizes. Its look comes from `saved/day-home.config.json` and `saved/parts.config.json`; the schedule and the seed from `saved/day.config.json`, which the city pages read too. |
-| `/city/berlin` | One city on the day: its countdown and what to do now (Register on Luma, Submit your project, Vote below), the ranking with pictures beside the pylon of the top ten (ranked, random or newest, search, a list or the votes over time), how it works and the prizes. Votes, reminders and entries go through `components/forms/`. Its look comes from `saved/day-city.config.json`. An unknown city is a 404. |
-| `/city/berlin/p/<slug>` | The city page with that project open in its sheet, with its own title, description and share image. Opening a project from the list pushes this address, so Back closes it. `/city/berlin?p=<slug>` redirects here. An unknown project is a 404. |
+| `/` | Before the day: the preview, with the city wheel, how it works, the prizes and Register for each city on Luma. On the day: the home, with the cities on air, the ledger of the standings and the final. |
+| `/city/<id>` | One city on the day: its clock, the vote chart, the ranking, and Submit while it builds. `london`, `seoul`, `new-york` and the rest, as in `lib/day-data.ts`. |
+| `/city/<id>/p/<slug>` | The city page with that project open in its sheet, with its own share image. |
+| `/city/<id>/stage` | The room's screen. The host drives it from the desk or the phone remote. |
+| `/desk` | The desk: places, guests, check-in, entries and their checks, the stage, the final, switches. Needs a host, scout or admin. |
 
-The real pages read the files in `saved/`. To change the look, open the page with `?admin`, press Save, and reload the page. Save writes the file (and a dated copy, which git ignores) only on the development server, through `/api/save`. On a deployed site it copies the config to the clipboard instead.
+Every real page takes `?admin`: a panel with the moments, the clock, the look and Save. Save writes `saved/*.config.json` on the dev server only; on a deployed site it copies the config to the clipboard.
 
-Every real page takes `?admin`: a panel with the moments, the clock, the look and Save. `\\` hides the panel.
+## Seeing every state without the backend
 
-The old addresses still work: `/index.html` goes to `/`, `/city.html?city=tokyo&moment=vote` goes to `/city/tokyo?moment=vote`.
-
-## Seeing every state
-
-The pages follow the real clock. To look at another moment, add parameters to the URL. They carry across links between the home and the city pages.
+With no Supabase variables, the pages draw sample data at any moment you ask for in the address:
 
 | Parameter | Values |
 |---|---|
@@ -52,26 +126,9 @@ The pages follow the real clock. To look at another moment, add parameters to th
 | `still` | `1` stops the clock |
 | `worst` | `1` draws the stress content: long names, a city with no entries |
 | `admin` | Shows the panel |
-| `city` on `/preview` | `0` to `9`: the city the wheel opens on |
-| `p` on a city page | A project's slug. Opens that project. |
+| `city` on the preview | `0` to `13`: the city the wheel opens on |
 
-Both pages are rendered on each request because they start from these parameters; the city ids are fixed, so any other id is a 404.
-
-## Checking a change
-
-Take a still at desktop and phone size and read it before calling a change done. Run these with `npm run dev` going.
-
-```bash
-node tools/still.mjs "http://localhost:4320/?moment=mid" shots/home-mid.png 3000 "" 100
-```
-
-```bash
-W=390 H=844 MOBILE=1 node tools/still.mjs "http://localhost:4320/city/berlin?moment=vote" shots/city-vote-390.png 3000 "" 100
-```
-
-Check the six moments of each page, on the ground in use, at 1440×900 and 390×844.
-
-The home and every city page read one model, so they must agree. This checks three cities at three moments (top 3, vote counts, judge votes):
+The home and every city page read one model, so they must agree. This checks three cities at three moments (top 3, vote counts, scout votes):
 
 ```bash
 node tools/agree.mjs
@@ -102,19 +159,18 @@ Tailwind CSS 4, set up in CSS (`app/globals.css`, through `postcss.config.mjs`).
 | `components/board/` | The parts of the day pages: the header row, the announcement line, split-flap text, the segment countdown, test cards, the boarding pass, the bug, the globe as the day's clock, the day's clock store, and `day-model.ts`, which reads the home's and a city's world for them. Their look comes from `saved/parts.config.json`. |
 | `lib/` | Plain typed modules with no React: the clock, the sample data, the home and city models, the palette, the seal drawing, the form checks. |
 | `lib/palette.ts` | The three grounds, written once as OKLCH. |
-| `lib/day-data.ts`, `lib/data.ts` | The sample data: cities, schedules, projects, arrivals, votes, judge votes, the top 3, past events, questions. |
+| `lib/day-data.ts`, `lib/data.ts` | The sample data: cities, schedules, projects, arrivals, votes, scout votes, the top 3, past events, questions. |
 | `lib/wire.ts` | The wire: the day's events (a city opens, entry milestones, lead changes, entries close, finalists, the pick), each with a minute and one sentence, and the live sentence. |
-| `lib/prizes.ts` | The prizes: $10,000 for the pick, a MacBook Neo for first place in each city. |
+| `lib/prizes.ts` | The prizes: the city prize for each first place, and the global 1st to 3rd. |
 | `lib/pictures.ts` | Draws the sample project pictures. One function returns a project's picture URL, so real image URLs can replace it. |
 | `saved/` | The saved configs the pages read. |
 | `proxy.ts` | Sends the old `/city.html?city=` address to `/city/<id>`. |
-| `tools/still.mjs` | The screenshot tool. |
 | `tools/bake-land.mjs` | Draws the land of the wheel's globe once, from the study's land points, into `public/wheel/land.png`. |
 | `DESIGN.md` | The idea, the rules and the tokens. Read it before changing how anything looks or moves. |
 
 ## Not real yet
 
-- **Without the backend**, projects, votes, judge votes and pictures are generated from a seed. With it, hosts and judges are added at the desk (`/desk`).
+- **Without the backend**, projects, votes, scout votes and pictures are generated from a seed. With it, hosts and scouts are added at the desk (`/desk`).
 - **Venues.** The Luma events give only the city, so no venue is named yet.
 - **The Supabase mark** in the masthead is a redrawn stand-in. Replace it with the official asset.
 - **Past hackathons** list three events and no winners.

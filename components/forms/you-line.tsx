@@ -12,7 +12,7 @@ export function YouLine({ city, cityName, date, start, state }: { city: string; 
   if (!s.signedIn || !me) return null;
   const pass = me.pass, here = !!pass && pass.city === city;
   let text: React.ReactNode;
-  if (here) text = <>You are on the list for <b>{cityName}</b>{state === 'next' ? <>, {date}. Building starts <b>{start}</b>.</> : state === 'build' ? (me.entry ? <>. Your entry: <b>{me.entry.name}</b>.</> : pass.checkedIn ? '. Building is on: submit any time before the end.' : '. ' + IN_ROOM_NEXT) : '.'}</>;
+  if (here) text = <>You are on the list for <b>{cityName}</b>{state === 'next' ? <>, {date}. Building starts <b>{start}</b>.</> : state === 'build' ? (me.submission?.state === 'checking' ? <>. Your entry is being checked; it shows once every check is done.</> : me.submission?.state === 'held' ? <>. Your entry waits for a host to take a look.</> : me.entry && !me.entry.held ? <>. Your entry: <b>{me.entry.name}</b>.</> : pass.checkedIn ? '. Building is on: submit any time before the end.' : '. ' + IN_ROOM_NEXT) : '.'}</>;
   else if (pass) text = <>You are on the list for <a className="ev-you-a" href={at('/city/' + pass.city)}>{pass.cityName}</a>. You can vote here; you submit in {pass.cityName}.</>;
   else text = <>Signed in as <b>{me.email}</b>. {notListedAnywhere}</>;
   return (

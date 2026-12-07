@@ -39,12 +39,23 @@ const ORBIT: Partial<Record<SceneKind, Pose>> = {
   voting: { x: 1840, y: 60, s: 0.42 },
   showcase: { x: 1840, y: 1040, s: 0.5 },
   top3: { x: 960, y: 1300, s: 1.3 },
-  tombola: MID,
   final: { x: 1840, y: 60, s: 0.42 },
 };
 /* Print: the globe stays one size in the corner, and the scene's words are the picture */
 const PRINT: Pose = { x: 1560, y: 860, s: 0.5 };
+/* Broadcast: the globe is the set, to the right of the one-line scenes and the doors; off the boards and never behind the reveal (its green mark would read as the winner's) */
+const BROADCAST: Partial<Record<SceneKind, Pose>> = {
+  /* the campaign frames: the globe on the right half behind the city banner and the one-line bands, centred behind
+     the cover's logo; never behind numbers, the tour's window or the reveal */
+  doors: { x: 1460, y: 600, s: 0.8 }, welcome: { x: 960, y: 560, s: 0.95 }, question: { x: 1500, y: 600, s: 0.8 },
+  say: { x: 1500, y: 600, s: 0.8 }, questions: { x: 1500, y: 600, s: 0.8 }, final: { x: 1500, y: 600, s: 0.8 },
+};
+/* Keynote: only at the doors, the welcome and the end, centred and dim behind the type */
+const KEYNOTE: Partial<Record<SceneKind, Pose>> = { doors: { x: 960, y: 540, s: 1.05 }, welcome: { x: 960, y: 540, s: 1.05 }, final: { x: 960, y: 540, s: 1.05 } };
+export const v2GlobeOn = (dir: StageDir, kind: SceneKind | undefined) => !!kind && !!(dir === 'broadcast' ? BROADCAST : dir === 'keynote' ? KEYNOTE : {})[kind];
 function poseOf(dir: StageDir, kind: SceneKind | undefined): Pose {
+  if (dir === 'broadcast') return (kind && BROADCAST[kind]) || MID;
+  if (dir === 'keynote') return (kind && KEYNOTE[kind]) || MID;
   if (dir === 'orbit') return (kind && ORBIT[kind]) || MID;
   if (dir === 'print') return kind === 'welcome' ? MID : PRINT;
   return MID;
@@ -55,11 +66,15 @@ const BOX = 1760, R = 782;
 const cssVar = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const monoFont = () => MONO.geist.replace(/var\((--[\w-]+)\)/g, (_m, v: string) => cssVar(v) || 'monospace');
 
-export function StageGlobe({ cfg, kind, city, reduced }: { cfg: StageCfg; kind: SceneKind | undefined; city: string; reduced: boolean }) {
+/* off: Broadcast and Keynote keep the globe mounted and fade it out where a scene has none, at the place it last had */
+export function StageGlobe({ cfg, kind, city, reduced, off = false }: { cfg: StageCfg; kind: SceneKind | undefined; city: string; reduced: boolean; off?: boolean }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const [art, setArt] = useState<{ frames: Frames | null; land: LandMap | null } | null>(null);
   useEffect(() => { let live = true; Promise.all([loadFrames(), loadLand()]).then(([frames, land]) => { if (live) setArt({ frames, land }); }); return () => { live = false; }; }, []);
-  const pose = poseOf(cfg.dir, kind), s = pose.s * cfg.globeSize;
+  const want = poseOf(cfg.dir, kind), wantKey = want.x + ',' + want.y + ',' + want.s;
+  const [held, setHeld] = useState(want);
+  if (!off && held.x + ',' + held.y + ',' + held.s !== wantKey) setHeld(want);
+  const pose = off ? held : want, s = pose.s * cfg.globeSize;
   /* the move: the frame holds from the change of place until the move has had its time (the place is kept in state
      and compared during render, so the hold starts in the same paint as the move) */
   const k = pose.x + ',' + pose.y + ',' + s;
@@ -95,7 +110,7 @@ export function StageGlobe({ cfg, kind, city, reduced }: { cfg: StageCfg; kind: 
       drawTextGlobe(ctx, d);
     };
     draw();
-    const still = reduced || moving || cfg.globeStep <= 0;
+    const still = reduced || moving || off || cfg.globeStep <= 0;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       if (!visible || document.hidden) return;
@@ -108,8 +123,8 @@ export function StageGlobe({ cfg, kind, city, reduced }: { cfg: StageCfg; kind: 
     /* a new size draws again (the key carries the backing size); the observer's first call is the same size */
     const ro = new ResizeObserver(() => draw()); ro.observe(el);
     return () => { cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); };
-  }, [art, cfg.globeInk, cfg.globeStep, city, lat, lon, reduced, moving]);
+  }, [art, cfg.globeInk, cfg.globeStep, city, lat, lon, reduced, moving, off]);
 
   const style = { '--g-x': pose.x, '--g-y': pose.y, '--g-s': s } as CSSProperties;
-  return <canvas ref={cv} className="sw-globe" style={style} aria-hidden="true" data-moving={moving ? '' : undefined} />;
+  return <canvas ref={cv} className="sw-globe" style={style} aria-hidden="true" data-moving={moving ? '' : undefined} data-off={off ? '' : undefined} />;
 }

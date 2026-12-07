@@ -2,15 +2,18 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CHECKS, cityLabel, atCity, entryName, nameFrom, pitchFrom, withScheme, type FieldName } from '@/lib/forms';
 import { defaultTitle } from '@/lib/event/checks';
-import { emit, meNow, store, type Entry, type EntryCheck } from './store';
+import { emit, meNow, store, useSubmission, type Entry, type EntryCheck, type StepId, type Submission } from './store';
 import { FM_ACT, FM_DONE, FM_F, FM_FORM, FM_H, FM_L, FM_NOTE, FM_P, FM_T, ErrBox, Sheet, token, useSheet } from './sheet';
 import { useForms } from './forms-provider';
 import { EditorFold } from './editor-fold';
 import type { Who } from './sign-in-sheet';
-import { SERVER } from '@/lib/hackday-server';
+import { SERVER, MCP_ON } from '@/lib/hackday-server';
 import { submit } from '@/lib/submit';
 import { NOT_SAVED, checkInStep, notListedAnywhere } from '@/lib/event/rule';
 import { at } from '@/lib/routes';
+import { Swap } from './swap';
+import { AnimatePresence, m } from 'motion/react';
+import { Grow, Moves, moving, rootTimes } from '@/components/shared/moves';
 
 /* Submit: one entry per person. The same sheet edits it until building closes, then says so. A new entry gets two
    parts under one sentence about the rules: from your editor first (the sentence to say), then in the browser (this
@@ -26,20 +29,28 @@ export function SubmitSheet({ o, who, done, again, share }: { o: SubmitOpts; who
   const [mine] = useState(() => store.entryFor(who.handle));
   const edit = !!mine, saved = useRef<Entry | null>(null), demoRef = useRef<HTMLInputElement>(null);
   const cityName = edit ? (mine!.cityName || cityLabel(mine!.city)) : (o.cityName || cityLabel(o.city));
-  const [doneEntry, setDoneEntry] = useState<Entry | null>(null), [gone, setGone] = useState(false);
+  /* a submit still being checked (or waiting for a host, or just refused) opens on its steps; Edit from there opens the
+     form (stepsSeen) */
+  const [doneEntry, setDoneEntry] = useState<Entry | null>(() => { const sub = meNow()?.submission; return mine && sub && sub.state !== 'published' && sub.state !== 'replaced' && stepsSeen !== sub.id ? mine : null; });
+  const [gone, setGone] = useState(false);
   const [needRoom] = useState(() => { const m = meNow(); return store.isLive() && !!m?.pass && !m.pass.checkedIn; }), roomRef = useRef<HTMLButtonElement>(null);
   /* signed in but on no city's list: they can vote, and the sheet says how to get on a list rather than show a form */
   const [unlisted] = useState(() => store.isLive() && !mine && !meNow()?.pass);
   return (
     <Sheet wide art={{ city: (edit ? mine!.city : o.city) || null }} label={doneEntry ? (edit ? 'Saved' : 'Submitted') : cityName ? 'Entry · ' + cityName : 'Entry'} focusRef={needRoom ? roomRef : edit ? undefined : demoRef} onDone={() => done(saved.current)}>
+      {/* the form giving way to its result: the sheet eases to its new height instead of jumping */}
+      <Grow step={unlisted ? 'unlisted' : gone ? 'gone' : doneEntry ? 'done' : 'form'}>
       {unlisted ? <NotListedView />
         : gone ? <GoneView cityName={cityName} />
         : doneEntry
         ? <DoneView edit={edit} entry={doneEntry} cityName={cityName} until={until(edit, mine, o)} again={again} share={share} />
         : <SubmitForm o={o} who={who} mine={mine} cityName={cityName} demoRef={demoRef} roomRef={roomRef} needRoom={needRoom} onSaved={(e) => { saved.current = e; setDoneEntry(e); }} onDeleted={() => { saved.current = null; setGone(true); }} />}
+      </Grow>
     </Sheet>
   );
 }
+/* the submit whose steps were left by Edit: the next open shows the form */
+let stepsSeen: string | null = null;
 function deadlineOf(edit: boolean, mine: Entry | null, o: SubmitOpts) { return edit ? (mine!.deadline || o.deadline) : o.deadline; }
 function until(edit: boolean, mine: Entry | null, o: SubmitOpts) { const d = deadlineOf(edit, mine, o); return d ? atCity(d, o.off) : ''; }
 
@@ -61,7 +72,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
   useEffect(() => { if (del === 'ask') delRef.current?.scrollIntoView({ block: 'nearest' }); }, [del]);
   const byRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null), headRef = useRef<HTMLHeadingElement>(null);
-  /* what is asked: the preview link and the repo (and the pledge). The name and pitch are always the page's title and
+  /* what is asked: the link to your app and the repo (and the pledge). The name and pitch are always the page's title and
      description, read again on every save; an edit shows them, never as fields */
   const names: FieldName[] = ['demo', 'repo', 'rules'];
   /* the check-in step: shown first when needed, and again if the server says so; the form below keeps its values */
@@ -135,7 +146,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
       if (fld === 'by') { setByErr(x.message); byRef.current?.focus(); return { verdict: null, entry: null, handled: true }; }
       if (fld === 'room') { toRoom(NOT_SAVED); return { verdict: null, entry: null, handled: true }; }
       if (fld === 'repo' || fld === 'demo' || fld === 'name') {
-        /* a name the page gave is not a field on a new entry: its refusal goes on the preview link */
+        /* a name the page gave is not a field on a new entry: its refusal goes on the link to your app */
         const to = fld === 'name' && !edit ? 'demo' : fld;
         setErr((e) => ({ ...e, [to]: x.message })); (formRef.current?.elements.namedItem(to) as HTMLElement | null)?.focus();
       } else setFormErr(x.message);
@@ -180,7 +191,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
       <div hidden={room}>
       <h2 ref={headRef} className={FM_H} id={room ? undefined : id + '-h'} tabIndex={-1}>{closed ? (edit ? 'Your entry is set' : 'Submissions are closed') : edit ? 'Edit your project' : 'Submit your project'}</h2>
       {inNote ? <p className={FM_NOTE + ' mt-2'}>{inNote}</p> : null}
-      {edit && mine!.check ? <CheckBox c={mine!.check} /> : null}
+      {edit && mine!.check ? <CheckBox c={mine!.check} /> : edit && mine!.held ? <p className={FM_NOTE + ' mt-2'} data-check="waiting" role="status">We’re checking your entry. It shows on the list once the check is done, usually within a minute.</p> : null}
       {closed ? <>
         <p className={FM_P} role="status">{(formErr || cityName + ' closed at ' + untilT + '.') + (edit ? ' Your entry stays as it was.' : ' Nothing was saved.')}</p>
         <div className={FM_DONE}><div className={FM_ACT}><button className="fm-b" type="button" data-close>Done</button></div></div>
@@ -193,8 +204,8 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
               onChange={(e) => { setBy(e.target.value); if (byErr && e.target.value.trim()) setByErr(''); }} />
             <ErrBox id={id + '-e-by'} msg={byErr} /></div>
         ) : null}
-        {field('demo', 'Preview link', <input {...attrs('demo')} {...text('demo')} onBlur={() => { onBlurField('demo'); peekAt(f.demo); }} onPaste={(e) => { const v = e.clipboardData.getData('text'); window.setTimeout(() => peekAt(v), 0); }} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://your-app.vercel.app" enterKeyHint="next" />,
-          <small>Opens without a login</small>)}
+        {field('demo', 'Link to your app', <input {...attrs('demo')} {...text('demo')} onBlur={() => { onBlurField('demo'); peekAt(f.demo); }} onPaste={(e) => { const v = e.clipboardData.getData('text'); window.setTimeout(() => peekAt(v), 0); }} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://your-app.com" enterKeyHint="next" />,
+          <small>Any public address, no login</small>)}
         {/* always there, a line tall, so the field under it never moves while the page is read */}
         <p className="fm-peek" role="status" hidden={!!err.demo}>
           {peek?.busy ? <span className="text-ink-3">Reading the page…</span> : !peek ? <span className="text-ink-3">We take its title, description, a screenshot and a scroll video.</span> : <>
@@ -220,7 +231,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
           <ErrBox id={id + '-e-rules'} msg={err.rules || ''} />
         </div>
         <ErrBox id={id + '-e-form'} msg={formErr} />
-        <div className={FM_ACT}><button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? (edit ? 'Saving changes…' : 'Submitting project…') : (edit ? 'Save changes' : 'Submit project')}</button>
+        <div className={FM_ACT}><button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}><Swap on={busy} idle={edit ? 'Save changes' : 'Submit project'} busy={edit ? 'Saving changes…' : 'Submitting project…'} /></button>
         </div>
         {/* delete stands apart from saving, under a rule; once asked, it becomes a framed button with a way back */}
         {edit && live ? (
@@ -231,11 +242,11 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
               setDel('busy'); const r = await store.deleteEntry();
               if (r.ok) { if (openRef.current) onDeleted(); } else if (r.field === 'room') { setDel(''); toRoom('Not deleted. Get checked in first.'); } else { setDel(''); setFormErr(r.error); }
             }}>{del === 'ask' ? 'Delete my entry' : del === 'busy' ? 'Deleting…' : 'Delete entry'}</button>
-            {del === 'ask' ? <button className={FM_T} type="button" onClick={() => setDel('')}>Keep it</button> : null}
+            {del === 'ask' ? <button className={FM_T} type="button" onClick={() => { setDel(''); requestAnimationFrame(() => delRef.current?.querySelector('button')?.focus()); }}>Keep it</button> : null}
           </div>
         ) : null}
       </form>
-      {edit || !SERVER.live ? null : <EditorFold city={cityName || undefined} label="Or submit from your editor" roomNote={false} />}
+      {edit || !SERVER.live || !MCP_ON ? null : <EditorFold city={cityName || undefined} label="Or submit from your editor" roomNote={false} />}
       </>}
       </div>
     </>
@@ -262,14 +273,14 @@ function CheckBox({ c }: { c: EntryCheck }) {
   return (
     <div className="fm-check mt-3" data-check="check">
       <h3 className="gr-in">A host will come by to look at your project with you</h3>
-      <p className={FM_P}>Our checks found something a host needs to see in the room. Your entry stays in the list and can get votes meanwhile.</p>
+      <p className={FM_P}>Our checks found something a host needs to see in the room. Until a host clears it, your entry is off the public list.</p>
       {c.reasons.length ? <ul className="fm-reasons">{c.reasons.map((r) => <li key={r}>{r}</li>)}</ul> : null}
       <p className={FM_NOTE}>{c.ready}</p>
       <div className={FM_F + ' mt-2'}>
         <label className={FM_L} htmlFor={id + '-note'}><span>Anything the host should know?</span><small>Optional</small></label>
         <textarea className="fm-i" id={id + '-note'} rows={2} maxLength={500} value={note} placeholder="For example: I started from the Supabase Next.js template" onChange={(e) => setNote(e.target.value)} />
       </div>
-      <div className={FM_ACT}><button className="fm-b" type="button" disabled={busy || note.trim() === c.note} aria-busy={busy || undefined} onClick={save}>{busy ? 'Sending…' : 'Send to the hosts'}</button></div>
+      <div className={FM_ACT}><button className="fm-b" type="button" disabled={busy || note.trim() === c.note} aria-busy={busy || undefined} onClick={save}><Swap on={busy} idle="Send to the hosts" busy="Sending…" /></button></div>
       <p className={FM_NOTE + (said ? '' : ' sr-only')} role="status">{said}</p>
     </div>
   );
@@ -304,7 +315,9 @@ export function GoneView({ cityName }: { cityName: string }) {
 
 export function DoneView({ edit, entry, cityName, until: untilT, again, share }: { edit: boolean; entry: Entry; cityName: string; until: string; again: () => void; share: (e: Entry) => void }) {
   const { id, close } = useSheet(), h = useRef<HTMLHeadingElement>(null);
+  const sub = useSubmission();
   useEffect(() => { h.current?.focus({ preventScroll: true }); }, []);
+  if (sub && sub.state !== 'replaced') return <StepsView sub={sub} edit={edit} entry={entry} cityName={cityName} until={untilT} again={again} share={share} h={h} id={id} close={close} />;
   return (
     <>
       <h2 ref={h} className={FM_H} id={id + '-h'} tabIndex={-1}>{edit ? 'Saved' : entry.name + ' is in'}</h2>
@@ -314,6 +327,58 @@ export function DoneView({ edit, entry, cityName, until: untilT, again, share }:
         <button className="fm-b g" type="button" data-share onClick={() => share(entry)}>Share</button>
         <button className="fm-b" type="button" data-again onClick={() => { close(); again(); }}>Edit</button>
         <button className="fm-b" type="button" data-close>Done</button>
+      </div></div>
+    </>
+  );
+}
+
+/* A submit on the live site: taken at once, then checked step by step, each step shown as it moves. The entry reaches
+   the city page only at the last step. */
+const STEP_WORDS: Record<StepId, string> = {
+  link: 'Your app’s link opens', repo: 'Repository is yours and new',
+  capture: 'Screenshot and video of the page', checks: 'Fair-play checks', publish: 'On the city page',
+};
+const STATE_WORDS = { wait: 'Waiting', run: 'Checking', ok: 'Done', warn: 'Look', fail: 'Stopped', skip: '' } as const;
+function StepsView({ sub, edit, entry, cityName, until: untilT, again, share, h, id, close }: { sub: Submission; edit: boolean; entry: Entry; cityName: string; until: string; again: () => void; share: (e: Entry) => void; h: React.RefObject<HTMLHeadingElement | null>; id: string; close: () => void }) {
+  const name = sub.name || entry.name, city = cityName || 'the city';
+  const pressed = new Date(sub.pressedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const head = sub.state === 'published' ? (edit ? 'Saved' : name + ' is in')
+    : sub.state === 'held' ? 'A host will take a look'
+    : sub.state === 'refused' ? 'Not entered yet'
+    : edit ? 'Checking your changes' : 'Checking your entry';
+  const lede = sub.state === 'published' ? (edit ? 'The new version is on ' + city + '’s page' : 'It shows in ' + city + '’s ranking now') + (untilT ? '. You can change it until ' + untilT + '.' : '.')
+    : sub.state === 'held' ? (sub.note ? sub.note + ' ' : '') + (edit ? 'Your earlier version stays up meanwhile.' : 'It shows once a host has looked.') + ' You were in at ' + pressed + ', so you are on time.'
+    : sub.state === 'refused' ? (sub.error || 'The checks stopped it.') + (edit ? ' Your entry stays as it was.' : '')
+    : 'You pressed Submit at ' + pressed + '. That time counts, however long this takes. It shows on ' + city + '’s page once every check is done; you can close this.';
+  const rows = (Object.keys(STEP_WORDS) as StepId[]).filter((k) => sub.steps[k] && sub.steps[k].s !== 'skip');
+  return (
+    <>
+      <h2 ref={h} className={FM_H} id={id + '-h'} tabIndex={-1}>{head}</h2>
+      <p className={FM_P} role="status" aria-live="polite">{lede}</p>
+      {/* a step that turns out not to apply leaves: it fades, the rest close up, the sheet eases to its height */}
+      <Moves><Grow step={rows.join(',')}>
+      <ol className="fm-steps" aria-label="Checks">
+        <AnimatePresence initial={false} mode="popLayout">
+        {rows.map((k) => {
+          const st = sub.steps[k];
+          return (
+            <m.li key={k} {...moving(rootTimes(), rows.join(','))} data-s={st.s}>
+              <span className="fm-step-dot" aria-hidden="true" />
+              <span className="fm-step-w">{STEP_WORDS[k]}{st.say ? <small>{st.say}</small> : null}</span>
+              <span className="fm-step-s">{STATE_WORDS[st.s]}</span>
+            </m.li>
+          );
+        })}
+        </AnimatePresence>
+      </ol>
+      </Grow></Moves>
+      {store.isLive() && sub.state === 'published' && defaultTitle(name) ? <p className={FM_NOTE}>{name} is your page’s starter title. Give the page a real title, deploy, then Edit and Save.</p> : null}
+      <div className={FM_DONE}><div className={FM_ACT}>
+        {sub.state === 'published' ? <button className="fm-b g" type="button" data-share onClick={() => share(entry)}>Share</button> : null}
+        {sub.state === 'refused'
+          ? <button className="fm-b g" type="button" data-again onClick={() => { stepsSeen = sub.id; close(); again(); }}>Fix it</button>
+          : <button className="fm-b" type="button" data-again onClick={() => { stepsSeen = sub.id; close(); again(); }}>Edit</button>}
+        <button className="fm-b" type="button" data-close>{sub.state === 'checking' ? 'Close' : 'Done'}</button>
       </div></div>
     </>
   );

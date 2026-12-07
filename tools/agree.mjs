@@ -1,6 +1,6 @@
 // agree.mjs: the home and a city page read one model, so they must agree. For three cities at three moments of each
 // city's page, the home's row (lib/home.ts) and the city page (lib/city.ts) must name the same top 3, in the same order,
-// with the same vote counts and the same judge votes. Run with no arguments; it exits 1 on the first disagreement.
+// with the same vote counts and the same scout votes. Run with no arguments; it exits 1 on the first disagreement.
 //   node tools/agree.mjs
 import { registerHooks } from 'node:module';
 import { pathToFileURL } from 'node:url';

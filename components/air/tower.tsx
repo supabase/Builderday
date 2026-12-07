@@ -13,6 +13,8 @@ import { Fav, Thumb } from './city';
 import { Peek } from './peek';
 import { useReduced } from '@/components/shared/motion';
 import dayCitySaved from '@/saved/day-city.config.json';
+import { AnimatePresence, m } from 'motion/react';
+import { moving, rootTimes } from '@/components/shared/moves';
 import './tower.css';
 
 /* The broadcast's furniture beside the wheel (broadcast-plan.md, layout "tower"): the city on air at the top (its code,
@@ -56,14 +58,14 @@ function Rows({ W, n, lit, link, open, last = false }: { W: CityWorld; n: number
   const top = (newest ? W.arrived.filter((o) => o.arrive <= W.now).sort((a, b) => b.arrive - a.arrive || b.p.id - a.p.id) : W.ranked).slice(0, n);
   return (
     <ol className="oa-tw-top" aria-label={(newest ? 'The last ' + n + ' in ' : 'Top ' + n + ' in ') + W.city.name + (counts || newest ? '' : ', in the order they came in')}>
-      {top.length ? top.map((o, k) => (
-        <li key={o.p.id} className="oa-tw-row" data-lit={lit === o.p.id ? '' : undefined} data-cut={counts && k === 2 && top.length > 3 ? '' : undefined}>
+      {top.length ? <AnimatePresence initial={false} mode="popLayout">{top.map((o, k) => (
+        <m.li key={o.p.id} {...moving(rootTimes(), top.map((x) => x.p.id).join(','))} className="oa-tw-row" data-lit={lit === o.p.id ? '' : undefined} data-cut={counts && k === 2 && top.length > 3 ? '' : undefined}>
           <span className="oa-tw-p">{counts ? ord(o.rank) : newest ? agoMin(W.now, o.arrive) : '·'}</span>
           <Thumb p={o.p} cls="oa-tw-pic" />
           <a className="oa-tw-n" href={link(W.city.id, o)} onClick={opener(open, W.city.id, o)}><span>{o.p.name}</span><span className="oa-tw-m">@{o.p.handle}</span></a>
           <span className="oa-tw-v">{counts && o.votes != null ? o.votes : '··'}</span>
-        </li>
-      )) : <li className="oa-tw-none">{W.state === 'next' ? 'Building has not started' : 'Nothing in yet'}</li>}
+        </m.li>
+      ))}</AnimatePresence> : <li className="oa-tw-none">{W.state === 'next' ? 'Building has not started' : 'Nothing in yet'}</li>}
     </ol>
   );
 }
@@ -110,13 +112,14 @@ export function Tower({ worlds, on, W10, feed, lit, cfg, clock, first, link, ope
       {float ? null : <section className="oa-tw-in" aria-label="Just in, from every city">
         <p className="oa-tw-h"><b>Just in</b><span className="oa-tw-st">every city</span></p>
         <ol aria-live="off">
-          {feed.length ? feed.map((f) => (
-            <li key={f.key}>
+          {/* a new entry comes in at the top and pushes the rest down; the oldest fades away */}
+          {feed.length ? <AnimatePresence initial={false} mode="popLayout">{feed.map((f) => (
+            <m.li key={f.key} {...moving(rootTimes(), feed.map((x) => x.key).join(','))}>
               <span className="oa-tw-code">{f.code}</span>
               <span className="oa-tw-ago">{ago(W?.now ?? f.at, f.at)}</span>
               <a className="oa-tw-n" href={link(f.city, f.o)} onClick={opener(open, f.city, f.o)}><Fav p={f.o.p} /><span>{f.o.p.name}</span></a>
-            </li>
-          )) : <li className="oa-tw-none">Nothing in yet</li>}
+            </m.li>
+          ))}</AnimatePresence> : <li className="oa-tw-none">Nothing in yet</li>}
         </ol>
       </section>}
     </aside>
@@ -131,7 +134,7 @@ export function JustInRail({ feed, worlds, now, link, open, on }: { feed: JustIn
   on?: string }) {
   const onRef = useRef(on);
   useLayoutEffect(() => { onRef.current = on; });
-  const ol = useRef<HTMLOListElement>(null), box = useRef<HTMLElement>(null), top = feed[0]?.key, was = useRef(top), rm = useReduced();
+  const ol = useRef<HTMLOListElement>(null), box = useRef<HTMLElement>(null), top = feed[0]?.key, order = feed.map((f) => f.key).join(','), was = useRef(top), rm = useReduced();
   /* the preview over the band: the item a mouse points at (or a key has focus on). The first waits a moment, so a
      pointer crossing the band shows nothing; once one is up the next shows at once, and leaving waits a moment too, so
      moving along the line never blinks */
@@ -147,22 +150,15 @@ export function JustInRail({ feed, worlds, now, link, open, on }: { feed: JustIn
   const leave = () => { window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setPeek(null), 120); };
   const hover = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   const pf = peek ? feed.find((f) => f.key === peek.key) : null, pw = pf ? worlds.find((w) => w?.city.id === pf.city) ?? null : null;
-  /* a new line: the line it pushes along starts where it was (one item to the left) and moves over, on the move curve;
-     the new item fades in at the head as it goes. The first paint and reduced motion stay still */
+  /* a new line: the items it pushes along slide over by one on the move curve (each m.li's layout), the new item fades
+     in at the head, the last fades off. The items move, not the list: the list's edge fade and its clip stay put, so the
+     new head comes out from under the list's left edge. The first paint and reduced motion stay still */
   useLayoutEffect(() => {
     const el = ol.current, prev = was.current; was.current = top;
     if (!el || rm || !prev || prev === top) return;
     const head = el.firstElementChild as HTMLElement | null;
     if (!head) return;
-    /* how far the line moved: where the old head sits now (one item or several came in at once), or one item if it fell off */
-    const old = [...el.children].find((c) => (c as HTMLElement).dataset.k === prev) as HTMLElement | undefined;
-    const by = old ? old.offsetLeft - head.offsetLeft : head.getBoundingClientRect().width + parseFloat(getComputedStyle(el).columnGap || '0');
-    /* the items move, not the list: the list's edge fade and its clip stay put, so the new head comes out from under the
-       list's left edge */
     const items = [...el.children] as HTMLElement[];
-    for (const li of items) { li.style.transition = 'none'; li.style.transform = `translateX(${-by}px)`; }
-    void el.offsetWidth;
-    for (const li of items) { li.style.transition = 'transform var(--dur-slide, 240ms) var(--ease-move, cubic-bezier(0.77, 0, 0.175, 1))'; li.style.transform = ''; }
     /* news from elsewhere: the head's name types in once the line has moved, and its code flashes */
     for (const li of items) delete li.dataset.type;
     if (head.dataset.c !== onRef.current) head.dataset.type = '';
@@ -170,18 +166,18 @@ export function JustInRail({ feed, worlds, now, link, open, on }: { feed: JustIn
   return (
     <section ref={box} className="oa-rail" aria-label="Just in, from every city">
       <p className="oa-rail-k">Just in</p>
-      <ol ref={ol} aria-live="off" onScroll={() => setPeek(null)}>
-        {feed.length ? feed.map((f) => (
-          <li key={f.key} data-k={f.key} data-c={f.city} style={{ '--oa-n': f.o.p.name.length } as CSSProperties}
+      <m.ol ref={ol} layoutScroll aria-live="off" onScroll={() => setPeek(null)}>
+        {feed.length ? <AnimatePresence initial={false} mode="popLayout">{feed.map((f) => (
+          <m.li key={f.key} {...moving(rootTimes(), order)} data-k={f.key} data-c={f.city} style={{ '--oa-n': f.o.p.name.length } as CSSProperties}
             onPointerEnter={(e) => { if (e.pointerType === 'mouse' && hover()) point(f.key, e.currentTarget); }}
             onPointerLeave={(e) => { if (e.pointerType === 'mouse') leave(); }}>
             <a href={link(f.city, f.o)} onClick={(e) => { setPeek(null); opener(open, f.city, f.o)?.(e); }}
               onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) point(f.key, e.currentTarget.parentElement as HTMLElement); }} onBlur={leave}>
               <span className="oa-tw-code">{f.code}</span><Fav p={f.o.p} /><span className="oa-rail-n">{f.o.p.name}</span><span className="oa-tw-ago">{ago(now, f.at)}</span>
             </a>
-          </li>
-        )) : <li className="oa-tw-none">Nothing in yet</li>}
-      </ol>
+          </m.li>
+        ))}</AnimatePresence> : <li className="oa-tw-none">Nothing in yet</li>}
+      </m.ol>
       {pf && pw ? <Peek key={pf.key} o={pf.o} W={pw} cls="oa-rail-peek" style={{ '--oa-peek-x': peek!.x + 'px' } as CSSProperties} /> : null}
     </section>
   );
@@ -200,7 +196,8 @@ export function OnAirCard({ o, W, link, open, clip }: { o: Row; W: CityWorld; li
       </span>
       <span className="oa-card-t">
         <span className="oa-card-n"><Fav p={o.p} />{o.p.name}</span>
-        <span className="oa-card-m">@{o.p.handle} · {W.city.name}{counts ? ' · ' + ord(o.rank) + ' · ' + plural(o.votes ?? 0, 'vote') : ''}</span>
+        <span className="oa-card-m"><span className="oa-card-h">@{o.p.handle} ·</span> <span>{W.city.name}{counts ? ' ·' : ''}</span>
+          {counts ? <> <span>{ord(o.rank)} ·</span> <span>{plural(o.votes ?? 0, 'vote')}</span></> : null}</span>
       </span>
     </a>
   );

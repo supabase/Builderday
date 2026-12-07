@@ -1,13 +1,18 @@
 import type { NextConfig } from 'next';
 
-/* a run-through (lib/day-data.ts RUN): set NEXT_PUBLIC_RUN, or deploy the branch named for it (internal-run), so its
-   preview is the run with no setting changed on the host. Given to the server and the pages alike. */
-const RUN = process.env.NEXT_PUBLIC_RUN || (process.env.VERCEL_GIT_COMMIT_REF === 'internal-run' ? 'internal' : '');
+/* a run-through (lib/day-data.ts RUN): set NEXT_PUBLIC_RUN, or deploy the branch named for it (internal-run, test-run),
+   so its preview is the run with no setting changed on the host. Given to the server and the pages alike. */
+const BRANCH_RUN: Record<string, string> = { 'internal-run': 'internal', 'test-run': 'test' };
+const RUN = process.env.NEXT_PUBLIC_RUN || BRANCH_RUN[process.env.VERCEL_GIT_COMMIT_REF || ''] || '';
 /* the site under a base path (supabase.com/builderday): set NEXT_PUBLIC_BASE_PATH on the host; empty on the dev server.
-   A run on Vercel lives at supabase.com/builderday/internal: supabase.com sends /builderday/* to Builder Day, and Builder
-   Day sends /internal/* on to the run's own deploy (RUN_ORIGIN, the domain given to the internal-run branch). */
-const RUN_SITE = 'https://supabase.com/builderday/internal';
-const RUN_ORIGIN = process.env.RUN_ORIGIN || 'https://builderday-internal.vercel.app';
+   A run on Vercel lives at supabase.com/builderday/<run>: supabase.com sends /builderday/* to Builder Day, and Builder
+   Day sends /internal/* and /test/* on to that run's own deploy (its origin, the domain given to the run's branch). */
+const RUNS: Record<string, { site: string; origin: string }> = {
+  internal: { site: 'https://supabase.com/builderday/internal', origin: process.env.RUN_ORIGIN_INTERNAL || 'https://builderday-internal.vercel.app' },
+  test: { site: 'https://supabase.com/builderday/test', origin: process.env.RUN_ORIGIN_TEST || 'https://builderday-test.vercel.app' },
+};
+const RUN_SITE = RUN ? RUNS[RUN].site : '';
+const RUN_ORIGIN = RUN ? (process.env.RUN_ORIGIN || RUNS[RUN].origin) : '';
 const BASE = (process.env.NEXT_PUBLIC_BASE_PATH || (RUN && process.env.VERCEL ? new URL(RUN_SITE).pathname : '')).replace(/\/+$/, '');
 /* the host this deploy is served whole on, whose root carries the editor server's sign-in documents (lib/server/oauth.ts):
    none on a dev server (no base), the run's own domain for a run, Builder Day's production host otherwise */
@@ -60,15 +65,17 @@ const nextConfig: NextConfig = {
     /* Builder Day hands the run's path to the run's deploy, as supabase.com does for /builderday (its zoneRewrites): a
        prefetch's .segments path goes as the page's path, the root's .rsc as the root */
     if (!BASE || RUN) return editor;
-    const from = BASE + '/internal', to = RUN_ORIGIN + new URL(RUN_SITE).pathname;
-    return [
-      ...editor,
-      { source: from + '/:path(.*)\\.segments/:segment(.*)\\.segment\\.rsc', destination: to + '/:path', basePath: false as const },
-      { source: from + '\\.segments/:segment(.*)\\.segment\\.rsc', destination: to, basePath: false as const },
-      { source: from + '\\.rsc', destination: to, basePath: false as const },
-      { source: from, destination: to, basePath: false as const },
-      { source: from + '/:path*', destination: to + '/:path*', basePath: false as const },
-    ];
+    const hand = (name: string) => {
+      const from = BASE + '/' + name, to = RUNS[name].origin + new URL(RUNS[name].site).pathname;
+      return [
+        { source: from + '/:path(.*)\\.segments/:segment(.*)\\.segment\\.rsc', destination: to + '/:path', basePath: false as const },
+        { source: from + '\\.segments/:segment(.*)\\.segment\\.rsc', destination: to, basePath: false as const },
+        { source: from + '\\.rsc', destination: to, basePath: false as const },
+        { source: from, destination: to, basePath: false as const },
+        { source: from + '/:path*', destination: to + '/:path*', basePath: false as const },
+      ];
+    };
+    return [...editor, ...hand('internal'), ...hand('test')];
   },
   async headers() {
     const base = [{ key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }];

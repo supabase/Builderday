@@ -21,7 +21,7 @@
 
   /* motion curves. ease-out is the brand's curve; the CSS keyword is written ease-[ease-out]. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);     /* enters, hover, press */
-  --ease-exit: cubic-bezier(0.4, 0, 1, 1);        /* exits only */
+  --ease-exit: cubic-bezier(0.23, 1, 0.32, 1);    /* exits only (the saved easeExit is "out") */
   --ease-move: cubic-bezier(0.77, 0, 0.175, 1);   /* things already on screen moving: reorders */
   --ease-draw: cubic-bezier(0.65, 0, 0.35, 1);    /* pen strokes, bars filling */
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);  /* drawers */
@@ -188,3 +188,14 @@ html[data-me='wait'] [data-me-dep] { visibility: hidden; }
 .page-wait-mark { width: 28px; height: 28px; opacity: 0; animation: page-wait-in var(--dur-panel, 280ms) var(--ease-out, ease-out) 500ms forwards; }
 @keyframes page-wait-in { to { opacity: 0.7; } }
 @media (prefers-reduced-motion: reduce) { .page-wait-mark { animation: page-wait-in 0ms linear 500ms forwards; } }
+
+/* the 404 (app/not-found.tsx) */
+.nf { box-sizing: border-box; display: grid; grid-template-rows: auto 1fr; min-height: 100svh; padding: 20px 20px 48px; background: var(--c-ground); color: var(--c-ink); font-family: var(--font-sans); }
+.nf-mark { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; width: max-content; color: #3ecf8e; font-size: 17px; font-weight: 500; text-decoration: none; }
+.nf-logo { width: 24px; height: 24px; }
+.nf-body { align-self: center; max-width: 34rem; }
+.nf-h { margin: 0; font-size: clamp(32px, 6vw, 56px); font-weight: 500; line-height: 1.05; letter-spacing: -0.02em; text-wrap: balance; }
+.nf-p { margin: 16px 0 24px; color: var(--c-ink-2); font-size: 17px; line-height: 1.5; }
+.nf-go { display: inline-flex; align-items: center; min-height: 44px; color: var(--c-ink); font-size: 17px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.nf-go:focus-visible, .nf-mark:focus-visible { outline: 2px solid var(--c-ink); outline-offset: 4px; }
+@media (min-width: 720px) { .nf { padding: 24px 40px 64px; } }

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import dynamic from 'next/dynamic';
 import { CITIES, EPOCH, EVENT, sched } from '@/lib/day-data';
-import { slugOf, type CityWorld, type Row, type Votes } from '@/lib/city';
+import { noVotesLeft, slugOf, votesLeft, type CityWorld, type Row, type Votes } from '@/lib/city';
 import { realMinute } from '@/lib/clock';
 import { hhmm } from '@/lib/format';
 import { clampParts, partsVars, type PartsCfg } from '@/components/board/config';
@@ -14,9 +14,10 @@ import { useTick } from '@/components/board/clock';
 import { cityAt, cityWord, homeAt, wireItems, CODE, type Day } from '@/components/board/day-model';
 import type { HomeWorld } from '@/lib/home';
 import { useForms } from '@/components/forms/forms-provider';
-import { store, useVotes } from '@/components/forms/store';
+import type { VoteSide } from '@/components/air/city';
+import { sayVote, store, useScouted, useScouting, useVotes } from '@/components/forms/store';
 import { YouLine } from '@/components/forms/you-line';
-import { liveCityWorld, liveHome, useSnapshots } from '@/lib/source';
+import { liveCityWorld, liveHome, marksOf, useSnapshots } from '@/lib/source';
 import type { CitySnap, DaySnap } from '@/lib/event/snapshot';
 import type { Group } from '@/components/admin/kit';
 import { DayScreen, dayOf, useLabClock } from './shared';
@@ -75,7 +76,7 @@ const DIRS_ALL: [string, string][] = [['mix', 'Board, pylon and facing'], ['faci
 const MOMENTS: [string, string][] = [['before', 'Before'], ['build', 'Building'], ['hidden', 'Votes hidden'], ['vote', 'Votes shown'], ['last', 'Last minutes'], ['reveal', 'Reveal'], ['closed', 'Closed'], ['picked', 'Picked']];
 const momentsOf = (city: string, worst: number): [string, string, number][] => {
   const d = dayOf(worst), S = sched(d), x = S.cs[CITIES.findIndex((c) => c.id === city)];
-  /* build: before voting opens; hidden: voting open, counts hidden (to 60); vote: counts shown, judges in (60 on);
+  /* build: before voting opens; hidden: voting open, counts hidden (to 60); vote: counts shown, scouts in (60 on);
      reveal: five seconds before everything closes, so a running clock plays it */
   const show = x.start + (EVENT.showAt ?? 60), open = x.start + (EVENT.publicAt ?? 0);
   const at: Record<string, number> = { before: x.start - 30, build: x.start + Math.min(open - x.start - 5, d.buildMin * 0.45), hidden: Math.min(show - 5, (open + show) / 2), vote: Math.min(x.end - 10, show + 10), last: x.end - 2, reveal: x.end - 5 / 60, closed: x.end + Math.max(10, (S.pickAt - x.end) / 3), picked: S.pickAt + 10 };
@@ -84,8 +85,8 @@ const momentsOf = (city: string, worst: number): [string, string, number][] => {
 /* the home's world at a minute, with the day snapshot over it when there is one */
 const homeFor = (day: Day, m: number, dSnap: DaySnap | null) => { const H0 = homeAt(day, m); return dSnap ? liveHome(H0, dSnap, m) : H0; };
 /* the city's world at a minute: the seeded one, or both snapshots over it */
-const worldFor = (day: Day, city: string, m: number, v: Votes, H: HomeWorld, cSnap: CitySnap | null, dSnap: DaySnap | null, adj: Record<string, number>) => {
-  const W0 = cityAt(day, city, m, v); return cSnap && dSnap ? liveCityWorld(W0, cSnap, H, m, v, undefined, adj) : W0;
+const worldFor = (day: Day, city: string, m: number, v: Votes, H: HomeWorld, cSnap: CitySnap | null, dSnap: DaySnap | null, adj: Record<string, number>, scouted?: Readonly<Record<string, number>>) => {
+  const W0 = cityAt(day, city, m, v); return cSnap && dSnap ? liveCityWorld(W0, cSnap, H, m, v, scouted, adj) : W0;
 };
 const rowBySlug = (W: CityWorld, slug: string | null | undefined): Row | null => (slug ? W.rows.find((r) => slugOf(r.p) === slug) ?? null : null);
 const at = (min: number) => new Date(EPOCH + min * 60000);
@@ -126,7 +127,7 @@ export function DayCity({ saved, parts, q, page, live }: {
     if (q.dir && CHOICES.dir.includes(q.dir)) c.dir = q.dir as CityDir;
     if (q.worst === '0') c.worst = 0; else if (q.worst === '1') c.worst = 1;
     const ms = momentsOf(c.city, c.worst);
-    /* the sample day opens with the counts shown and the judges in */
+    /* the sample day opens with the counts shown and the scouts in */
     c.t = page && !demo ? realMinute(page.nowMs) : page ? ms[3][2] : ms[2][2];
     if (q.m && isFinite(+q.m)) c.t = +q.m;
     if (q.moment) { const m = ms.find((x) => x[0] === q.moment); if (m) c.t = m[2]; }
@@ -139,32 +140,58 @@ export function DayCity({ saved, parts, q, page, live }: {
   const chart = useMemo(() => chOf(cfg), [cfg]);
   const day = useMemo(() => dayOf(cfg.worst), [cfg.worst]), S = sched(day), i = CITIES.findIndex((c) => c.id === cfg.city);
   const ms = momentsOf(cfg.city, cfg.worst);
-  const clock = useLabClock(cfg.t, !!cfg.live, cfg.speed), bm = useTick(clock, cfg.t, P.tick), moved = useRealClock(clock, !demo, q);
+  const clock = useLabClock(cfg.t, !!cfg.live, cfg.speed);
+  /* live: the snapshots; your own press shows at once and until the next snapshot counts it (adj) */
+  const snaps = useSnapshots(!!live, cfg.city, !!(live?.day && live?.city), live), dSnap = snaps.day || live?.day || null, cSnap = snaps.city || live?.city || null;
+  const marks = useMemo(() => (live ? marksOf([...(dSnap?.cities.map((c) => c.city) ?? []), cSnap?.city]) : undefined), [live, dSnap, cSnap]);
+  const bm = useTick(clock, cfg.t, P.tick, marks), moved = useRealClock(clock, !demo, q);
   const [view, setView] = useState<RankView>(q.view === 'time' ? 'time' : 'list'), [hot, setHot] = useState<number | null>(null);
 
   /* votes: kept in the forms' store per city and seed (the same key the old page used) */
   const forms = useForms(), voteKey = cfg.city + ':' + day.seed, voted = useVotes(voteKey);
+  /* a scout's own votes in this city (several may go on one project), and their budget; none for anyone else */
+  const scouted = useScouted(voteKey), scouting = useScouting(cfg.city);
   const [more, setMore] = useState(false);
-  /* live: the snapshots; your own press shows at once and until the next snapshot counts it (adj) */
-  const snaps = useSnapshots(!!live, cfg.city, !!(live?.day && live?.city)), dSnap = snaps.day || live?.day || null, cSnap = snaps.city || live?.city || null;
+  /* a press: [+1 or -1, the count the snapshot had when you pressed]. It stays until a snapshot's count has moved past
+     that (a snapshot read that started before the vote was written carries a newer stamp and the old count, and the
+     browser's clock is not the server's), or until your vote is no longer what the press said (a refused vote) */
   const [presses, setPresses] = useState<Record<string, [number, number]>>({});
   const adj = useMemo(() => {
     const a: Record<string, number> = {};
-    if (cSnap) Object.entries(presses).forEach(([id, [d, t]]) => { if (t > cSnap.at) a[id] = d; });
+    if (cSnap) Object.entries(presses).forEach(([id, [d, base]]) => {
+      if ((d > 0) !== !!voted[id]) return;
+      const n = cSnap.entries.find((e) => String(e.no) === id)?.votes ?? base;
+      if (d > 0 ? n <= base : n >= base) a[id] = d;
+    });
     return a;
-  }, [cSnap, presses]);
+  }, [cSnap, presses, voted]);
+  const countNow = (id: number) => cSnap?.entries.find((e) => e.no === id)?.votes ?? 0;
   /* the worlds at the board's minute and ten minutes before, built once a tick (or a snapshot, or a vote), so the parts
      that memoise on them (the vote chart, the pylon) keep their work between ticks */
   const lD = live ? dSnap : null, lC = live ? cSnap : null;
   const H = useMemo(() => homeFor(day, bm, lD), [day, bm, lD]), H10 = useMemo(() => homeFor(day, bm - 10, lD), [day, bm, lD]);
-  const W = useMemo(() => sampleFirst(worldFor(day, cfg.city, bm, voted, H, lC, lD, adj), !(lC && lD)), [day, cfg.city, bm, voted, H, lC, lD, adj]);
+  const W = useMemo(() => sampleFirst(worldFor(day, cfg.city, bm, voted, H, lC, lD, adj, scouted), !(lC && lD)), [day, cfg.city, bm, voted, H, lC, lD, adj, scouted]);
   const W10 = useMemo(() => worldFor(day, cfg.city, bm - 10, voted, H10, lC, lD, adj), [day, cfg.city, bm, voted, H10, lC, lD, adj]);
   const hx = H.cs[i], word = cityWord(hx, H, day);
+  /* the votes per person (the snapshot's, else the event's) and a scout's side of the vote: from the minute scouts come
+     in, a scout's keys on this page put their own votes (several on one project), each worth the scout weight */
+  const budget = cSnap ? cSnap.city.voteBudget ?? null : EVENT.voteBudget;
+  const left = votesLeft(W, voted, budget);
+  const scoutOn = !!scouting && W.voting && W.scoutOpen;
+  const jstep = (id: number, d: number) => {
+    if (!scouting) return;
+    const cur = { ...store.scouted(voteKey) }, n = (cur[id] || 0) + d;
+    if (n < 0 || (d > 0 && scouting.used >= scouting.budget)) return;
+    if (n) cur[id] = n; else delete cur[id];
+    store.setScouted(voteKey, cur); step(P.sound === 'steps');
+  };
+  const side: VoteSide = { left, budget, scout: scouting ? { on: scoutOn, left: Math.max(0, scouting.budget - scouting.used), budget: scouting.budget, weight: W.scoutWeight, from: hhmm(W.scoutAt + W.off), per: scouted, step: jstep } : null };
   const vote = (id: number) => {
     if (!W.voting) return;
     const mine = store.votes(voteKey);
-    if (mine[id]) { const n = { ...mine }; delete n[id]; setPresses((o) => ({ ...o, [id]: [-1, Date.now()] })); store.setVotes(voteKey, n); step(P.sound === 'steps'); return; }
-    (forms ? forms.ensureVoter() : Promise.resolve(true)).then((ok) => { if (ok) { setPresses((o) => ({ ...o, [id]: [1, Date.now()] })); store.setVotes(voteKey, { ...store.votes(voteKey), [id]: 1 }); step(P.sound === 'steps'); } });
+    if (mine[id]) { const n = { ...mine }; delete n[id]; setPresses((o) => ({ ...o, [id]: [-1, countNow(id)] })); store.setVotes(voteKey, n); step(P.sound === 'steps'); return; }
+    if (budget != null && votesLeft(W, mine, budget) === 0) { sayVote(noVotesLeft(budget, W.city.name)); return; }
+    (forms ? forms.ensureVoter() : Promise.resolve(true)).then((ok) => { if (ok) { setPresses((o) => ({ ...o, [id]: [1, countNow(id)] })); store.setVotes(voteKey, { ...store.votes(voteKey), [id]: 1 }); step(P.sound === 'steps'); } });
   };
   /* reactions: the same sign-in as a vote; counts hidden with the vote counts */
   const ensure = useCallback(() => (forms ? forms.ensureVoter() : Promise.resolve(true)), [forms]);
@@ -208,7 +235,7 @@ export function DayCity({ saved, parts, q, page, live }: {
   return (
     <>
       {cfg.dir === 'facing' || cfg.dir === 'mix' ? (
-        <AirCity W={W} W10={W10} H={H} day={day} clock={clock} first={cfg.t} bm={bm} vote={vote} reacts={reacts} show={show} open={open} close={close} submit={submit}
+        <AirCity W={W} W10={W10} H={H} day={day} clock={clock} first={cfg.t} bm={bm} vote={vote} side={side} reacts={reacts} show={show} open={open} close={close} submit={submit}
           pick={pk} elsewhere={H.picked && !pk ? { name: H.final.p.name, city: H.final.city.name } : null} homeHref={routes.home() + carry(bm)} href={href}
           wheel={WHEEL} air={AIR} wire={wireItems(H, 12, i, W.off)} live={!!cfg.live}
           cfg={{ ...AIR_CITY_DEF, first: cfg.dir === 'mix' ? 'mix' : 'facing', rank: 'print', bars: cfg.bars ?? AIR_CITY_DEF.bars, top: cfg.top ?? AIR_CITY_DEF.top, cut: cfg.cut ?? AIR_CITY_DEF.cut, trail: cfg.trail ?? AIR_CITY_DEF.trail, gauge: cfg.gauge ?? AIR_CITY_DEF.gauge, you: cfg.you ?? AIR_CITY_DEF.you, rowsFirst: cfg.rowsFirst ?? AIR_CITY_DEF.rowsFirst }} chart={chart} />

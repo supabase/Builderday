@@ -86,7 +86,7 @@ export function Sheet({ label, wide, art, cover, ratio, focusRef, onDone, childr
   );
 }
 
-const CloseKey = () => <button className="fm-x -mr-3 grid size-11 cursor-pointer touch-manipulation place-items-center text-ink transition-[background-color] duration-hover ease-[ease-out] [-webkit-tap-highlight-color:transparent] hover:bg-tint-1" type="button" data-close aria-label="Close"><IconX className={clsx('size-4', SVG_LINE)} /></button>;
+const CloseKey = () => <button className="fm-x -mr-3 grid size-11 cursor-pointer touch-manipulation place-items-center text-ink transition-[background-color] duration-hover ease-(--ease-out) [-webkit-tap-highlight-color:transparent] hover:bg-tint-1" type="button" data-close aria-label="Close"><IconX className={clsx('size-4', SVG_LINE)} /></button>;
 /* the sheet's frame, shared by the dialog and the lab's still frames. data-sk-skip: the screen's lines and colour
    fringe stay off the sheet's big type (its titles), as on every small text */
 function shellClass(mode: string, wide?: boolean, cover?: boolean) { return 'fm' + (wide ? ' is-wide' : '') + (mode !== 'none' ? ' has-art is-' + mode + (cover ? ' has-cover' : '') : ''); }

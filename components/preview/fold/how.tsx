@@ -1,4 +1,7 @@
 'use client';
+import { AnimatePresence, m } from 'motion/react';
+import { MCP_ON } from '@/lib/hackday-server';
+import { Moves, rootTimes } from '@/components/shared/moves';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useReduced } from '@/components/shared/motion';
 import { PRIZE_SHEET } from '@/lib/prizes';
@@ -197,8 +200,8 @@ export function FoldHow({ cfg, cities, mine, finalists, buildMin, date }: { cfg:
 
   const you = cities[mine] ?? cities[0];
   const caps = [
-    `Start from scratch and build something with Supabase. Submit it before minute ${buildMin}, in your browser or from your editor.`,
-    `People vote for the projects in your city they like best, from the first minute. Nobody sees the counts until minute ${SHOW_MIN}. From then on the ranking is live until ${END_MIN}. The 3 with the most votes go to the final.`,
+    `Start from scratch and build something with Supabase. Submit it before minute ${buildMin}${MCP_ON ? ', in your browser or from your editor' : ' on your city’s page'}.`,
+    `Anyone can vote for the projects in your city, from the first minute. The counts stay hidden until minute ${SHOW_MIN}, then the ranking is live until ${END_MIN}. The 3 with the most votes demo on stage, and the hosts set 1st, 2nd and 3rd after the demos.`,
     `The top 3 from every city meet in the final, ${finalists} projects in all. The Supabase team picks the global 1st, 2nd and 3rd and announces them ${PRIZE_SHEET.announce}.`,
   ];
   const titles = ['Build', 'Compete for votes', 'Global final'];
@@ -216,7 +219,7 @@ export function FoldHow({ cfg, cities, mine, finalists, buildMin, date }: { cfg:
               <Replay onPress={() => replay(i)} title={titles[i]} />
             </figcaption>
             <div className="how-art" data-wait={waiting.includes(i) ? '' : undefined}>
-              {i === 0 ? (cfg.howBuild === 'ways' ? <SubmitWays p={p[0]} look={WAYS_LOOK} way={way} setWay={setWay} you={you} /> : cfg.howBuild === 'blocks' ? <BuildBlocks p={p[0]} look={BUILD_LOOK} way={way} setWay={setWay} you={you} /> : cfg.howBuild === 'chat' ? <ChatArt p={p[0]} /> : cfg.howBuild === 'receipt' ? <ReceiptArt p={p[0]} way={way} setWay={setWay} you={you} /> : <BuildTerm p={p[0]} way={way} setWay={setWay} you={you} />)
+              {i === 0 ? (cfg.howBuild === 'ways' ? <SubmitWays p={p[0]} look={WAYS_LOOK} way={way} setWay={MCP_ON ? setWay : undefined} you={you} /> : cfg.howBuild === 'blocks' ? <BuildBlocks p={p[0]} look={BUILD_LOOK} way={way} setWay={MCP_ON ? setWay : undefined} you={you} /> : cfg.howBuild === 'chat' ? <ChatArt p={p[0]} /> : cfg.howBuild === 'receipt' ? <ReceiptArt p={p[0]} way={way} setWay={MCP_ON ? setWay : undefined} you={you} /> : <BuildTerm p={p[0]} way={way} setWay={MCP_ON ? setWay : undefined} you={you} />)
                 : i === 1 ? <VoteArt p={p[1]} hatch={cfg.howHatch} prize={cfg.howPrize === 'tags'} settle={cfg.howRank === 'settle'} hold={cfg.howReveal / 100} />
                 : <FinalArt p={p[2]} cities={cities} top={TOP} you={you} total={finalists} colW={cfg.howColW} fade={cfg.howFade} one={cfg.howFinalIn === 'one'} />}
             </div>
@@ -241,7 +244,7 @@ function Replay({ onPress, title }: { onPress: () => void; title: string }) {
 }
 
 /* ---------- 1 Build: a receipt printing as the project grows ---------- */
-const ReceiptArt = memo(function ReceiptArt({ p, way, setWay, you }: { p: number; way: Way; setWay: (w: Way) => void; you: City }) {
+const ReceiptArt = memo(function ReceiptArt({ p, way, setWay, you }: { p: number; way: Way; setWay?: (w: Way) => void; you: City }) {
   /* the last line rewrites itself only when the reader switches the way, never on the first paint */
   const [sw, setSw] = useState(false);
   const m = p * END_MIN, sent = m >= SUBMIT_AT, torn = p >= 1 || m >= SUBMIT_AT + 2;
@@ -261,12 +264,12 @@ const ReceiptArt = memo(function ReceiptArt({ p, way, setWay, you }: { p: number
         <span className="how-stamp"><b>Submitted</b><span>min {SUBMIT_AT}</span></span>
         <span className="how-sc"><b>{you.code}</b><span>{YOURS}</span></span>
       </div>
-      <div className="how-ways" role="group" aria-label="Two ways to submit">
+      {setWay ? <div className="how-ways" role="group" aria-label="Two ways to submit">
         <span className="wk">Submit</span>
         {(['browser', 'editor'] as const).map((w) => (
           <button key={w} type="button" aria-pressed={way === w} onClick={() => { if (w !== way) { setSw(true); setWay(w); } }}>{w === 'browser' ? 'In your browser' : 'From your editor'}</button>
         ))}
-      </div>
+      </div> : null}
     </div>
   );
 });
@@ -416,7 +419,7 @@ const Flag = memo(function Flag({ id }: { id: string }) {
 });
 const FinalArt = memo(function FinalArt({ p, cities, top, you, total, colW, fade, one }: { p: number; cities: City[]; top: readonly string[]; you: City; total: number; colW: number; fade: number; one: boolean }) {
   const g = PRIZE_SHEET.global, head = smooth((p - 0.5) / 0.1);
-  const rest = cities.filter((c) => c !== you);
+  const rest = cities.filter((c) => c !== you), t = rootTimes();
   /* the first column changes city when the wheel does: it rolls over, but never on the first paint */
   const [shownId, setShownId] = useState(you.id), [swap, setSwap] = useState(false);
   if (shownId !== you.id) {
@@ -427,18 +430,20 @@ const FinalArt = memo(function FinalArt({ p, cities, top, you, total, colW, fade
     const v = smooth((p - (one ? 0 : j * 0.03)) / 0.1), mineCol = j === 0;
     const names = mineCol ? top : EXAMPLES[Math.max(0, cities.indexOf(c)) % EXAMPLES.length];
     return (
-      <div key={mineCol ? 'you-' + c.id : c.id} className="how-col" data-you={mineCol ? '' : undefined} data-swap={mineCol && swap ? '' : undefined} aria-hidden={j > 2 ? true : undefined}
-        style={{ opacity: Math.max(v, 0.0001), transform: `translateY(${(1 - v) * 4}px)` }}>
+      <m.div key={mineCol ? 'you-' + c.id : c.id} className="how-col" data-you={mineCol ? '' : undefined} data-swap={mineCol && swap ? '' : undefined} aria-hidden={j > 2 ? true : undefined}
+        layout={swap ? 'position' : false} layoutDependency={you.id} transition={t.move} exit={{ opacity: 0, transition: t.exit }}
+        style={{ opacity: Math.max(v, 0.0001), translate: `0 ${(1 - v) * 4}px` }}>
         <div className="how-ch2"><Flag id={c.id} /><span className="how-code">{c.code}</span><span className="how-cn">{c.name}</span></div>
         {names.map((n, r) => <p key={n} className="how-q" data-final-rank={mineCol ? r : undefined} data-lane={mineCol ? r : undefined}><b>{pad(r + 1)}</b><i />{n}</p>)}
-      </div>
+      </m.div>
     );
   };
   return (
     <div className="how-final">
       <Count p={p} n={cities.length} total={total} one={one} />
       <div className="how-cols" role="group" aria-label={`The finalists: ${you.name}'s top 3 first, then the other ${rest.length} cities'`} style={{ ['--how-col' as string]: colW + 'px', ['--how-fade' as string]: fade + 'px' }}>
-        {[you, ...rest].map(col)}
+        {/* a new city: your old column fades where it stood, the others slide over by one to make room */}
+        <Moves><AnimatePresence initial={false} mode="popLayout">{[you, ...rest].map(col)}</AnimatePresence></Moves>
       </div>
       <div className="how-pick">
         {/* the heading arrives with the first pick to land (3rd); the places still to come show faintly, so the list

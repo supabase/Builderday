@@ -48,9 +48,9 @@
   .de-add { display: grid; }
   .de-add-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3) var(--s-4); }
   .de-add-bar .dk-note { margin: 0; }
-  .de-add-p { overflow: clip; overflow-clip-margin: 4px; height: var(--collapsible-panel-height); transition: height 240ms var(--ease-out); }
+  .de-add-p { overflow: clip; overflow-clip-margin: 4px; height: var(--collapsible-panel-height); transition: height var(--dur-panel) var(--ease-out); }
   .de-add-p[data-starting-style], .de-add-p[data-ending-style] { height: 0; }
-  .de-add-p[data-ending-style] { transition-duration: 180ms; transition-timing-function: var(--ease-exit, ease-in); }
+  .de-add-p[data-ending-style] { transition-duration: var(--dur-panel-exit); transition-timing-function: var(--ease-exit, ease-in); }
   @media (prefers-reduced-motion: reduce) { .de-add-p { transition: none; } }
   .de-add-card { display: grid; gap: var(--s-5); margin-top: var(--s-4); padding: var(--s-4); border-radius: var(--dk-r); background: var(--dk-surf); box-shadow: inset 0 0 0 1px var(--c-line); }
   .de-add-card .dk-luma { display: grid; gap: var(--s-3); }

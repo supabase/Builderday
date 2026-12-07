@@ -7,7 +7,7 @@
    the email, and verifyOtp on the cookie client turns it into a session. Auth sends no mail of its own.
    Being on a city's list comes from Luma (or a host); being in the room comes from a host at the door (room.ts). */
 import { cookies } from 'next/headers';
-import { COOKIE_PATH, admin, asUser } from './supabase';
+import { COOKIE_PATH, admin, asUser, runLets } from './supabase';
 import { DESK_COOKIE, deskMark } from './keys';
 import { send } from './mail';
 import { bootstrapSuper, ensurePerson, norm, passOf, type Person } from './people';
@@ -16,10 +16,11 @@ import { RESEND_S } from '@/lib/forms';
 import { lookUpOnLuma } from './registrations';
 import { platformUser } from './platform';
 import { RUN } from '@/lib/day-data';
-import { STAFF_ONLY, isStaff } from '@/lib/signin';
+import { isPersona } from '@/lib/test-run';
+import { STAFF_ONLY } from '@/lib/signin';
 
-/* a run-through signs in the Supabase team only (lib/signin.ts) */
-const refused = (email: string) => !!RUN && !isStaff(email);
+/* a run-through signs in the Supabase team only (lib/signin.ts); the test run also its testers (supabase.ts runLets) */
+const refused = async (email: string) => !!RUN && !(await runLets(email));
 
 /* A one-use link for this email from Auth, making the user if new. Users this server made carry hd=true in their app
    metadata (only the service role can set it). One without it, made before this call, came from Auth's own sign-up
@@ -102,10 +103,10 @@ async function afterSignIn(email: string, authId: string, via: 'supabase' | 'cod
 }
 
 /* ---------------- the six-digit code ---------------- */
-export type CodeResult = { ok: true; wait: number } | { ok: false; error: string; wait?: number };
+export type CodeResult = { ok: true; wait: number } | { ok: false; error: string; wait?: number; status?: number };
 export async function sendCode(email: string, req: Request, next?: string): Promise<CodeResult> {
   const e = norm(email), db = admin();
-  if (refused(e)) return { ok: false, error: STAFF_ONLY };
+  if (await refused(e)) return { ok: false, status: 403, error: STAFF_ONLY };
   /* one code each RESEND_S seconds per address, counted from the outbox */
   const since = new Date(Date.now() - RESEND_S * 1000).toISOString();
   const { data: recent } = await db.from('outbox').select('created_at').eq('to_email', e).eq('template', 'code').gte('created_at', since).order('created_at', { ascending: false }).limit(1);
@@ -123,7 +124,7 @@ export async function sendCode(email: string, req: Request, next?: string): Prom
 }
 
 export async function verifyCode(email: string, code: string): Promise<{ ok: true; person: Person } | { ok: false; error: string }> {
-  if (refused(email)) return { ok: false, error: STAFF_ONLY };
+  if (await refused(email)) return { ok: false, error: STAFF_ONLY };
   if (!/^\d{6}$/.test(code)) return { ok: false, error: 'Enter all six digits from the email.' };
   const sb = await asUser();
   const v = await sb.auth.verifyOtp({ type: 'email', email: norm(email), token: code });
@@ -138,7 +139,7 @@ export async function confirmToken(tokenHash: string): Promise<{ ok: true; perso
   const sb = await asUser();
   const v = await sb.auth.verifyOtp({ type: 'email', token_hash: tokenHash });
   if (v.error || !v.data.user?.email) return { ok: false, error: 'That link has been used or has run out. Ask for a new code.' };
-  if (refused(v.data.user.email)) { await sb.auth.signOut(); return { ok: false, error: STAFF_ONLY }; }
+  if (await refused(v.data.user.email)) { await sb.auth.signOut(); return { ok: false, error: STAFF_ONLY }; }
   await markDesk(v.data.user.id);
   return { ok: true, person: await afterSignIn(v.data.user.email, v.data.user.id, 'code', true) };
 }
@@ -149,11 +150,23 @@ export async function confirmToken(tokenHash: string): Promise<{ ok: true; perso
 export async function supabaseSignIn(token: string): Promise<{ ok: true; person: Person } | { ok: false; error: string; status: number }> {
   const u = await platformUser(token);
   if (!u.ok) return u;
-  if (refused(u.user.email)) return { ok: false, status: 403, error: STAFF_ONLY };
+  if (await refused(u.user.email)) return { ok: false, status: 403, error: STAFF_ONLY };
   const s = await signInAs(u.user.email);
   if (!s.ok) return { ok: false, status: 502, error: s.error };
   await markDesk(s.user);
   const person = await afterSignIn(u.user.email, s.user, 'supabase', true, u.user.name);
   if (u.user.createdAt && Number.isFinite(Date.parse(u.user.createdAt))) await admin().from('people').update({ account_created_at: u.user.createdAt }).eq('id', person.id);
   return { ok: true, person };
+}
+
+/* ---------------- the test run ---------------- */
+/* sign this browser in as a person the server has already vouched for: a tester arriving with the desk's ticket, or one
+   of the test run's made-up people (lib/server/test-run.ts). Only the test run's deploy calls it. */
+export async function signInPerson(email: string, name?: string | null): Promise<{ ok: true; person: Person } | { ok: false; error: string }> {
+  if (RUN !== 'test') return { ok: false, error: 'Only in the test run.' };
+  const s = await signInAs(email);
+  if (!s.ok) return s;
+  await markDesk(s.user);
+  /* a made-up person counts as a supabase.com sign-in (so it votes); a real tester keeps how they signed in before */
+  return { ok: true, person: await afterSignIn(email, s.user, isPersona(email) ? 'supabase' : 'code', false, name) };
 }

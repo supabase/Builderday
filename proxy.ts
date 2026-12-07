@@ -1,11 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { backendOn } from '@/lib/server/env';
-import { COOKIE_OPTS } from '@/lib/server/supabase';
+import { COOKIE_OPTS, runLets } from '@/lib/server/supabase';
 import { dayGate, gateKnown, seesEarly } from '@/lib/server/gate';
 import { CITY_IDS, RUN } from '@/lib/day-data';
 import { DEMO } from '@/lib/demo';
-import { backTo, isStaff } from '@/lib/signin';
+import { backTo } from '@/lib/signin';
 
 /* Three jobs.
    1. The old city address: /city.html?city=<id>&moment=vote becomes /city/<id>?moment=vote, every other parameter
@@ -13,7 +13,7 @@ import { backTo, isStaff } from '@/lib/signin';
    2. Back from supabase.com's sign-in: /?back=<city>&p=<slug> becomes that page (lib/signin.ts).
    3. The gate. Before the day pages open, the home (/) shows the preview page under its own address (a rewrite), the
       city pages (a project's own address too) redirect to it with the wheel on that city (/?city=<i>), and the old
-      /preview address redirects to /. Once they open, / is the day home, with no change of address. A signed-in host, judge
+      /preview address redirects to /. Once they open, / is the day home, with no change of address. A signed-in host, scout
       or super admin passes; so does ?admin on a site without the backend, and on the local dev server; so does ?demo
       everywhere, since it draws only the seeded day (lib/demo.ts). The desk, the
       stage, /in, the labs and the API are not gated.
@@ -49,7 +49,7 @@ async function signedIn(req: NextRequest): Promise<Read> {
 }
 const carry = (from: NextResponse, to: NextResponse) => { from.cookies.getAll().forEach((c) => to.cookies.set(c)); return to; };
 /* in a run, the pages anyone may open: the team sign-in itself, the dev server's stand-in, the code email's link */
-const OPEN_IN_RUN = /^\/(?:team|dev\/sign-in|in\/confirm)(?:\/|$)/;
+const OPEN_IN_RUN = /^\/(?:team|dev\/sign-in|in\/confirm|try\/in)(?:\/|$)/;
 
 /* the time this step took and where it ran, as Server-Timing on the answer (read in the browser's network panel) */
 type Steps = string[];
@@ -81,7 +81,7 @@ async function route(req: NextRequest, steps: Steps): Promise<NextResponse> {
   let read: Read | null = null;
   if (RUN && !OPEN_IN_RUN.test(url.pathname)) {
     read = await timed(steps, 'session', () => signedIn(req));
-    if (!read.user || !isStaff(read.user.email)) {
+    if (!read.user || !(await runLets(read.user.email))) {
       const to = req.nextUrl.clone(); to.pathname = '/team'; to.search = '';
       const out = carry(read.res, NextResponse.rewrite(to, { request: req }));
       out.headers.set('Cache-Control', 'private, no-store'); out.headers.set('X-Robots-Tag', 'noindex, nofollow');

@@ -78,7 +78,7 @@ function Projects() {
     <>
       <Pass note="Building, counts hidden (minute 30). A drawn picture, no clip." W={early} o={rowOf(early, 3)} hidden />
       <Pass note="Votes hidden, voting open (minute 50). With the page's clip and products." W={open} o={rowOf(open, 1, cap)} hidden />
-      <Pass note="Counts shown (minute 75): 1st, with judges, clip, products." W={shown} o={rowOf(shown, 1, cap)} />
+      <Pass note="Counts shown (minute 75): 1st, with scouts, clip, products." W={shown} o={rowOf(shown, 1, cap)} />
       <Pass note="Counts shown: 2nd, and you voted for it." W={at(75, {})} o={rowOf(shown, 2, {}, { mine: 1 })} />
       <Pass note="Counts shown: 11th, no picture, no products, no icon." W={shown} o={rowOf(shown, 11, { image: undefined, clip: undefined, favicon: undefined, products: [] })} />
       <Pass note="Long name and a 140-character pitch." W={shown} o={rowOf(shown, 4, LONG)} />
@@ -108,7 +108,7 @@ function SignIns() {
 
 /* ---------- account ---------- */
 const ME: Me = {
-  signedIn: true, email: 'ana@example.com', name: 'Ana', roles: [], entry: null, votes: {}, judging: {}, editor: { url: 'https://zwyb.supabase.co/functions/v1/mcp/9f2c4a' },
+  signedIn: true, email: 'ana@example.com', name: 'Ana', roles: [], entry: null, votes: {}, scouting: {}, editor: { url: 'https://zwyb.supabase.co/functions/v1/mcp/9f2c4a' },
   pass: { city: 'london', cityName: 'London', source: 'luma', checkedIn: false, start: '2026-12-10T18:00:00Z', offset: 0, editorSeen: null },
 };
 function Accounts() {
@@ -144,10 +144,10 @@ function Submits() {
       {F('Not checked in yet: the door step.', {}, { room: true })}
       {F('Door step, pressed too early.', { hostSaid: 'Not yet. Show a host your email, then try again.' }, { room: true })}
       {F('A new entry, empty.', {})}
-      {F('Reading the preview link.', { f: { demo: FILLED.demo }, peek: { url: FILLED.demo, icon: '', title: '', desc: '', busy: true } })}
-      {F('Filled, the preview link read: the name it will show under.', { f: FILLED, peek: { url: FILLED.demo, icon: SAMPLE_CAPTURE.favicon!, title: 'Gig map · every gig in town', desc: 'Every gig in town on one map.', busy: false } })}
+      {F('Reading the link to your app.', { f: { demo: FILLED.demo }, peek: { url: FILLED.demo, icon: '', title: '', desc: '', busy: true } })}
+      {F('Filled, the link to your app read: the name it will show under.', { f: FILLED, peek: { url: FILLED.demo, icon: SAMPLE_CAPTURE.favicon!, title: 'Gig map · every gig in town', desc: 'Every gig in town on one map.', busy: false } })}
       {F('The page has no title: the entry gets a number.', { f: FILLED, peek: { url: FILLED.demo, icon: '', title: '', desc: '', busy: false } })}
-      {F('Every field wrong.', { f: { demo: 'gig-map', repo: 'github.com/ana' }, err: { demo: 'Check the preview link. Use a full address, like https://my-app.vercel.app.', repo: 'Use the GitHub link to the repo, like https://github.com/you/project.', rules: 'Check the box to confirm you built this during Builder Day.' } })}
+      {F('Every field wrong.', { f: { demo: 'gig-map', repo: 'github.com/ana' }, err: { demo: 'Check the link to your app. Use a full address, like https://my-app.vercel.app.', repo: 'Use the GitHub link to the repo, like https://github.com/you/project.', rules: 'Check the box to confirm you built this during Builder Day.' } })}
       {F('Sending.', { f: FILLED, busy: true })}
       {F('Closed while filling it in.', { f: FILLED, closed: true })}
       {F('Editing an entry.', {}, { mine: MINE })}

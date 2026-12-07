@@ -2,18 +2,19 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { emailOK } from '@/lib/forms';
 import { CODE } from '@/lib/places';
-import { DAY_SHORT, EVENT } from '@/lib/day-data';
+import { CITIES, DAY_SHORT, EVENT } from '@/lib/day-data';
 import { LUMA_LIVE, lumaHref } from '@/lib/luma';
-import { checkIt } from '@/lib/hackday-server';
+import { MCP_ON, checkIt } from '@/lib/hackday-server';
 import { Say } from '@/components/day/get-ready';
 import { EditorFold } from '@/components/forms/editor-fold';
-import { meKnown, meLoaded, meNow, store, useFormsState, type Me, useMe } from '@/components/forms/store';
+import { claimLive, meKnown, meLoaded, meNow, store, useFormsState, type Me, useMe } from '@/components/forms/store';
 import { useForms } from '@/components/forms/forms-provider';
 import { token, ErrBox, FM_ACT, FM_F, FM_FORM, FM_H, FM_L, FM_NOTE, FM_P, FM_T, Sheet, useSheet, useSheetId } from '@/components/forms/sheet';
 import '@/components/forms/forms.css';
 import type { ArtSubject } from '@/components/forms/art-config';
 import './account.css';
 import { at, away } from '@/lib/routes';
+import { Swap } from '@/components/forms/swap';
 
 /* The account: a cell in the header of every page, and the sheet it opens.
    - The cell. Signed out it says "Sign in". Signed in with a place it shows the place's city code; with no place,
@@ -22,7 +23,7 @@ import { at, away } from '@/lib/routes';
      in over the hover duration.
    - The sheet: the city, the date and the local start; the editor line with
      its picker and Copy, and whether the editor has called yet; "Registered on Luma with a different email?" (add it
-     by a code) when there is no place; the desk for a host or a judge; Sign out. Signing in is a supabase.com account.
+     by a code) when there is no place; the desk for a host or a scout; Sign out. Signing in is a supabase.com account.
    Everything is drawn from /api/me after the page loads, so the first paint is the signed-out page. On a site
    without the backend the cell still signs in through the stand-in, and the sheet says there is no list here. */
 
@@ -35,6 +36,14 @@ function localStart(p: NonNullable<Me['pass']>): string {
   if (isNaN(t)) return '';
   const d = new Date(t + (p.offset || 0) * 60000);
   return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
+}
+/* where the person's city is on its clock: before (the planned start), building (closes at), or closed */
+function cityNow(p: NonNullable<Me['pass']>): { state: 'before' | 'build' | 'closed'; at: string } {
+  const s = Date.parse(p.buildStart || ''), e = Date.parse(p.buildEnd || ''), now = Date.now();
+  const hm = (t: number) => { const d = new Date(t + (p.offset || 0) * 60000); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
+  if (isNaN(s) || s > now) return { state: 'before', at: localStart(p) };
+  if (!isNaN(e) && e <= now) return { state: 'closed', at: hm(e) };
+  return { state: 'build', at: isNaN(e) ? '' : hm(e) };
 }
 function clockOf(iso: string | null | undefined): string {
   const t = Date.parse(iso || '');
@@ -123,6 +132,31 @@ function AccountLive({ here, outRef }: { here?: string; outRef: RefObject<boolea
   return <AccountBody me={me} email={s.email} here={here} moved={moved} onClaimed={setMoved} onSignOut={() => { outRef.current = true; close(); }} />;
 }
 
+/* a scout's part of the account (2026-12-07: scouts have no desk, so everything they need is here): where they scout,
+   their votes and what one is worth, and from when; they vote on the city page */
+function ScoutFacts({ me, here, titled }: { me: Me; here?: string; titled?: boolean }) {
+  const keys = Object.keys(me.scouting || {});
+  if (!keys.length) return null;
+  const whole = keys.indexOf('*') >= 0, places = keys.filter((k) => k !== '*');
+  const j = me.scouting[here || ''] || me.scouting[me.pass?.city || ''] || me.scouting['*'] || me.scouting[places[0]];
+  const name = (id: string) => CITIES.find((c) => c.id === id)?.name || id;
+  const where = whole ? 'Every city' : places.map(name).join(', ');
+  const go = here && (whole || places.indexOf(here) >= 0) ? null : whole ? null : places[0];
+  return (
+    <section className="ac-scout" aria-label="Scouting">
+      {titled ? null : <h3 className="ac-scout-h">You’re a scout</h3>}
+      <dl className="ac-facts">
+        <div><dt>Where</dt><dd>{where}</dd></div>
+        <div><dt>Your votes</dt><dd><span className="oa-tab">{Math.max(0, j.budget - j.used)}</span> of <span className="oa-tab">{j.budget}</span> left{whole ? ', across every city' : ''}</dd></div>
+        <div><dt>Each counts</dt><dd>As <span className="oa-tab">{EVENT.scoutWeight}</span> votes</dd></div>
+        <div><dt>From</dt><dd>Minute <span className="oa-tab">{EVENT.scoutAt ?? 0}</span> of building, to the close</dd></div>
+      </dl>
+      <p className={FM_NOTE}>Vote on the city page. From minute {EVENT.scoutAt ?? 0} its Vote keys become yours to step up and down, and you can put several on one project. Before that you vote like anyone.</p>
+      {me.open && go ? <p className={FM_P}><a className="underline-link inline-flex min-h-11 items-center" href={at('/city/' + go)}>Go to {name(go)}’s page</a></p> : null}
+    </section>
+  );
+}
+
 /* a place just moved here by a claim: said once, under the heading of the place */
 export type Moved = { cityName: string; replaced?: string | null };
 
@@ -139,55 +173,64 @@ export function AccountBody({ me, email, here, onSignOut, onSignIn, claimLook, m
 
   if (!p) return (
     <>
-      <h2 id={hid} className={FM_H} tabIndex={-1}>You can vote</h2>
+      <h2 id={hid} className={FM_H} tabIndex={-1}>{me && Object.keys(me.scouting || {}).length ? 'You’re a scout' : 'You can vote'}</h2>
+      {me ? <ScoutFacts me={me} here={here} titled /> : null}
       {/* on the day registration has closed: a host adds someone at the door instead */}
       <p className={FM_P}>{me?.open ? 'To submit, ask a host at the door to add you to the list.' : 'To submit, register for a city on Luma. Waiting for approval? Your place shows here once Luma approves you.'}</p>
       {store.isLive() || claimLook ? <Claim look={claimLook} onClaimed={onClaimed} /> : <p className={FM_NOTE + ' mt-6'}>This site has no lists yet.</p>}
       {LUMA_LIVE && !me?.open ? <p className="mt-2"><a className={FM_T} href={lumaHref()} {...away(lumaHref())}>Register on Luma</a></p> : null}
-      <EditorFold label="Submit from your editor" url={null} />
+      {MCP_ON ? <EditorFold label="Submit from your editor" url={null} /> : null}
       {Out}
     </>
   );
 
-  const start = localStart(p), other = here && here !== p.city;
+  const start = localStart(p), other = here && here !== p.city, cn = cityNow(p);
   return (
     <>
       <h2 ref={head} id={hid} className={FM_H} tabIndex={-1} aria-describedby={moved ? id + '-mv' : undefined}>You’re in {p.cityName}</h2>
       {moved ? <p id={id + '-mv'} className={FM_P + ' mt-2'} role="status">Your {moved.cityName} place is on this account now.{moved.replaced ? <> It replaces {moved.replaced}.</> : null}</p> : null}
       {/* the day in three rows to scan, not one sentence to read */}
       <dl className="ac-facts">
-        <div><dt>Day</dt><dd>{DAY}</dd></div>
-        {start ? <div><dt>Building starts</dt><dd><span className="oa-tab">{start}</span> {p.cityName} time</dd></div> : null}
-        <div><dt>Check-in</dt><dd data-on={p.checkedIn ? '' : undefined}>{p.checkedIn ? 'Done' : 'At the door, on the day'}</dd></div>
+        {cn.state === 'before' ? <>
+          <div><dt>Day</dt><dd>{DAY}</dd></div>
+          {start ? <div><dt>Building starts</dt><dd><span className="oa-tab">{start}</span> local time</dd></div> : null}
+        </> : cn.state === 'build'
+          ? <div><dt>Building</dt><dd>Now{cn.at ? <>, closes at <span className="oa-tab">{cn.at}</span></> : null}</dd></div>
+          : <div><dt>Building</dt><dd>Closed at <span className="oa-tab">{cn.at}</span></dd></div>}
+        <div><dt>Check-in</dt><dd data-on={p.checkedIn ? '' : undefined}>{p.checkedIn ? 'Done' : cn.state === 'build' ? 'Not yet: ask a host at the door' : cn.state === 'closed' ? 'Not checked in' : 'At the door, on the day'}</dd></div>
         {p.listedAs ? <div><dt>Luma email</dt><dd>{p.listedAs}</dd></div> : null}
       </dl>
       {me?.open && (other || !here) ? <p className={FM_P}><a className="underline-link inline-flex min-h-11 items-center" href={at('/city/' + p.city)}>Go to {p.cityName}’s page</a></p> : null}
-      <EditorFold city={p.cityName} label="Submit from your editor" url={me?.editor?.url || null} connected={!!(me?.editor && p.editorSeen)}>
+      {MCP_ON ? <EditorFold city={p.cityName} label="Submit from your editor" url={me?.editor?.url || null} connected={!!(me?.editor && p.editorSeen)}>
         {me?.editor ? (p.editorSeen
           ? <p className="ac-st">Last heard from {clockOf(p.editorSeen)}</p>
           : <><p className="ac-st">Not connected yet. Add the line, then say this to test it:</p><Say say={checkIt()} /></>) : null}
-      </EditorFold>
+      </EditorFold> : null}
+      {me ? <ScoutFacts me={me} here={here} /> : null}
       {Out}
     </>
   );
 }
 
 
-/* "Registered on Luma with a different email?": the address on Luma gets six digits; typed here, that email's place
-   joins this Supabase account. The same answer whether or not the address is on a list (rule 7). */
-function Claim({ look, onClaimed }: { look?: 'closed' | 'email' | 'code' | 'done'; onClaimed?: (m: Moved) => void }) {
+/* "Registered with another email?": the other address (Luma's, or the one a desk added as host, admin or scout) gets six
+   digits; typed here, that email's place and roles join this Supabase account. The same answer whether or not anything
+   is under the address (rule 7). `onDone` is the desk's: it reads itself again. */
+export function Claim({ look, onClaimed, onDone, startOpen }: { look?: 'closed' | 'email' | 'code' | 'done'; onClaimed?: (m: Moved) => void; onDone?: () => void; startOpen?: boolean }) {
   const id = useId().replace(/[^a-z0-9]/gi, '');
-  const [open, setOpen] = useState(!!look && look !== 'closed'), [step, setStep] = useState<'email' | 'code' | 'done'>(look && look !== 'closed' ? look : 'email');
+  const [open, setOpen] = useState(!!startOpen || (!!look && look !== 'closed')), [step, setStep] = useState<'email' | 'code' | 'done'>(look && look !== 'closed' ? look : 'email');
   const [email, setEmail] = useState(look ? 'ana@example.com' : ''), [code, setCode] = useState('');
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false), [said, setSaid] = useState<ReactNode>('');
   const em = useRef<HTMLInputElement>(null), cd = useRef<HTMLInputElement>(null);
+  /* the desk has no forms provider, so its claim goes straight to the server */
+  const api = onDone ? claimLive : store;
 
   const send = (e: FormEvent) => {
     e.preventDefault(); if (busy) return;
     const t = email.trim();
-    if (!emailOK(t)) { setErr(t ? 'Check the email. It needs an @ and a domain.' : 'Enter the email you registered with on Luma.'); em.current?.focus(); return; }
+    if (!emailOK(t)) { setErr(t ? 'Check the email. It needs an @ and a domain.' : 'Enter the email you registered or were added with.'); em.current?.focus(); return; }
     setBusy(true); setErr('');
-    store.claim(t).then((r) => {
+    api.claim(t).then((r) => {
       setBusy(false);
       if (!r.ok) { setErr(r.error); em.current?.focus(); return; }
       setStep('code'); setCode(''); window.setTimeout(() => cd.current?.focus(), 0);
@@ -198,29 +241,31 @@ function Claim({ look, onClaimed }: { look?: 'closed' | 'email' | 'code' | 'done
     const c = code.replace(/\D/g, '');
     if (c.length !== 6) { setErr('Enter all 6 digits.'); cd.current?.focus(); return; }
     setBusy(true); setErr('');
-    store.claimVerify(email.trim(), c).then((r) => {
+    api.claimVerify(email.trim(), c).then((r) => {
       setBusy(false);
       if (!r.ok) { setErr(r.error); cd.current?.focus(); return; }
-      /* the sheet has already swapped to the place (the store reloaded the person); it says so there */
-      if (onClaimed) { onClaimed({ cityName: r.data.cityName, replaced: r.data.replaced }); return; }
-      setSaid(<>Your <b>{r.data.cityName}</b> place is on this account now.{r.data.replaced ? <> It replaces {r.data.replaced}.</> : null}</>);
+      if (onDone) { onDone(); return; }
+      /* a place: the sheet has already swapped to it (the store reloaded the person); it says so there */
+      if (onClaimed && r.data.cityName) { onClaimed({ cityName: r.data.cityName, replaced: r.data.replaced }); return; }
+      setSaid(<>{r.data.cityName ? <>Your <b>{r.data.cityName}</b> place is on this account now.{r.data.replaced ? <> It replaces {r.data.replaced}.</> : null} </> : null}
+        {r.data.roles ? <>You are {r.data.roles} on this account now.</> : null}</>);
       setStep('done');
     });
   };
 
   const shut = () => { setOpen(false); setStep('email'); setErr(''); };
-  if (!open) return <p className="mt-6"><button className={FM_T} type="button" onClick={() => { setOpen(true); window.setTimeout(() => em.current?.focus(), 0); }}>Registered on Luma with another email? Add it</button></p>;
+  if (!open) return <p className="mt-6"><button className={FM_T} type="button" onClick={() => { setOpen(true); window.setTimeout(() => em.current?.focus(), 0); }}>Registered or added with another email? Add it</button></p>;
   if (step === 'done') return <p className={FM_P + ' mt-6'} role="status">{said || <>Your <b>Berlin</b> place is on this account now.</>}</p>;
   if (step === 'code') return (
     <form className={FM_FORM} onSubmit={verify} noValidate>
-      <p id={id + '-s'} className={FM_P + ' mt-0'} role="status">If <b>{email.trim()}</b> is on a list, we sent it a 6-digit code. It lasts 15 minutes.</p>
+      <p id={id + '-s'} className={FM_P + ' mt-0'} role="status">If <b>{email.trim()}</b> has a place or a role, we sent it a 6-digit code. It lasts 15 minutes.</p>
       <div className={FM_F}>
         <label className={FM_L} htmlFor={id + '-c'}>Code</label>
         <input ref={cd} className="fm-i ac-code" id={id + '-c'} name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} enterKeyHint="go" value={code} aria-invalid={!!err || undefined} aria-describedby={id + '-s ' + id + '-e'} onChange={(e) => { setCode(e.target.value); if (err) setErr(''); }} />
         <ErrBox id={id + '-e'} msg={err} live />
       </div>
       <div className={FM_ACT}>
-        <button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? 'Checking…' : 'Add this email'}</button>
+        <button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}><Swap on={busy} idle="Add this email" busy="Checking…" /></button>
         <button className={FM_T} type="button" onClick={() => { setStep('email'); setErr(''); window.setTimeout(() => em.current?.focus(), 0); }}>Change email</button>
       </div>
     </form>
@@ -228,13 +273,13 @@ function Claim({ look, onClaimed }: { look?: 'closed' | 'email' | 'code' | 'done
   return (
     <form className={FM_FORM} onSubmit={send} noValidate>
       <div className={FM_F}>
-        <label className={FM_L} htmlFor={id + '-m'}>Your Luma email</label>
+        <label className={FM_L} htmlFor={id + '-m'}>Your other email</label>
         <input ref={em} className="fm-i" id={id + '-m'} name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="send" value={email} aria-invalid={!!err || undefined} aria-describedby={id + '-e'} onChange={(e) => { setEmail(e.target.value); if (err) setErr(''); }} />
         <ErrBox id={id + '-e'} msg={err} />
-        <p className={FM_NOTE}>We send it a code. The code moves its place to this account.</p>
+        <p className={FM_NOTE}>The one you used on Luma, or the one you were added with as host or scout. We send it a code; the code moves its place and roles here.</p>
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? 'Sending code…' : 'Send a code'}</button>
-        <button className={FM_T} type="button" disabled={busy} onClick={shut}>Cancel</button></div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}><Swap on={busy} idle="Send a code" busy="Sending code…" /></button>
+        {onDone ? null : <button className={FM_T} type="button" disabled={busy} onClick={shut}>Cancel</button>}</div>
     </form>
   );
 }

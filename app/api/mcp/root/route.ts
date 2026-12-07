@@ -12,4 +12,4 @@ export async function POST(req: Request) {
 }
 export function GET() { return new Response(null, { status: 405, headers: NO }); }
 export function DELETE() { return new Response(null, { status: 405, headers: NO }); }
-export const maxDuration = 120;
+export const maxDuration = 300;

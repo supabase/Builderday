@@ -62,6 +62,7 @@
   "acct": "merged",
   "acctTop": "both",
   "signin": "off",
+  "mcp": "off",
   "introSweep": 1.5,
   "introMs": 300,
   "rowTotal": 240,

@@ -32,7 +32,7 @@ function cityEvents(c: HomeCity, x: CitySched, now: number): AirEvent[] {
   if (now < x.start) return ev;
   const name = c.name;
   ev.push({ kind: 'open', i: c.i, at: x.start, text: `${name} is open: building and voting start now.` });
-  all(c.sd).forEach((r) => { const a = arriveAt(r, x); if (a <= now && a < x.end) ev.push({ kind: 'entry', i: c.i, at: a, text: `${r.p.name} was just entered in ${name}.`, who: r.p.name }); });
+  all(c.sd).forEach((r) => { const a = arriveAt(r, x); if (a <= now && a < x.end) ev.push({ kind: 'entry', i: c.i, at: a, text: `New in ${name}: ${r.p.name}.`, who: r.p.name }); });
   const show = showMin(x), upto = Math.min(now, x.end);
   if (show != null && show <= upto && show < x.end) {
     const l = leader(c.sd, x, show);
@@ -58,7 +58,7 @@ function cityEvents(c: HomeCity, x: CitySched, now: number): AirEvent[] {
   }
   if (now >= x.end) {
     const first = c.top[0];
-    ev.push({ kind: 'close', i: c.i, at: x.end, text: first ? `${name} has closed. ${first.p.name} is 1st; the top 3 ${toFinal()}.` : `${name} has closed.`, who: first?.p.name });
+    ev.push({ kind: 'close', i: c.i, at: x.end, text: first ? (c.unplaced ? `${name} has closed. The top 3 present now; the hosts set 1st to 3rd.` : `${name} has closed. ${first.p.name} is 1st; the top 3 ${toFinal()}.`) : `${name} has closed.`, who: first?.p.name });
   }
   return ev.sort((a, b) => a.at - b.at);
 }
@@ -75,7 +75,8 @@ export function dayEvents(W: HomeWorld): AirEvent[] {
 function pool(events: AirEvent[], now: number, recent: number, stay = 1): AirEvent[][] {
   const by = new Map<number, AirEvent[]>();
   for (const e of events) if (e.at > now - recent && e.kind !== 'pick') { const l = by.get(e.i) ?? []; l.push(e); by.set(e.i, l); }
-  return [...by.values()].map((l) => l.slice(-stay)).sort((a, b) => a[a.length - 1].at - b[b.length - 1].at || a[0].i - b[0].i);
+  /* a closed city's story is settled: only its result airs, never the leads and the countdown from before */
+  return [...by.values()].map((l) => (l[l.length - 1].kind === 'close' ? l.slice(-1) : l.slice(-stay))).sort((a, b) => a[a.length - 1].at - b[b.length - 1].at || a[0].i - b[0].i);
 }
 
 /* what is on air at broadcast second `sec` (any running count of seconds; one event a hold); events: dayEvents(W) */
@@ -87,7 +88,7 @@ export function onAir(W: HomeWorld, events: AirEvent[], sec: number, cfg: Pick<D
     const n = Math.floor(Math.max(0, sec) / cfg.hold), seg = Math.floor(n / stay) % p.length, l = p[seg];
     return { e: l[Math.min(n % stay, l.length - 1)], slot: seg, of: p.length };
   }
-  if (W.allDone) return { e: { kind: 'final', i: W.final.city.i, at: W.now, text: `All ${W.cs.length} cities have closed. ${W.finalists.length} projects are in the final.` }, slot: 0, of: 1 };
+  if (W.allDone) return { e: { kind: 'final', i: W.final.city.i, at: W.now, text: (W.cs.length === 1 ? `${W.cs[0].name} has closed.` : `All ${W.cs.length} cities have closed.`) + ` ${W.finalists.length} projects are in the final.` }, slot: 0, of: 1 };
   /* a city is live and nothing new has come in: rest on the live city that closes first, never on one that has not opened.
      The words are the page's (they count down); `at` stays 0 so the headline does not replay each minute */
   const going = [...W.live].sort((a, b) => a.end - b.end || a.i - b.i)[0];

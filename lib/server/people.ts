@@ -12,7 +12,7 @@ export type Pass = {
   sent_at: string | null; opened_at: string | null; checked_in_at: string | null; checked_in_how: 'room' | 'host' | null;
   list_email: string; luma_status: string | null; luma_registered_at: string | null; claimed_at: string | null; editor_seen_at: string | null;
 };
-export type Role = { id: string; role: 'super' | 'admin' | 'host' | 'judge'; event: string | null; city: string | null; budget: number };
+export type Role = { id: string; role: 'super' | 'admin' | 'host' | 'scout'; event: string | null; city: string | null; budget: number };
 
 export const PASS_COLS = 'id, person, city, source, key_version, editor_version, sent_at, opened_at, checked_in_at, checked_in_how, list_email, luma_status, luma_registered_at, claimed_at, editor_seen_at';
 /* the public site's event (Builder Day): the default wherever a caller does not name one */
@@ -99,13 +99,27 @@ export async function rolesOf(person: string): Promise<Role[]> {
   return (data || []) as Role[];
 }
 
-/* super admins come from SUPER_ADMINS and SUPER_ADMIN_DOMAINS; they get the role the first time they sign in */
+/* the roles that open the desk: every one but a scout's. A scout votes on the city page and gets no desk (owner,
+   2026-12-07: "scout role needs to be like scout so not able to go on desk"); the desk link, the early pages and the
+   desk itself go by these */
+export const deskRoles = (roles: Role[]): Role[] => roles.filter((r) => r.role !== 'scout');
+
+/* super admins come from SUPER_ADMINS and SUPER_ADMIN_DOMAINS; they get the role the first time they sign in, and a
+   scout's role for the whole event too (owner, 2026-12-07: "all supabase emails ... admin also are scouts"), with the
+   event's scout votes. Removing that scout role at the desk lasts until their next sign-in. */
 export async function bootstrapSuper(p: Person, known?: Role[]): Promise<boolean> {
   if (!isSuperAdmin(norm(p.email))) return false;
-  const roles = known || await rolesOf(p.id);
-  if (roles.some((r) => r.role === 'super')) return false;
-  await admin().from('roles').insert({ person: p.id, role: 'super', city: null });
-  await admin().from('log').insert({ who: p.id, what: 'super admin from SUPER_ADMINS or SUPER_ADMIN_DOMAINS' });
+  const roles = known || await rolesOf(p.id), db = admin();
+  const needSuper = !roles.some((r) => r.role === 'super'), needScout = !roles.some((r) => r.role === 'scout' && r.event === EVENT_ID && r.city == null);
+  if (!needSuper && !needScout) return false;
+  if (needSuper) {
+    await db.from('roles').insert({ person: p.id, role: 'super', city: null });
+    await db.from('log').insert({ who: p.id, what: 'super admin from SUPER_ADMINS or SUPER_ADMIN_DOMAINS' });
+  }
+  if (needScout) {
+    const { error } = await db.from('roles').insert({ person: p.id, role: 'scout', event: EVENT_ID, city: null, budget: EVENT.scoutVotes });
+    if (!error) await db.from('log').insert({ who: p.id, what: 'scout for the whole event from SUPER_ADMINS or SUPER_ADMIN_DOMAINS', event: EVENT_ID });
+  }
   return true;
 }
 

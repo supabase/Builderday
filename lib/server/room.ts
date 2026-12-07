@@ -29,8 +29,9 @@ export async function uncheck(pass: Pass, by: string): Promise<void> {
 export type Gate = { ok: true; pass: Pass } | { ok: false; status: number; error: string; field: 'list' | 'room'; city?: string };
 /* event: the event the entry is in (Builder Day unless named). An event that does not ask for a check-in (its format's
    roomCode switch, kept under its old name) lets everyone on a place's list submit. */
-export async function mayBuild(p: Person, city: string | null, event: string = EVENT_ID): Promise<Gate> {
-  const pass = await passOf(p.id, event);
+/* known: the person's pass when the caller read it already (null: not listed), so the press asks nothing twice */
+export async function mayBuild(p: Person, city: string | null, event: string = EVENT_ID, known?: Pass | null): Promise<Gate> {
+  const pass = known !== undefined ? known : await passOf(p.id, event);
   if (!pass) return { ok: false, status: 403, field: 'list', error: city ? notListed(await nameOfCity(city)) : notListedAnywhere };
   if (city && pass.city !== city) return { ok: false, status: 403, field: 'list', error: notListed(await nameOfCity(city)) };
   if (!pass.checked_in_at && (await eventById(event))?.f.roomCode !== false) return { ok: false, status: 403, field: 'room', city: pass.city, error: notInRoom(await nameOfCity(pass.city)) };

@@ -24,7 +24,8 @@ export const WEIGHT: Record<SignalId, number> = {
 
 const CHECK_AT = 0.3, LIKELY_AT = 0.7;
 type Tier = 'clear' | 'check' | 'likely';
-export type Review = 'cleared' | 'removed' | null;
+/* held: a host keeps the entry back by hand, with or without a reason found */
+export type Review = 'cleared' | 'removed' | 'held' | null;
 
 export function scoreOf(signals: { w: number }[]): number {
   return 1 - signals.reduce((p, s) => p * (1 - Math.max(0, Math.min(1, s.w))), 1);
@@ -35,6 +36,7 @@ export type Standing = 'clear' | 'check' | 'likely' | 'cleared' | 'removed';
 export function standingOf(score: number, review: Review): Standing {
   if (review === 'removed') return 'removed';
   const t = tierOf(score);
+  if (review === 'held') return t === 'likely' ? 'likely' : 'check';
   return t === 'clear' ? 'clear' : review === 'cleared' ? 'cleared' : t;
 }
 /* still waiting on a host: flagged and not decided */
@@ -53,7 +55,7 @@ const STEP: Partial<Record<SignalId, string[]>> = {
   'fork-old': ['Open the repository it was forked from: what was in it before today?'],
   'own-template': ['Open the template it was made from: it is the builder’s own. What was in it before today?'],
   others: ['Ask who the other committers are. Builder Day is solo: only their own work counts.'],
-  'late-push': ['Compare the live page with the picture taken at the close: the work judged is the work at the close.'],
+  'late-push': ['Compare the live page with the picture taken at the close: the work scouted is the work at the close.'],
   gone: ['Ask them to make the repository public again.'],
   elsewhere: [DASH], archived: [DASH, 'The Wayback Machine has this address from before the day: open the link and compare.'],
   'no-supabase': ['Open their Supabase dashboard and have them show where the app reads or writes.'],
@@ -61,7 +63,7 @@ const STEP: Partial<Record<SignalId, string[]>> = {
   same: ['Find both builders: whose project is it?'],
   votes: ['Look at where the votes came from: the count without the flagged voters is beside it.'],
 };
-const LIVE = 'Have them make a small visible change the way they built all day, and push it: it should reach the preview and the push timeline within minutes.';
+const LIVE = 'Have them make a small visible change the way they built all day, and push it: it should reach the live app and the push timeline within minutes.';
 export function stepsFor(ids: string[]): string[] {
   const out: string[] = [];
   ids.forEach((id) => (STEP[id as SignalId] || []).forEach((s) => { if (out.indexOf(s) < 0) out.push(s); }));
@@ -81,11 +83,11 @@ const TELL: Partial<Record<SignalId, string>> = {
   'late-push': 'There were pushes after building closed.',
   force: 'Your repository’s history was rewritten (a force push).',
   gone: 'Your repository is private or gone, so it can’t be read.',
-  elsewhere: 'Your preview link is not one your repository deployed to.',
-  archived: 'Your preview address was online before today.',
+  elsewhere: 'Your app’s link is not one your repository deployed to.',
+  archived: 'Your app’s address was online before today.',
   'no-supabase': 'We saw no Supabase in your page or your repository.',
   'no-supabase-repo': 'We found no Supabase package in your repository.',
-  same: 'Another entry has the same repository or preview link.',
+  same: 'Another entry has the same repository or app link.',
   votes: 'Some votes on your entry need a look.',
 };
 const READY = 'Have your editor open: the host may ask to see your chat history from the start, your git history, and your Vercel and Supabase dashboards.';

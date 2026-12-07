@@ -4,25 +4,29 @@
    Three levels, named in the header as a path (Events / the event / the place), each part a switcher:
    - Events: every event this person sees; a super admin makes new ones here.
    - An event: Overview (its places at a glance), Places, People, Format, Final, Switches, Log, for its
-     admins; someone who sees all its places but runs none (a judge of the whole event) gets the Overview.
-   - A place: Today, Guests, Entries, Stage, Check-in for its hosts (Today and Entries for a judge), and Place (its
+     admins; someone who sees all its places but runs none (a scout of the whole event) gets the Overview.
+   - A place: Today, Guests, Entries, Stage, Check-in for its hosts (Today and Entries for a scout), and Place (its
      settings and clock) for the event's admins. An event with one place opens straight on it, with the event's own
      tabs after a rule. */
+import { EVENT } from '@/lib/day-data';
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { at } from '@/lib/routes';
 import type { DeskAct, DeskState } from '@/lib/event/desk';
 import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/react/menu';
 import { Announcer, Pick, Toasts, unsavedNow, useAsk } from './parts';
-import { Today } from './today';
+import { Today, useSecond, left } from './today';
+import type { DeskCity } from '@/lib/event/desk';
 import { Guests } from './guests';
+import { Scouts } from './scouts';
 import { Entries } from './entries';
 import { Deck } from './deck';
 import { CheckIn } from './door';
 import './desk.css';
 import '@/components/forms/forms.css';
 
-/* the screens only admins (and a judge of the whole event, for the Overview) open come in their own files, so a host's
+/* the screens only admins (and a scout of the whole event, for the Overview) open come in their own files, so a host's
    phone does not load them; the desk asks for them as soon as it shows someone who can open one (see below) */
 const Place = dynamic(() => import('./admin').then((m) => m.Place));
 const Log = dynamic(() => import('./admin').then((m) => m.Log));
@@ -33,10 +37,13 @@ const Overview = dynamic(() => import('./event').then((m) => m.Overview));
 const Places = dynamic(() => import('./event').then((m) => m.Places));
 const FormatTab = dynamic(() => import('./event').then((m) => m.FormatTab));
 const Final = dynamic(() => import('./event').then((m) => m.Final));
+/* the tabs drawn by the screens above */
+const LAZY = new Set(['place', 'log', 'people', 'switches', 'overview', 'places', 'format', 'final', 'events']);
 
 type Tab = { id: string; label: string };
-const HOST: Tab[] = [{ id: 'today', label: 'Today' }, { id: 'door', label: 'Check-in' }, { id: 'guests', label: 'Guests' }, { id: 'entries', label: 'Entries' }, { id: 'stage', label: 'Stage' }];
-const JUDGE: Tab[] = [{ id: 'today', label: 'Today' }, { id: 'entries', label: 'Entries' }];
+const HOST: Tab[] = [{ id: 'today', label: 'Today' }, { id: 'door', label: 'Check-in' }, { id: 'guests', label: 'Guests' }, { id: 'entries', label: 'Entries' }, { id: 'stage', label: 'Stage' }, { id: 'scouts', label: 'Scouts' }];
+/* an admin who hosts nowhere sees a place's day and entries; scouts have no desk (2026-12-07) */
+const ADMIN: Tab[] = [{ id: 'today', label: 'Today' }, { id: 'entries', label: 'Entries' }];
 
 function tabsFor(s: DeskState): { place: Tab[]; event: Tab[] } {
   if (!s.event) return { place: [], event: [] };
@@ -45,11 +52,12 @@ function tabsFor(s: DeskState): { place: Tab[]; event: Tab[] } {
     /* what the day needs most comes first, so it stays in view on a phone's tab row; setup after */
     ...(s.city && !many ? [] : [{ id: 'overview', label: 'Overview' }]),
     { id: 'switches', label: 'Switches' },
-    ...(ev?.f.finalOn && many ? [{ id: 'final', label: 'Final' }] : []),
+    /* the site's own event keeps its final with one place too: the internal run is a copy of the day */
+    ...(ev?.f.finalOn && (many || ev.id === EVENT.id) ? [{ id: 'final', label: 'Final' }] : []),
     { id: 'places', label: 'Places' }, { id: 'people', label: 'People' }, { id: 'format', label: 'Format' }, { id: 'log', label: 'Log' },
   ] : s.overview.length ? [{ id: 'overview', label: 'Overview' }] : [];
   if (!s.city) return { place: [], event: admin };
-  const place = (s.can.host ? HOST : s.can.judge || s.can.admin ? JUDGE : []).concat(s.can.admin ? [{ id: 'place', label: 'Place' }] : []);
+  const place = (s.can.host ? HOST : s.can.admin ? ADMIN : []).concat(s.can.admin ? [{ id: 'place', label: 'Place' }] : []);
   /* inside a place of a bigger event, the event's tabs live one level up */
   return { place, event: many ? [] : admin };
 }
@@ -59,9 +67,10 @@ export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0, live }: {
 }) {
   const { place, event } = useMemo(() => tabsFor(s), [s]);
   /* someone who can open those screens has them fetched now, so their first press shows the screen at once */
-  const seesMore = s.can.admin || s.overview.length > 0 || s.events.length > 1;
-  useEffect(() => { if (seesMore) { void import('./admin'); void import('./event'); void import('./events'); } }, [seesMore]);
   const all = useMemo(() => place.concat(event), [place, event]);
+  /* (scouts included: their Overview is one of these, and an unloaded screen showed the bare ground for a moment) */
+  const seesMore = s.can.admin || s.overview.length > 0 || s.events.length > 1 || all.some((t) => LAZY.has(t.id));
+  useEffect(() => { if (seesMore) { void import('./admin'); void import('./event'); void import('./events'); } }, [seesMore]);
   const [want, setTab] = useState(tab0 || ''), [was, setWas] = useState(tab0);
   if (was !== tab0) { setWas(tab0); if (tab0) setTab(tab0); }
   const tab = all.some((t) => t.id === want) ? want : all[0]?.id || '';
@@ -135,6 +144,7 @@ export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0, live }: {
                               : !c ? <p className="dk-p">{s.cities.length ? 'Choose a place above.' : 'This event has no places yet.'}</p>
                                 : tab === 'today' ? <Today s={s} c={c} now={now} act={act} ask={ask} go={toTab} />
                                   : tab === 'guests' ? <Guests s={s} c={c} now={now} act={act} ask={ask} />
+                                  : tab === 'scouts' ? <Scouts s={s} c={c} act={act} ask={ask} />
                                     : tab === 'entries' ? <Entries s={s} c={c} now={now} act={act} />
                                       : tab === 'stage' ? <Deck s={s} c={c} act={act} ask={ask} />
                                         : tab === 'door' ? <CheckIn s={s} c={c} now={now} act={act} />
@@ -145,7 +155,9 @@ export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0, live }: {
   const inner = (
     <>
       <header className="dk-head" ref={headRef}>
-        <nav className="dk-bar dk-path" aria-label="Where you are on the desk">
+        <nav className="dk-bar dk-nav" aria-label="Where you are on the desk">
+          {/* the path scrolls on its own; the clock, the votes, the live mark and the account stay in view at the right */}
+          <div className="dk-path">
           {s.events.length > 1 ? (
             <button type="button" className="dk-crumb" aria-current={!s.event ? 'page' : undefined} onClick={() => go(null, null)}>Events</button>
           ) : <span className="dk-crumb is-still">Desk</span>}
@@ -169,7 +181,15 @@ export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0, live }: {
               </span>
             </>
           ) : c && ev && ev.places > 1 ? <><span className="dk-sep" aria-hidden="true">/</span><span className="dk-crumb is-still">{c.name}</span></> : null}
+          </div>
+          {c ? <HeadClock c={c} now={now} /> : null}
+          {c && s.scouting && 'budget' in s.scouting ? (
+            <span className="dk-hvotes" data-out={s.scouting.budget - s.scouting.used <= 0 ? '' : undefined} aria-label={(s.scouting.budget - s.scouting.used) + ' of your ' + s.scouting.budget + ' scout votes left in ' + c.name}>
+              <b>{Math.max(0, s.scouting.budget - s.scouting.used)}</b><span>/{s.scouting.budget} votes left</span>
+            </span>
+          ) : null}
           {live ? <LiveMark on={live.on} blip={live.blip} /> : null}
+          {s.can.test ? <TestRunKey /> : null}
           <Account name={s.me.name || ''} email={s.me.email} role={role} onSignOut={onSignOut} />
         </nav>
         {lost ? <p className="dk-status is-error dk-lost" role="alert">That could not be opened. Check the connection and try again.</p> : null}
@@ -208,6 +228,29 @@ function LiveMark({ on, blip }: { on: boolean; blip: number }) {
   );
 }
 
+/* the way into the test run (lib/test-run.ts): a copy of the day where a host or admin can be a builder, a voter or a
+   scout, move the clock and run the stage. Opens in a new tab, signed in as them. The tab is opened at the press (a tab
+   opened after the answer would be blocked as a pop-up) and sent on once the ticket arrives. */
+function TestRunKey() {
+  const [state, setState] = useState<'idle' | 'busy' | 'error'>('idle');
+  const go = async () => {
+    const tab = window.open('', '_blank');
+    setState('busy');
+    try {
+      const r = await fetch(at('/api/test/ticket'), { method: 'POST' });
+      const j = await r.json().catch(() => ({})) as { url?: string };
+      if (!r.ok || !j.url) throw new Error();
+      if (tab) { tab.opener = null; tab.location.href = j.url; } else location.href = j.url;
+      setState('idle');
+    } catch { tab?.close(); setState('error'); }
+  };
+  return (
+    <button type="button" className="dk-testrun" onClick={go} disabled={state === 'busy'} title="A copy of the day to try every part of it: nothing there is real">
+      <span aria-live="polite">{state === 'busy' ? 'Opening…' : state === 'error' ? 'Did not open: try again' : 'Test run'}</span>
+    </button>
+  );
+}
+
 /* who is signed in, and the way out, in the head instead of at the foot of a long page */
 function Account({ name, email, role, onSignOut }: { name: string; email: string; role: string; onSignOut?: () => void }) {
   const first = (name || email).trim().charAt(0).toUpperCase() || '?';
@@ -219,5 +262,20 @@ function Account({ name, email, role, onSignOut }: { name: string; email: string
         {onSignOut ? <><MenuSeparator className="dk-msep" /><MenuItem className="dk-mi" onSelect={onSignOut}>Sign out of the desk</MenuItem></> : null}
       </MenuContent>
     </Menu>
+  );
+}
+
+/* the place's clock in the head, on every tab: what is running and how long it has left, to the second */
+function HeadClock({ c, now: now0 }: { c: DeskCity; now: number }) {
+  const now = useSecond(now0);
+  const t = c.buildStart == null
+    ? (c.planned > now ? { word: 'Starts in', time: left(c.planned - now), state: 'wait' } : { word: 'Not started', time: '', state: 'wait' })
+    : now < (c.buildEnd ?? 0) ? { word: 'Building', time: left(c.buildEnd! - now) + ' left', state: 'on' }
+      : now < (c.voteEnd ?? 0) ? { word: 'Voting', time: left(c.voteEnd! - now) + ' left', state: 'on' }
+        : { word: 'Closed', time: '', state: 'off' };
+  return (
+    <span className="dk-hclock" data-state={t.state} role="timer" aria-label={t.word + (t.time ? ', ' + t.time : '')}>
+      <span className="dk-hclock-w">{t.word}</span>{t.time ? <b>{t.time}</b> : null}
+    </span>
   );
 }

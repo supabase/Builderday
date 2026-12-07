@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
 import { away } from '@/lib/routes';
-import { RULES } from '@/lib/hackday-server';
+import { MCP_ON, RULES } from '@/lib/hackday-server';
 import { LUMA_LIVE, lumaHref } from '@/lib/luma';
 import { EVENT } from '@/lib/day-data';
 import { SupabaseMark } from '@/components/shared/supabase-mark';
@@ -71,7 +71,7 @@ export function FoldShort({ city, cityId, auto, step, more, signin = true }: { c
             <p className="rd-links">{TOOLS.map((t) => <a key={t.id} href={t.href} {...away(t.href)}><span className="rd-links-t">{t.name.replace(' project', '')}</span><Away /><span className="rd-vh"> (opens in a new tab)</span></a>)}</p>
           </li>
           {/* the editor server needs a sign-in, so it goes with it */}
-          {signin ? <li className="rd-extra-ed" style={{ ['--i' as string]: 2 }}>
+          {signin && MCP_ON ? <li className="rd-extra-ed" style={{ ['--i' as string]: 2 }}>
             <div><h4>Submit from your editor</h4><p>The browser needs nothing. To submit by asking your editor instead, add the Builder Day server.</p></div>
             <div className="rd-extra-line">
               <EditorLine url={fs.editor} signedIn={signedIn} onCopy={() => setWaiting(true)} />

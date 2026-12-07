@@ -23,6 +23,11 @@
       "regions": [
         "hnd1"
       ]
+    },
+    "app/try/**/*": {
+      "regions": [
+        "hnd1"
+      ]
     }
   },
   "crons": [

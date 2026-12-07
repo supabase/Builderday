@@ -1,5 +1,5 @@
 'use client';
-import { useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
 /* The day's clock as one store. It ticks once a second, and only the clock reads the second: the rest of the page reads
    the minute, so at rest one thing changes on screen. The model's time is in minutes from EPOCH (Dec 10, 00:00 UTC).
@@ -58,8 +58,17 @@ export function useSecond(c: DayClock, first: number): number {
 
 /* the board's minute: it moves on the board tick (every `tick` seconds), so rows and counts change together, as on a
    departures board, and the page draws once a tick instead of once a second */
-export function useTick(c: DayClock, first: number, tick: number): number {
-  const t = Math.max(1, tick), at = (s: number) => (Math.floor(s / t) * t) / 60;
+export function useTick(c: DayClock, first: number, tick: number, marks?: readonly number[]): number {
+  const t = Math.max(1, tick), key = marks?.join(',') ?? '';
+  /* marks: minutes the board crosses the moment they pass instead of at the next tick (a city's start, the reveal, the
+     close: lib/source.ts marksOf), so a state never waits out the tick */
+  const list = useMemo(() => (key ? key.split(',').map(Number) : []), [key]);
+  const at = useCallback((s: number) => {
+    let b = (Math.floor(s / t) * t) / 60;
+    const m = s / 60;
+    for (const k of list) if (k > b && k <= m) b = k;
+    return b;
+  }, [t, list]);
   return useSyncExternalStore(c.subSec, () => at(c.sec()), () => at(first * 60));
 }
 
