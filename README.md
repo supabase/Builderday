@@ -2,7 +2,7 @@
 
 The site for Supabase Builder Day: fourteen in-person hackathons on 10 December 2026, each city starting at its own Luma event's time. In each city people build for 90 minutes and vote while they build. The counts stay hidden for the first 60 minutes; from then on they show live and the judges vote too (10 votes each, worth 5). Everything closes at 90. The top 3 in each city go to the final, first place wins the city, and the Supabase team picks the global 1st, 2nd and 3rd. The prizes are in `lib/prizes.ts`.
 
-A Next.js app (App Router, TypeScript). With the Supabase variables set it runs on the backend in `supabase/`; without them every page draws seeded sample data.
+A Next.js app (App Router, TypeScript). With the Supabase variables set it runs on the backend in `supabase/`; without them every page draws seeded sample data. `DEVELOPMENT.md` says which database to work against (the local stack or the cloud project) and how a migration reaches the cloud.
 
 ## Run it
 

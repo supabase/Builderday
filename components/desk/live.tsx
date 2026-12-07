@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DeskAct, DeskState } from '@/lib/event/desk';
 import { Desk } from './desk';
 import { DeskSignIn } from './sign-in';
+import { Claim } from '@/components/account/account';
 import './desk.css';
 import '@/components/forms/forms.css';
 import { at as withBase } from '@/lib/routes';
@@ -24,7 +25,7 @@ const stateUrl = (event: string | null, city: string | null, tab: string | null)
   return withBase('/api/desk/state') + (q.toString() ? '?' + q.toString() : '');
 };
 
-export type Load = { kind: 'loading' } | { kind: 'in'; why?: string } | { kind: 'no'; text: string } | { kind: 'ok'; s: DeskState; etag?: string };
+export type Load = { kind: 'loading' } | { kind: 'in'; why?: string } | { kind: 'no'; text: string; role?: boolean } | { kind: 'ok'; s: DeskState; etag?: string };
 
 /* a new read keeps the heavy parts it did not carry from the last one, when both show the same event and place */
 function merge(old: DeskState | null, s: DeskState): DeskState {
@@ -72,7 +73,7 @@ export function DeskLive({ event: event0, city: city0, mail, tab, initial, drawn
       if (r.status === 304) { setNow(Date.now()); return true; }
       const j = await r.json().catch(() => ({}));
       if (r.status === 401) { setLoad({ kind: 'in', why: /code from your email/.test(j.error || '') ? j.error : undefined }); return true; }
-      if (r.status === 403) { setLoad({ kind: 'no', text: j.error || 'This email has no role on the desk.' }); return true; }
+      if (r.status === 403) { setLoad({ kind: 'no', text: j.error || 'This email has no role on the desk.', role: true }); return true; }
       if (r.status === 503) { setLoad({ kind: 'no', text: 'The desk opens when this site has its backend.' }); return true; }
       if (!r.ok) { setLoad((l) => (l.kind === 'ok' ? l : { kind: 'no', text: j.error || 'The desk could not be read. Try again in a moment.' })); return false; }
       const s = merge(last.current, j as DeskState);
@@ -197,6 +198,8 @@ export function DeskLive({ event: event0, city: city0, mail, tab, initial, drawn
     <div className="dk"><main className="dk-in"><div className="dk-in-card">
       <p className="dk-kicker">Desk</p>
       <div><h1 className="dk-h">The desk is not open to you</h1><p className="dk-p">{load.text}</p></div>
+      {/* added under another email (a Gmail address, say) than this Supabase account's: the code moves the role here */}
+      {load.role ? <Claim startOpen onDone={() => { setLoad({ kind: 'loading' }); read(); }} /> : null}
       <div className="dk-acts-row"><button type="button" className="fm-b" onClick={signOut}>Sign in with another email</button><Link className="dk-t" href="/">Go to the site</Link></div>
     </div></main></div>
   );

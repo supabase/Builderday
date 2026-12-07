@@ -22,6 +22,7 @@ export type MailData = {
   role?: 'host' | 'judge' | 'super';
   name?: string;          /* the person's public name, when known */
   account?: string;       /* claim: the email of the account asking for the place */
+  roles?: string;         /* claim: the desk roles under this email, in words ("host for London") */
 };
 export type Mail = { subject: string; text: string; html: string };
 
@@ -66,21 +67,27 @@ function letter(t: Template, d: MailData): Letter {
         head: hi + (hi ? 'you' : 'You') + ' were added as ' + ROLE[role] + (d.city ? ' for ' + d.city : ' for every city') + '.',
         lines: [role === 'judge' ? 'You have ' + EVENT.judgeVotes + ' votes for the day' + (EVENT.judgeWeight > 1 ? ', and each counts ' + EVENT.judgeWeight + ' times' : '') + '. You can put more than one on a project. Voting opens on the city pages' + opens() + '.'
           : 'The desk is where you run the day: the guest list, the entries, the stage and the door.',
-          'Sign in with the Supabase account that uses this email.'],
+          'Sign in with the Supabase account that uses this email. Does yours use another? Sign in with it, open your account and add this email there.'],
         link: d.link ? { href: d.link, label: role === 'judge' ? 'Open ' + (d.city || 'the cities') : 'Open the desk' } : undefined,
         why: why('You are getting this because this email was added to the team for'),
       };
     }
-    case 'claim': return {
-      subject: (d.code ? d.code + ' is your code' : 'Your code') + ' to add this email to your account',
-      pre: 'Your place in ' + city + ' is listed under this email. It works for 15 minutes.',
-      word: d.code || 'ADD', stub: stub('Add email'), board: board('Add email'),
-      head: 'Your code to add this email', code: d.code || '',
-      lines: [(d.account || 'Someone signed in to Supabase') + ' asked to add this email to their Supabase account. Your place in ' + city + ' would move with it.',
-        'If that was you, type the code on the page that asked for it. It works for 15 minutes.'],
-      after: ['If it was not you, ignore this email. Your place stays where it is.'],
-      why: why('Your place in ' + city + ' is listed under this email at'),
-    };
+    case 'claim': {
+      /* what moves with the code: the place in a city, the desk roles, or both */
+      const place = d.city ? 'your place in ' + city : '', roles = d.roles ? 'your role as ' + d.roles : '';
+      const what = [place, roles].filter(Boolean).join(' and ') || 'your place';
+      const What = what[0].toUpperCase() + what.slice(1);
+      return {
+        subject: (d.code ? d.code + ' is your code' : 'Your code') + ' to add this email to your account',
+        pre: What + (place && roles ? ' are' : ' is') + ' under this email. The code works for 15 minutes.',
+        word: d.code || 'ADD', stub: stub('Add email'), board: board('Add email'),
+        head: 'Your code to add this email', code: d.code || '',
+        lines: [(d.account || 'Someone signed in to Supabase') + ' asked to add this email to their Supabase account. ' + What + ' would move with it.',
+          'If that was you, type the code on the page that asked for it. It works for 15 minutes.'],
+        after: ['If it was not you, ignore this email. Nothing moves.'],
+        why: why(What + (place && roles ? ' are' : ' is') + ' under this email at'),
+      };
+    }
   }
 }
 

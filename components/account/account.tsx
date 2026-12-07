@@ -7,7 +7,7 @@ import { LUMA_LIVE, lumaHref } from '@/lib/luma';
 import { checkIt } from '@/lib/hackday-server';
 import { Say } from '@/components/day/get-ready';
 import { EditorFold } from '@/components/forms/editor-fold';
-import { meKnown, meLoaded, meNow, store, useFormsState, type Me, useMe } from '@/components/forms/store';
+import { claimLive, meKnown, meLoaded, meNow, store, useFormsState, type Me, useMe } from '@/components/forms/store';
 import { useForms } from '@/components/forms/forms-provider';
 import { token, ErrBox, FM_ACT, FM_F, FM_FORM, FM_H, FM_L, FM_NOTE, FM_P, FM_T, Sheet, useSheet, useSheetId } from '@/components/forms/sheet';
 import '@/components/forms/forms.css';
@@ -186,21 +186,24 @@ export function AccountBody({ me, email, here, onSignOut, onSignIn, claimLook, m
 }
 
 
-/* "Registered on Luma with a different email?": the address on Luma gets six digits; typed here, that email's place
-   joins this Supabase account. The same answer whether or not the address is on a list (rule 7). */
-function Claim({ look, onClaimed }: { look?: 'closed' | 'email' | 'code' | 'done'; onClaimed?: (m: Moved) => void }) {
+/* "Registered with another email?": the other address (Luma's, or the one a desk added as host, admin or judge) gets six
+   digits; typed here, that email's place and roles join this Supabase account. The same answer whether or not anything
+   is under the address (rule 7). `onDone` is the desk's: it reads itself again. */
+export function Claim({ look, onClaimed, onDone, startOpen }: { look?: 'closed' | 'email' | 'code' | 'done'; onClaimed?: (m: Moved) => void; onDone?: () => void; startOpen?: boolean }) {
   const id = useId().replace(/[^a-z0-9]/gi, '');
-  const [open, setOpen] = useState(!!look && look !== 'closed'), [step, setStep] = useState<'email' | 'code' | 'done'>(look && look !== 'closed' ? look : 'email');
+  const [open, setOpen] = useState(!!startOpen || (!!look && look !== 'closed')), [step, setStep] = useState<'email' | 'code' | 'done'>(look && look !== 'closed' ? look : 'email');
   const [email, setEmail] = useState(look ? 'ana@example.com' : ''), [code, setCode] = useState('');
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false), [said, setSaid] = useState<ReactNode>('');
   const em = useRef<HTMLInputElement>(null), cd = useRef<HTMLInputElement>(null);
+  /* the desk has no forms provider, so its claim goes straight to the server */
+  const api = onDone ? claimLive : store;
 
   const send = (e: FormEvent) => {
     e.preventDefault(); if (busy) return;
     const t = email.trim();
-    if (!emailOK(t)) { setErr(t ? 'Check the email. It needs an @ and a domain.' : 'Enter the email you registered with on Luma.'); em.current?.focus(); return; }
+    if (!emailOK(t)) { setErr(t ? 'Check the email. It needs an @ and a domain.' : 'Enter the email you registered or were added with.'); em.current?.focus(); return; }
     setBusy(true); setErr('');
-    store.claim(t).then((r) => {
+    api.claim(t).then((r) => {
       setBusy(false);
       if (!r.ok) { setErr(r.error); em.current?.focus(); return; }
       setStep('code'); setCode(''); window.setTimeout(() => cd.current?.focus(), 0);
@@ -211,22 +214,24 @@ function Claim({ look, onClaimed }: { look?: 'closed' | 'email' | 'code' | 'done
     const c = code.replace(/\D/g, '');
     if (c.length !== 6) { setErr('Enter all 6 digits.'); cd.current?.focus(); return; }
     setBusy(true); setErr('');
-    store.claimVerify(email.trim(), c).then((r) => {
+    api.claimVerify(email.trim(), c).then((r) => {
       setBusy(false);
       if (!r.ok) { setErr(r.error); cd.current?.focus(); return; }
-      /* the sheet has already swapped to the place (the store reloaded the person); it says so there */
-      if (onClaimed) { onClaimed({ cityName: r.data.cityName, replaced: r.data.replaced }); return; }
-      setSaid(<>Your <b>{r.data.cityName}</b> place is on this account now.{r.data.replaced ? <> It replaces {r.data.replaced}.</> : null}</>);
+      if (onDone) { onDone(); return; }
+      /* a place: the sheet has already swapped to it (the store reloaded the person); it says so there */
+      if (onClaimed && r.data.cityName) { onClaimed({ cityName: r.data.cityName, replaced: r.data.replaced }); return; }
+      setSaid(<>{r.data.cityName ? <>Your <b>{r.data.cityName}</b> place is on this account now.{r.data.replaced ? <> It replaces {r.data.replaced}.</> : null} </> : null}
+        {r.data.roles ? <>You are {r.data.roles} on this account now.</> : null}</>);
       setStep('done');
     });
   };
 
   const shut = () => { setOpen(false); setStep('email'); setErr(''); };
-  if (!open) return <p className="mt-6"><button className={FM_T} type="button" onClick={() => { setOpen(true); window.setTimeout(() => em.current?.focus(), 0); }}>Registered on Luma with another email? Add it</button></p>;
+  if (!open) return <p className="mt-6"><button className={FM_T} type="button" onClick={() => { setOpen(true); window.setTimeout(() => em.current?.focus(), 0); }}>Registered or added with another email? Add it</button></p>;
   if (step === 'done') return <p className={FM_P + ' mt-6'} role="status">{said || <>Your <b>Berlin</b> place is on this account now.</>}</p>;
   if (step === 'code') return (
     <form className={FM_FORM} onSubmit={verify} noValidate>
-      <p id={id + '-s'} className={FM_P + ' mt-0'} role="status">If <b>{email.trim()}</b> is on a list, we sent it a 6-digit code. It lasts 15 minutes.</p>
+      <p id={id + '-s'} className={FM_P + ' mt-0'} role="status">If <b>{email.trim()}</b> has a place or a role, we sent it a 6-digit code. It lasts 15 minutes.</p>
       <div className={FM_F}>
         <label className={FM_L} htmlFor={id + '-c'}>Code</label>
         <input ref={cd} className="fm-i ac-code" id={id + '-c'} name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} enterKeyHint="go" value={code} aria-invalid={!!err || undefined} aria-describedby={id + '-s ' + id + '-e'} onChange={(e) => { setCode(e.target.value); if (err) setErr(''); }} />
@@ -241,13 +246,13 @@ function Claim({ look, onClaimed }: { look?: 'closed' | 'email' | 'code' | 'done
   return (
     <form className={FM_FORM} onSubmit={send} noValidate>
       <div className={FM_F}>
-        <label className={FM_L} htmlFor={id + '-m'}>Your Luma email</label>
+        <label className={FM_L} htmlFor={id + '-m'}>Your other email</label>
         <input ref={em} className="fm-i" id={id + '-m'} name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="send" value={email} aria-invalid={!!err || undefined} aria-describedby={id + '-e'} onChange={(e) => { setEmail(e.target.value); if (err) setErr(''); }} />
         <ErrBox id={id + '-e'} msg={err} />
-        <p className={FM_NOTE}>We send it a code. The code moves its place to this account.</p>
+        <p className={FM_NOTE}>The one you used on Luma, or the one you were added with as host or judge. We send it a code; the code moves its place and roles here.</p>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}><Swap on={busy} idle="Send a code" busy="Sending code…" /></button>
-        <button className={FM_T} type="button" disabled={busy} onClick={shut}>Cancel</button></div>
+        {onDone ? null : <button className={FM_T} type="button" disabled={busy} onClick={shut}>Cancel</button>}</div>
     </form>
   );
 }
