@@ -45,7 +45,7 @@ const citySnap = async () => (await host.go('/api/city/' + ID + '/snapshot')).bo
 
 const host = await bySupabase('owner@hackday.test');
 const desk = (a) => host.go('/api/desk', a);
-const [bd] = await rest(e, 'events?id=eq.' + DAY + '&select=public_at,show_at,judge_at,judge_budget,judge_weight,demo_required,pickers');
+const [bd] = await rest(e, 'events?id=eq.' + DAY + '&select=public_at,show_at,scout_at,scout_budget,scout_weight,demo_required,pickers');
 const FORMAT = bd;
 const dayRows = async () => JSON.stringify([await rest(e, 'events?id=eq.' + DAY + '&select=*'), await rest(e, 'cities?event=eq.' + DAY + '&select=*&order=id'), await rest(e, 'entries?event=eq.' + DAY + '&select=id')]);
 const day0 = await dayRows();

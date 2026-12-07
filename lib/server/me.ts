@@ -1,9 +1,9 @@
 /* me.ts: everything a page needs about the person in this browser, in one answer: who (their own email, their
-   public name), their place on a list, their roles, their entry, their votes and, for a judge, their count. */
+   public name), their place on a list, their roles, their entry, their votes and, for a scout, their count. */
 import { SERVER } from '@/lib/hackday-server';
 import { admin } from './supabase';
 import { siteUrl } from './env';
-import { EVENT_ID, editorKeyFor, passOf, rolesOf, type Person, type Role } from './people';
+import { EVENT_ID, deskRoles, editorKeyFor, passOf, rolesOf, type Person, type Role } from './people';
 import { dayGate } from './gate';
 import { latestOf, type SubmissionView } from './submit-job';
 import { builderWords, standingOf, waiting, type Review, type Signal } from '@/lib/event/checks';
@@ -27,7 +27,7 @@ export type Me = {
   /* the latest submit while it is being checked, waits for a host, or was just refused (submit-job.ts) */
   submission: SubmissionView | null;
   votes: Record<string, number[]>;
-  judging: Record<string, { budget: number; used: number; per: Record<string, number> }>;
+  scouting: Record<string, { budget: number; used: number; per: Record<string, number> }>;
   editor: { url: string } | null;
   /* the day pages are open (lib/server/gate.ts): before then the account sheet points nowhere but the preview page */
   open: boolean;
@@ -85,26 +85,26 @@ export async function meOf(p: Person, req?: Request): Promise<Me> {
       listedAs: pass.list_email && pass.list_email !== p.email ? pass.list_email : null, start: iso(c?.planned_start || null), offset: c?.offset_min ?? 0,
       ...(c?.build_start ? { buildStart: iso(c.build_start), buildEnd: iso(c.build_end || null) } : {}) };
   }
-  const mine: Record<string, number[]> = {}, judged: Record<string, Record<string, number>> = {}, used: Record<string, number> = {};
+  const mine: Record<string, number[]> = {}, scouted: Record<string, Record<string, number>> = {}, used: Record<string, number> = {};
   let usedAll = 0;
   (votes.data || []).forEach((v) => {
     const en = v.entries as unknown as { no: number; city: string } | null; if (!en) return;
     if (v.kind === 'public') (mine[en.city] = mine[en.city] || []).push(en.no);
-    else { const j = (judged[en.city] = judged[en.city] || {}); j[en.no] = (j[en.no] || 0) + v.n; used[en.city] = (used[en.city] || 0) + v.n; usedAll += v.n; }
+    else { const j = (scouted[en.city] = scouted[en.city] || {}); j[en.no] = (j[en.no] || 0) + v.n; used[en.city] = (used[en.city] || 0) + v.n; usedAll += v.n; }
   });
-  const judging: Me['judging'] = {};
-  roles.filter((r) => r.role === 'judge').forEach((r) => {
-    const cities = r.city ? [r.city] : Object.keys(judged).concat(['*']);
+  const scouting: Me['scouting'] = {};
+  roles.filter((r) => r.role === 'scout').forEach((r) => {
+    const cities = r.city ? [r.city] : Object.keys(scouted).concat(['*']);
     cities.forEach((c) => {
-      const per = Object.fromEntries(Object.entries(judged[c] || {}).filter(([, n]) => n > 0));
-      judging[c] = { budget: Math.max(judging[c]?.budget || 0, r.budget), used: usedAll, per };
+      const per = Object.fromEntries(Object.entries(scouted[c] || {}).filter(([, n]) => n > 0));
+      scouting[c] = { budget: Math.max(scouting[c]?.budget || 0, r.budget), used: r.city ? used[r.city] || 0 : usedAll, per };
     });
   });
   /* the editor server's base: the one set, else the site's own (it answers at /api/mcp wherever the backend is on) */
   const mcp = SERVER.url || siteUrl(req) + '/api/mcp';
   return {
-    signedIn: true, email: p.email, name: p.name, pass: passOut, roles, entry, submission,
-    votes: mine, judging,
+    signedIn: true, email: p.email, name: p.name, pass: passOut, roles: deskRoles(roles), entry, submission,
+    votes: mine, scouting,
     editor: pass && mcp ? { url: mcp + '/' + editorKeyFor(pass) } : null,
     open: gate.open,
   };

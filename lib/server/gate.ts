@@ -2,7 +2,7 @@
    kept for a few seconds; a press at the desk forgets it at once on this server. */
 import { admin } from './supabase';
 import { backendOn, isSuperAdmin } from './env';
-import { EVENT_ID, personByAuth, rolesOf } from './people';
+import { EVENT_ID, deskRoles, personByAuth, rolesOf } from './people';
 import { CITY_IDS } from '@/lib/day-data';
 import { defaultOpensAt, gateAt, type Gate, type Override } from '@/lib/gate';
 
@@ -54,7 +54,7 @@ export async function landing(city: string | null, now = Date.now()): Promise<st
   return i >= 0 ? '/?city=' + i : '/';
 }
 
-/* may this signed-in person see the day pages before they open? A host, a judge or a super admin may. */
+/* may this signed-in person see the day pages before they open? A host, a scout or a super admin may. */
 /* kept a minute per person in this server, so a builder clicking around before the day does not wait on two reads a page */
 const early = new Map<string, { at: number; yes: boolean }>();
 export async function seesEarly(authId: string, email: string): Promise<boolean> {
@@ -64,7 +64,7 @@ export async function seesEarly(authId: string, email: string): Promise<boolean>
     const p = await personByAuth(authId);
     if (!p) return false;
     if (isSuperAdmin(email)) return true;
-    return (await rolesOf(p.id)).length > 0;
+    return deskRoles(await rolesOf(p.id)).length > 0;
   })();
   if (early.size > 5000) early.clear();
   early.set(authId, { at: Date.now(), yes });

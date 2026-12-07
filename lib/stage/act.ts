@@ -9,7 +9,7 @@ export type ActOut = { row: StageRow; city?: Partial<CityLive>; ask?: string } |
 
 /* where building ends when the host starts the clock: the deadline the wall said, if the full building time still fits
    before it (it is rounded up to five minutes); otherwise the full building time from now. Never shorter: counts show
-   and judges vote from minute 60 of the block, so a short block would lose them. */
+   and scouts vote from minute 60 of the block, so a short block would lose them. */
 function buildEndFor(row: StageRow, city: CityLive, now: number): number {
   const d = row.timer.deadline, min = city.build_min * 60000;
   return d && d - now >= min ? d : now + min;

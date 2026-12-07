@@ -1,5 +1,5 @@
-/* POST /api/judge { city, entry (its number), delta }: a judge's press, several votes at once or some taken back.
-   The budget and the rest are the database's (judge_vote). */
+/* POST /api/scout { city, entry (its number), delta }: a scout's press, several votes at once or some taken back.
+   The budget and the rest are the database's (scout_vote). */
 import { body, no, offline, ok, said, str } from '@/lib/server/http';
 import { asUser } from '@/lib/server/supabase';
 import { entryIdOf } from '@/lib/server/entry-id';
@@ -14,8 +14,8 @@ export async function POST(req: Request) {
   const [id, { data: { session } }] = await Promise.all([entryIdOf(city, n), sb.auth.getSession()]);
   if (!id) return no('That project is not in the list.', 404);
   if (!session) return no('Sign in to vote.', 401);
-  const r = await sb.rpc('judge_vote', { entry_id: id, delta });
+  const r = await sb.rpc('scout_vote', { entry_id: id, delta });
   if (r.error) return no(said(r.error), r.error.code === '28000' || /^PGRST30/.test(r.error.code || '') ? 401 : r.error.code === '42501' ? 403 : 409);
-  const m = await sb.rpc('my_judging', { c: city });
-  return ok({ votes: (r.data as { votes: number }).votes, judging: Array.isArray(m.data) ? m.data[0] : m.data });
+  const m = await sb.rpc('my_scouting', { c: city });
+  return ok({ votes: (r.data as { votes: number }).votes, scouting: Array.isArray(m.data) ? m.data[0] : m.data });
 }

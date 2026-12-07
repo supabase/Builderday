@@ -183,7 +183,7 @@ async function load() {
   for (let i = 0; i < ids.length; i += 50) inDb += await count('votes?entry=in.(' + ids.slice(i, i + 50).join(',') + ')&kind=eq.public&select=id');
   await wait(2500);
   const snap = await (await fetch(SITE + '/api/city/' + CITY + '/snapshot')).json();
-  const onPage = snap.entries.reduce((a, x) => a + x.votes - x.judge, 0);
+  const onPage = snap.entries.reduce((a, x) => a + x.votes - x.scout, 0);
 
   console.log('Phases: sign-in and check-in ' + ((tIn - t0) / 1000).toFixed(1) + ' s, submitting ' + ((tSub - tIn) / 1000).toFixed(1) + ' s, voters signing in ' + ((tVoters - tSub) / 1000).toFixed(1) + ' s, voting ' + ((tVote - tVoters) / 1000).toFixed(1) + ' s.\n');
   report();

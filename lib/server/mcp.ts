@@ -224,7 +224,7 @@ async function eventInfo(site: string) {
   return text([
     EVENT_NAME + ', ' + EVENT.date + ', in ' + cities.length + (cities.length === 1 ? ' place' : ' cities') + ', in person.',
     'Each city builds for ' + (f?.buildMin ?? 90) + ' minutes from when its host starts the clock. Doors open at: ' + cities.map((c) => c.name + ' ' + whenLocal(c.planned_start, c.offset_min)).join(', ') + ' (local times).',
-    'Anyone signed in can vote from the start; counts are hidden until ' + (f?.showAt ?? 60) + ' minutes in, then shown live and judges vote. Everything closes at ' + (f?.buildMin ?? 90) + ' minutes.' + (f?.finalOn === false ? '' : ' The top ' + (f?.finalists ?? 3) + ' in each city go to the final.'),
+    'Anyone signed in can vote from the start; counts are hidden until ' + (f?.showAt ?? 60) + ' minutes in, then shown live and scouts vote. Everything closes at ' + (f?.buildMin ?? 90) + ' minutes.' + (f?.finalOn === false ? '' : ' The top ' + (f?.finalists ?? 3) + ' in each city go to the final.'),
     HOW_TO_SUBMIT, 'The rules: ' + RULES.join(' '),
     'Register, prizes and every city: ' + site,
   ].join('\n'));

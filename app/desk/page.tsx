@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: 'Desk', robots: { index: false, follo
 export const dynamic = 'force-dynamic';
 /* beside the database (Tokyo), so the first state is read in a few short round trips */
 
-/* /desk: admins, hosts and judges. ?event=<id> opens an event, ?city=<id> one of its places, ?tab= a screen. Signing
+/* /desk: admins, hosts and scouts. ?event=<id> opens an event, ?city=<id> one of its places, ?tab= a screen. Signing
    in is a Supabase account. The first state is read here, so the desk arrives drawn. */
 type Q = Record<string, string | string[] | undefined>;
 export default async function DeskPage({ searchParams }: { searchParams: Promise<Q> }) {

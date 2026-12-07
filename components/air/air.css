@@ -559,7 +559,7 @@ button.oa-vb:focus-visible { outline: 2px solid var(--pf-ink); outline-offset: 3
 /* the row opens its project anywhere on it, not only on the name (44 px floor); the vote box sits above the cover */
 .oa-row { position: relative; }
 .oa-row-n > button::after { content: ''; position: absolute; inset: 0; }
-.oa-row :is(.oa-vb, .oa-vote) { position: relative; z-index: 1; }
+.oa-row :is(.oa-vb, .oa-vote, .oa-js) { position: relative; z-index: 1; }
 .oa-need { font: 500 13px/1.2 var(--oa-mono); color: var(--pf-ink); }
 /* the home's words start at the same height as the city's (family frame) */
 @media (min-width: 1101px) {
@@ -701,7 +701,7 @@ button.oa-vb:focus-visible { outline: 2px solid var(--pf-ink); outline-offset: 3
 /* the arrival's tooltip leads with the project's picture */
 .oa-read-pic { width: 200px; white-space: normal; }
 .oa-read-img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; margin-bottom: 4px; border: 1px solid var(--pf-rule); }
-/* the row's pitch, in the page's sans under the name; judges' share beside the maker */
+/* the row's pitch, in the page's sans under the name; scouts' share beside the maker */
 .oa-row-n .oa-row-p { font: 400 14px/1.35 var(--wh-sans); color: var(--pf-muted); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; max-width: 52ch; margin-bottom: 2px; }
 .oa .oa-row .oa-row-n .oa-row-m, .oa .oa-row .oa-row-n .oa-row-m span { white-space: normal; }
 .oa-came { font: 500 13px/1 var(--oa-mono); color: var(--pf-muted); font-variant-numeric: tabular-nums; }
@@ -775,7 +775,7 @@ html[data-sk-depth='big'] .oa-mix[data-chart]:not([data-chart='globe']) .oa-mix-
 @media (max-width: 480px) { .oa-pass .oa-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ---------- the ranking row's words, in one rhythm: name and pitch as one block, then one quiet line (maker,
-   judges, products), then what is needed for the final; the reactions are the row's own line under them (on a phone
+   scouts, products), then what is needed for the final; the reactions are the row's own line under them (on a phone
    the whole width, under the picture) ---------- */
 .oa .oa-row .oa-row-n { grid-template-columns: minmax(0, 1fr); gap: 0; align-content: center; }
 .oa .oa-row .oa-row-n > button { min-height: 0; line-height: 1.3; }
@@ -941,7 +941,8 @@ button:is(.oa-rr, .oa-react):disabled { cursor: not-allowed; opacity: 0.55; scal
     grid-template-areas: 'place place place' 'pic pic pic' 'name name name' 'rx n vote';
     gap: 10px 12px; align-items: center; min-height: 0; padding: 16px 0 18px;
   }
-  .oa-row > :not(.oa-place, .oa-pic, .oa-row-n, .oa-rr-line, .oa-n, .oa-vote, .oa-vb) { display: none; }
+  .oa-row > :not(.oa-place, .oa-pic, .oa-row-n, .oa-rr-line, .oa-n, .oa-vote, .oa-vb, .oa-js) { display: none; }
+  .oa-row > .oa-js-line { grid-area: vote; }
   .oa-row .oa-place { grid-area: place; flex-direction: row; align-items: baseline; gap: 6px; padding: 0; white-space: pre; font-size: 13px; color: var(--pf-muted); }
   .oa-row .oa-pic, .oa-row[data-box] .oa-pic, .oa-row[data-box][data-rest] .oa-pic { grid-area: pic; width: 100%; max-width: none; aspect-ratio: 16 / 10; }
   .oa-row .oa-row-n { grid-area: name; gap: 4px; }
@@ -962,3 +963,31 @@ button:is(.oa-rr, .oa-react):disabled { cursor: not-allowed; opacity: 0.55; scal
 .oa-kw > span { grid-area: 1 / 1; }
 .oa-kw > span:not([data-on]) { visibility: hidden; }
 .oa-vb-k.oa-kw { justify-items: center; }
+
+/* a scout's key (2026-12-07): their own votes on a project, one back or one more. In the row it takes the joined box's
+   place (the count over it); on a card and in the sheet it is a line as tall as the Vote key. Filled once it holds any */
+.oa-js { cursor: default; }
+.oa-js-k { display: inline-flex; align-items: center; }
+.oa-js-b {
+  position: relative; display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none;
+  color: inherit; font: 500 16px/1 var(--oa-mono); cursor: pointer; touch-action: manipulation;
+  transition: background-color var(--dur-hover, 140ms) var(--ease-out), scale var(--dur-press, 90ms) var(--ease-out);
+}
+/* the hit area reaches past the drawn key, so a thumb finds it */
+.oa-js-b::before { content: ''; position: absolute; inset: -8px; }
+.oa-js-b[aria-disabled='true'] { color: var(--pf-muted); cursor: default; }
+.oa-js:not([data-on]) .oa-js-b[aria-disabled='true'] { opacity: 0.5; }
+.oa-js-b:not([aria-disabled='true']):active { scale: var(--press, 0.97); }
+.oa-js-b:focus-visible { outline: 2px solid var(--pf-ink); outline-offset: 1px; }
+.oa-js[data-on] .oa-js-b:focus-visible { outline-color: #0b0c0c; }
+@media (hover: hover) and (pointer: fine) { .oa-js-b:not([aria-disabled='true']):hover { background-color: color-mix(in oklch, currentColor 14%, transparent); transition-duration: 0s, var(--dur-press, 90ms); } }
+.oa-js-n { min-width: 3ch; text-align: center; font: 500 14px/1 var(--oa-mono); font-variant-numeric: tabular-nums; }
+.oa-vb.oa-js { gap: 4px; }
+.oa-js[data-on] { background: var(--pf-ink); color: #0b0c0c; border-color: var(--pf-ink); }
+.oa-js[data-on] .oa-n, .oa-js[data-on] .oa-js-b[aria-disabled='true'] { color: #0b0c0c; }
+.oa-js-line { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; border: 1px solid var(--pf-rule); color: var(--pf-ink); }
+.oa-js-line .oa-js-b { width: 36px; height: 36px; }
+.oa-vleft b { margin-right: 6px; color: var(--pf-ink); }
+@media (max-width: 480px) { .oa-row[data-box] .oa-vb.oa-js { gap: 6px; padding: 0 8px; } }
+/* the votes left: shown on every width (the +N key hides on a phone), wrapping on its own line */
+.oa-vleft { flex-basis: 100%; min-width: 0; margin: 0; font: 400 13px/1.4 var(--oa-mono); color: var(--pf-muted); }

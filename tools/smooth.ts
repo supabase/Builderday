@@ -109,7 +109,7 @@ for (const hz of HZ) {
   line('Frames over the line budget (' + budget + ')' + tag, over + ' of ' + N, '0', over === 0);
   if (dir === 'line') line('Highest plain line length (not the budget: see beam time)' + tag, String(Math.round(maxLen)), '', null);
   line((dir === 'line' ? 'Highest beam time (length x brightness)' : 'Highest line length') + tag, Math.round(maxWant) + ' (' + Math.round((100 * maxWant) / budget) + '% of budget)', '< 85% of budget', maxWant < budget * 0.85);
-  /* the stepped turn rests and turns by design (the wheel's motion), so its speed is reported, not judged */
+  /* the stepped turn rests and turns by design (the wheel's motion), so its speed is reported, not scouted */
   const steady = !(dir === 'line' && cfg.turnMode === 'stepped');
   line('Speed changes over 1.5x in one frame' + tag, String(jumps), steady ? '0' : '', steady ? jumps === 0 : null);
   line('Largest turn in one frame' + tag, maxTurn.toFixed(3) + '°' + (dir === 'line' ? ' (rate/hz ' + rate.toFixed(3) + '°, slowest ' + minSpeed.toFixed(3) + '°)' : ''), dir === 'line' && steady ? 'rate/hz every frame' : '', dir === 'line' && steady ? Math.abs(maxSpeed - rate) < 1e-6 && Math.abs(minSpeed - rate) < 1e-6 : null);

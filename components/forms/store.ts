@@ -16,10 +16,10 @@ export type Session = { email: string; handle: string; voter: boolean };
 export type Me = {
   signedIn: true; email: string; name: string | null;
   pass: { city: string; cityName: string; source: string; checkedIn: boolean; editorSeen?: string | null; listedAs?: string | null; start?: string; offset?: number; buildStart?: string; buildEnd?: string } | null;
-  roles: { id: string; role: 'super' | 'host' | 'judge'; city: string | null; budget: number }[];
+  roles: { id: string; role: 'super' | 'host' | 'scout'; city: string | null; budget: number }[];
   entry: (Entry & { no: number; url: string; pictureFrom: string | null; hidden: boolean }) | null;
   votes: Record<string, number[]>;
-  judging: Record<string, { budget: number; used: number; per: Record<string, number> }>;
+  scouting: Record<string, { budget: number; used: number; per: Record<string, number> }>;
   editor: { url: string } | null;
   open?: boolean;
   /* the latest submit while its checks run, it waits for a host, or it was just refused (lib/server/submit-job.ts) */
@@ -110,9 +110,9 @@ const standIn = {
   /* this visitor's own votes, per city and seed */
   votes(key: string): Record<string, 1> { return read<Record<string, Record<string, 1>>>('votes', {})[key] || {}; },
   setVotes(key: string, v: Record<string, 1>) { const all = read<Record<string, Record<string, 1>>>('votes', {}); all[key] = v; write('votes', all); emit(); },
-  /* a judge's votes, per city and seed: several may go on one project (by project id) */
-  judged(key: string): Record<string, number> { return read<Record<string, Record<string, number>>>('judged', {})[key] || {}; },
-  setJudged(key: string, v: Record<string, number>) { const all = read<Record<string, Record<string, number>>>('judged', {}); all[key] = v; write('judged', all); emit(); },
+  /* a scout's votes, per city and seed: several may go on one project (by project id) */
+  scouted(key: string): Record<string, number> { return read<Record<string, Record<string, number>>>('scouted', {})[key] || {}; },
+  setScouted(key: string, v: Record<string, number>) { const all = read<Record<string, Record<string, number>>>('scouted', {}); all[key] = v; write('scouted', all); emit(); },
 
   me(): Me | null { return null; },
   isLive() { return false; },
@@ -260,16 +260,16 @@ const live = {
       });
     });
   },
-  judged(key: string): Record<string, number> { return me?.judging[cityOfKey(key)]?.per || me?.judging['*']?.per || {}; },
-  setJudged(key: string, v: Record<string, number>) {
+  scouted(key: string): Record<string, number> { return me?.scouting[cityOfKey(key)]?.per || me?.scouting['*']?.per || {}; },
+  setScouted(key: string, v: Record<string, number>) {
     if (!me) return;
-    const city = cityOfKey(key), j = me.judging[city] || me.judging['*']; if (!j) return;
+    const city = cityOfKey(key), j = me.scouting[city] || me.scouting['*']; if (!j) return;
     const before = j.per, keys = new Set(Object.keys(before).concat(Object.keys(v)));
     keys.forEach((k) => {
       const d = (v[k] || 0) - (before[k] || 0); if (!d) return;
-      call<{ used: number }>('/api/judge', 'POST', { city, entry: Number(k), delta: d }).then(() => loadMe());
+      call<{ used: number }>('/api/scout', 'POST', { city, entry: Number(k), delta: d }).then(() => loadMe());
     });
-    me = { ...me, judging: { ...me.judging, [city]: { ...j, per: { ...v }, used: j.used + Object.values(v).reduce((a, n) => a + n, 0) - Object.values(before).reduce((a, n) => a + n, 0) } } }; emit();
+    me = { ...me, scouting: { ...me.scouting, [city]: { ...j, per: { ...v }, used: j.used + Object.values(v).reduce((a, n) => a + n, 0) - Object.values(before).reduce((a, n) => a + n, 0) } } }; emit();
   },
 
   me(): Me | null { return me; },
@@ -365,7 +365,7 @@ function snapshot(): FormsState {
   return cached;
 }
 /* after any write the sheets make: everyone reading the state renders again */
-export function emit() { cached = null; voteCache.clear(); judgedCache.clear(); subs.forEach((fn) => fn()); }
+export function emit() { cached = null; voteCache.clear(); scoutedCache.clear(); subs.forEach((fn) => fn()); }
 let listening = false;
 function onStorage(e: StorageEvent) { if (e.key && e.key.indexOf(PREFIX) === 0) emit(); }
 function subscribe(fn: () => void) {
@@ -388,6 +388,8 @@ export function meKnown(ms = 3000): Promise<void> {
 /* why the last vote did not go through, for a short line by the ranking */
 let voteSaid: { at: number; text: string } | null = null;
 export function useVoteSaid(): { at: number; text: string } | null { return useSyncExternalStore(subscribe, () => voteSaid, () => null); }
+/* a vote the page refuses before asking the server (no votes left): said where the ranking is, like a refusal */
+export function sayVote(text: string) { voteSaid = { at: Date.now(), text }; emit(); }
 export function useFormsState(): FormsState { return useSyncExternalStore(subscribe, snapshot, () => SERVER); }
 export function formsState(): FormsState { return snapshot(); }
 
@@ -396,6 +398,13 @@ const voteCache = new Map<string, Readonly<Record<string, 1>>>();
 const NO_VOTES: Readonly<Record<string, 1>> = Object.freeze({});
 function votesSnapshot(key: string) { let v = voteCache.get(key); if (!v) { v = Object.freeze(store.votes(key)); voteCache.set(key, v); } return v; }
 export function useVotes(key: string): Readonly<Record<string, 1>> { return useSyncExternalStore(subscribe, () => votesSnapshot(key), () => NO_VOTES); }
-/* a judge's votes for one city and seed; none on the server and in the first render */
-const judgedCache = new Map<string, Readonly<Record<string, number>>>();
+/* a scout's votes for one city and seed; none on the server and in the first render */
+const scoutedCache = new Map<string, Readonly<Record<string, number>>>();
+const NO_SCOUTD: Readonly<Record<string, number>> = Object.freeze({});
+function scoutedSnapshot(key: string) { let v = scoutedCache.get(key); if (!v) { v = Object.freeze({ ...store.scouted(key) }); scoutedCache.set(key, v); } return v; }
+export function useScouted(key: string): Readonly<Record<string, number>> { return useSyncExternalStore(subscribe, () => scoutedSnapshot(key), () => NO_SCOUTD); }
+/* a scout's budget in a city (their role there, or for the whole event); null for anyone else and in the first render */
+export type Scouting = { budget: number; used: number; per: Record<string, number> };
+function scoutingOf(city: string): Scouting | null { const m = driver.me?.() as Me | null | undefined; return m?.scouting?.[city] || m?.scouting?.['*'] || null; }
+export function useScouting(city: string): Scouting | null { return useSyncExternalStore(subscribe, () => scoutingOf(city), () => null); }
 

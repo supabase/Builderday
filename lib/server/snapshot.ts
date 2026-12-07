@@ -22,18 +22,19 @@ function cityOf(r: Row, rules: Map<string, Rules>): SnapCity {
     planned: ms(r.planned_start as string)!, buildMin: r.build_min as number, voteAfter: r.vote_after as number,
     buildStart: ms(r.build_start as string), buildEnd: ms(r.build_end as string), voteEnd: ms(r.vote_end as string),
     submissionsPaused: !!r.submissions_paused, votingPaused: !!r.voting_paused,
-    ...(rules.get(r.event as string) || { showAt: EVENT.showAt, publicAt: EVENT.publicAt, judgeAt: EVENT.judgeAt, judgeWeight: EVENT.judgeWeight }),
+    ...(rules.get(r.event as string) || { showAt: EVENT.showAt, publicAt: EVENT.publicAt, scoutAt: EVENT.scoutAt, scoutWeight: EVENT.scoutWeight, voteBudget: EVENT.voteBudget }),
   };
 }
-type Rules = { showAt: number | null; publicAt: number | null; judgeAt: number | null; judgeWeight: number };
-/* each event's voting rules (show_at, public_at, judge_at, judge_weight); when the columns are not there yet (a
+type Rules = { showAt: number | null; publicAt: number | null; scoutAt: number | null; scoutWeight: number; voteBudget: number | null };
+/* each event's voting rules (show_at, public_at, scout_at, scout_weight); when the columns are not there yet (a
    database without the migrations) every place keeps the event's own defaults */
 async function rulesOf(): Promise<Map<string, Rules>> {
   const m = new Map<string, Rules>();
-  const { data, error } = await admin().from('events').select('id, show_at, public_at, judge_at, judge_weight');
+  const { data, error } = await admin().from('events').select('id, show_at, public_at, scout_at, scout_weight, vote_budget');
   if (!error) (data || []).forEach((r: Row) => m.set(r.id as string, {
     showAt: r.show_at == null ? null : Number(r.show_at), publicAt: r.public_at == null ? null : Number(r.public_at),
-    judgeAt: r.judge_at == null ? null : Number(r.judge_at), judgeWeight: Number(r.judge_weight) || 1,
+    scoutAt: r.scout_at == null ? null : Number(r.scout_at), scoutWeight: Number(r.scout_weight) || 1,
+    voteBudget: r.vote_budget == null ? null : Number(r.vote_budget),
   }));
   return m;
 }
@@ -43,8 +44,8 @@ const CITY_COLS = 'id, i, event, name, offset_min, venue, luma_url, editor_name,
 type Deep = { steps: SnapStep[]; who: string[]; upto: string | null; fullAt: number; reacts: Map<string, Record<string, number>>; reactAt: number };
 const deepKeep = new Map<string, Deep>();
 
-/* the votes of these entries after what is kept, oldest first, a judge's at its event's weight, as the tally counts it */
-async function readVotes(k: Deep, ent: string[], byId: Map<string, SnapEntry & { city: string }>, judgeWeight: number): Promise<void> {
+/* the votes of these entries after what is kept, oldest first, a scout's at its event's weight, as the tally counts it */
+async function readVotes(k: Deep, ent: string[], byId: Map<string, SnapEntry & { city: string }>, scoutWeight: number): Promise<void> {
   const db = admin();
   for (let c = 0; c < ent.length; c += 150) {
     const chunk = ent.slice(c, c + 150);
@@ -55,8 +56,8 @@ async function readVotes(k: Deep, ent: string[], byId: Map<string, SnapEntry & {
       if (error) throw new Error(error.message);
       (data || []).forEach((v: Row) => {
         const e = byId.get(v.entry as string); if (!e) return;
-        const judge = v.kind === 'judge', t = ms(v.created_at as string)!;
-        k.steps.push([e.no, t, (v.n as number) * (judge ? judgeWeight : 1), judge ? 1 : 0]); k.who.push(v.entry as string);
+        const scout = v.kind === 'scout', t = ms(v.created_at as string)!;
+        k.steps.push([e.no, t, (v.n as number) * (scout ? scoutWeight : 1), scout ? 1 : 0]); k.who.push(v.entry as string);
         if (!k.upto || (v.created_at as string) > k.upto) k.upto = v.created_at as string;
       });
       if (!data || data.length < 1000) break;
@@ -82,7 +83,7 @@ async function readReacts(ent: string[]): Promise<Map<string, Record<string, num
   return out;
 }
 
-const ENTRY_COLS = 'id, no, city, slug, name, pitch, url, repo, video, picture, favicon, clip, products, via, created_at, with_names, people!entries_owner_fkey(name), tie_rank, final_rank, tally(votes, judge_votes, reached_at)';
+const ENTRY_COLS = 'id, no, city, slug, name, pitch, url, repo, video, picture, favicon, clip, products, via, created_at, with_names, people!entries_owner_fkey(name), tie_rank, final_rank, tally(votes, scout_votes, reached_at)';
 /* every visible entry, in pages: the API answers at most 1000 rows to one read, however high the limit asked for */
 async function entryRows(ids: string[] | null): Promise<Row[]> {
   const out: Row[] = [];
@@ -116,14 +117,14 @@ async function build(ids: string[] | null, deep = true): Promise<CitySnap[]> {
       city: e.city as string, no: e.no as number, slug: e.slug as string, name: e.name as string, pitch: e.pitch as string, url: e.url as string,
       repo: (e.repo as string) || null, video: (e.video as string) || null, picture: (e.picture as string) || null, by: (e.with_names as string) || (p?.name as string) || null,
       via: e.via as 'editor' | 'web', created: ms(e.created_at as string)!,
-      votes: (t?.votes as number) || 0, judge: (t?.judge_votes as number) || 0, reached: ms(t?.reached_at as string) || ms(e.created_at as string)!,
+      votes: (t?.votes as number) || 0, scout: (t?.scout_votes as number) || 0, reached: ms(t?.reached_at as string) || ms(e.created_at as string)!,
       tie: e.tie_rank == null ? null : Number(e.tie_rank), fin: e.final_rank == null ? null : Number(e.final_rank),
       favicon: (e.favicon as string) || null, clip: (e.clip as string) || null, products: (e.products as string[]) || [], reacts: {},
     });
   });
-  /* a judge's vote at its event's weight, as the tally counts it */
+  /* a scout's vote at its event's weight, as the tally counts it */
   const weight = new Map<string, number>();
-  (cities.data || []).forEach((c: Row) => weight.set(c.id as string, rules.get(c.event as string)?.judgeWeight || 1));
+  (cities.data || []).forEach((c: Row) => weight.set(c.id as string, rules.get(c.event as string)?.scoutWeight || 1));
   /* the vote steps, oldest first, and the reactions, for a city's own page. A busy city has thousands of votes, and
      this runs every two seconds on every server instance that has a reader: so the steps are kept and only the votes
      after the last one seen are read; the whole is read again each minute (a vote taken back is dropped then), the
