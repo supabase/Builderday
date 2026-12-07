@@ -42,7 +42,7 @@ export function Connect({ editor, to, web = false, ask }: { editor: string; to: 
         <button className="fm-b g w-full" type="button" disabled={!!busy} aria-haspopup="dialog" onClick={() => { forms?.signIn({ label: 'Editor', title: 'Sign in to connect ' + editor }); }}>Sign in</button>
       )}
       <button className="fm-b w-full" type="button" disabled={!!busy} onClick={() => go(false)}>{busy === 'cancel' ? 'Cancelling…' : 'Cancel'}</button>
-      {web ? <p className={FM_NOTE}>This sends your sign-in to the website <b>{to}</b>, not to an app on this computer. Allow only if you started this from your editor just now.</p> : to ? <p className={FM_NOTE}>Sends you back to {to}.</p> : null}
+      {web ? <p className={FM_NOTE}>This sends your sign-in to the website <b>{to}</b>, not to an app on this computer. Allow only if you started this from your agent just now.</p> : to ? <p className={FM_NOTE}>Sends you back to {to}.</p> : null}
       <ErrBox id="connect-err" msg={err} live />
     </InCard>
   );

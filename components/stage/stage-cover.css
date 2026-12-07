@@ -48,7 +48,7 @@
 .stc-cell { position: relative; display: flex; align-items: center; gap: 0.5ch; margin: 0 calc(-2 * var(--px)) 0 0; padding: calc(22 * var(--px)) calc(34 * var(--px)); border: calc(2 * var(--px)) solid var(--cell); background: var(--ground); font: 400 calc(40 * var(--px))/1 var(--font-geist-mono), monospace; color: var(--ink); white-space: nowrap; }
 .stc-cell[data-on] { z-index: 1; border-color: #3ecf8e; color: #3ecf8e; }
 
-.stc-hosted { display: inline-flex; align-items: center; gap: calc(14 * var(--px)); font: 400 calc(30 * var(--px))/1.4 var(--font-geist), sans-serif; color: var(--ink-2); }
+.stc-hosted { display: inline-flex; white-space: nowrap; align-items: center; gap: calc(14 * var(--px)); font: 400 calc(30 * var(--px))/1.4 var(--font-geist), sans-serif; color: var(--ink-2); }
 .stc-sb { height: calc(40 * var(--px)); width: auto; display: block; }
 .stc-x { font-size: calc(32 * var(--px)); }
 .stc-pt { height: calc(var(--h, 32) * var(--px)); width: auto; display: block; }

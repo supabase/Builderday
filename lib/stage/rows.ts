@@ -4,7 +4,7 @@
    `data` json. Pure. */
 
 import { ZONE, localTime } from '@/lib/places';
-import type { CityLive, Partner, SceneKind, SceneRow, StageRow, StageTimer } from './types';
+import { MAX_PARTNERS, type CityLive, type Partner, type SceneKind, type SceneRow, type StageRow, type StageTimer } from './types';
 
 type Json = Record<string, unknown>;
 const ms = (v: unknown): number | null => {
@@ -57,7 +57,7 @@ export const CITY_COLS = 'id, zone, planned_start, build_min, vote_after, build_
 /* the partners column, kept to what the band can draw */
 export function partnersOf(v: unknown): Partner[] {
   return (Array.isArray(v) ? v : []).flatMap((x) => x && typeof x === 'object' && typeof (x as Partner).logo === 'string' && (x as Partner).logo
-    ? [{ name: String((x as Partner).name || ''), logo: String((x as Partner).logo), h: partnerH((x as Partner).h) }] : []).slice(0, 4);
+    ? [{ name: String((x as Partner).name || ''), logo: String((x as Partner).logo), h: partnerH((x as Partner).h) }] : []).slice(0, MAX_PARTNERS);
 }
 export const partnerH = (v: unknown) => Math.max(12, Math.min(48, Math.round(Number(v) || 32)));
 

@@ -7,6 +7,7 @@ import { LUMA_LIVE, lumaHref } from '@/lib/luma';
 import { MCP_ON, checkIt } from '@/lib/hackday-server';
 import { Say } from '@/components/day/get-ready';
 import { EditorFold } from '@/components/forms/editor-fold';
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
 import { claimLive, meKnown, meLoaded, meNow, store, useFormsState, type Me, useMe } from '@/components/forms/store';
 import { useForms } from '@/components/forms/forms-provider';
 import { token, ErrBox, FM_ACT, FM_F, FM_FORM, FM_H, FM_L, FM_NOTE, FM_P, FM_T, Sheet, useSheet, useSheetId } from '@/components/forms/sheet';
@@ -171,15 +172,42 @@ export function AccountBody({ me, email, here, onSignOut, onSignIn, claimLook, m
   const Out = <div className="ac-foot"><p className={FM_NOTE}>Signed in as <b className="font-medium text-ink">{who}</b></p>{desk ? <a className={FM_T} href={at('/desk')}>Open the desk</a> : null}<button className={FM_T} type="button" onClick={onSignOut}>Sign out</button></div>;
   if (!me && !who) return <><h2 id={hid} className={FM_H} tabIndex={-1}>Signed out</h2><p className={FM_P}>Sign in with your Supabase account.</p>{onSignIn ? <div className={FM_FORM}><button className="fm-b g w-full" type="button" onClick={onSignIn}>Sign in</button></div> : null}</>;
 
+  /* no place: before the day, how to submit; on the day, two folds (submit, vote). The agent line waits for a place. */
+  const lumaAt = <>We look for your Luma registration under <b className="font-medium text-ink">{who}</b>.</>;
+  const claim = (ask?: string) => (store.isLive() || claimLook ? <Claim look={claimLook} onClaimed={onClaimed} ask={ask} /> : <p className={FM_NOTE + ' mt-6'}>This site has no lists yet.</p>);
+  if (!p && me?.open) return (
+    <>
+      <h2 id={hid} className={FM_H} tabIndex={-1}>It’s Builder Day</h2>
+      <Collapsible className="fm-fold gr">
+        <CollapsibleTrigger className="fm-fold-s"><span className="fm-fold-t">Want to submit a project?</span><span className="fm-fold-x" aria-hidden="true" /></CollapsibleTrigger>
+        <CollapsiblePanel className="fm-fold-b" hiddenUntilFound>
+          <div className="fm-fold-in">
+            <p className={FM_P + ' mt-0'}>Only people at a Builder Day event can submit. {lumaAt}</p>
+            {claim()}
+            <p className={FM_NOTE + ' mt-2'}>Not registered? Ask a host at the door.</p>
+          </div>
+        </CollapsiblePanel>
+      </Collapsible>
+      <Collapsible className="fm-fold gr">
+        <CollapsibleTrigger className="fm-fold-s"><span className="fm-fold-t">Want to vote?</span><span className="fm-fold-x" aria-hidden="true" /></CollapsibleTrigger>
+        <CollapsiblePanel className="fm-fold-b" hiddenUntilFound>
+          <div className="fm-fold-in">
+            <p className={FM_P + ' mt-0'}>You can vote, in the room or from anywhere. Open a city’s page and press Vote on the projects you like. You have {EVENT.voteBudget ?? 'unlimited'} votes in each city, one per project.</p>
+          </div>
+        </CollapsiblePanel>
+      </Collapsible>
+      {me ? <ScoutFacts me={me} here={here} /> : null}
+      {Out}
+    </>
+  );
   if (!p) return (
     <>
-      <h2 id={hid} className={FM_H} tabIndex={-1}>{me && Object.keys(me.scouting || {}).length ? 'You’re a scout' : 'You can vote'}</h2>
-      {me ? <ScoutFacts me={me} here={here} titled /> : null}
-      {/* on the day registration has closed: a host adds someone at the door instead */}
-      <p className={FM_P}>{me?.open ? 'To submit, ask a host at the door to add you to the list.' : 'To submit, register for a city on Luma. Waiting for approval? Your place shows here once Luma approves you.'}</p>
-      {store.isLive() || claimLook ? <Claim look={claimLook} onClaimed={onClaimed} /> : <p className={FM_NOTE + ' mt-6'}>This site has no lists yet.</p>}
-      {LUMA_LIVE && !me?.open ? <p className="mt-2"><a className={FM_T} href={lumaHref()} {...away(lumaHref())}>Register on Luma</a></p> : null}
-      {MCP_ON ? <EditorFold label="Submit from your editor" url={null} /> : null}
+      <h2 id={hid} className={FM_H} tabIndex={-1}>Want to submit a project?</h2>
+      <p className={FM_P}>Only people at a Builder Day event can submit. {lumaAt}</p>
+      {claim('Registered with another email?')}
+      {/* the link may be the home's city list, under this sheet: data-close shuts the sheet first */}
+      {LUMA_LIVE ? <p className="mt-2 flex flex-wrap items-center gap-x-1.5 font-sans text-sm/[1.2] text-ink"><span>Not registered yet?</span><a className={FM_T} href={lumaHref()} {...away(lumaHref())} data-close>Register on Luma</a></p> : null}
+      {me ? <ScoutFacts me={me} here={here} /> : null}
       {Out}
     </>
   );
@@ -197,11 +225,11 @@ export function AccountBody({ me, email, here, onSignOut, onSignIn, claimLook, m
         </> : cn.state === 'build'
           ? <div><dt>Building</dt><dd>Now{cn.at ? <>, closes at <span className="oa-tab">{cn.at}</span></> : null}</dd></div>
           : <div><dt>Building</dt><dd>Closed at <span className="oa-tab">{cn.at}</span></dd></div>}
-        <div><dt>Check-in</dt><dd data-on={p.checkedIn ? '' : undefined}>{p.checkedIn ? 'Done' : cn.state === 'build' ? 'Not yet: ask a host at the door' : cn.state === 'closed' ? 'Not checked in' : 'At the door, on the day'}</dd></div>
+        <div><dt>Check-in</dt><dd data-on={p.checkedIn ? '' : undefined}>{p.checkedIn ? 'Done' : cn.state === 'build' ? 'Not yet: check in at the door' : cn.state === 'closed' ? 'Not checked in' : 'At the door, on the day'}</dd></div>
         {p.listedAs ? <div><dt>Luma email</dt><dd>{p.listedAs}</dd></div> : null}
       </dl>
       {me?.open && (other || !here) ? <p className={FM_P}><a className="underline-link inline-flex min-h-11 items-center" href={at('/city/' + p.city)}>Go to {p.cityName}’s page</a></p> : null}
-      {MCP_ON ? <EditorFold city={p.cityName} label="Submit from your editor" url={me?.editor?.url || null} connected={!!(me?.editor && p.editorSeen)}>
+      {MCP_ON ? <EditorFold city={p.cityName} label="Submit from your agent" url={me?.editor?.url || null} connected={!!(me?.editor && p.editorSeen)}>
         {me?.editor ? (p.editorSeen
           ? <p className="ac-st">Last heard from {clockOf(p.editorSeen)}</p>
           : <><p className="ac-st">Not connected yet. Add the line, then say this to test it:</p><Say say={checkIt()} /></>) : null}
@@ -215,8 +243,8 @@ export function AccountBody({ me, email, here, onSignOut, onSignIn, claimLook, m
 
 /* "Registered with another email?": the other address (Luma's, or the one a desk added as host, admin or scout) gets six
    digits; typed here, that email's place and roles join this Supabase account. The same answer whether or not anything
-   is under the address (rule 7). `onDone` is the desk's: it reads itself again. */
-export function Claim({ look, onClaimed, onDone, startOpen }: { look?: 'closed' | 'email' | 'code' | 'done'; onClaimed?: (m: Moved) => void; onDone?: () => void; startOpen?: boolean }) {
+   is under the address (rule 7). `onDone` is the desk's: it reads itself again. `ask` puts a question before the key. */
+export function Claim({ look, onClaimed, onDone, startOpen, ask }: { look?: 'closed' | 'email' | 'code' | 'done'; onClaimed?: (m: Moved) => void; onDone?: () => void; startOpen?: boolean; ask?: string }) {
   const id = useId().replace(/[^a-z0-9]/gi, '');
   const [open, setOpen] = useState(!!startOpen || (!!look && look !== 'closed')), [step, setStep] = useState<'email' | 'code' | 'done'>(look && look !== 'closed' ? look : 'email');
   const [email, setEmail] = useState(look ? 'ana@example.com' : ''), [code, setCode] = useState('');
@@ -254,7 +282,9 @@ export function Claim({ look, onClaimed, onDone, startOpen }: { look?: 'closed' 
   };
 
   const shut = () => { setOpen(false); setStep('email'); setErr(''); };
-  if (!open) return <p className="mt-6"><button className={FM_T} type="button" onClick={() => { setOpen(true); window.setTimeout(() => em.current?.focus(), 0); }}>Registered or added with another email? Add it</button></p>;
+  if (!open) return ask
+    ? <p className="mt-6 flex flex-wrap items-center gap-x-1.5 font-sans text-sm/[1.2] text-ink"><span>{ask}</span><button className={FM_T} type="button" onClick={() => { setOpen(true); window.setTimeout(() => em.current?.focus(), 0); }}>Add your Luma email</button></p>
+    : <p className="mt-6"><button className={FM_T} type="button" onClick={() => { setOpen(true); window.setTimeout(() => em.current?.focus(), 0); }}>Registered or added with another email? Add it</button></p>;
   if (step === 'done') return <p className={FM_P + ' mt-6'} role="status">{said || <>Your <b>Berlin</b> place is on this account now.</>}</p>;
   if (step === 'code') return (
     <form className={FM_FORM} onSubmit={verify} noValidate>
