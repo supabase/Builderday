@@ -200,7 +200,8 @@ export function DeskLive({ event: event0, city: city0, mail, tab, initial, drawn
       <div><h1 className="dk-h">The desk is not open to you</h1><p className="dk-p">{load.text}</p></div>
       {/* added under another email (a Gmail address, say) than this Supabase account's: the code moves the role here */}
       {load.role ? <Claim startOpen onDone={() => { setLoad({ kind: 'loading' }); read(); }} /> : null}
-      <div className="dk-acts-row"><button type="button" className="fm-b" onClick={signOut}>Sign in with another email</button><Link className="dk-t" href="/">Go to the site</Link></div>
+      {/* one way in: the Supabase account, with another email added to it by code (above), never a second sign-in */}
+      <div className="dk-acts-row"><Link className="dk-t" href="/">Go to the site</Link></div>
     </div></main></div>
   );
   return <Desk s={load.s} act={act} now={now} onGo={onGo} onTab={onTab} onSignOut={signOut} tab={tab} live={live} />;
