@@ -205,11 +205,19 @@
 .fm-from dt small { display: block; font: inherit; color: var(--c-ink-3); }
 .fm-from dd { margin: 0; color: var(--c-ink); overflow-wrap: anywhere; }
 
-/* the checks, as the builder reads them in their entry: a ruled box, the reasons as a short list */
-.fm-check { display: grid; gap: var(--s-2); padding: var(--s-3) 0 var(--s-3) var(--s-3); border-left: 2px solid var(--c-ink); }
-.fm-check .gr-in { margin: 0; padding: 0; border: 0; font: var(--w-medium) var(--t-md)/1.35 var(--font-sans); letter-spacing: normal; text-transform: none; color: var(--c-ink); text-wrap: pretty; }
-.fm-reasons { margin: 0; padding-left: 1.1em; list-style: disc; display: grid; gap: 2px; font-size: var(--t-sm, 14px); }
-.fm-check textarea.fm-i { height: auto; min-height: 64px; padding: var(--s-2) var(--s-3); line-height: 1.5; resize: vertical; }
+/* the checks, as the builder reads them in their entry: one line with the state's dot, then the account sheet's rows
+   (a quiet label on the left, the fact on the right), the note for the host as the last row */
+.fm-held { margin-top: var(--s-5, 20px); }
+.fm-held-lead { display: flex; align-items: baseline; gap: 10px; margin: 0; color: var(--c-ink); text-wrap: pretty; }
+.fm-held-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #e5a54b; translate: 0 -1px; }
+[data-check='removed'] .fm-held-dot { background: #ff8a8d; }
+.fm-held-rows { margin: var(--s-3, 12px) 0 0; display: grid; border-top: var(--line-thin, 1px) solid var(--c-line); }
+.fm-held-rows > div { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: var(--line-thin, 1px) solid var(--c-line); }
+.fm-held-rows dt { color: var(--c-ink-3); font-size: var(--t-sm, 14px); line-height: 1.5; }
+.fm-held-rows dd { margin: 0; display: grid; gap: 4px; color: var(--c-ink); font-size: var(--t-sm, 14px); line-height: 1.5; overflow-wrap: anywhere; }
+.fm-held-in { display: flex; align-items: center; gap: var(--s-3, 12px); }
+.fm-held-in .fm-i { flex: 1; min-width: 0; }
+@media (max-width: 480px) { .fm-held-rows > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 
 /* a folded extra in a sheet (the editor way in): one row, a plus that turns, the panel's height eased */
 .fm-fold { margin-top: var(--s-6, 24px); border-top: 1px solid var(--c-line); border-bottom: 1px solid var(--c-line); }
