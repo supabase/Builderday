@@ -41,7 +41,10 @@ export function stageMarks(city: CityLive, snap: CitySnap | null): number[] {
 export function worldFromSnap(o: { snap: CitySnap | null; day: DaySnap | null; city: CityLive; now: number; rows: number; arrivals: number; by?: (done: boolean) => RankBy }): World {
   const { city, now } = o, phase = phaseOf(city, now), by = o.by ? o.by(phase === 'done') : 'votes';
   /* the public snapshot is frozen while the counts are hidden; the wall then prints no count and nothing moves */
-  const hidden = !!o.snap?.hidden && now < o.snap.hidden.until;
+  /* and by the clock the wall already has: just after a Start the numbers read before it carry no hidden stretch yet, and
+     must not show their counts for the moment until the next read */
+  const showAt = o.snap?.city.showAt, s0 = city.build_start, close = city.vote_end ?? Infinity;
+  const hidden = (!!o.snap?.hidden && now < o.snap.hidden.until) || (showAt != null && s0 != null && now >= s0 && now < s0 + showAt * 60000 && now < close);
   const entries = (o.snap?.entries ?? []).filter((e) => e.created <= now || phase === 'done');
   /* the steps that count: all of them, the public ones (the people's choice), or the judges' */
   const all = o.snap?.steps ?? [], steps = by === 'public' ? all.filter((x) => !x[3]) : by === 'judge' ? all.filter((x) => x[3]) : all;
