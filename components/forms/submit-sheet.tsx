@@ -7,7 +7,7 @@ import { FM_ACT, FM_DONE, FM_F, FM_FORM, FM_H, FM_L, FM_NOTE, FM_P, FM_T, ErrBox
 import { useForms } from './forms-provider';
 import { EditorFold } from './editor-fold';
 import type { Who } from './sign-in-sheet';
-import { SERVER } from '@/lib/hackday-server';
+import { SERVER, MCP_ON } from '@/lib/hackday-server';
 import { submit } from '@/lib/submit';
 import { NOT_SAVED, checkInStep, notListedAnywhere } from '@/lib/event/rule';
 import { at } from '@/lib/routes';
@@ -246,7 +246,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
           </div>
         ) : null}
       </form>
-      {edit || !SERVER.live ? null : <EditorFold city={cityName || undefined} label="Or submit from your editor" roomNote={false} />}
+      {edit || !SERVER.live || !MCP_ON ? null : <EditorFold city={cityName || undefined} label="Or submit from your editor" roomNote={false} />}
       </>}
       </div>
     </>
