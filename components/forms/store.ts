@@ -25,7 +25,7 @@ export type Me = {
   /* the latest submit while its checks run, it waits for a host, or it was just refused (lib/server/submit-job.ts) */
   submission?: Submission | null;
 };
-export type StepId = 'link' | 'repo' | 'key' | 'capture' | 'checks' | 'publish';
+export type StepId = 'link' | 'repo' | 'capture' | 'checks' | 'publish';
 export type Submission = { id: string; state: 'checking' | 'published' | 'held' | 'refused' | 'replaced'; steps: Record<StepId, { s: 'wait' | 'run' | 'ok' | 'warn' | 'fail' | 'skip'; say?: string }>;
   error: string | null; field: string | null; note: string | null; pressedAt: string; doneAt: string | null; name: string | null };
 type Result<T = unknown> = { ok: true; data: T } | { ok: false; error: string; wait?: number; field?: string };

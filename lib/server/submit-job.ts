@@ -13,9 +13,7 @@
    checks take. Rules for what waits for a host: a fair-play flag, or a page that could not be read in three tries. */
 import { after } from 'next/server';
 import { admin } from './supabase';
-import { passOf } from './people';
 import { forget } from './snapshot';
-import { guardKey } from './repo-key';
 import { checkEntry } from './checks';
 import { pageFacts, nameAndPitch } from './page';
 import { checkLink, repoFacts, shareImageUrl } from './entries';
@@ -24,7 +22,7 @@ import { captureOn, readOnce, readersUp, workersAlive, mergePage, Busy, type Cap
 import { verify, type Draft } from '@/lib/submit';
 import { slugOf, entryName } from '@/lib/forms';
 
-export const STEPS = ['link', 'repo', 'key', 'capture', 'checks', 'publish'] as const;
+export const STEPS = ['link', 'repo', 'capture', 'checks', 'publish'] as const;
 export type StepId = (typeof STEPS)[number];
 export type StepState = 'wait' | 'run' | 'ok' | 'warn' | 'fail' | 'skip';
 export type Step = { s: StepState; say?: string; n?: number };
@@ -42,7 +40,7 @@ const MIN = 60_000;
 const CAP_TRIES = 3, CAP_BACKOFF = [10_000, 30_000, 60_000];
 
 export const firstSteps = (o: { demo: boolean; repo: boolean; capture: boolean }): Record<StepId, Step> => ({
-  link: { s: o.demo ? 'wait' : 'skip' }, repo: { s: o.repo ? 'wait' : 'skip' }, key: { s: o.repo ? 'wait' : 'skip' },
+  link: { s: o.demo ? 'wait' : 'skip' }, repo: { s: o.repo ? 'wait' : 'skip' },
   capture: { s: o.capture ? 'wait' : 'skip' }, checks: { s: 'wait' }, publish: { s: 'wait' },
 });
 
@@ -146,8 +144,8 @@ async function work(id: string): Promise<'later' | 'wait' | void> {
     if (s.first && s.entry) await db.from('entries').delete().eq('id', s.entry as string).not('held_at', 'is', null);
   };
 
-  /* ---- link, repo, key: at once, each written as it lands ---- */
-  if ((['link', 'repo', 'key'] as StepId[]).some((k) => steps[k].s === 'wait' || steps[k].s === 'run')) {
+  /* ---- link and repo: at once, each written as it lands ---- */
+  if ((['link', 'repo'] as StepId[]).some((k) => steps[k].s === 'wait' || steps[k].s === 'run')) {
     if (inp.demo) set('link', 'run'); if (inp.repo) set('repo', 'run');
     await save();
     const [facts, page, link] = await Promise.all([
@@ -181,15 +179,6 @@ async function work(id: string): Promise<'later' | 'wait' | void> {
     flags.push(...verdict.flags.filter((f) => flags.indexOf(f) < 0));
     Object.assign(draft, { name, pitch: np.pitch, url: inp.demo || inp.repo, repo: inp.repo || null, video: inp.video || null, flags });
     await save();
-
-    if (inp.repo) {
-      set('key', 'run'); await save();
-      const pass = await passOf(s.person as string, s.event as string);
-      const leak = pass ? await guardKey(pass, inp.repo) : null;
-      if (leak) { draft.flags = [...(draft.flags || []), 'key']; set('key', 'warn', leak.say); }
-      else set('key', 'ok');
-      await save();
-    }
   }
 
   /* ---- capture: queued for a reader at the press (or here, when that was not done), else a sandbox started here.
