@@ -2,7 +2,7 @@
    The browser sends the token of the supabase.com login it shares with the dashboard (lib/signin.ts). We ask
    supabase.com's auth server (GET /user, the same server the dashboard uses) and keep only the confirmed email, a
    name, the account's id and when it was made. The token is never stored, logged or used for anything else. */
-import { PLATFORM, FAKE_PREFIX } from '@/lib/signin';
+import { PLATFORM, FAKE_PREFIX, STAND_IN } from '@/lib/signin';
 import { emailOK } from '@/lib/forms';
 import { fakeSupabase } from './env';
 
@@ -20,7 +20,9 @@ export async function platformUser(token: string): Promise<PlatformResult> {
   }
   if (!/^[A-Za-z0-9._-]{20,8192}$/.test(t)) return { ok: false, status: 401, error: RAN_OUT };
   let r: Response;
-  try { r = await fetch(PLATFORM.auth + '/user', { headers: { Authorization: 'Bearer ' + t }, cache: 'no-store', signal: AbortSignal.timeout(8000) }); }
+  /* a dev server or a preview with the stand-in (lib/signin.ts): its project's Auth vouches instead of supabase.com's */
+  const server = STAND_IN ? STAND_IN.auth : PLATFORM.auth, extra: Record<string, string> = STAND_IN ? { apikey: STAND_IN.key } : {};
+  try { r = await fetch(server + '/user', { headers: { Authorization: 'Bearer ' + t, ...extra }, cache: 'no-store', signal: AbortSignal.timeout(8000) }); }
   catch { return { ok: false, status: 502, error: 'supabase.com did not answer. Try again in a moment.' }; }
   if (r.status === 401 || r.status === 403) return { ok: false, status: 401, error: RAN_OUT };
   if (!r.ok) return { ok: false, status: 502, error: 'supabase.com did not answer. Try again in a moment.' };

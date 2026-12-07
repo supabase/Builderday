@@ -22,6 +22,9 @@ const SELF = !BASE ? '' : RUN ? RUN_ORIGIN : (process.env.MCP_ORIGIN || 'https:/
    at the wrong host with nothing to say so: the build stops and the live site stays as it was */
 if (process.env.VERCEL_ENV === 'production' && !RUN && (!BASE || !process.env.SITE_URL)) throw new Error('Set NEXT_PUBLIC_BASE_PATH (/builderday) and SITE_URL on the Production environment before building.');
 
+/* the stand-in sign-in is allowed here: not production, not a run */
+const STAND_IN = process.env.VERCEL_ENV !== 'production' && !RUN;
+
 /* The old static URLs keep working: /index.html is the home.
    /city.html?city=<id> is handled in proxy.ts, because a redirect here would keep ?city= in the new address. */
 const nextConfig: NextConfig = {
@@ -30,9 +33,14 @@ const nextConfig: NextConfig = {
      whoever opens it off supabase.com */
   env: {
     NEXT_PUBLIC_RUN: RUN, NEXT_PUBLIC_BASE_PATH: BASE,
-    /* the email and six-digit code beside the Supabase sign-in, on the site and in an editor's sign-in (owner,
-       2026-12-02); EMAIL_SIGNIN=off on the host turns both off */
-    NEXT_PUBLIC_EMAIL_SIGNIN: process.env.EMAIL_SIGNIN === 'off' ? 'off' : 'on', EMAIL_SIGNIN: process.env.EMAIL_SIGNIN === 'off' ? 'off' : 'on',
+    /* the email and six-digit code beside the Supabase sign-in: off (owner, 2026-12-07: a supabase.com account only);
+       EMAIL_SIGNIN=on on the host brings it back for an emergency */
+    NEXT_PUBLIC_EMAIL_SIGNIN: process.env.EMAIL_SIGNIN === 'on' ? 'on' : 'off', EMAIL_SIGNIN: process.env.EMAIL_SIGNIN === 'on' ? 'on' : 'off',
+    /* the stand-in for supabase.com's sign-in (lib/signin.ts STAND_IN): another Supabase project's Auth, the way the
+       Launch Week site does it. Only on a dev server and a preview of Builder Day: never production, never a run (both
+       are served on supabase.com, where the real login is) */
+    NEXT_PUBLIC_STAND_IN_AUTH: STAND_IN ? process.env.STAND_IN_AUTH_URL || '' : '',
+    NEXT_PUBLIC_STAND_IN_KEY: STAND_IN ? process.env.STAND_IN_AUTH_KEY || '' : '',
     /* the one install line's address. Builder Day: supabase.com/builderday/mcp, whose sign-in documents live at SELF's
        root (lib/server/oauth.ts, the site door). A run keeps its own domain's root. Empty on a dev server or a preview:
        the page uses its own origin. */
