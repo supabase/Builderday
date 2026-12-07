@@ -47,7 +47,7 @@ export function Today({ s, c, now: now0, act, ask, go }: { s: DeskState; c: Desk
   const now = useSecond(now0);
   const ev = s.events.find((x) => x.id === s.event), f = ev?.f || BUILDER_DAY, ours = s.event === EVENT.id;
   const many = (ev?.places ?? 1) > 1, final = f.finalOn && many;
-  const words: DayWords = { vote: f.decide === 'judges' ? 'Judging' : 'Voting', top: final ? 'the top ' + f.finalists : f.decide === 'votes' ? 'the winner' : 'the result', final, show: f.showAt, judge: f.judgeAt ?? f.publicAt };
+  const words: DayWords = { vote: f.decide === 'scouts' ? 'Scouting' : 'Voting', top: final ? 'the top ' + f.finalists : f.decide === 'votes' ? 'the winner' : 'the result', final, show: f.showAt, scout: f.scoutAt ?? f.publicAt };
   const ph = phaseLine(c, now, words), next = nextThing(c, now, words);
   const host = s.can.host;
   const listed = s.counts?.listed ?? s.guests.length, inRoom = s.counts?.inRoom ?? s.guests.filter((g) => g.inRoom).length;
@@ -74,7 +74,7 @@ export function Today({ s, c, now: now0, act, ask, go }: { s: DeskState; c: Desk
   const started = c.buildStart != null, building = started && now < (c.buildEnd ?? 0);
   const voting = started && !building && now < (c.voteEnd ?? 0);
   const showAt = started && words.show ? c.buildStart! + words.show * 60000 : null;
-  const judgeAt = started && words.judge ? c.buildStart! + words.judge * 60000 : null;
+  const scoutAt = started && words.scout ? c.buildStart! + words.scout * 60000 : null;
   /* the big figure is never a time of day (the place's clock is beside it): a span with its units, or a word */
   const clock = !started
     ? now < c.planned
@@ -85,8 +85,8 @@ export function Today({ s, c, now: now0, act, ask, go }: { s: DeskState; c: Desk
         : { big: 'Closed', what: words.vote + ' closed at ' + clockText(c.voteEnd ?? c.buildEnd ?? now, c.offset) + '.' };
   const total = started ? Math.max(c.voteEnd ?? 0, c.buildEnd ?? 0) - c.buildStart! : 0;
   const pct = (t: number) => Math.min(100, Math.max(0, ((t - c.buildStart!) / total) * 100));
-  const mark = showAt ?? judgeAt;
-  const markWord = mark == null ? '' : showAt && judgeAt === showAt ? 'counts show, judges vote' : showAt ? 'counts show' : 'judges vote';
+  const mark = showAt ?? scoutAt;
+  const markWord = mark == null ? '' : showAt && scoutAt === showAt ? 'counts show, scouts vote' : showAt ? 'counts show' : 'scouts vote';
 
   const counts = s.counts;
   const cell = (key: string) => {
@@ -96,7 +96,7 @@ export function Today({ s, c, now: now0, act, ask, go }: { s: DeskState; c: Desk
     if (key === 'editors') return counts.editors != null ? <div className="dk-cell" key={key}><dt>Editors connected</dt><dd>{counts.editors}</dd></div> : null;
     if (key === 'in') return <div className="dk-cell" key={key}><dt>In the room</dt><dd>{counts.inRoom}<small className="dd-of"> of {counts.listed}</small></dd></div>;
     if (key === 'entries') return <div className="dk-cell" key={key}><dt>Entries</dt><dd>{counts.entries}</dd></div>;
-    if (key === 'votes') return hasVotes(f) ? <div className="dk-cell" key={key}><dt>Votes</dt><dd>{counts.votes}{counts.judge ? <small className="dd-sub">{counts.judge} from judges</small> : null}</dd></div> : null;
+    if (key === 'votes') return hasVotes(f) ? <div className="dk-cell" key={key}><dt>Votes</dt><dd>{counts.votes}{counts.scout ? <small className="dd-sub">{counts.scout} from scouts</small> : null}</dd></div> : null;
     return null;
   };
   const order = started ? ['in', 'entries', 'votes', 'listed', 'signed', 'editors'] : ['listed', 'signed', 'editors', 'in', 'entries', 'votes'];
@@ -151,10 +151,10 @@ export function Today({ s, c, now: now0, act, ask, go }: { s: DeskState; c: Desk
             ) : <p className="dk-note">{next.hint}</p>}
             {said0('next')}{said0('add5')}
           </div>
-        ) : s.can.judge ? (
+        ) : s.can.scout ? (
           <div className="dd-next">
-            <button type="button" className="dk-key is-plain" onClick={() => go('entries')}>Judge the entries<IconGo /></button>
-            <p className="dk-note">{f.judging === 'scores' ? 'Score every project 1 to 5 on each criterion, under Entries.' : 'Your votes are under Entries: several on one project if it earns them.'} Flags on entries are there too.</p>
+            <button type="button" className="dk-key is-plain" onClick={() => go('entries')}>Scout the entries<IconGo /></button>
+            <p className="dk-note">{f.scouting === 'scores' ? 'Score every project 1 to 5 on each criterion, under Entries.' : 'Your votes are under Entries: several on one project if it earns them.'} Flags on entries are there too.</p>
           </div>
         ) : null}
 

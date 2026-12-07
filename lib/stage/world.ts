@@ -9,7 +9,7 @@
    that count first). Pure. */
 
 import {
-  CITIES, CITY_IDS, EPOCH, LONG_NAME, SCHED, all, arriveAt, cityState, hiddenAt, hideMin, inAt, minOfVote, sched, seedData, votesAtMin, judgeAtMin,
+  CITIES, CITY_IDS, EPOCH, LONG_NAME, SCHED, all, arriveAt, cityState, hiddenAt, hideMin, inAt, minOfVote, sched, seedData, votesAtMin, scoutAtMin,
   type CitySched, type Entry, type SeedCity,
 } from '@/lib/day-data';
 import { SAMPLE_CAPTURE, type Project } from '@/lib/data';
@@ -91,7 +91,7 @@ export function worldAt(o: { seed: number; content: Content; city: CityLive; now
   const arrived = phase === 'before' ? [] : all(sd).filter((r) => r.a < inNow).map((r) => ({ p: r.p, at: EPOCH + arriveAt(r, x) * 60000 })).sort((a, b) => b.at - a.at);
   const late = hidden ? all(sd).filter((r) => r.a >= inAt(sd, x, mm) && r.a < inNow).sort((a, b) => a.a - b.a).map((r) => ({ r, v: 0, at: arriveAt(r, x) })) : [];
   const now10 = rankAt(sd, x, mm).concat(late), ago = hidden ? now10 : rankAt(sd, x, mm - 10), wasOf = new Map(ago.map((t, i) => [t.r.p.id, i + 1]));
-  const ranking: Ranked[] = now10.slice(0, o.rows).map((t, i) => ({ p: hidden ? t.r.p : { ...t.r.p, reacts: sampleReacts(t.r.p.id, t.v) }, v: t.v, j: t.v ? judgeAtMin(t.r, x, mm) : 0, place: i + 1, was: wasOf.get(t.r.p.id) ?? null, tie: false, r: t.r }));
+  const ranking: Ranked[] = now10.slice(0, o.rows).map((t, i) => ({ p: hidden ? t.r.p : { ...t.r.p, reacts: sampleReacts(t.r.p.id, t.v) }, v: t.v, j: t.v ? scoutAtMin(t.r, x, mm) : 0, place: i + 1, was: wasOf.get(t.r.p.id) ?? null, tie: false, r: t.r }));
   let tieNote: string | null = null;
   const third = now10[2], fourth = now10[3];
   if (!hidden && third && fourth && third.v === fourth.v && third.v > 0) {

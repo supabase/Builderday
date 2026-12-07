@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { emailOK } from '@/lib/forms';
 import { CODE } from '@/lib/places';
-import { DAY_SHORT, EVENT } from '@/lib/day-data';
+import { CITIES, DAY_SHORT, EVENT } from '@/lib/day-data';
 import { LUMA_LIVE, lumaHref } from '@/lib/luma';
 import { checkIt } from '@/lib/hackday-server';
 import { Say } from '@/components/day/get-ready';
@@ -23,7 +23,7 @@ import { Swap } from '@/components/forms/swap';
      in over the hover duration.
    - The sheet: the city, the date and the local start; the editor line with
      its picker and Copy, and whether the editor has called yet; "Registered on Luma with a different email?" (add it
-     by a code) when there is no place; the desk for a host or a judge; Sign out. Signing in is a supabase.com account.
+     by a code) when there is no place; the desk for a host or a scout; Sign out. Signing in is a supabase.com account.
    Everything is drawn from /api/me after the page loads, so the first paint is the signed-out page. On a site
    without the backend the cell still signs in through the stand-in, and the sheet says there is no list here. */
 
@@ -132,6 +132,31 @@ function AccountLive({ here, outRef }: { here?: string; outRef: RefObject<boolea
   return <AccountBody me={me} email={s.email} here={here} moved={moved} onClaimed={setMoved} onSignOut={() => { outRef.current = true; close(); }} />;
 }
 
+/* a scout's part of the account (2026-12-07: scouts have no desk, so everything they need is here): where they scout,
+   their votes and what one is worth, and from when; they vote on the city page */
+function ScoutFacts({ me, here, titled }: { me: Me; here?: string; titled?: boolean }) {
+  const keys = Object.keys(me.scouting || {});
+  if (!keys.length) return null;
+  const whole = keys.indexOf('*') >= 0, places = keys.filter((k) => k !== '*');
+  const j = me.scouting[here || ''] || me.scouting[me.pass?.city || ''] || me.scouting['*'] || me.scouting[places[0]];
+  const name = (id: string) => CITIES.find((c) => c.id === id)?.name || id;
+  const where = whole ? 'Every city' : places.map(name).join(', ');
+  const go = here && (whole || places.indexOf(here) >= 0) ? null : whole ? null : places[0];
+  return (
+    <section className="ac-scout" aria-label="Scouting">
+      {titled ? null : <h3 className="ac-scout-h">You’re a scout</h3>}
+      <dl className="ac-facts">
+        <div><dt>Where</dt><dd>{where}</dd></div>
+        <div><dt>Your votes</dt><dd><span className="oa-tab">{Math.max(0, j.budget - j.used)}</span> of <span className="oa-tab">{j.budget}</span> left{whole ? ', across every city' : ''}</dd></div>
+        <div><dt>Each counts</dt><dd>As <span className="oa-tab">{EVENT.scoutWeight}</span> votes</dd></div>
+        <div><dt>From</dt><dd>Minute <span className="oa-tab">{EVENT.scoutAt ?? 0}</span> of building, to the close</dd></div>
+      </dl>
+      <p className={FM_NOTE}>Vote on the city page. From minute {EVENT.scoutAt ?? 0} its Vote keys become yours to step up and down, and you can put several on one project. Before that you vote like anyone.</p>
+      {me.open && go ? <p className={FM_P}><a className="underline-link inline-flex min-h-11 items-center" href={at('/city/' + go)}>Go to {name(go)}’s page</a></p> : null}
+    </section>
+  );
+}
+
 /* a place just moved here by a claim: said once, under the heading of the place */
 export type Moved = { cityName: string; replaced?: string | null };
 
@@ -148,7 +173,8 @@ export function AccountBody({ me, email, here, onSignOut, onSignIn, claimLook, m
 
   if (!p) return (
     <>
-      <h2 id={hid} className={FM_H} tabIndex={-1}>You can vote</h2>
+      <h2 id={hid} className={FM_H} tabIndex={-1}>{me && Object.keys(me.scouting || {}).length ? 'You’re a scout' : 'You can vote'}</h2>
+      {me ? <ScoutFacts me={me} here={here} titled /> : null}
       {/* on the day registration has closed: a host adds someone at the door instead */}
       <p className={FM_P}>{me?.open ? 'To submit, ask a host at the door to add you to the list.' : 'To submit, register for a city on Luma. Waiting for approval? Your place shows here once Luma approves you.'}</p>
       {store.isLive() || claimLook ? <Claim look={claimLook} onClaimed={onClaimed} /> : <p className={FM_NOTE + ' mt-6'}>This site has no lists yet.</p>}
@@ -180,13 +206,14 @@ export function AccountBody({ me, email, here, onSignOut, onSignIn, claimLook, m
           ? <p className="ac-st">Last heard from {clockOf(p.editorSeen)}</p>
           : <><p className="ac-st">Not connected yet. Add the line, then say this to test it:</p><Say say={checkIt()} /></>) : null}
       </EditorFold>
+      {me ? <ScoutFacts me={me} here={here} /> : null}
       {Out}
     </>
   );
 }
 
 
-/* "Registered with another email?": the other address (Luma's, or the one a desk added as host, admin or judge) gets six
+/* "Registered with another email?": the other address (Luma's, or the one a desk added as host, admin or scout) gets six
    digits; typed here, that email's place and roles join this Supabase account. The same answer whether or not anything
    is under the address (rule 7). `onDone` is the desk's: it reads itself again. */
 export function Claim({ look, onClaimed, onDone, startOpen }: { look?: 'closed' | 'email' | 'code' | 'done'; onClaimed?: (m: Moved) => void; onDone?: () => void; startOpen?: boolean }) {
@@ -249,7 +276,7 @@ export function Claim({ look, onClaimed, onDone, startOpen }: { look?: 'closed' 
         <label className={FM_L} htmlFor={id + '-m'}>Your other email</label>
         <input ref={em} className="fm-i" id={id + '-m'} name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="send" value={email} aria-invalid={!!err || undefined} aria-describedby={id + '-e'} onChange={(e) => { setEmail(e.target.value); if (err) setErr(''); }} />
         <ErrBox id={id + '-e'} msg={err} />
-        <p className={FM_NOTE}>The one you used on Luma, or the one you were added with as host or judge. We send it a code; the code moves its place and roles here.</p>
+        <p className={FM_NOTE}>The one you used on Luma, or the one you were added with as host or scout. We send it a code; the code moves its place and roles here.</p>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><button className="fm-b g" type="submit" disabled={busy} aria-busy={busy || undefined}><Swap on={busy} idle="Send a code" busy="Sending code…" /></button>
         {onDone ? null : <button className={FM_T} type="button" disabled={busy} onClick={shut}>Cancel</button>}</div>

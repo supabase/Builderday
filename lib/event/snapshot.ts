@@ -12,15 +12,17 @@ export type SnapCity = {
   showAt: number | null;
   /* minutes after the start of building when voting opens, for everyone; null: from the start */
   publicAt: number | null;
-  /* minutes after the start when judges may vote; null: with everyone */
-  judgeAt: number | null;
-  /* what one judge's vote counts; votes and judge below, and the steps, are already counted at it */
-  judgeWeight: number;
+  /* minutes after the start when scouts may vote; null: with everyone */
+  scoutAt: number | null;
+  /* what one scout's vote counts; votes and scout below, and the steps, are already counted at it */
+  scoutWeight: number;
+  /* each person's votes in the place, one per project (vote_budget); null: no limit */
+  voteBudget: number | null;
 };
 export type SnapEntry = {
   no: number; slug: string; name: string; pitch: string; url: string; repo: string | null; video: string | null;
   picture: string | null; by: string | null; via: 'editor' | 'web'; created: number;
-  votes: number; judge: number; reached: number;
+  votes: number; scout: number; reached: number;
   /* the host's order inside a tie once voting has closed (1 first); null: not placed */
   tie: number | null;
   /* the host's 1st to 3rd among the top 3 once voting has closed; null: not set (vote order stands) */
@@ -31,11 +33,11 @@ export type SnapEntry = {
   /* reactions by kind; empty while the city's counts are hidden */
   reacts?: Partial<Record<string, number>>;
 };
-/* every vote that counts, oldest first: [entry no, ms, n, 1 when a judge's] (n is 1 for a public vote; a judge's press, at the judge weight,
+/* every vote that counts, oldest first: [entry no, ms, n, 1 when a scout's] (n is 1 for a public vote; a scout's press, at the scout weight,
    may be several, or negative when taken back) */
-export type SnapStep = [no: number, at: number, n: number, judge: 0 | 1];
+export type SnapStep = [no: number, at: number, n: number, scout: 0 | 1];
 /* hidden: set while the city's counts are hidden (public answers only): from the start of building (`from`) no count
-   leaves the server, so every entry's votes and judge are 0 and the order is the order entries came in; until: when
+   leaves the server, so every entry's votes and scout are 0 and the order is the order entries came in; until: when
    the counts are shown */
 /* cast: while hidden, when each vote so far landed (ms), for no entry in particular: the tape shows votes coming in
    without a count for any entry */
@@ -74,10 +76,10 @@ export function publicSnap(s: CitySnap, ms: number): CitySnap {
   const span = hiddenSpan(s.city)!, from = span.from;
   const steps = s.steps.filter((x) => x[1] < from);
   const at = new Map<number, { v: number; j: number; reached: number }>();
-  steps.forEach(([no, t, n, judge]) => { const x = at.get(no) || { v: 0, j: 0, reached: 0 }; x.v += n; if (judge) x.j += n; if (n > 0) x.reached = t; at.set(no, x); });
+  steps.forEach(([no, t, n, scout]) => { const x = at.get(no) || { v: 0, j: 0, reached: 0 }; x.v += n; if (scout) x.j += n; if (n > 0) x.reached = t; at.set(no, x); });
   const entries = s.entries.map((e) => {
     const x = at.get(e.no);
-    return { ...e, votes: x ? x.v : 0, judge: x ? x.j : 0, reached: x && x.reached ? x.reached : e.created, reacts: {} };
+    return { ...e, votes: x ? x.v : 0, scout: x ? x.j : 0, reached: x && x.reached ? x.reached : e.created, reacts: {} };
   });
   const cast = s.steps.filter((x) => x[1] >= from && x[1] <= ms && x[2] > 0 && !x[3]).map((x) => x[1]);
   return { ...s, entries, steps, hidden: span, cast };

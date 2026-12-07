@@ -1,6 +1,6 @@
 'use client';
 /* An event admin's screens: Place (a place's times, venue, Luma event, prize, the clock), People (admins, hosts and
-   judges, for the event or one place; super admins for a super admin), Switches (pause submissions or voting, in one
+   scouts, for the event or one place; super admins for a super admin), Switches (pause submissions or voting, in one
    place or every place of the event), Emails and Log. The event's own screens are in event.tsx. */
 import { Fragment, useEffect, useState, type FormEvent } from 'react';
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
@@ -164,7 +164,7 @@ function formOf(c: DeskCity) { return { name: c.name, prize: c.prize, start: clo
 const KINDS: { id: RoleKind; one: string; many: string; can: string }[] = [
   { id: 'admin', one: 'Admin', many: 'Admins', can: 'Everything in this event: its places, people, format and final.' },
   { id: 'host', one: 'Host', many: 'Hosts', can: 'Runs a place on the day: the guest list, the door, the stage and the clock.' },
-  { id: 'judge', one: 'Judge', many: 'Judges', can: 'Votes on the entries from the minute judges come in, and sees their flags.' },
+  { id: 'scout', one: 'Scout', many: 'Scouts', can: 'Votes on the entries from the minute scouts come in, and sees their flags.' },
   { id: 'super', one: 'Super admin', many: 'Super admins', can: 'Everything in every event, and makes new events.' },
 ];
 const asA = (k: RoleKind) => (k === 'admin' ? 'an admin' : 'a ' + KINDS.find((x) => x.id === k)!.one.toLowerCase());
@@ -173,12 +173,12 @@ export function People({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a: A
   const { busy, said, run } = usePress(act);
   const ev = s.events.find((e) => e.id === s.event)!;
   const many = s.cities.length > 1;
-  const [f, setF] = useState({ email: '', name: '', role: 'host' as RoleKind, city: s.city || (many ? '' : s.cities[0]?.id || ''), budget: String(ev.f.judgeBudget) });
+  const [f, setF] = useState({ email: '', name: '', role: 'host' as RoleKind, city: s.city || (many ? '' : s.cities[0]?.id || ''), budget: String(ev.f.scoutBudget) });
   const [open, setOpen] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((o) => ({ ...o, [k]: e.target.value }));
   const cityName = (id: string | null) => (id ? s.cities.find((x) => x.id === id)?.name || id : many ? 'every place' : ev.short);
   const kinds = KINDS.filter((k) => k.id !== 'super' || s.me.super);
-  const budgets = ev.f.decide !== 'votes' && ev.f.judging === 'budget';
+  const budgets = ev.f.decide !== 'votes' && ev.f.scouting === 'budget';
   const scopeOf = (r: RoleKind) => (r === 'admin' || r === 'super' ? null : f.city || null);
   const outbox = s.mail === 'outbox';
   const add = (e: FormEvent) => {
@@ -199,8 +199,8 @@ export function People({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a: A
 
   const row = (p: DeskPerson, kind: (typeof KINDS)[number], showWhere: boolean) => {
     const k = 'r:' + p.role;
-    const where = kind.id === 'super' ? 'Every event' : kind.id === 'admin' ? 'The whole event' : p.city ? cityName(p.city) : kind.id === 'judge' ? 'The whole event' : 'Every place';
-    const work = kind.id !== 'judge' ? null : ev.f.judging === 'scores' ? p.scored + (p.scored === 1 ? ' project scored' : ' projects scored') : budgets ? p.used + ' of ' + p.budget + ' votes used' : null;
+    const where = kind.id === 'super' ? 'Every event' : kind.id === 'admin' ? 'The whole event' : p.city ? cityName(p.city) : kind.id === 'scout' ? 'The whole event' : 'Every place';
+    const work = kind.id !== 'scout' ? null : ev.f.scouting === 'scores' ? p.scored + (p.scored === 1 ? ' project scored' : ' projects scored') : budgets ? p.used + ' of ' + p.budget + ' votes used' : null;
     const who = p.name || p.email;
     const removable = p.email !== s.me.email || (kind.id !== 'super' && kind.id !== 'admin');
     /* the email again only where it can help: they have not signed in, or it did not arrive */
@@ -220,7 +220,7 @@ export function People({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a: A
         <div className="da-more">
           <More label={'More for ' + who} items={[
             again && { label: p.mailFailed ? 'Send the email again' : 'Send their link again', off: busy === k, run: () => run(k, 'role.again', { id: p.role }, () => outbox ? 'Email is not connected here, so nothing was sent.' : 'Sent again.') },
-            removable && { label: 'Remove as ' + kind.one.toLowerCase(), danger: true, off: busy === 'gone:' + kind.id, run: () => ask({ title: 'Remove ' + who + ' as ' + asA(kind.id) + '?', text: kind.id === 'judge' ? 'What they have given stays counted.' : 'They lose the desk for ' + where.toLowerCase() + ' at once.', yes: 'Remove', danger: true, run: () => run('gone:' + kind.id, 'role.remove', { id: p.role }, () => who + ' is no longer ' + asA(kind.id) + '.') }) },
+            removable && { label: 'Remove as ' + kind.one.toLowerCase(), danger: true, off: busy === 'gone:' + kind.id, run: () => ask({ title: 'Remove ' + who + ' as ' + asA(kind.id) + '?', text: kind.id === 'scout' ? 'What they have given stays counted.' : 'They lose the desk for ' + where.toLowerCase() + ' at once.', yes: 'Remove', danger: true, run: () => run('gone:' + kind.id, 'role.remove', { id: p.role }, () => who + ' is no longer ' + asA(kind.id) + '.') }) },
           ]} />
         </div>
       </li>
@@ -231,7 +231,7 @@ export function People({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a: A
     <>
       <Collapsible open={open} onOpenChange={setOpen} className="da-add">
         <div className="da-addhead">
-          <p className="dk-note">Admins run {ev.short}; hosts run one place on the day; judges vote from the minute they come in.</p>
+          <p className="dk-note">Admins run {ev.short}; hosts run one place on the day; scouts vote from the minute they come in.</p>
           <CollapsibleTrigger className="fm-b da-addt">{open ? 'Close' : 'Add a person'}</CollapsibleTrigger>
         </div>
         <CollapsiblePanel keepMounted className="da-addp">
@@ -248,17 +248,17 @@ export function People({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a: A
               </div>
               <p className="dk-hint" id="dk-p-rh">{KINDS.find((k) => k.id === f.role)!.can}</p>
             </div>
-            {f.role === 'host' || f.role === 'judge' ? (
+            {f.role === 'host' || f.role === 'scout' ? (
               <div className="dk-two">
                 {many ? (
                   <div className="dk-f"><span className="dk-l" id="dk-p-cl">Where</span>
                     <Pick id="dk-p-c" label="Where" labelledBy="dk-p-cl" wide value={f.city} onPick={(v) => set('city')({ target: { value: v } })}
-                      items={[{ value: '', label: f.role === 'judge' ? 'The whole event' : 'Every place' }].concat(s.cities.map((x) => ({ value: x.id, label: x.name })))} /></div>
+                      items={[{ value: '', label: f.role === 'scout' ? 'The whole event' : 'Every place' }].concat(s.cities.map((x) => ({ value: x.id, label: x.name })))} /></div>
                 ) : null}
-                {f.role === 'judge' && budgets ? <div className="dk-f"><label className="dk-l" htmlFor="dk-p-b">Votes{' '}<small>{f.city || !many ? 'For this place' : 'Across the event'}</small></label><input id="dk-p-b" className="fm-i" type="number" inputMode="numeric" min={1} max={1000} value={f.budget} onChange={set('budget')} /></div> : null}
+                {f.role === 'scout' && budgets ? <div className="dk-f"><label className="dk-l" htmlFor="dk-p-b">Votes{' '}<small>{f.city || !many ? 'For this place' : 'Across the event'}</small></label><input id="dk-p-b" className="fm-i" type="number" inputMode="numeric" min={1} max={1000} value={f.budget} onChange={set('budget')} /></div> : null}
               </div>
             ) : null}
-            {f.role === 'judge' && ev.f.decide === 'votes' ? <p className="dk-warn" style={{ margin: 0 }}><b>In this event only the votes decide.</b> A judge can see the entries and their flags, but has no say until Format gives judges one.</p> : null}
+            {f.role === 'scout' && ev.f.decide === 'votes' ? <p className="dk-warn" style={{ margin: 0 }}><b>In this event only the votes decide.</b> A scout can see the entries and their flags, but has no say until Format gives scouts one.</p> : null}
             <div className="dk-acts-row">
               <button type="submit" className="fm-b is-go" disabled={busy === 'add'} aria-busy={busy === 'add'}>{busy === 'add' ? 'Adding…' : outbox ? 'Add ' + roleWord : 'Add ' + roleWord + ' and email them'}</button>
               {outbox ? <span className="dk-hint">Email is not connected here: nothing is sent.</span> : null}
@@ -320,11 +320,11 @@ export function Switches({ s, c, act, ask }: { s: DeskState; c: DeskCity | null;
   const ev = s.events.find((e) => e.id === s.event)!;
   const anySub = s.cities.some((x) => x.submissionsPaused), anyVote = s.cities.some((x) => x.votingPaused);
   const allSub = s.cities.every((x) => x.submissionsPaused), allVote = s.cities.every((x) => x.votingPaused);
-  const voting = ev.f.decide !== 'judges';
+  const voting = ev.f.decide !== 'scouts';
   const g = s.gate;
   const opens = g ? new Date(g.opensAt).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) + ' UTC' : '';
   const gateSay = !g ? '' : g.why === 'desk' ? (g.open ? 'Open: opened here at the desk, before the time.' : 'Closed: kept closed here at the desk.') + ' The time says ' + opens + '.'
-    : g.open ? 'Open since ' + opens + '.' : 'Closed until ' + opens + '. Until then, everyone but hosts, judges and admins is sent to the preview page.';
+    : g.open ? 'Open since ' + opens + '.' : 'Closed until ' + opens + '. Until then, everyone but hosts, scouts and admins is sent to the preview page.';
   const one = s.cities.length === 1 ? s.cities[0] : c;
 
   /* a flip: resuming goes at once; pausing a place that runs now asks first, since people there are mid-way */
@@ -398,7 +398,7 @@ export function Switches({ s, c, act, ask }: { s: DeskState; c: DeskCity | null;
             <div className="dk-sw">
               <div><b>The home and the city pages</b><span>{gateSay}</span></div>
               <button type="button" className="fm-b" disabled={busy === 'gate'} onClick={() => g.open
-                ? ask({ title: 'Close the day pages?', text: 'Everyone but hosts, judges and admins is sent to the preview page until you open them again.', yes: 'Close them', danger: true, run: () => run('gate', 'gate.set', { open: 'closed' }, () => 'The day pages are closed.') })
+                ? ask({ title: 'Close the day pages?', text: 'Everyone but hosts, scouts and admins is sent to the preview page until you open them again.', yes: 'Close them', danger: true, run: () => run('gate', 'gate.set', { open: 'closed' }, () => 'The day pages are closed.') })
                 : ask({ title: 'Open the day pages now?', text: 'The home and every city page open for everyone, before the time.', yes: 'Open now', run: () => run('gate', 'gate.set', { open: 'open' }, () => 'The day pages are open.') })}>{g.open ? 'Close' : 'Open now'}</button>
             </div>
           </div>

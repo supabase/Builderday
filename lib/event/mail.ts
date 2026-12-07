@@ -3,7 +3,7 @@
    letter here; lib/email/layout.ts sets the letter in the saved look (saved/email.config.json).
 
    code      your six-digit code, with a link that does the same (only while the email sign-in switch is on)
-   role      you are a host or a judge, with the desk link
+   role      you are a host or a scout, with the desk link
    claim     a six-digit code to the address a place is listed under, when a Supabase account adds that address
    Nothing goes out when someone registers on Luma (owner, 2026-11-25): they sign in with Supabase and find their place. */
 import { CITIES, EVENT } from '@/lib/day-data';
@@ -19,14 +19,14 @@ export type MailData = {
   when?: string;          /* the start in the city's own time, "09:00 on 10 December" */
   link?: string;          /* the one link */
   code?: string;          /* six digits */
-  role?: 'host' | 'judge' | 'super';
+  role?: 'host' | 'scout' | 'super';
   name?: string;          /* the person's public name, when known */
   account?: string;       /* claim: the email of the account asking for the place */
   roles?: string;         /* claim: the desk roles under this email, in words ("host for London") */
 };
 export type Mail = { subject: string; text: string; html: string };
 
-const ROLE: Record<string, string> = { host: 'a host', judge: 'a judge', super: 'a super admin' };
+const ROLE: Record<string, string> = { host: 'a host', scout: 'a scout', super: 'a super admin' };
 const SAVED = clampEmail(saved as Partial<EmailLook>);
 const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const DAY = EVENT.day + ' ' + MON[EVENT.month - 1];
@@ -40,10 +40,10 @@ function letter(t: Template, d: MailData): Letter {
   const time = d.when ? d.when.split(' on ')[0] : '';
   const stub = (k: string) => [EVENT.name, ...(d.city ? [d.city] : []), DAY + (time ? ' ' + time : ''), k].filter(Boolean);
   const board = (status: string) => (d.city ? { city: d.city, code: code3 || '—', starts: time ? time + ' local' : DAY, status } : undefined);
-  /* the judges' votes open judgeAt minutes after building starts. The host starts building in the room, often after
+  /* the scouts' votes open scoutAt minutes after building starts. The host starts building in the room, often after
      the doors open, so the time is said in minutes, never as a clock time */
   const opens = () => {
-    const at = EVENT.judgeAt ?? EVENT.publicAt;
+    const at = EVENT.scoutAt ?? EVENT.publicAt;
     return at ? ' ' + at + ' minutes after your host starts building' : '';
   };
   const why = (s: string) => s + ' ' + EVENT.name + ', ' + EVENT.day + ' December ' + EVENT.year + '.';
@@ -63,12 +63,12 @@ function letter(t: Template, d: MailData): Letter {
       return {
         subject: 'You are ' + ROLE[role] + (d.city ? ' for ' + d.city : '') + ' at ' + EVENT.name,
         pre: 'You were added as ' + ROLE[role] + (d.city ? ' for ' + d.city : ' for every city') + '.',
-        word: role === 'super' ? 'DESK' : role.toUpperCase(), stub: stub(role === 'judge' ? 'Judge' : role === 'super' ? 'Desk' : 'Host'), board: board(role === 'judge' ? 'Judge' : 'Host'),
+        word: role === 'super' ? 'DESK' : role.toUpperCase(), stub: stub(role === 'scout' ? 'Scout' : role === 'super' ? 'Desk' : 'Host'), board: board(role === 'scout' ? 'Scout' : 'Host'),
         head: hi + (hi ? 'you' : 'You') + ' were added as ' + ROLE[role] + (d.city ? ' for ' + d.city : ' for every city') + '.',
-        lines: [role === 'judge' ? 'You have ' + EVENT.judgeVotes + ' votes for the day' + (EVENT.judgeWeight > 1 ? ', and each counts ' + EVENT.judgeWeight + ' times' : '') + '. You can put more than one on a project. Voting opens on the city pages' + opens() + '.'
+        lines: [role === 'scout' ? 'You have ' + EVENT.scoutVotes + ' votes for the day' + (EVENT.scoutWeight > 1 ? ', and each counts ' + EVENT.scoutWeight + ' times' : '') + '. You can put more than one on a project. Voting opens on the city pages' + opens() + '.'
           : 'The desk is where you run the day: the guest list, the entries, the stage and the door.',
           'Sign in with the Supabase account that uses this email. Does yours use another? Sign in with it, open your account and add this email there.'],
-        link: d.link ? { href: d.link, label: role === 'judge' ? 'Open ' + (d.city || 'the cities') : 'Open the desk' } : undefined,
+        link: d.link ? { href: d.link, label: role === 'scout' ? 'Open ' + (d.city || 'the cities') : 'Open the desk' } : undefined,
         why: why('You are getting this because this email was added to the team for'),
       };
     }

@@ -4,8 +4,8 @@
    Three levels, named in the header as a path (Events / the event / the place), each part a switcher:
    - Events: every event this person sees; a super admin makes new ones here.
    - An event: Overview (its places at a glance), Places, People, Format, Final, Switches, Log, for its
-     admins; someone who sees all its places but runs none (a judge of the whole event) gets the Overview.
-   - A place: Today, Guests, Entries, Stage, Check-in for its hosts (Today and Entries for a judge), and Place (its
+     admins; someone who sees all its places but runs none (a scout of the whole event) gets the Overview.
+   - A place: Today, Guests, Entries, Stage, Check-in for its hosts (Today and Entries for a scout), and Place (its
      settings and clock) for the event's admins. An event with one place opens straight on it, with the event's own
      tabs after a rule. */
 import { EVENT } from '@/lib/day-data';
@@ -19,13 +19,14 @@ import { Announcer, Pick, Toasts, unsavedNow, useAsk } from './parts';
 import { Today, useSecond, left } from './today';
 import type { DeskCity } from '@/lib/event/desk';
 import { Guests } from './guests';
+import { Scouts } from './scouts';
 import { Entries } from './entries';
 import { Deck } from './deck';
 import { CheckIn } from './door';
 import './desk.css';
 import '@/components/forms/forms.css';
 
-/* the screens only admins (and a judge of the whole event, for the Overview) open come in their own files, so a host's
+/* the screens only admins (and a scout of the whole event, for the Overview) open come in their own files, so a host's
    phone does not load them; the desk asks for them as soon as it shows someone who can open one (see below) */
 const Place = dynamic(() => import('./admin').then((m) => m.Place));
 const Log = dynamic(() => import('./admin').then((m) => m.Log));
@@ -40,8 +41,9 @@ const Final = dynamic(() => import('./event').then((m) => m.Final));
 const LAZY = new Set(['place', 'log', 'people', 'switches', 'overview', 'places', 'format', 'final', 'events']);
 
 type Tab = { id: string; label: string };
-const HOST: Tab[] = [{ id: 'today', label: 'Today' }, { id: 'door', label: 'Check-in' }, { id: 'guests', label: 'Guests' }, { id: 'entries', label: 'Entries' }, { id: 'stage', label: 'Stage' }];
-const JUDGE: Tab[] = [{ id: 'today', label: 'Today' }, { id: 'entries', label: 'Entries' }];
+const HOST: Tab[] = [{ id: 'today', label: 'Today' }, { id: 'door', label: 'Check-in' }, { id: 'guests', label: 'Guests' }, { id: 'entries', label: 'Entries' }, { id: 'stage', label: 'Stage' }, { id: 'scouts', label: 'Scouts' }];
+/* an admin who hosts nowhere sees a place's day and entries; scouts have no desk (2026-12-07) */
+const ADMIN: Tab[] = [{ id: 'today', label: 'Today' }, { id: 'entries', label: 'Entries' }];
 
 function tabsFor(s: DeskState): { place: Tab[]; event: Tab[] } {
   if (!s.event) return { place: [], event: [] };
@@ -55,7 +57,7 @@ function tabsFor(s: DeskState): { place: Tab[]; event: Tab[] } {
     { id: 'places', label: 'Places' }, { id: 'people', label: 'People' }, { id: 'format', label: 'Format' }, { id: 'log', label: 'Log' },
   ] : s.overview.length ? [{ id: 'overview', label: 'Overview' }] : [];
   if (!s.city) return { place: [], event: admin };
-  const place = (s.can.host ? HOST : s.can.judge || s.can.admin ? JUDGE : []).concat(s.can.admin ? [{ id: 'place', label: 'Place' }] : []);
+  const place = (s.can.host ? HOST : s.can.admin ? ADMIN : []).concat(s.can.admin ? [{ id: 'place', label: 'Place' }] : []);
   /* inside a place of a bigger event, the event's tabs live one level up */
   return { place, event: many ? [] : admin };
 }
@@ -66,7 +68,7 @@ export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0, live }: {
   const { place, event } = useMemo(() => tabsFor(s), [s]);
   /* someone who can open those screens has them fetched now, so their first press shows the screen at once */
   const all = useMemo(() => place.concat(event), [place, event]);
-  /* (judges included: their Overview is one of these, and an unloaded screen showed the bare ground for a moment) */
+  /* (scouts included: their Overview is one of these, and an unloaded screen showed the bare ground for a moment) */
   const seesMore = s.can.admin || s.overview.length > 0 || s.events.length > 1 || all.some((t) => LAZY.has(t.id));
   useEffect(() => { if (seesMore) { void import('./admin'); void import('./event'); void import('./events'); } }, [seesMore]);
   const [want, setTab] = useState(tab0 || ''), [was, setWas] = useState(tab0);
@@ -142,6 +144,7 @@ export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0, live }: {
                               : !c ? <p className="dk-p">{s.cities.length ? 'Choose a place above.' : 'This event has no places yet.'}</p>
                                 : tab === 'today' ? <Today s={s} c={c} now={now} act={act} ask={ask} go={toTab} />
                                   : tab === 'guests' ? <Guests s={s} c={c} now={now} act={act} ask={ask} />
+                                  : tab === 'scouts' ? <Scouts s={s} c={c} act={act} ask={ask} />
                                     : tab === 'entries' ? <Entries s={s} c={c} now={now} act={act} />
                                       : tab === 'stage' ? <Deck s={s} c={c} act={act} ask={ask} />
                                         : tab === 'door' ? <CheckIn s={s} c={c} now={now} act={act} />
@@ -180,9 +183,9 @@ export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0, live }: {
           ) : c && ev && ev.places > 1 ? <><span className="dk-sep" aria-hidden="true">/</span><span className="dk-crumb is-still">{c.name}</span></> : null}
           </div>
           {c ? <HeadClock c={c} now={now} /> : null}
-          {c && s.judging && 'budget' in s.judging ? (
-            <span className="dk-hvotes" data-out={s.judging.budget - s.judging.used <= 0 ? '' : undefined} aria-label={(s.judging.budget - s.judging.used) + ' of your ' + s.judging.budget + ' judge votes left in ' + c.name}>
-              <b>{Math.max(0, s.judging.budget - s.judging.used)}</b><span>/{s.judging.budget} votes left</span>
+          {c && s.scouting && 'budget' in s.scouting ? (
+            <span className="dk-hvotes" data-out={s.scouting.budget - s.scouting.used <= 0 ? '' : undefined} aria-label={(s.scouting.budget - s.scouting.used) + ' of your ' + s.scouting.budget + ' scout votes left in ' + c.name}>
+              <b>{Math.max(0, s.scouting.budget - s.scouting.used)}</b><span>/{s.scouting.budget} votes left</span>
             </span>
           ) : null}
           {live ? <LiveMark on={live.on} blip={live.blip} /> : null}
@@ -226,7 +229,7 @@ function LiveMark({ on, blip }: { on: boolean; blip: number }) {
 }
 
 /* the way into the test run (lib/test-run.ts): a copy of the day where a host or admin can be a builder, a voter or a
-   judge, move the clock and run the stage. Opens in a new tab, signed in as them. The tab is opened at the press (a tab
+   scout, move the clock and run the stage. Opens in a new tab, signed in as them. The tab is opened at the press (a tab
    opened after the answer would be blocked as a pop-up) and sent on once the ticket arrives. */
 function TestRunKey() {
   const [state, setState] = useState<'idle' | 'busy' | 'error'>('idle');

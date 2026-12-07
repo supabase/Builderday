@@ -1,6 +1,6 @@
 'use client';
 import { lumaHref } from '@/lib/luma';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { WheelCfg } from '@/components/wheel/config';
 import { useSecond, type DayClock } from '@/components/board/clock';
 import type { Day } from '@/components/board/day-model';
@@ -83,9 +83,34 @@ type Ctx = {
   chart?: ChartCfg;
   /* the lab: show the reveal again */
   replay?: number; children?: ReactNode;
+  /* the votes left and a scout's side of the vote (the live city page) */
+  side?: VoteSide;
 };
 
-/* who may vote now: everyone alike, from publicAt (the start) until the close; judges from judgeAt */
+/* the visitor's votes left in the place (null: no limit), and for a scout their own budget: from the minute scouts come
+   in (on), every Vote key on the page becomes their stepper, several votes on one project, each worth the weight */
+export type VoteSide = {
+  left: number | null; budget: number | null;
+  scout: { on: boolean; left: number; budget: number; weight: number; from: string; per: Readonly<Record<string, number>>; step: (id: number, d: number) => void } | null;
+};
+const NO_SIDE: VoteSide = { left: null, budget: null, scout: null };
+const SideCtx = createContext<VoteSide>(NO_SIDE);
+
+/* a scout's key: their votes on this project, one more or one back. box: the row's joined box (the count over it) */
+function ScoutStep({ o, box, count }: { o: Row; box?: boolean; count?: ReactNode }) {
+  const j = useContext(SideCtx).scout!, n = j.per[String(o.p.id)] || 0;
+  const keys = (
+    <span className="oa-js-k">
+      <button type="button" className="oa-js-b" aria-disabled={n === 0} onClick={() => { if (n > 0) j.step(o.p.id, -1); }} aria-label={'Take one of your scout votes back from ' + o.p.name}>{'\u2212'}</button>
+      <span className="oa-js-n oa-tab"><span aria-hidden="true">{n}</span><span className="sr-only">{n} of your scout votes on {o.p.name}</span></span>
+      <button type="button" className="oa-js-b" aria-disabled={j.left === 0} onClick={() => { if (j.left > 0) j.step(o.p.id, 1); }} aria-label={'Give ' + o.p.name + ' one of your scout votes'}>+</button>
+    </span>
+  );
+  return box ? <span className="oa-vb oa-js" data-on={n ? '' : undefined} role="group" aria-label={'Scout votes for ' + o.p.name}>{count}{keys}</span>
+    : <span className="oa-js oa-js-line" data-on={n ? '' : undefined} role="group" aria-label={'Scout votes for ' + o.p.name}>{keys}</span>;
+}
+
+/* who may vote now: everyone alike, from publicAt (the start) until the close; scouts from scoutAt */
 /* your own entry: the sample day's "you", or on a live day the entry your account holds in this city */
 function isYours(W: CityWorld, o: Row, me: Me | null): boolean {
   if (W.you) return W.you.p.id === o.p.id;
@@ -115,6 +140,7 @@ export function AirCity(c: Ctx) {
   const parts = [...(W.state === 'next' ? [{ id: 'ready', label: 'Get ready' }] : [{ id: 'ranking', label: 'Ranking' }]), { id: 'how', label: 'How it works' }, { id: 'prizes', label: 'Prizes' }, { id: 'questions', label: 'Questions' }];
 
   return (
+    <SideCtx.Provider value={c.side ?? NO_SIDE}>
     <AirShell plain={cfg.first === 'mix'} wire={air.wireAt !== 'page' && air.wireAt !== 'off' ? { items: c.wire, rate: air.wireRate, hold: air.wireHold, at: air.wireAt, ch: air.wireCh, label: wireLabel, empty: wireEmpty, paused: !c.live } : null} home={c.homeHref} wheel={wheel} parts={parts} action={action} near={{ lat, lon }} label={W.city.name + ', ' + EVENT.name}
       foot={<Ending cfg={end} wheel={wheel} cities={endCities} start={W.i} last={lastLine(H)} date={EVENT.date} sound links={{ how: '#how', prizes: '#prizes', questions: '#questions' }} markMode={wheel.mark} states={states} label="Open a city" />}>
       {cfg.first === 'mix' ? <Mix {...c} hidden={hidden} action={action} gate={gate} /> : <Facing {...c} hidden={hidden} action={action} onVote={scrollTo('ranking')} />}
@@ -127,6 +153,7 @@ export function AirCity(c: Ctx) {
       <ProjectPass {...c} hidden={hidden} />
       {c.children}
     </AirShell>
+    </SideCtx.Provider>
   );
 }
 
@@ -339,6 +366,7 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
           </InputGroup>
         </div>
         {gate.can && !hidden ? <p className="oa-key" aria-hidden="true">+N = votes in the last 10 min</p> : null}
+        <VotesLeft W={W} />
       </div>
       {W.state === 'done' && W.ranked.some((o) => o.tie === 'open') ? <p className="oa-told">A tie on votes decides a top-{EVENT.finalists} place. The host settles it here soon.</p>
         : W.state === 'done' && W.ranked.some((o) => o.tie === 'settled') ? <p className="oa-rule">A tie on votes for a top-{EVENT.finalists} place was settled by the host.</p> : null}
@@ -371,8 +399,8 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
     <section id="ranking" className="pf-part oa-part" data-part="ranking" data-pylon={pylon ? '' : undefined} aria-labelledby="ranking-h">
       <div className="oa-rank-main">
         <h2 id="ranking-h" className="pf-h">{W.state === 'done' ? 'The results' : 'The ranking'}</h2>
-        <p className="pf-lede">{W.state === 'next' ? (W.publicAt <= W.x.start ? `Entries and votes open at ${hhmm(W.x.start + W.off)} local.` : `Entries show up here from ${hhmm(W.x.start + W.off)} local. Voting opens at ${hhmm(W.publicAt + W.off)}.`) : W.state === 'done' ? `The top ${EVENT.finalists} by votes went to the final. Judges’ votes counted ${W.judgeWeight} each.`
-          : `The top ${EVENT.finalists} by votes ${toFinal()}. From ${hhmm(W.judgeAt + W.off)} judges vote too, with ${EVENT.judgeVotes} votes each worth ${W.judgeWeight}. Voting closes at ${hhmm(W.x.end + W.off)} local.`}</p>
+        <p className="pf-lede">{W.state === 'next' ? (W.publicAt <= W.x.start ? `Entries and votes open at ${hhmm(W.x.start + W.off)} local.` : `Entries show up here from ${hhmm(W.x.start + W.off)} local. Voting opens at ${hhmm(W.publicAt + W.off)}.`) : W.state === 'done' ? `The top ${EVENT.finalists} by votes went to the final. Scouts’ votes counted ${W.scoutWeight} each.`
+          : `The top ${EVENT.finalists} by votes ${toFinal()}. From ${hhmm(W.scoutAt + W.off)} scouts vote too, with ${EVENT.scoutVotes} votes each worth ${W.scoutWeight}. Voting closes at ${hhmm(W.x.end + W.off)} local.`}</p>
         {rank}
       </div>
       {pylon}
@@ -381,12 +409,22 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
   );
 }
 
+/* what is left of this visitor's votes, and a scout's own: said once by the ranking, while voting is open */
+function VotesLeft({ W }: { W: CityWorld }) {
+  const side = useContext(SideCtx), gate = useGate(W), j = side.scout;
+  if (!W.voting) return null;
+  if (j && j.on) return <p className="oa-vleft" aria-live="polite"><b>Scout</b> {j.left} of {j.budget} votes left, each worth {j.weight}. Put several on one project if it earns them.</p>;
+  const pre = j ? <><b>Scout</b> Your scout votes open at {j.from}. </> : null;
+  if (!gate.can || side.left == null) return pre ? <p className="oa-vleft">{pre}</p> : null;
+  return <p className="oa-vleft" aria-live="polite">{pre}{side.left} of {side.budget} votes left{side.left === 0 ? '. Take one back to vote for another project.' : ''}</p>;
+}
+
 /* the podium: 1st to 3rd with their pictures large; lead puts 1st large on the left and 2nd and 3rd beside it, row sets
    the three alike. The count, the change in ten minutes and the Vote key stay on each card, so nothing moves away */
 function Podium({ mode, rows, W, before, voting, vote, show, pick }: {
   mode: 'lead' | 'row'; rows: Row[]; W: CityWorld; before: Map<number, number>; voting: boolean; vote: (id: number) => void; show: (r: Row) => void; pick: Ctx['pick'];
 }) {
-  const done = W.state === 'done', me = useMe();
+  const done = W.state === 'done', me = useMe(), scout = useContext(SideCtx).scout?.on;
   return (
     <div className="oa-pod" data-mode={mode} role="list" aria-label={done ? (HAS_FINAL ? 'The top 3, in the final' : 'The top 3') : 'The top 3 as it stands'}>
       {rows.map((o, k) => (
@@ -398,7 +436,7 @@ function Podium({ mode, rows, W, before, voting, vote, show, pick }: {
             <p className="oa-pod-h">@{o.p.handle}</p>
             <div className="oa-pod-foot">
               <p className="oa-pod-v"><span className="oa-tab">{o.votes ?? o.v}</span> votes{voting ? <Delta now={o.v} before={before.get(o.p.id)} hidden={false} /> : null}</p>
-              {voting ? (isYours(W, o, me) ? <button type="button" className="oa-vote" disabled title={'Your own project: you cannot vote for it'} aria-label={'Vote for ' + o.p.name + ', your own project'}>Vote</button> : <Toggle className="oa-vote" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{o.mine ? 'Voted' : 'Vote'}</Toggle>) : null}
+              {voting && scout && !isYours(W, o, me) ? <ScoutStep o={o} /> : voting ? (isYours(W, o, me) ? <button type="button" className="oa-vote" disabled title={'Your own project: you cannot vote for it'} aria-label={'Vote for ' + o.p.name + ', your own project'}>Vote</button> : <Toggle className="oa-vote" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{o.mine ? 'Voted' : 'Vote'}</Toggle>) : null}
             </div>
           </div>
         </article>
@@ -415,11 +453,12 @@ function RowLi({ li, o, k, up, tr, isPick, isNew, came, hidden, v10, scale, air,
   li?: React.Ref<HTMLLIElement>; o: Row; k: number; up: number; tr: string; isPick: boolean; isNew: boolean; came: string | null; hidden: boolean; v10: number | undefined; scale: number; air: AirParts; bars: AirCityCfg['bars'];
   voting: boolean; vote: (id: number) => void; reacts?: Reacts; products: string[]; show: (r: Row) => void; need: number | null; three: boolean; cut: 'equator' | 'rule' | null; done?: boolean; yours?: boolean;
 }) {
-  const joined = FAMILY.voteBox === 'joined';
+  const joined = FAMILY.voteBox === 'joined', scout = useContext(SideCtx).scout?.on && voting && !yours;
   const count = <Count v={hidden ? null : o.votes ?? o.v} hidden={hidden} />;
   /* joined: the count and the Vote key are one box at the far right (count over key, a fixed width); your vote fills it */
   const box = joined
-    ? (voting && !yours
+    ? (scout ? <ScoutStep o={o} box count={count} />
+      : voting && !yours
       ? <Toggle className="oa-vb" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{count}<span className="oa-vb-k oa-kw" aria-hidden="true"><span data-on={o.mine ? undefined : ''}>Vote</span><span data-on={o.mine ? '' : undefined}>Voted</span></span></Toggle>
       : voting && yours
         ? <button type="button" className="oa-vb" disabled title={'Your own project: you cannot vote for it'} aria-label={'Vote for ' + o.p.name + ', your own project'}>{count}<span className="oa-vb-k" aria-hidden="true">Vote</span></button>
@@ -441,7 +480,7 @@ function RowLi({ li, o, k, up, tr, isPick, isNew, came, hidden, v10, scale, air,
         <Bar v={o.v} scale={scale} cells={air.barCells} mode={bars} dim={hidden} />
         {joined ? null : count}
         {voting ? <Delta now={o.v} before={v10} hidden={hidden} /> : <span className="oa-d" />}
-        {joined ? box : voting && yours ? <button type="button" className="oa-vote" disabled title={'Your own project: you cannot vote for it'} aria-label={'Vote for ' + o.p.name + ', your own project'}>Vote</button> : voting ? <Toggle className="oa-vote" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{o.mine ? 'Voted' : 'Vote'}</Toggle> : <span />}
+        {joined ? box : scout ? <ScoutStep o={o} /> : voting && yours ? <button type="button" className="oa-vote" disabled title={'Your own project: you cannot vote for it'} aria-label={'Vote for ' + o.p.name + ', your own project'}>Vote</button> : voting ? <Toggle className="oa-vote" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name}>{o.mine ? 'Voted' : 'Vote'}</Toggle> : <span />}
       </m.li>
       {cut ? <li className="oa-cut" aria-hidden="true">{cut === 'equator' ? 'The top 3 ' + toFinal(done) : ''}</li> : null}
     </>
@@ -510,7 +549,7 @@ export function PassBody({ o, W, vote, hidden, reacts, more, look = 'poster' }: 
 }
 /* the vote and its count as one key, the place beside it; before voting opens and after it closes, one line instead */
 function PassVote({ o, W, vote, hidden, big }: { o: Row; W: CityWorld; vote: (id: number) => void; hidden: boolean; big?: boolean }) {
-  const gate = useGate(W), me = useMe(), n = W.ranked.length, votes = hidden || o.votes == null ? null : o.votes;
+  const gate = useGate(W), me = useMe(), n = W.ranked.length, votes = hidden || o.votes == null ? null : o.votes, scout = useContext(SideCtx).scout;
   const place = hidden ? null : o.rank;
   /* the top 3 before the hosts set their places: no place said */
   const unset = !!W.unplaced && !!place && place <= EVENT.finalists;
@@ -528,6 +567,9 @@ function PassVote({ o, W, vote, hidden, big }: { o: Row; W: CityWorld; vote: (id
           <span aria-hidden="true">Vote</span>{votes != null ? <span className="oa-pv-n oa-tab" aria-hidden="true">{votes}</span> : null}
         </button>
         <span className="oa-pv-side">Your project{side ? ' · ' + side : ''}</span>
+      </> : gate.can && scout?.on ? <>
+        <ScoutStep o={o} />
+        <span className="oa-pv-side">{votes != null ? votes + (votes === 1 ? ' vote' : ' votes') + ' · ' : ''}{scout.left} of {scout.budget} scout votes left, each worth {scout.weight}</span>
       </> : gate.can ? <>
         <Toggle className="oa-pv" pressed={o.mine > 0} onPressedChange={() => vote(o.p.id)} aria-label={'Vote for ' + o.p.name + (votes != null ? ', ' + votes + ' votes' : '')}>
           <span className="oa-kw" aria-hidden="true"><span data-on={o.mine ? undefined : ''}>Vote</span><span data-on={o.mine ? '' : undefined}>Voted</span></span>{votes != null ? <span className="oa-pv-n oa-tab" aria-hidden="true">{votes}</span> : null}

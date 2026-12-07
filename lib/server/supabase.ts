@@ -1,6 +1,6 @@
 /* supabase.ts: the two ways the server talks to the database.
    - admin(): the service role. Bypasses row security, so every caller checks the role first (lib/server/roles.ts).
-   - asUser(): the signed-in person, from the session cookies. Database functions (cast_vote, judge_vote, the clock)
+   - asUser(): the signed-in person, from the session cookies. Database functions (cast_vote, scout_vote, the clock)
      run as them, so the rules in the database hold whatever the route does.
    Sessions are Supabase Auth cookies, set and refreshed by @supabase/ssr in route handlers. */
 import { cookies } from 'next/headers';

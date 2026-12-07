@@ -13,7 +13,7 @@ import { backTo } from '@/lib/signin';
    2. Back from supabase.com's sign-in: /?back=<city>&p=<slug> becomes that page (lib/signin.ts).
    3. The gate. Before the day pages open, the home (/) shows the preview page under its own address (a rewrite), the
       city pages (a project's own address too) redirect to it with the wheel on that city (/?city=<i>), and the old
-      /preview address redirects to /. Once they open, / is the day home, with no change of address. A signed-in host, judge
+      /preview address redirects to /. Once they open, / is the day home, with no change of address. A signed-in host, scout
       or super admin passes; so does ?admin on a site without the backend, and on the local dev server; so does ?demo
       everywhere, since it draws only the seeded day (lib/demo.ts). The desk, the
       stage, /in, the labs and the API are not gated.

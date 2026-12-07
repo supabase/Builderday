@@ -16,13 +16,13 @@ function projectOf(e: SnapEntry): Project {
     favicon: e.favicon ?? undefined, clip: e.clip ?? undefined, products: e.products, reacts: e.reacts };
 }
 
-/* each entry's votes (and judges' share) at a moment, from the steps */
+/* each entry's votes (and scouts' share) at a moment, from the steps */
 function votesAt(steps: SnapStep[], t: number): Map<number, { v: number; j: number; reached: number }> {
   const m = new Map<number, { v: number; j: number; reached: number }>();
-  for (const [no, at, n, judge] of steps) {
+  for (const [no, at, n, scout] of steps) {
     if (at > t) break;
     const x = m.get(no) ?? { v: 0, j: 0, reached: at };
-    x.v += n; if (judge) x.j += n; if (n > 0) x.reached = at;
+    x.v += n; if (scout) x.j += n; if (n > 0) x.reached = at;
     m.set(no, x);
   }
   return m;
@@ -51,20 +51,20 @@ export function worldFromSnap(o: { snap: CitySnap | null; day: DaySnap | null; c
      after the reveal brings them (a moment later: stage-live reads right after the reveal), rather than show zeros */
   const hidden = (!!o.snap?.hidden && (now < sec(o.snap.hidden.until)! || o.snap.at < o.snap.hidden.until)) || (showAt != null && s0 != null && now >= s0 && now < s0 + showAt * 60000 && now < close);
   const entries = (o.snap?.entries ?? []).filter((e) => e.created <= now || phase === 'done');
-  /* the steps that count: all of them, the public ones (the people's choice), or the judges' */
-  const all = o.snap?.steps ?? [], steps = by === 'public' ? all.filter((x) => !x[3]) : by === 'judge' ? all.filter((x) => x[3]) : all;
-  const val = (e: SnapEntry) => (by === 'public' ? e.votes - e.judge : by === 'judge' ? e.judge : e.votes);
+  /* the steps that count: all of them, the public ones (the people's choice), or the scouts' */
+  const all = o.snap?.steps ?? [], steps = by === 'public' ? all.filter((x) => !x[3]) : by === 'scout' ? all.filter((x) => x[3]) : all;
+  const val = (e: SnapEntry) => (by === 'public' ? e.votes - e.scout : by === 'scout' ? e.scout : e.votes);
   const left = phase === 'build' ? (city.build_end! - now) / 1000 : phase === 'vote' ? (city.vote_end! - now) / 1000 : phase === 'before' ? city.build_min * 60 : 0;
   const total = entries.length, inNow = phase === 'before' ? 0 : total;
   const arrivals = phase === 'before' ? [] : entries.slice().sort((a, b) => b.created - a.created).slice(0, o.arrivals).map((e) => ({ p: projectOf(e), at: e.created }));
   /* the ranking now (the snapshot's own counts) and ten minutes ago (from the steps), for the rows' "was" */
-  /* none: no order at all (the judges decide, and nothing of theirs is on the wall while it runs) */
+  /* none: no order at all (the scouts decide, and nothing of theirs is on the wall while it runs) */
   const order = by === 'none' ? [] : by === 'votes' ? entries.slice().sort(rankOrder) : entries.slice().sort((a, b) => val(b) - val(a) || a.reached - b.reached || a.created - b.created);
   const ago = votesAt(steps, now - 10 * 60000);
   const agoOrder = entries.slice().sort((a, b) => (ago.get(b.no)?.v ?? 0) - (ago.get(a.no)?.v ?? 0) || (ago.get(a.no)?.reached ?? a.created) - (ago.get(b.no)?.reached ?? b.created) || a.created - b.created);
   const wasOf = new Map((hidden ? order : agoOrder).map((e, i) => [e.no, i + 1]));
   const ranking: Ranked[] = order.slice(0, o.rows).map((e, i) => ({
-    p: projectOf(e), v: val(e), j: by === 'votes' ? e.judge : 0, place: i + 1, was: wasOf.get(e.no) ?? null, tie: false,
+    p: projectOf(e), v: val(e), j: by === 'votes' ? e.scout : 0, place: i + 1, was: wasOf.get(e.no) ?? null, tie: false,
     /* the seeded world's entry record is not used on the wall; the row reads p, v, j, place and tie */
     r: null as unknown as Ranked['r'],
   }));

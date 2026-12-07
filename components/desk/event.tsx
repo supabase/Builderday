@@ -3,7 +3,7 @@
    - Overview: what needs a look first (places that are late, places live now, places with no Luma event), then every
      place by its local start, and a row opens the place.
    - Places: add a place by picking its Luma event from the calendar (or by hand), and remove an empty one.
-   - Format: the name and day, and the seven rules (block, voting, counts, judges, finalists), locked once a place starts.
+   - Format: the name and day, and the seven rules (block, voting, counts, scouts, finalists), locked once a place starts.
    - Final: each place's finalists, the global 1st to 3rd entered as they are said, and Publish. */
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
@@ -280,9 +280,10 @@ export function Places({ s, now, act, ask, open }: { s: DeskState; now: number; 
 
 /* ---------------------------------------------------------------- Format */
 /* the seven rules the desk keeps (owner, 2026-12-01), each in minutes or a count; locked once any place has started */
-type Rules = Pick<Format, 'buildMin' | 'publicAt' | 'showAt' | 'judgeAt' | 'judgeBudget' | 'judgeWeight' | 'finalists'>;
-const rulesOf = (f: Format): Rules => ({ buildMin: f.buildMin, publicAt: f.publicAt ?? 0, showAt: f.showAt ?? 0, judgeAt: f.judgeAt ?? f.publicAt ?? 0, judgeBudget: f.judgeBudget, judgeWeight: f.judgeWeight, finalists: f.finalists });
-const RULE_KEYS: (keyof Rules)[] = ['buildMin', 'publicAt', 'showAt', 'judgeAt', 'judgeBudget', 'judgeWeight', 'finalists'];
+/* and the votes per person (2026-12-07): 0 here for no limit (null saved) */
+type Rules = Pick<Format, 'buildMin' | 'publicAt' | 'showAt' | 'scoutAt' | 'scoutBudget' | 'scoutWeight' | 'finalists'> & { voteBudget: number };
+const rulesOf = (f: Format): Rules => ({ buildMin: f.buildMin, publicAt: f.publicAt ?? 0, showAt: f.showAt ?? 0, scoutAt: f.scoutAt ?? f.publicAt ?? 0, scoutBudget: f.scoutBudget, scoutWeight: f.scoutWeight, voteBudget: f.voteBudget ?? 0, finalists: f.finalists });
+const RULE_KEYS: (keyof Rules)[] = ['buildMin', 'publicAt', 'showAt', 'scoutAt', 'scoutBudget', 'scoutWeight', 'voteBudget', 'finalists'];
 
 export function FormatTab({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a: Ask) => void }) {
   const ev = evOf(s);
@@ -304,7 +305,7 @@ export function FormatTab({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a
   const changed = n > 0;
   useUnsaved('Format', changed);
   const reset = () => { setF(rulesOf(ev.f)); setHead({ name: ev.name, short: ev.short, day: ev.day }); };
-  const save = (e: FormEvent) => { e.preventDefault(); run('fmt', 'event.update', { event: ev.id, ...head, ...(rulesChanged && !locked ? { f } : {}) }, () => 'Saved.'); };
+  const save = (e: FormEvent) => { e.preventDefault(); run('fmt', 'event.update', { event: ev.id, ...head, ...(rulesChanged && !locked ? { f: { ...f, voteBudget: f.voteBudget || null } } : {}) }, () => 'Saved.'); };
   const end = f.buildMin;
   const bad = rulesChanged && !locked && !!problem;
   return (
@@ -347,14 +348,15 @@ export function FormatTab({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a
         <div className="dk-two">
           <Num id="dk-f-po" label="Voting opens at minute" hint="For everyone signed in." min={0} max={end - 1} value={f.publicAt ?? 0} onNum={(v) => set('publicAt', v)} />
           <Num id="dk-f-sh" label="Counts shown from minute" hint="Before this, the ranking is in arrival order." min={0} max={end - 1} value={f.showAt ?? 0} onNum={(v) => set('showAt', v)} />
+          <Num id="dk-f-vb" label="Votes per person" hint="In one place, one per project. A scout’s own votes are apart. 0: no limit." min={0} max={100} value={f.voteBudget} onNum={(v) => set('voteBudget', v)} />
         </div>
       </fieldset>
       <fieldset className="de-grp" disabled={locked}>
-        <legend>Judges</legend>
+        <legend>Scouts</legend>
         <div className="dk-two">
-          <Num id="dk-f-ja" label="Judges vote from minute" min={0} max={end - 1} value={f.judgeAt ?? 0} onNum={(v) => set('judgeAt', v)} />
-          <Num id="dk-f-bud" label="Votes per judge" hint="Several can go on one project." min={1} max={1000} value={f.judgeBudget} onNum={(v) => set('judgeBudget', v)} />
-          <Num id="dk-f-w" label="A judge’s vote counts as" unit="votes" hint={'A judge’s ' + f.judgeBudget + ' votes add up to ' + f.judgeBudget * f.judgeWeight + '.'} min={1} max={20} value={f.judgeWeight} onNum={(v) => set('judgeWeight', v)} />
+          <Num id="dk-f-ja" label="Scouts vote from minute" min={0} max={end - 1} value={f.scoutAt ?? 0} onNum={(v) => set('scoutAt', v)} />
+          <Num id="dk-f-bud" label="Votes per scout" hint="Several can go on one project." min={1} max={1000} value={f.scoutBudget} onNum={(v) => set('scoutBudget', v)} />
+          <Num id="dk-f-w" label="A scout’s vote counts as" unit="votes" hint={'A scout’s ' + f.scoutBudget + ' votes add up to ' + f.scoutBudget * f.scoutWeight + '.'} min={1} max={20} value={f.scoutWeight} onNum={(v) => set('scoutWeight', v)} />
         </div>
       </fieldset>
       {ev.id === EVENT.id ? <p className="dk-note">The public pages describe Builder Day’s rules in their own words. If you change a minute here, tell whoever edits the pages.</p> : null}

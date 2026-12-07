@@ -1,4 +1,4 @@
-// role-claim-test.mjs: a host, an admin and a judge added on the desk under one email (say a Gmail address) who sign in
+// role-claim-test.mjs: a host, an admin and a scout added on the desk under one email (say a Gmail address) who sign in
 // with a Supabase account on another email, then add the first email with "Registered with another email?". Their
 // roles, and a place listed under that email, must follow the code to the account; the link in the role email must
 // open the desk for them after that. Also: the claim refuses an email that is in use, and a person who signs in under
@@ -51,7 +51,7 @@ const sup = await signIn('dion@hackday.test');
 const people = [
   { kind: 'host', list: `host.${RUNID}@gmail.test`, work: `host.${RUNID}@work.test`, city: 'london' },
   { kind: 'admin', list: `admin.${RUNID}@gmail.test`, work: `admin.${RUNID}@work.test`, city: null },
-  { kind: 'judge', list: `judge.${RUNID}@gmail.test`, work: `judge.${RUNID}@work.test`, city: 'london' },
+  { kind: 'scout', list: `scout.${RUNID}@gmail.test`, work: `scout.${RUNID}@work.test`, city: 'london' },
 ];
 
 for (const p of people) {
@@ -89,29 +89,29 @@ for (const p of people) {
   check('the listed email signing in alone has no role left (it moved)', gs.status === 403, 'status ' + gs.status);
 }
 
-console.log('\n— a judge with a place under the same Gmail address: both move');
+console.log('\n— a scout with a place under the same Gmail address: both move');
 {
   const list = `both.${RUNID}@gmail.test`, work = `both.${RUNID}@work.test`;
   const ga = await sup.go('/api/desk', { method: 'POST', body: JSON.stringify({ action: 'guest.add', city: 'london', email: list, name: 'Both ' + RUNID }) });
   check('host adds a place for ' + list, ga.status === 200, JSON.stringify(ga.body));
-  const ra = await sup.go('/api/desk', { method: 'POST', body: JSON.stringify({ action: 'role.add', event: EV, email: list, role: 'judge', roleCity: 'london' }) });
-  check('and a judge role', ra.status === 200, JSON.stringify(ra.body));
+  const ra = await sup.go('/api/desk', { method: 'POST', body: JSON.stringify({ action: 'role.add', event: EV, email: list, role: 'scout', roleCity: 'london' }) });
+  check('and a scout role', ra.status === 200, JSON.stringify(ra.body));
   const w = await signIn(work);
   const c = await claim(w, list);
   check('claim goes through', c.status === 200, c.step + ' ' + c.status + ' ' + JSON.stringify(c.body));
   const me = await w.go('/api/me');
   check('the place moved', me.body?.pass?.city === 'london', JSON.stringify(me.body?.pass));
-  check('the judge role moved', (me.body?.roles || []).some((r) => r.role === 'judge' && r.city === 'london'), JSON.stringify(me.body?.roles));
+  check('the scout role moved', (me.body?.roles || []).some((r) => r.role === 'scout' && r.city === 'london'), JSON.stringify(me.body?.roles));
 }
 
 console.log('\n— the listed email already used by its own account (votes): the claim refuses and nothing moves');
 {
   const list = `used.${RUNID}@gmail.test`, work = `used.${RUNID}@work.test`;
-  await sup.go('/api/desk', { method: 'POST', body: JSON.stringify({ action: 'role.add', event: EV, email: list, role: 'judge', roleCity: 'london' }) });
+  await sup.go('/api/desk', { method: 'POST', body: JSON.stringify({ action: 'role.add', event: EV, email: list, role: 'scout', roleCity: 'london' }) });
   await signIn(list);   // links an Auth user to the listed person
   const [lp] = await rest(e, 'people?email=eq.' + encodeURIComponent(list) + '&select=id');
   const [en] = await rest(e, 'entries?city=eq.london&select=id&limit=1');
-  if (en) await rest(e, 'votes', { method: 'POST', body: JSON.stringify({ person: lp.id, entry: en.id, n: 1, kind: 'judge' }) }).catch((x) => console.log('     (could not seed a vote: ' + x.message.slice(0, 120) + ')'));
+  if (en) await rest(e, 'votes', { method: 'POST', body: JSON.stringify({ person: lp.id, entry: en.id, n: 1, kind: 'scout' }) }).catch((x) => console.log('     (could not seed a vote: ' + x.message.slice(0, 120) + ')'));
   const w = await signIn(work);
   const c = await claim(w, list);
   const voted = en ? (await rest(e, 'votes?person=eq.' + lp.id + '&select=id')).length > 0 : false;

@@ -11,7 +11,7 @@ const WHO: { as: AsWho; line: string }[] = [
   { as: 'me', line: 'The desk, the stage and the remote: check people in, start the clock, run the deck, set the places.' },
   { as: 'builder', line: 'On the list. Once checked in, submits a project from the city page or the editor.' },
   { as: 'voter', line: 'Anyone with a Supabase account: votes and reacts on the city page.' },
-  { as: 'judge', line: 'A judge for this place: 10 votes worth 5 each, from minute 60.' },
+  { as: 'scout', line: 'A scout for this place: 10 votes worth 5 each, from minute 60.' },
 ];
 
 export function Console({ me, places, city, as, asCity, state: first }: {
@@ -39,7 +39,7 @@ export function Console({ me, places, city, as, asCity, state: first }: {
 
   const open = (path: string) => at(path);
   const place = places.find((p) => p.id === city)?.name || city;
-  const clockLine = s.minute == null ? 'Doors: building has not started.' : s.closed ? 'Closed: building and voting are over.' : 'Minute ' + s.minute + ' of 90' + (s.minute < 60 ? ': counts hidden until 60.' : ': counts showing, judges voting.');
+  const clockLine = s.minute == null ? 'Doors: building has not started.' : s.closed ? 'Closed: building and voting are over.' : 'Minute ' + s.minute + ' of 90' + (s.minute < 60 ? ': counts hidden until 60.' : ': counts showing, scouts voting.');
   const links: { label: string; href: string; say: string }[] = [
     { label: 'City page', href: open('/city/' + city), say: 'What builders and voters see' },
     { label: 'Stage', href: open('/city/' + city + '/stage'), say: 'The wall in the room' },
@@ -141,7 +141,7 @@ export function Console({ me, places, city, as, asCity, state: first }: {
           <li>Press Start (here or on the desk) and step the deck from the remote.</li>
           <li>Be the builder and submit a real project from the city page.</li>
           <li>Add sample projects, then be the voter and vote.</li>
-          <li>Jump to 60: counts show. Be the judge and spend the 10 votes.</li>
+          <li>Jump to 60: counts show. Be the scout and spend the 10 votes.</li>
           <li>Close, then as yourself set 1st, 2nd and 3rd on the desk’s Entries and call them up on the stage.</li>
         </ol>
       </section>

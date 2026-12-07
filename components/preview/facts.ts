@@ -63,8 +63,8 @@ export function ourWheel(live?: Record<string, { people: number; status: WheelSt
       ['How do I submit?', `In your browser on your city’s page, or from your editor with the Builder Day server. Your host checks you in at the door first: only people on the list who are checked in can submit.${SERVER.live ? '' : ' The editor server opens soon.'}`],
       ['What is checked?', RULES.join(' ')],
       ['Who can vote?', `Anyone signed in with a Supabase account. Voting is open for everyone ${EVENT.publicAt ? 'from minute ' + EVENT.publicAt : 'from the start'}. The counts stay hidden until minute ${EVENT.showAt ?? 0}, then show live until everything closes at minute ${cfg.buildMin}.`],
-      ['Who goes to the final?', `The top ${top} by votes in each city, ${fin} in all. Votes only pick the ${top}. They demo on stage, and the hosts judge the demos to set 1st, 2nd and 3rd. 1st wins the city: ${prizeLine(PRIZE_SHEET.city.winner)}. The other two get ${prizeLine(PRIZE_SHEET.city.finalist)} each.`],
-      ['What do the judges do?', `They vote from minute ${EVENT.judgeAt ?? EVENT.publicAt ?? 0}, in the same count as everyone. Each judge has ${EVENT.judgeVotes} votes, and each one counts ${EVENT.judgeWeight}.`],
+      ['Who goes to the final?', `The top ${top} by votes in each city, ${fin} in all. Votes only pick the ${top}. They demo on stage, and the hosts watch the demos and set 1st, 2nd and 3rd. 1st wins the city: ${prizeLine(PRIZE_SHEET.city.winner)}. The other two get ${prizeLine(PRIZE_SHEET.city.finalist)} each.`],
+      ['What do the scouts do?', `They vote from minute ${EVENT.scoutAt ?? EVENT.publicAt ?? 0}, in the same count as everyone. Each scout has ${EVENT.scoutVotes} votes, and each one counts ${EVENT.scoutWeight}.`],
       ['How are the global winners picked?', `${cap(PRIZE_SHEET.picker)} picks 1st, 2nd and 3rd from the ${fin} finalists, announced ${PRIZE_SHEET.announce}. ${PRIZE_SHEET.global.map((g) => ['1st', '2nd', '3rd'][g.place - 1] + ' wins a ' + g.thing + ' and ' + credits(g)).join('; ')}.`],
     ],
   };

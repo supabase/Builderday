@@ -21,8 +21,8 @@ export type DeskEntry = {
   no: number; slug: string; name: string; pitch: string; url: string; repo: string; picture: string | null; pictureFrom: string | null; via: string;
   by: string; byEmail: string; flags: string[]; hidden: boolean;
   /* held: not public yet (waiting on its first check, or on a host); finalRank: the host's 1st to 3rd once voting has closed */
-  held: boolean; fin: number | null; created: number; votes: number; judge: number;
-  /* the judges' scores: their sum over every judge and criterion, and how many judges scored */
+  held: boolean; fin: number | null; created: number; votes: number; scout: number;
+  /* the scouts' scores: their sum over every scout and criterion, and how many scouts scored */
   scoreSum: number; scoreN: number; reached: number; city: string;
   /* the host's order inside a tie at the top, once voting has closed (1 first); null or absent: not placed */
   tie?: number | null;
@@ -42,7 +42,7 @@ export type DeskCheck = {
   review: Review; reviewNote: string; reviewBy: string; reviewAt: number | null; builderNote: string; steps: string[];
 };
 export type DeskScene = { id: string; position: number; kind: string; title: string; data: Record<string, unknown>; notes: string; hidden: boolean; event: boolean };
-export type RoleKind = 'super' | 'admin' | 'host' | 'judge';
+export type RoleKind = 'super' | 'admin' | 'host' | 'scout';
 export type DeskPerson = { role: string; kind: RoleKind; event: string | null; city: string | null; budget: number; person: string; email: string; name: string; signedIn: boolean; used: number; scored: number;
   /* why the last email telling them their role did not arrive, when it did not */
   mailFailed?: string };
@@ -59,20 +59,23 @@ type DeskPlace = { id: string; listed: number; inRoom: number; entries: number |
 type DeskFinalist = { no: number; name: string; city: string; by: string; value: number; place: number; picture: string | null; url: string; repo: string; clip: string | null; products: string[] };
 export type DeskOutbox = { id: string; to: string; template: string; city: string | null; status: string; error: string; at: number; link: string; code: string };
 export type DeskLog = { id: number; what: string; city: string | null; target: string; at: number; who: string };
+export type DeskScout = { id: string; email: string; name: string | null; signedIn: boolean; budget: number };
 export type DeskState = {
   me: { email: string; name: string | null; super: boolean; roles: { role: RoleKind; event: string | null; city: string | null; budget: number }[] };
   /* the events this person sees, the one open (null: the list of events) and the place open in it (null: the event) */
   events: DeskEvent[]; event: string | null;
-  city: string | null; cities: DeskCity[]; can: { host: boolean; judge: boolean; super: boolean; admin: boolean; test?: boolean };
+  city: string | null; cities: DeskCity[]; can: { host: boolean; scout: boolean; super: boolean; admin: boolean; test?: boolean };
   /* the event's places at a glance (the event's Overview) and its finalists (Final) */
   overview: DeskPlace[]; finalists: DeskFinalist[];
-  /* a judge's own judging in this place: a budget (used, and per project) or their scores per project and criterion */
-  judging: { budget: number; used: number; per: Record<string, number> } | { scores: Record<string, Record<string, number>> } | null;
+  /* a scout's own scouting in this place: a budget (used, and per project) or their scores per project and criterion */
+  scouting: { budget: number; used: number; per: Record<string, number> } | { scores: Record<string, Record<string, number>> } | null;
   /* the super admins, for a super admin */
   supers: DeskPerson[];
   /* editors: places whose editor has called the server */
-  counts: { listed: number; signedIn: number; inRoom: number; entries: number; votes: number; judge?: number; editors?: number } | null;
+  counts: { listed: number; signedIn: number; inRoom: number; entries: number; votes: number; scout?: number; editors?: number } | null;
   guests: DeskGuest[]; entries: DeskEntry[]; scenes: DeskScene[];
+  /* a host's place: its scouts, named by its hosts (2026-12-07) */
+  scouts: DeskScout[];
   /* the slide the stage shows now (a host's place) */
   onStage?: string | null;
   people: DeskPerson[]; outbox: DeskOutbox[]; log: DeskLog[];
@@ -110,11 +113,11 @@ export const FLAG_WORDS: Record<string, string> = {
 
 /* the host's one next thing, in order through the day */
 export type Next = { key: string; label: string; hint: string };
-/* the words follow the event: votes or judging after building, and how many are called up at the end (the counts
+/* the words follow the event: votes or scouting after building, and how many are called up at the end (the counts
    show from minute 60, so the top 3 are known at the close: the stage calls them up, it does not uncover them) */
-/* show and judge: minutes after the start when the counts show and the judges come in (null: from the start) */
-export type DayWords = { vote: 'Voting' | 'Judging'; top: string; final: boolean; show?: number | null; judge?: number | null };
-const BD_WORDS: DayWords = { vote: 'Voting', top: 'the top 3', final: true, show: 60, judge: 60 };
+/* show and scout: minutes after the start when the counts show and the scouts come in (null: from the start) */
+export type DayWords = { vote: 'Voting' | 'Scouting'; top: string; final: boolean; show?: number | null; scout?: number | null };
+const BD_WORDS: DayWords = { vote: 'Voting', top: 'the top 3', final: true, show: 60, scout: 60 };
 export function nextThing(c: DeskCity, now: number, w: DayWords = BD_WORDS): Next {
   if (c.buildStart == null) {
     if (now < c.planned - 90 * 60000) return { key: 'door', label: 'Open the door', hint: 'Check people in on Check-in as they arrive. Only people you check in can submit.' };
@@ -137,10 +140,10 @@ export type DeskAct = (action: string, p?: Record<string, unknown>) => Promise<D
 export function phaseLine(c: DeskCity, now: number, w: DayWords = BD_WORDS): { word: string; line: string } {
   if (c.buildStart == null) return { word: 'Before the start', line: 'Building is planned for ' + clockText(c.planned, c.offset) + ', for ' + c.buildMin + ' minutes.' };
   if (now < (c.buildEnd ?? 0)) {
-    /* one block: building and voting close together; the counts and the judges come in on their minute */
+    /* one block: building and voting close together; the counts and the scouts come in on their minute */
     const end = c.voteEnd != null && c.voteEnd > c.buildEnd! ? 'Building ends ' + clockText(c.buildEnd!, c.offset) + '. ' + w.vote + ' closes ' + clockText(c.voteEnd, c.offset) + '.' : 'Building and ' + w.vote.toLowerCase() + ' close at ' + clockText(c.buildEnd!, c.offset) + '.';
-    const at = (m: number | null | undefined) => (m ? c.buildStart! + m * 60000 : null), show = at(w.show), judge = at(w.judge);
-    const more = show && now < show ? (judge === show ? ' Counts show and judges vote from ' + clockText(show, c.offset) + '.' : ' Counts show from ' + clockText(show, c.offset) + '.') : judge && now < judge ? ' Judges vote from ' + clockText(judge, c.offset) + '.' : '';
+    const at = (m: number | null | undefined) => (m ? c.buildStart! + m * 60000 : null), show = at(w.show), scout = at(w.scout);
+    const more = show && now < show ? (scout === show ? ' Counts show and scouts vote from ' + clockText(show, c.offset) + '.' : ' Counts show from ' + clockText(show, c.offset) + '.') : scout && now < scout ? ' Scouts vote from ' + clockText(scout, c.offset) + '.' : '';
     return { word: 'Building', line: end + more };
   }
   if (now < (c.voteEnd ?? 0)) return { word: w.vote, line: 'Building is closed. ' + w.vote + ' closes ' + clockText(c.voteEnd!, c.offset) + '.' };

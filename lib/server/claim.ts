@@ -1,5 +1,5 @@
 /* claim.ts: "Registered with a different email?". A signed-in person types another address of theirs (the one they
-   registered with on Luma, or the one a desk added them under as host, admin or judge); that address gets a six-digit
+   registered with on Luma, or the one a desk added them under as host, admin or scout); that address gets a six-digit
    code; typing it moves what is under it to the signed-in account: the place on a list, and every desk role of the
    person with that address. The place keeps the address it was listed under (so Luma's sync never makes it again for
    the old address), and its check-in stays.
@@ -23,7 +23,7 @@ async function listedPerson(email: string): Promise<{ id: string; roles: Role[] 
   const { data } = await admin().from('people').select('id').eq('email', email).maybeSingle();
   return data ? { id: data.id as string, roles: await rolesOf(data.id as string) } : null;
 }
-/* "host for London", "judge for every place", "admin": the roles in the code email's words */
+/* "host for London", "scout for every place", "admin": the roles in the code email's words */
 async function roleWords(roles: Role[]): Promise<string> {
   const w = await Promise.all(roles.map(async (r) => r.role === 'super' ? 'super admin' : r.role === 'admin' ? 'admin' : r.role + ' for ' + (r.city ? await nameOfCity(r.city) : 'every place')));
   return w.length > 1 ? w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1] : w[0] || '';
@@ -89,7 +89,7 @@ export async function claimVerify(p: Person, email: string, code: string): Promi
     const [{ count: entries }, { count: votes }, { count: scores }] = await Promise.all([
       db.from('entries').select('id', { count: 'exact', head: true }).eq('owner', u),
       db.from('votes').select('id', { count: 'exact', head: true }).eq('person', u),
-      db.from('scores').select('entry', { count: 'exact', head: true }).eq('judge', u),
+      db.from('scores').select('entry', { count: 'exact', head: true }).eq('scout', u),
     ]);
     if ((entries || 0) > 0 || (votes || 0) > 0 || (scores || 0) > 0) return { ok: false, status: 409, error: 'That email is already in use on its own account. Ask your host.' };
   }
