@@ -2,7 +2,7 @@
 -- column, across the whole schema; what each private table answers to the public and to another signed-in person;
 -- and which functions the public may call.
 begin;
-select plan(19);
+select plan(21);
 
 -- 1. no column holding an email (or an owner, or a flag) can be selected by the public, in any table or view
 select is((select count(*)::int from information_schema.column_privileges
@@ -48,6 +48,13 @@ select is((select count(*)::int from pg_proc p
   where p.pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', p.oid, 'execute')
     and pg_get_function_result(p.oid) ilike any (array['%people%', '%email%', '%passes%', '%outbox%'])),
   0, 'no function a signed-in person can call returns people, passes or the outbox');
+
+-- 5. who is a scout: only the server knows (the weight on a vote, and the scout check)
+select is((select count(*)::int from information_schema.column_privileges
+  where table_schema = 'public' and table_name = 'votes' and column_name = 'weight' and privilege_type = 'SELECT'
+    and grantee in ('anon', 'authenticated', 'PUBLIC')), 0, 'nobody but the server can read a vote''s weight');
+select ok(not has_function_privilege('authenticated', 'public.scout_role(uuid, text)', 'execute')
+  and not has_function_privilege('anon', 'public.scout_role(uuid, text)', 'execute'), 'nobody but the server can ask who is a scout');
 
 select * from finish();
 rollback;
