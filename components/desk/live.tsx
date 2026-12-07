@@ -16,6 +16,7 @@ import { Claim } from '@/components/account/account';
 import './desk.css';
 import '@/components/forms/forms.css';
 import { at as withBase } from '@/lib/routes';
+import * as supa from '@/components/forms/supabase';
 
 const stateUrl = (event: string | null, city: string | null, tab: string | null) => {
   const q = new URLSearchParams();
@@ -192,7 +193,7 @@ export function DeskLive({ event: event0, city: city0, mail, tab, initial, drawn
     tabNow.current = t; etag.current = undefined;
     read({ tab: t });
   }, [read]);
-  const signOut = async () => { await fetch(withBase('/api/auth/out'), { method: 'POST' }).catch(() => null); setLoad({ kind: 'in' }); };
+  const signOut = async () => { await fetch(withBase('/api/auth/out'), { method: 'POST' }).catch(() => null); await supa.signOutShared(); setLoad({ kind: 'in' }); };
 
   if (load.kind === 'loading') return <div className="dk"><main className="dk-in" aria-busy="true"><p className="dk-p">Opening the desk…</p></main></div>;
   if (load.kind === 'in') return <DeskSignIn mail={mail} why={load.why} onIn={() => { setLoad({ kind: 'loading' }); read(); }} />;

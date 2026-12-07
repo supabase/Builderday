@@ -2,9 +2,10 @@
 /* supabase.ts (browser): the supabase.com login this page shares with supabase.com and its dashboard.
    On supabase.com (lib/signin.ts, SIGNIN_HOSTS) it runs the same auth client as Supabase's own pages: the same auth
    server, storage key and lock, so a token refresh here and one in a dashboard tab never collide. It only reads the
-   session; signing in and out of supabase.com happens on supabase.com. Elsewhere there is no shared login: a dev server
-   or a preview with the stand-in (STAND_IN) runs the same client against the stand-in project, signed in on our own
-   page (/dev/sign-in); a dev server with only the typed stand-in (FAKE_SUPABASE) keeps a pretend email. */
+   session and, at Sign out here, ends it in this browser (signOutShared); signing in happens on supabase.com. Elsewhere
+   there is no shared login: a dev server or a preview with the stand-in (STAND_IN) runs the same client against the
+   stand-in project, signed in on our own page (/dev/sign-in), and Sign out ends that login instead; a dev server with
+   only the typed stand-in (FAKE_SUPABASE) keeps a pretend email. */
 import { useSyncExternalStore } from 'react';
 import { AuthClient, navigatorLock, type AuthChangeEvent } from '@supabase/supabase-js';
 import { RUN } from '@/lib/day-data';
@@ -36,7 +37,8 @@ function auth(): Client {
   client = new AuthClient({
     url: standIn() ? STAND_IN!.auth : PLATFORM.auth, storageKey: storageKey(), detectSessionInUrl: false, autoRefreshToken: true, persistSession: true,
     ...(standIn() ? { headers: { apikey: STAND_IN!.key } } : {}),
-    lock: typeof navigator !== 'undefined' && navigator.locks ? navigatorLock : undefined,
+    /* the dashboard's lock only on supabase.com, where a dashboard tab may refresh the same login; the stand-in has none */
+    lock: !standIn() && typeof navigator !== 'undefined' && navigator.locks ? navigatorLock : undefined,
     ...(storage ? { storage, userStorage: storage } : {}),
   });
   return client;
@@ -69,6 +71,18 @@ export async function current(): Promise<Account | null> {
     const s = data.session, email = s?.user?.email;
     return s?.access_token && email ? { email: email.toLowerCase(), token: s.access_token } : null;
   } catch { return null; }
+}
+
+/* Sign out here signs this browser out of supabase.com too (owner, 2026-12-07), so the next Sign in can be another
+   account. Only this browser's session ends (scope local): other devices stay signed in. The client drops the stored
+   session before it asks the server, so a failed request still signs out here; the keys are cleared by hand if not. */
+export async function signOutShared(): Promise<void> {
+  const m = mode();
+  if (m === 'fake') { try { localStorage.removeItem(FAKE_KEY); } catch { /* storage blocked */ } window.dispatchEvent(new Event(FAKE_EVENT)); return; }
+  if (m !== 'shared') return;
+  try { await auth().signOut({ scope: 'local' }); } catch { /* checked below */ }
+  /* the keys of whichever login this page follows: supabase.com's, or the stand-in's on a preview */
+  if (await current()) { try { localStorage.removeItem(storageKey()); localStorage.removeItem(storageKey() + '-user'); } catch { /* storage blocked */ } }
 }
 
 /* calls fn when the login changes here or in another tab (a sign-in on supabase.com, a sign-out there) */
