@@ -7,7 +7,6 @@ import { LUMA_LIVE, lumaHref } from '@/lib/luma';
 import { MCP_ON, checkIt } from '@/lib/hackday-server';
 import { Say } from '@/components/day/get-ready';
 import { EditorFold } from '@/components/forms/editor-fold';
-import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
 import { claimLive, meKnown, meLoaded, meNow, store, useFormsState, type Me, useMe } from '@/components/forms/store';
 import { useForms } from '@/components/forms/forms-provider';
 import { token, ErrBox, FM_ACT, FM_F, FM_FORM, FM_H, FM_L, FM_NOTE, FM_P, FM_T, Sheet, useSheet, useSheetId } from '@/components/forms/sheet';
@@ -172,30 +171,22 @@ export function AccountBody({ me, email, here, onSignOut, onSignIn, claimLook, m
   const Out = <div className="ac-foot"><p className={FM_NOTE}>Signed in as <b className="font-medium text-ink">{who}</b></p>{desk ? <a className={FM_T} href={at('/desk')}>Open the desk</a> : null}<button className={FM_T} type="button" onClick={onSignOut}>Sign out</button></div>;
   if (!me && !who) return <><h2 id={hid} className={FM_H} tabIndex={-1}>Signed out</h2><p className={FM_P}>Sign in with your Supabase account.</p>{onSignIn ? <div className={FM_FORM}><button className="fm-b g w-full" type="button" onClick={onSignIn}>Sign in</button></div> : null}</>;
 
-  /* no place: before the day, how to submit; on the day, two folds (submit, vote). The agent line waits for a place. */
+  /* no place: before the day, how to submit; on the day, two parts (submit, vote). The agent line waits for a place. */
   const lumaAt = <>We look for your Luma registration under <b className="font-medium text-ink">{who}</b>.</>;
   const claim = (ask?: string) => (store.isLive() || claimLook ? <Claim look={claimLook} onClaimed={onClaimed} ask={ask} /> : <p className={FM_NOTE + ' mt-6'}>This site has no lists yet.</p>);
   if (!p && me?.open) return (
     <>
       <h2 id={hid} className={FM_H} tabIndex={-1}>It’s Builder Day</h2>
-      <Collapsible className="fm-fold gr">
-        <CollapsibleTrigger className="fm-fold-s"><span className="fm-fold-t">Want to submit a project?</span><span className="fm-fold-x" aria-hidden="true" /></CollapsibleTrigger>
-        <CollapsiblePanel className="fm-fold-b" hiddenUntilFound>
-          <div className="fm-fold-in">
-            <p className={FM_P + ' mt-0'}>Only people at a Builder Day event can submit. {lumaAt}</p>
-            {claim()}
-            <p className={FM_NOTE + ' mt-2'}>Not registered? Ask a host at the door.</p>
-          </div>
-        </CollapsiblePanel>
-      </Collapsible>
-      <Collapsible className="fm-fold gr">
-        <CollapsibleTrigger className="fm-fold-s"><span className="fm-fold-t">Want to vote?</span><span className="fm-fold-x" aria-hidden="true" /></CollapsibleTrigger>
-        <CollapsiblePanel className="fm-fold-b" hiddenUntilFound>
-          <div className="fm-fold-in">
-            <p className={FM_P + ' mt-0'}>You can vote, in the room or from anywhere. Open a city’s page and press Vote on the projects you like. You have {EVENT.voteBudget ?? 'unlimited'} votes in each city, one per project.</p>
-          </div>
-        </CollapsiblePanel>
-      </Collapsible>
+      <section className="ac-part" aria-labelledby={hid + '-s'}>
+        <h3 id={hid + '-s'} className="ac-part-h">Want to submit a project?</h3>
+        <p className={FM_P}>Only people at a Builder Day event can submit. {lumaAt}</p>
+        {claim('Registered with another email?')}
+        <p className="flex min-h-11 items-center font-sans text-sm/[1.2] text-ink">Not registered? Ask a host at the door.</p>
+      </section>
+      <section className="ac-part" aria-labelledby={hid + '-v'}>
+        <h3 id={hid + '-v'} className="ac-part-h">Want to vote?</h3>
+        <p className={FM_P}>You can vote, in the room or from anywhere. Open a city’s page and press Vote on the projects you like. You have {EVENT.voteBudget ?? 'unlimited'} votes in each city, one per project.</p>
+      </section>
       {me ? <ScoutFacts me={me} here={here} /> : null}
       {Out}
     </>
@@ -283,7 +274,7 @@ export function Claim({ look, onClaimed, onDone, startOpen, ask }: { look?: 'clo
 
   const shut = () => { setOpen(false); setStep('email'); setErr(''); };
   if (!open) return ask
-    ? <p className="mt-6 flex flex-wrap items-center gap-x-1.5 font-sans text-sm/[1.2] text-ink"><span>{ask}</span><button className={FM_T} type="button" onClick={() => { setOpen(true); window.setTimeout(() => em.current?.focus(), 0); }}>Add your Luma email</button></p>
+    ? <p className="mt-2 flex flex-wrap items-center gap-x-1.5 font-sans text-sm/[1.2] text-ink"><span>{ask}</span><button className={FM_T} type="button" onClick={() => { setOpen(true); window.setTimeout(() => em.current?.focus(), 0); }}>Add your Luma email</button></p>
     : <p className="mt-6"><button className={FM_T} type="button" onClick={() => { setOpen(true); window.setTimeout(() => em.current?.focus(), 0); }}>Registered or added with another email? Add it</button></p>;
   if (step === 'done') return <p className={FM_P + ' mt-6'} role="status">{said || <>Your <b>Berlin</b> place is on this account now.</>}</p>;
   if (step === 'code') return (

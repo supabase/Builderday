@@ -38,7 +38,7 @@ export type Entry = {
   check?: EntryCheck | null;
 };
 /* the checks, as the builder reads them (lib/server/me.ts) */
-export type EntryCheck = { standing: 'check' | 'cleared' | 'removed'; reasons: string[]; ready: string; note: string; removedWhy: string };
+export type EntryCheck = { standing: 'check' | 'cleared' | 'removed'; reasons: string[]; ready: string; have?: string[]; fix?: string; note: string; removedWhy: string };
 type EntryFields = Pick<Entry, 'name' | 'pitch' | 'repo' | 'demo' | 'video' | 'city' | 'cityName' | 'deadline'>;
 /* editor: the person's own address for the Builder Day MCP server, once they are signed in on a live site */
 export type FormsState = Readonly<{ signedIn: boolean; handle: string | null; email: string | null; voter: boolean; entry: Entry | null; editor: string | null }>;

@@ -52,7 +52,8 @@ const Look = ({ href }: { href: string }) => <a className="dk-t dl-look" href={h
 
 export function CheckPanel({ e, c, now, act, host, sup, open: startOpen }: { e: DeskEntry; c: DeskCity; now: number; act: DeskAct; host: boolean; sup: boolean; open?: boolean }) {
   const { busy, said, run } = usePress(act);
-  const [note, setNote] = useState(''), [removing, setRemoving] = useState(false), [miss, setMiss] = useState(false);
+  const [note, setNote] = useState(''), [removing, setRemoving] = useState(false), [noting, setNoting] = useState(false), [miss, setMiss] = useState(false);
+  const writing = removing || noting;
   const area = useRef<HTMLTextAreaElement>(null);
   const id = useId(), k = e.check!, key = 'ck:' + e.no, wait = waiting(k.standing);
   const why = k.signals.length ? k.signals.length + (k.signals.length === 1 ? ' reason' : ' reasons') : 'No reasons';
@@ -85,12 +86,7 @@ export function CheckPanel({ e, c, now, act, host, sup, open: startOpen }: { e: 
             </div>
           </section>
           {c.buildStart != null && (k.pushes.length || k.commits.length) ? <section className="dl-ck-row"><h4>Pushes</h4><Timeline e={e} c={c} /></section> : null}
-          {k.builderNote ? (
-            <section className="dl-ck-row">
-              <h4>{(e.by || 'The builder') + ' says'}</h4>
-              <blockquote className="dl-ck-quote">{k.builderNote}</blockquote>
-            </section>
-          ) : null}
+          {k.builderNote ? <p className="dl-ck-said"><b>{e.by || 'The builder'}</b> wrote: {k.builderNote}</p> : null}
           {wait && k.steps.length ? (
             <section className="dl-ck-row">
               <h4>In the room</h4>
@@ -102,31 +98,31 @@ export function CheckPanel({ e, c, now, act, host, sup, open: startOpen }: { e: 
               <h4>Decision</h4>
               <div className="dl-ck-done">
                 <p><b>{k.review === 'cleared' ? 'Cleared' : 'Removed'}</b>{k.reviewBy ? ' by ' + k.reviewBy : ''}{k.reviewAt ? ' at ' + clockText(k.reviewAt, c.offset) : ''}</p>
-                {k.reviewNote ? <blockquote className="dl-ck-quote">{k.reviewNote}</blockquote> : null}
+                {k.reviewNote ? <p className="dl-ck-said">{k.reviewNote}</p> : null}
                 {sup ? <button type="button" className="fm-b is-quiet dl-quiet" disabled={busy === key} onClick={() => run(key, 'entry.reopen', { city: c.id, no: e.no }, () => 'Taken back. The entry is on the list again' + (k.review === 'removed' ? ' and shown.' : '.'))}>Take the decision back</button> : null}
               </div>
             </section>
           ) : null}
           {host && wait ? (
-            <section className="dl-ck-row dl-ck-decide">
-              <h4><label htmlFor={id + '-n'}>{removing ? 'Why it goes' : 'Your note'}</label></h4>
-              <div>
+            <section className="dl-ck-decide">
+              {writing ? <div className="dl-ck-field">
+                <label className="dl-ck-lab" htmlFor={id + '-n'}>{removing ? 'Why it goes. ' + (e.by || 'The builder') + ' reads this.' : 'Your note goes with Clear it. Only hosts and admins read it.'}</label>
                 <textarea ref={area} id={id + '-n'} className="fm-i dk-ck-note" rows={2} maxLength={500} value={note}
-                  aria-invalid={miss || undefined} aria-describedby={id + '-h' + (miss ? ' ' + id + '-err' : '')}
+                  aria-invalid={miss || undefined} aria-describedby={miss ? id + '-err' : undefined}
                   onChange={(x) => { setNote(x.target.value); if (miss && x.target.value.trim()) setMiss(false); }}
-                  onKeyDown={(x) => { if ((x.metaKey || x.ctrlKey) && x.key === 'Enter' && removing) { x.preventDefault(); remove(); } }}
-                  placeholder={removing ? 'Tell the builder why' : 'What you saw in the room'} />
-                <p className="dl-ck-quiet" id={id + '-h'}>{removing ? 'Required. The builder reads this.' : 'Optional. Only hosts and admins read it.'}</p>
+                  onKeyDown={(x) => { if ((x.metaKey || x.ctrlKey) && x.key === 'Enter' && removing) { x.preventDefault(); remove(); } }} />
                 {miss ? <p className="dk-hint dl-err" id={id + '-err'}>Write why it is removed. The builder reads this.</p> : null}
-                <div className="dk-acts-row">
-                  {removing ? <>
-                    <button type="button" className="fm-b is-danger" disabled={busy === key} aria-busy={busy === key} onClick={remove}>{busy === key ? 'Removing…' : 'Remove ' + e.name}</button>
-                    <button type="button" className="dk-t" onClick={() => { setRemoving(false); setMiss(false); }}>Not now</button>
-                  </> : <>
-                    <button type="button" className="fm-b" disabled={busy === key} aria-busy={busy === key} onClick={() => run(key, 'entry.clear', { city: c.id, no: e.no, note }, () => { setNote(''); return 'Cleared. These reasons will not bring it back.'; })}>{busy === key ? 'Saving…' : 'Mark cleared'}</button>
-                    <button type="button" className="fm-b is-quiet dl-quiet dl-ck-rm" onClick={startRemove}>Remove…</button>
-                  </>}
-                </div>
+              </div> : null}
+              <div className="dk-acts-row">
+                {removing ? <>
+                  <button type="button" className="fm-b is-danger" disabled={busy === key} aria-busy={busy === key} onClick={remove}>{busy === key ? 'Removing…' : 'Remove ' + e.name}</button>
+                  <button type="button" className="dk-t" onClick={() => { setRemoving(false); setMiss(false); }}>Not now</button>
+                </> : <>
+                  <button type="button" className="fm-b" disabled={busy === key} aria-busy={busy === key} onClick={() => run(key, 'entry.clear', { city: c.id, no: e.no, note }, () => { setNote(''); setNoting(false); return 'Cleared. These reasons will not bring it back.'; })}>{busy === key ? 'Saving…' : 'Clear it'}</button>
+                  <button type="button" className="fm-b is-quiet dl-quiet dl-ck-rm" onClick={startRemove}>Remove…</button>
+                  {noting ? <button type="button" className="dk-t" onClick={() => { setNoting(false); setNote(''); }}>No note</button>
+                    : <button type="button" className="dk-t" onClick={() => { setNoting(true); requestAnimationFrame(() => area.current?.focus()); }}>Add a note</button>}
+                </>}
               </div>
             </section>
           ) : null}
