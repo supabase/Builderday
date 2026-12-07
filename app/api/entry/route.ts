@@ -2,14 +2,14 @@
    your entry. name and pitch come from the page when empty, and always with page=1 (read the page again).
    DELETE /api/entry: delete it, until building closes. The same submit as the editor's tool (lib/server/entries.ts). */
 import { crossSite, no, offline, ok } from '@/lib/server/http';
-import { authUser, authUserFast } from '@/lib/server/supabase';
-import { personByAuth } from '@/lib/server/people';
+import { signedIn } from '@/lib/server/supabase';
+import { personById } from '@/lib/server/people';
 import { deleteEntry, submitEntry, type Upload } from '@/lib/server/entries';
 import { MAX_PIC, PIC_TYPES } from '@/lib/forms';
 
 async function who() {
-  const u = await authUser();
-  return u ? await personByAuth(u.id) : null;
+  const u = await signedIn();
+  return u ? await personById(u.id) : null;
 }
 
 export async function POST(req: Request) {
@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   const t0 = performance.now();
   /* the sign-in token is checked here, not with the Auth server; the person, the allowance and the rest are one call
      to the database inside the submit */
-  const u = await authUserFast(); if (!u) return no('Sign in to submit.', 401);
+  const u = await signedIn(); if (!u) return no('Sign in to submit.', 401);
   const t1 = performance.now();
   let f: FormData; try { f = await req.formData(); } catch { return no('Send the entry as a form.'); }
   const s = (k: string) => { const v = f.get(k); return typeof v === 'string' ? v : ''; };

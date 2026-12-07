@@ -1,6 +1,7 @@
 /* desk.ts: what the desk reads and does. Every action names what it needs (roles.ts) and is written to the log.
    The guest list holds emails, so it is only ever read here, by the server, after the role check. */
-import { admin, asUser } from './supabase';
+import { admin } from './supabase';
+import { asPerson } from './session';
 import { allRows } from './all-rows';
 import { allowed, type Desk, type Need } from './roles';
 import { EVENT_ID, ensurePass, ensurePerson, norm, passOf } from './people';
@@ -126,10 +127,10 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
   const [cityRes, gate, supers, counts, evEntries, roleRes, outRes, logRes, pickRes, jvRes, scRes, placeEntries, votesRes, scoresRes, scouting, guestRes, sceneRes, evCounts, stageRes] = await Promise.all([
     db.from('cities').select('*').order('i'),
     d.super && evId === EVENT.id ? dayGate(Date.now(), true) : Promise.resolve(null),
-    d.super ? db.from('roles').select('id, role, event, city, budget, people!roles_person_fkey(id, email, name, auth_user)').eq('role', 'super').order('created_at') : none,
+    d.super ? db.from('roles').select('id, role, event, city, budget, people!roles_person_fkey(id, email, name, signed_in_at)').eq('role', 'super').order('created_at') : none,
     evId && (seesAll || cur) ? db.rpc('desk_counts', { ev: evId }) : none,
     ev && seesAll && slices.indexOf('standings') >= 0 ? paged((a, b) => db.from('entries').select(ENTRY_COLS).eq('event', ev.id).is('hidden_at', null).is('held_at', null).order('id').range(a, b)) : none,
-    isAdmin ? db.from('roles').select('id, role, event, city, budget, created_at, people!roles_person_fkey(id, email, name, auth_user)').eq('event', evId!).order('created_at', { ascending: false }) : none,
+    isAdmin ? db.from('roles').select('id, role, event, city, budget, created_at, people!roles_person_fkey(id, email, name, signed_in_at)').eq('event', evId!).order('created_at', { ascending: false }) : none,
     isAdmin ? outboxRows(slices.indexOf('log') >= 0 ? 200 : 60) : none,
     isAdmin && slices.indexOf('log') >= 0 ? db.from('log').select('id, what, city, target, data, at, people(name, email)').eq('event', evId!).order('at', { ascending: false }).limit(200) : none,
     isAdmin ? db.from('pick').select('place, at, entries(no, name, city)').eq('event', evId!).order('place') : none,
@@ -138,8 +139,8 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
     cur && (host || scout) ? db.from('entries').select(ENTRY_COLS).eq('city', cur).order('created_at', { ascending: false }) : none,
     cur && (host || scout) && slices.indexOf('votes') >= 0 ? paged((a, b) => db.from('votes').select(VOTE_COLS).eq('entries.city', cur).eq('kind', 'public').order('id').range(a, b)) : none,
     cur && scout && ev?.f.scouting === 'scores' ? db.from('scores').select('criterion, score, entries!inner(no, city)').eq('scout', d.person.id).eq('entries.city', cur) : none,
-    cur && scout && ev?.f.scouting !== 'scores' ? asUser().then((sb) => sb.rpc('my_scouting', { c: cur })) : none,
-    cur && host ? db.from('passes').select('id, source, created_at, checked_in_at, checked_in_how, list_email, editor_seen_at, people!passes_person_fkey(id, email, name, auth_user, entries!entries_owner_fkey(no, event))').eq('city', cur).order('created_at', { ascending: false }).limit(5000) : none,
+    cur && scout && ev?.f.scouting !== 'scores' ? asPerson(d.person.id).rpc('my_scouting', { c: cur }) : none,
+    cur && host ? db.from('passes').select('id, source, created_at, checked_in_at, checked_in_how, list_email, editor_seen_at, people!passes_person_fkey(id, email, name, signed_in_at, entries!entries_owner_fkey(no, event))').eq('city', cur).order('created_at', { ascending: false }).limit(5000) : none,
     cur && host ? db.from('scenes').select('id, position, kind, title, data, notes, hidden, event').eq('city', cur).order('position') : none,
     d.super && all.length > 1 ? paged((a, b) => db.from('passes').select('event').order('id').range(a, b)) : none,
     cur && host ? db.from('stage').select('scene').eq('city', cur).maybeSingle() : none,
@@ -215,8 +216,8 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
     }
     /* the place's own scouts, named by its hosts (2026-12-07); the role row's id, to remove one */
     if (host) {
-      const { data: jr } = await db.from('roles').select('id, budget, people!roles_person_fkey(email, name, auth_user)').eq('role', 'scout').eq('city', cur).order('created_at');
-      state.scouts = ((jr || []) as Row[]).map((x) => { const p = x.people as Row; return { id: x.id as string, email: p.email as string, name: (p.name as string) || null, signedIn: !!p.auth_user, budget: x.budget as number }; });
+      const { data: jr } = await db.from('roles').select('id, budget, people!roles_person_fkey(email, name, signed_in_at)').eq('role', 'scout').eq('city', cur).order('created_at');
+      state.scouts = ((jr || []) as Row[]).map((x) => { const p = x.people as Row; return { id: x.id as string, email: p.email as string, name: (p.name as string) || null, signedIn: !!p.signed_in_at, budget: x.budget as number }; });
     }
     const r = per.get(cur);
     state.counts = { listed: n(r, 'listed'), signedIn: n(r, 'signed_in'), inRoom: n(r, 'in_room'), editors: n(r, 'editors'), entries: state.entries.filter((e) => !e.hidden && !e.held).length, votes: state.entries.reduce((a, e) => a + e.votes, 0), scout: state.entries.reduce((a, e) => a + e.scout, 0) };
@@ -235,7 +236,7 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
     state.guests = ((guestRes.data || []) as Row[]).map((g): DeskGuest => {
       const p = g.people as Row, en = ([] as Row[]).concat((p.entries as Row[] | Row | null) || []).filter((x) => x.event === ev.id);
       const listedAs = String(g.list_email || '');
-      return { person: p.id as string, email: p.email as string, name: (p.name as string) || '', source: g.source as DeskGuest['source'], signedIn: !!p.auth_user, inRoom: ms(g.checked_in_at), inRoomHow: (g.checked_in_how as DeskGuest['inRoomHow']) || null, entry: en.length > 0,
+      return { person: p.id as string, email: p.email as string, name: (p.name as string) || '', source: g.source as DeskGuest['source'], signedIn: !!p.signed_in_at, inRoom: ms(g.checked_in_at), inRoomHow: (g.checked_in_how as DeskGuest['inRoomHow']) || null, entry: en.length > 0,
         listedAs: listedAs && listedAs !== p.email ? listedAs : null, editor: ms(g.editor_seen_at) };
     });
     state.scenes = ((sceneRes.data || []) as DeskScene[]).filter((x) => x.kind !== 'tombola');
@@ -254,7 +255,7 @@ function roleMail(kind: string, event: string | null, rc: string | null, city: s
 
 function personOf(r: Row, used: Map<string, number>, scored?: Map<string, Set<string>>): DeskPerson {
   const p = r.people as Row;
-  return { role: r.id as string, kind: r.role as DeskPerson['kind'], event: (r.event as string) || null, city: (r.city as string) || null, budget: r.budget as number, person: p.id as string, email: p.email as string, name: (p.name as string) || '', signedIn: !!p.auth_user, used: used.get(p.id as string) || 0, scored: scored?.get(p.id as string)?.size || 0 };
+  return { role: r.id as string, kind: r.role as DeskPerson['kind'], event: (r.event as string) || null, city: (r.city as string) || null, budget: r.budget as number, person: p.id as string, email: p.email as string, name: (p.name as string) || '', signedIn: !!p.signed_in_at, used: used.get(p.id as string) || 0, scored: scored?.get(p.id as string)?.size || 0 };
 }
 const outOf = (codes: boolean) => (o: Row): DeskOutbox => ({ id: o.id as string, to: o.to_email as string, template: o.template as string, city: (o.city as string) || null, status: o.status as string, error: (o.error as string) || '', at: ms(o.created_at)!,
   link: o.template === 'code' ? '' : ((o.data as Row)?.link as string) || '', code: codes ? (((o.data as Row)?.code as string) || '') : '' });
@@ -501,7 +502,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
     case 'clock.add':
     case 'clock.end': {
       /* the clock goes through the database functions as the person, so their rules hold here too */
-      const sb = await asUser();
+      const sb = asPerson(d.person.id);
       const r = a.action === 'clock.start' ? await sb.rpc('start_building', { c: city })
         : a.action === 'clock.add' ? await sb.rpc('add_minutes', { c: city, what: a.what === 'vote' ? 'vote' : 'build', mins: Math.trunc(Number(a.mins) || 5) })
           : await sb.rpc('end_early', { c: city, what: a.what === 'vote' ? 'vote' : 'build' });
@@ -704,7 +705,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
         if (nos.length < 2 || nos.some((n) => !byNo.has(n))) return { ok: false, error: 'Choose two or more tied projects from this place.', status: 400 };
         ids = nos.map((n) => byNo.get(n)!);
       }
-      const r = await (await asUser()).rpc('settle_tie', { c: city!, entry_ids: ids });
+      const r = await asPerson(d.person.id).rpc('settle_tie', { c: city!, entry_ids: ids });
       if (r.error) return { ok: false, error: r.error.message, status: 409 };
       forget(city!); await nudgeStage({ city: city! });
       return { ok: true };
@@ -714,7 +715,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
     case 'scout.score': {
       const { data: e } = await db.from('entries').select('id').eq('city', city!).eq('no', Number(a.no)).maybeSingle();
       if (!e) return { ok: false, error: 'That entry is not in this place.', status: 404 };
-      const sb = await asUser();
+      const sb = asPerson(d.person.id);
       const r = a.action === 'scout.vote'
         ? await sb.rpc('scout_vote', { entry_id: e.id, delta: Math.trunc(Number(a.delta) || 0) })
         : await sb.rpc('scout_score', { entry_id: e.id, crit: String(a.crit || ''), val: a.val == null ? null : Math.trunc(Number(a.val)) });

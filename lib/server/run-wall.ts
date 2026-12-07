@@ -2,13 +2,13 @@
    supabase.ts runLets). proxy.ts walls its pages; the reads
    the pages make from the browser (/api/*, which the proxy skips) ask here. Builder Day itself has no wall. */
 import { RUN } from '@/lib/day-data';
-import { authUserFast } from './supabase';
+import { signedIn } from './supabase';
 import { no } from './http';
 
 /* null to go on; otherwise the answer to send */
 export async function runWall(): Promise<Response | null> {
   if (!RUN) return null;
-  const u = await authUserFast();
+  const u = await signedIn();
   return u ? null : no('Sign in with your Supabase team account.', 401);
 }
 

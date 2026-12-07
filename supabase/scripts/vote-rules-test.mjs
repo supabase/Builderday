@@ -67,7 +67,7 @@ try {
   await sleep(5200);   /* the day's gate is kept five seconds */
   const mk = async (who) => (await rest(e, 'people', { method: 'POST', body: JSON.stringify({ email: who + D, name: who[0].toUpperCase() + who.slice(1) }) }))[0];
   const [amy, ben, cal, peer, scout, host] = [await mk('amy'), await mk('ben'), await mk('cal'), await mk('peer'), await mk('scout'), await mk('host')];
-  const entry = async (p, slug) => (await rest(e, 'entries', { method: 'POST', body: JSON.stringify({ city: CITY, owner: p.id, slug, name: 'Rules ' + slug, pitch: 'A test entry', url: 'https://example.com/' + slug, repo: 'https://github.com/supabase/supabase', created_at: iso(Date.now() - 20 * MIN) }) }))[0];
+  const entry = async (p, slug) => (await rest(e, 'entries', { method: 'POST', body: JSON.stringify({ city: CITY, owner: p.id, slug, name: 'Rules ' + slug, pitch: 'A test entry', url: 'https://example.com/' + slug, repo: 'https://github.com/supabase/supabase', created_at: iso(Date.now() - 20 * MIN), held_at: null }) }))[0];
   const A = await entry(amy, 'rul-a'), B = await entry(ben, 'rul-b'), C = await entry(cal, 'rul-c');
   await rest(e, 'passes', { method: 'POST', body: JSON.stringify({ person: peer.id, city: CITY, source: 'host', list_email: 'peer' + D }) });
   await rest(e, 'roles', { method: 'POST', body: JSON.stringify({ person: scout.id, role: 'scout', event: EV, city: CITY, budget: 10 }) });

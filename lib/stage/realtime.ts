@@ -6,9 +6,7 @@
    row changes, when the channel joins, and every ten seconds. The clock on the screens is the server's: the offset
    is measured on each refresh. While the channel is down the link says so and every key is off. */
 
-import { createBrowserClient } from '@supabase/ssr';
-import { BASE } from '@/lib/routes';
-import { RUN } from '@/lib/day-data';
+import { createClient } from '@supabase/supabase-js';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { askOf } from './act';
 import type { StageDriver, SendResult } from './driver';
@@ -118,9 +116,8 @@ export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
     if (ending) { window.clearTimeout(ending); ending = 0; }
     if (ch || typeof window === 'undefined') return;
     closing = false;
-    /* the session's cookie as the server writes it (lib/server/supabase.ts COOKIE_OPTS): under the site's path, and a
-       run-through's own name; otherwise a refresh here would write a second cookie at / for all of supabase.com */
-    sb ??= createBrowserClient(o.url, o.anon, { cookieOptions: { path: BASE || '/', sameSite: 'lax', secure: location.protocol === 'https:', ...(RUN ? { name: 'sb-' + RUN + '-auth-token' } : {}) } });
+    /* the public key only: the stage reads what anyone may read, and the site's sessions are its own (no Auth) */
+    sb ??= createClient(o.url, o.anon, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
     make();
     poll = window.setInterval(check, 10000);
     document.addEventListener('visibilitychange', onShow);

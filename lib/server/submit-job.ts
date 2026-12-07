@@ -62,20 +62,12 @@ export async function latestOf(person: string, event: string): Promise<Submissio
 
 /* one submit's state for its person; a submit nobody is working on (a function cut off) is started again from here,
    so the person's own page keeps it moving */
-export async function statusFor(who: { person: string } | { auth: string }, id: string): Promise<SubmissionView | null> {
-  /* the sheets: from this server's board of recent changes (one read a second for all of them) */
-  if ('auth' in who) {
-    const r = await boardRow(id, who.auth);
-    if (!r) return null;
-    if (r.state === 'checking' && stalled(r)) after(() => runSubmission(id));
-    return viewOf(r);
-  }
-  /* one call: the submission, only when it is this person's own */
-  const q = admin().from('submissions').select('*, people!inner(auth_user)').eq('id', id);
-  const { data } = await ('auth' in who ? q.eq('people.auth_user', who.auth) : q.eq('person', who.person)).maybeSingle();
-  if (!data) return null;
-  if (data.state === 'checking' && stalled(data)) after(() => runSubmission(id));
-  return viewOf(data);
+export async function statusFor(who: { person: string }, id: string): Promise<SubmissionView | null> {
+  /* from this server's board of recent changes (one read a second for all the sheets) */
+  const r = await boardRow(id, who.person);
+  if (!r) return null;
+  if (r.state === 'checking' && stalled(r)) after(() => runSubmission(id));
+  return viewOf(r);
 }
 function stalled(s: Row): boolean {
   const now = Date.now(), lease = s.lease ? new Date(s.lease as string).getTime() : 0;

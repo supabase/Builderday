@@ -6,7 +6,7 @@
    Signing in to the desk is a Supabase account (or the six-digit code while its switch is on): the signed hd_desk
    cookie, set only then, opens it (see keys.ts). */
 import { cookies } from 'next/headers';
-import { admin, asUser } from './supabase';
+import { admin, signedIn } from './supabase';
 import { DESK_COOKIE, deskMarkOk } from './keys';
 import { bootstrapSuper, deskRoles, rolesOf, type Person, type Role } from './people';
 import { events, placeEvents } from './events';
@@ -25,16 +25,13 @@ export type Desk = {
 
 /* the desk's person, or why not */
 export async function deskUser(): Promise<Desk | { error: string; status: number }> {
-  const sb = await asUser();
   /* the sign-in and the map of places (cached) at once; then the person with their roles in one read */
-  const [{ data }, places, jar] = await Promise.all([sb.auth.getUser(), placeEvents(), cookies(), events()]);
-  const u = data.user;
-  if (!u || !u.email) return { error: 'Sign in to the desk with your email.', status: 401 };
+  const [u, places, jar] = await Promise.all([signedIn(), placeEvents(), cookies(), events()]);
+  if (!u) return { error: 'Sign in to the desk with your email.', status: 401 };
   if (!deskMarkOk(u.id, jar.get(DESK_COOKIE)?.value)) return { error: 'The desk needs a code from your email, even if you are signed in on this device.', status: 401 };
-  const { data: row } = await admin().from('people').select('id, email, name, auth_user, roles!roles_person_fkey(id, role, event, city, budget)').eq('auth_user', u.id).maybeSingle();
-  /* only a sign-in this server checked links an Auth user to a person (auth.ts) */
+  const { data: row } = await admin().from('people').select('id, email, name, signed_in_at, roles!roles_person_fkey(id, role, event, city, budget)').eq('id', u.id).maybeSingle();
   if (!row) return { error: 'Sign in to the desk with your email.', status: 401 };
-  const p = { id: row.id, email: row.email, name: row.name, auth_user: row.auth_user } as Person;
+  const p = { id: row.id, email: row.email, name: row.name, signed_in_at: row.signed_in_at } as Person;
   let roles = (row.roles || []) as Role[];
   if (await bootstrapSuper(p, roles)) roles = await rolesOf(p.id);
   roles = deskRoles(roles);
