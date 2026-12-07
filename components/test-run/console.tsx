@@ -12,6 +12,7 @@ const WHO: { as: AsWho; line: string }[] = [
   { as: 'builder', line: 'On the list. Once checked in, submits a project from the city page or the editor.' },
   { as: 'voter', line: 'Anyone with a Supabase account: votes and reacts on the city page.' },
   { as: 'scout', line: 'A scout for this place: 10 votes worth 5 each, from minute 60.' },
+  { as: 'none', line: 'Signed out, like a visitor from a link: sees the pages, and is asked to sign in to vote.' },
 ];
 
 export function Console({ me, places, city, as, asCity, state: first }: {
@@ -35,7 +36,11 @@ export function Console({ me, places, city, as, asCity, state: first }: {
     } catch { setMsg({ text: 'No connection. Try again.', bad: true }); return false; }
     finally { setBusy(null); }
   }
-  const beAs = async (who: AsWho) => { if (await send('be:' + who, { do: 'be', as: who })) location.reload(); };
+  const beAs = async (who: AsWho) => {
+    /* no account: end this browser's sign-in first, as Sign out does */
+    if (who === 'none') { setBusy('be:none'); await fetch(at('/api/auth/out'), { method: 'POST' }).catch(() => null); }
+    if (await send('be:' + who, { do: 'be', as: who })) location.reload();
+  };
 
   const open = (path: string) => at(path);
   const place = places.find((p) => p.id === city)?.name || city;
@@ -119,9 +124,11 @@ export function Console({ me, places, city, as, asCity, state: first }: {
         <div className="tr-keys">
           {s.builderIn === false ? <button type="button" className="tr-key" disabled={!!busy} onClick={() => send('in', { do: 'checkin', on: true }, 'Checked in.')}>Check them in</button> : null}
           {s.builderIn ? <button type="button" className="tr-key" disabled={!!busy} onClick={() => send('in', { do: 'checkin', on: false }, 'Checked out.')}>Check them out</button> : null}
+          <button type="button" className="tr-key" disabled={!!busy} onClick={() => send('pf', { do: 'project', fault: true }, 'Their project is in, held: a host has to look at it.')}>{busy === 'pf' ? 'Adding…' : 'Give them a project with a fault'}</button>
+          <button type="button" className="tr-key" disabled={!!busy} onClick={() => send('pc', { do: 'project', fault: false }, 'Their project is in and on the list.')}>{busy === 'pc' ? 'Adding…' : 'Give them a project with no fault'}</button>
           {s.builderEntry && !s.builderHeld ? <a className="tr-key" href={open('/city/' + city + '/p/' + encodeURIComponent(s.builderEntry))} target="_blank" rel="noopener noreferrer">Their project</a> : null}
         </div>
-        <p className="tr-note">To try the real check-in, be yourself and use the desk’s Check-in tab.</p>
+        <p className="tr-note">Both projects are Launch Week’s page, with its real screenshot and scroll video, as if the builder had submitted it. With a fault, the checks found commits from before the start: it waits off the list until a host clears it on the desk, and the builder’s sheet says why. Each press replaces their project. To try the real check-in, be yourself and use the desk’s Check-in tab.</p>
       </section>
 
       <section className="tr-sec" aria-labelledby="tr-open">
