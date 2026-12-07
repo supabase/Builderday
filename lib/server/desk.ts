@@ -68,7 +68,8 @@ function entryOfRow(e: Row, host: boolean, stuffed?: Map<string, Stuffed>): Desk
     pictureFrom: (e.picture_from as string) || null, via: e.via as string, by: (e.with_names as string) || (p?.name as string) || '', byEmail: host ? String(p?.email || '') : '', city: e.city as string,
     flags: st?.flags || [], hidden: !!e.hidden_at, held: !!e.held_at, fin: e.final_rank == null ? null : Number(e.final_rank), created: ms(e.created_at)!, votes: (t?.votes as number) || 0, judge: (t?.judge_votes as number) || 0,
     scoreSum: (t?.score_sum as number) || 0, scoreN: (t?.score_n as number) || 0, reached: ms(t?.reached_at) || ms(e.created_at)!, tie: e.tie_rank == null ? null : Number(e.tie_rank),
-    check: deskCheck(e.entry_checks, st), votesClean: st ? st.total - st.flagged : undefined,
+    check: deskCheck(e.entry_checks, st), /* the tally less what the flagged votes added: equal to votes when nothing is flagged, scouts' weight included */
+    votesClean: st ? ((t?.votes as number) || 0) - st.flaggedPts : undefined,
     clip: (e.clip as string) || null, favicon: (e.favicon as string) || null, products: (e.products as string[]) || [] };
 }
 

@@ -7,15 +7,16 @@ import { allRows } from './all-rows';
 import { admin } from './supabase';
 
 type Row = Record<string, unknown>;
-export const VOTE_COLS = 'entry, person, ip, created_at, people!inner(email, account_created_at), entries!inner(city)';
+export const VOTE_COLS = 'entry, person, ip, weight, created_at, people!inner(email, account_created_at), entries!inner(city)';
 const THROWAWAY = ['mailinator.com', 'guerrillamail.com', '10minutemail.com', 'tempmail.com', 'temp-mail.org', 'yopmail.com', 'trashmail.com', 'sharklasers.com', 'getnada.com', 'dispostable.com', 'maildrop.cc'];
 const DAY = 86400000;
 
-export type Stuffed = { flags: string[]; flagged: number; total: number; single: number; signal: boolean };
+/* flagged and total count votes; flaggedPts is what the flagged ones add to the tally (a scout's counts more) */
+export type Stuffed = { flags: string[]; flagged: number; flaggedPts: number; total: number; single: number; signal: boolean };
 
 export function stuffing(votes: Row[]): Map<string, Stuffed> {
   const out = new Map<string, Stuffed>();
-  const get = (e: string) => { let s = out.get(e); if (!s) { s = { flags: [], flagged: 0, total: 0, single: 0, signal: false }; out.set(e, s); } return s; };
+  const get = (e: string) => { let s = out.get(e); if (!s) { s = { flags: [], flagged: 0, flaggedPts: 0, total: 0, single: 0, signal: false }; out.set(e, s); } return s; };
   const flag = (s: Stuffed, f: string) => { if (s.flags.indexOf(f) < 0) s.flags.push(f); };
   const byIpMin = new Map<string, Set<number>>(), byBase = new Map<string, number[]>(), perPerson = new Map<string, number>();
   votes.forEach((v, i) => {
@@ -35,7 +36,7 @@ export function stuffing(votes: Row[]): Map<string, Stuffed> {
   });
   byIpMin.forEach((set, k) => { if (set.size >= 8) { set.forEach((i) => bad.add(i)); flag(get(k.split('|')[0]), 'one-address'); } });
   byBase.forEach((l, k) => { if (l.length >= 3) { l.forEach((i) => bad.add(i)); flag(get(k.split('|')[0]), 'plus-copies'); } });
-  bad.forEach((i) => { get(votes[i].entry as string).flagged++; });
+  bad.forEach((i) => { const s = get(votes[i].entry as string); s.flagged++; s.flaggedPts += Number(votes[i].weight) || 1; });
   out.forEach((s) => {
     const many = s.total >= 10 && s.flagged / s.total >= 0.3, lone = s.total >= 20 && s.single / s.total >= 0.8;
     if (lone) flag(s, 'single-votes');
