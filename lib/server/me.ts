@@ -16,7 +16,7 @@ export type MyEntry = {
   /* a host is checking it (or has): only once the checks put it on the hosts' list, never the score */
   check: EntryCheck | null;
 };
-type EntryCheck = { standing: 'check' | 'cleared' | 'removed'; reasons: string[]; ready: string; note: string; removedWhy: string };
+type EntryCheck = { standing: 'check' | 'cleared' | 'removed'; reasons: string[]; ready: string; have?: string[]; fix?: string; note: string; removedWhy: string };
 export type Me = {
   signedIn: true; email: string; name: string | null;
   /* checkedIn: a host checked them in at the door (rule 7c); editorSeen: the last call from their editor ("editor connected");
@@ -68,7 +68,7 @@ function checkFor(raw: unknown): EntryCheck | null {
   const st = standingOf(k.score, k.review);
   if (st === 'clear') return null;
   const words = builderWords((k.signals || []).map((s) => s.id));
-  return { standing: waiting(st) ? 'check' : st === 'removed' ? 'removed' : 'cleared', reasons: waiting(st) ? words.reasons : [], ready: words.ready, note: k.builder_note || '', removedWhy: st === 'removed' ? k.review_note || '' : '' };
+  return { standing: waiting(st) ? 'check' : st === 'removed' ? 'removed' : 'cleared', reasons: waiting(st) ? words.reasons : [], ready: words.ready, have: words.have, fix: words.fix, note: k.builder_note || '', removedWhy: st === 'removed' ? k.review_note || '' : '' };
 }
 
 export async function meOf(p: Person, req?: Request): Promise<Me> {
