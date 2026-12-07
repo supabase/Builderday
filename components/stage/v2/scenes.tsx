@@ -305,7 +305,7 @@ function Top3(p: P) {
   if (p.step === TOP3_PRESENT || p.step === TOP3_DECIDE) return (
     <div className="v2-sc v2-three" data-decide={p.step === TOP3_DECIDE ? '' : undefined}>
       <div className="v2-three-h">
-        <Kicker>{p.step === TOP3_DECIDE ? 'The hosts are choosing 1st, 2nd and 3rd' : 'The top 3 by votes · demos'}</Kicker>
+        <Kicker>{p.step === TOP3_DECIDE ? 'The judges are choosing the city winner' : 'The top 3 by votes · demos'}</Kicker>
         {talk !== null ? <p className="v2-talk v2-num">{mmss(talk)}</p> : null}
       </div>
       <ol className="v2-three-l">

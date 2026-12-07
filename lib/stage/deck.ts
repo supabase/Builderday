@@ -103,7 +103,7 @@ export const TOUR_STEPS: { cap: string; sub: string; sel: string; n?: number }[]
 
 /* The end of the night (votes pick the three, the hosts set the places): what each step of the top 3 shows, and how
    many places are revealed at a step (third first) */
-export const TOP3_STEPS = ['Three closed places', 'Call up the three to demo', 'The hosts decide', 'Reveal third', 'Reveal second', 'Reveal first'];
+export const TOP3_STEPS = ['Three closed places', 'Call up the three to demo', 'The judges decide', 'Reveal third', 'Reveal second', 'Reveal first'];
 export const TOP3_PRESENT = 1, TOP3_DECIDE = 2, TOP3_REVEAL = 3;
 export const placesShown = (step: number) => Math.max(0, Math.min(3, step - TOP3_REVEAL + 1));
 /* a scene of a kind the wall no longer draws is left out wherever it is still stored: the tombola (removed 2026-12-04)
