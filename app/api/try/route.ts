@@ -3,7 +3,7 @@
    the tester the signed cookie names (lib/server/test-run.ts readMe), only on their own test places. */
 import { body, no, offline, ok, str } from '@/lib/server/http';
 import { RUN } from '@/lib/day-data';
-import { be, checkInBuilder, fill, placeState, readMe, reset, setClock } from '@/lib/server/test-run';
+import { be, builderProject, checkInBuilder, fill, placeState, readMe, reset, setClock } from '@/lib/server/test-run';
 import { AS_LABEL, type AsWho } from '@/lib/test-run';
 
 export const dynamic = 'force-dynamic';
@@ -27,6 +27,7 @@ export async function POST(req: Request) {
       await setClock(me, city, at);
     } else if (what === 'checkin') await checkInBuilder(me, city, b.on === true);
     else if (what === 'fill') await fill(me, city, Math.max(1, Math.min(17, Math.round(Number(b.n) || 8))));
+    else if (what === 'project') await builderProject(me, city, b.fault === true);
     else if (what === 'reset') await reset(me, city);
     else if (what !== 'state') return no('Unknown control.');
     return ok({ state: await placeState(me, city) });
