@@ -36,7 +36,7 @@ export const BuildTerm = memo(function BuildTerm({ p, way, setWay, you }: { p: n
   const now = [...BEATS].reverse().find((b) => m >= b.at)?.at ?? 0;
   const st = (from: number): CSSProperties => { const v = smooth((m - from) / 2.5); return { opacity: Math.max(v, 0.0001), transform: `translateY(${(1 - v) * 4}px)` }; };
   const tick = (from: number) => (m >= from + RUN ? <span className="ok">✓</span> : <span className="run" aria-hidden="true">:::</span>);
-  const label = `A session in your editor, minute by minute: you ask for a map of tonight’s gigs with tickets left; at minute 4 it creates a Supabase project, at 11 a table of gigs, at 26 it edits the query, at 47 the tests pass and it deploys to gig-map.vercel.app; at minute ${SUBMIT_AT} the project is submitted ${way === 'browser' ? 'in the browser' : 'from the editor'}.`;
+  const label = `A session with your agent, minute by minute: you ask for a map of tonight’s gigs with tickets left; at minute 4 it creates a Supabase project, at 11 a table of gigs, at 26 it edits the query, at 47 the tests pass and it deploys to gig-map.vercel.app; at minute ${SUBMIT_AT} the project is submitted ${way === 'browser' ? 'in the browser' : 'from the editor'}.`;
   return (
     <div className="bt" data-way={way}>
       <div className="bt-term" role="img" aria-label={label}>
@@ -66,7 +66,7 @@ export const BuildTerm = memo(function BuildTerm({ p, way, setWay, you }: { p: n
       {setWay ? <div className="how-ways" role="group" aria-label="Two ways to submit">
         <span className="wk">Submit</span>
         {(['browser', 'editor'] as const).map((w) => (
-          <button key={w} type="button" aria-pressed={way === w} onClick={() => setWay(w)}>{w === 'browser' ? 'In your browser' : 'From your editor'}</button>
+          <button key={w} type="button" aria-pressed={way === w} onClick={() => setWay(w)}>{w === 'browser' ? 'In your browser' : 'From your agent'}</button>
         ))}
       </div> : null}
     </div>

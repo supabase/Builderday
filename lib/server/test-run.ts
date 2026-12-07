@@ -127,9 +127,9 @@ export async function arrive(m: Omit<Me, 'x'>): Promise<{ ok: true; first: strin
 
 /* ---------------- being someone else ---------------- */
 const tag = (p: string) => p.replace(/-/g, '').slice(0, 8);
-export const personaEmail = (as: Exclude<AsWho, 'me'>, me: Me) => as + '.' + tag(me.p) + '@' + PERSONA_DOMAIN;
+export const personaEmail = (as: Exclude<AsWho, 'me' | 'none'>, me: Me) => as + '.' + tag(me.p) + '@' + PERSONA_DOMAIN;
 const firstName = (m: Me) => (m.n || m.e.split('@')[0]).split(/[ .]/)[0];
-const personaName = (as: Exclude<AsWho, 'me'>, m: Me) => ({ builder: 'Builder', voter: 'Voter', scout: 'Scout' })[as] + ' (' + firstName(m) + '’s test)';
+const personaName = (as: Exclude<AsWho, 'me' | 'none'>, m: Me) => ({ builder: 'Builder', voter: 'Voter', scout: 'Scout' })[as] + ' (' + firstName(m) + '’s test)';
 
 function placeOK(m: Me, city: string) {
   if (!isTestId(city) || !placesOf(m).includes(city)) throw new Error('That is not one of your test places.');
@@ -138,6 +138,8 @@ function placeOK(m: Me, city: string) {
 export async function be(m: Me, as: AsWho, city: string): Promise<{ ok: true } | { ok: false; error: string }> {
   placeOK(m, city);
   await ensurePlace(city);
+  /* no account: the browser signs out first (the console calls /api/auth/out); only the bar's cookie changes here */
+  if (as === 'none') { await showAs('none', city); return { ok: true }; }
   if (as === 'me') {
     const s = await signInPerson(m.e, m.n);
     if (!s.ok) return s;
@@ -237,7 +239,8 @@ export async function fill(m: Me, city: string, n = 8): Promise<{ added: number;
     const when = at(k, fresh.length);
     const { data: e, error } = await db.from('entries').insert({
       held_at: null, city, event: TEST_EVENT, owner: b.id, slug, name, pitch, url: 'https://supabase.com', repo: 'https://github.com/supabase/supabase',
-      picture: '/sample/projects/' + slug + '.jpg', picture_from: 'shot', products: ['database', 'auth'], created_at: when, updated_at: when, via: 'web',
+      /* with the base: a video's poster is not passed through at() */
+      picture: (process.env.NEXT_PUBLIC_BASE_PATH || '') + '/sample/projects/' + slug + '.jpg', picture_from: 'shot', products: ['database', 'auth'], created_at: when, updated_at: when, via: 'web',
     }).select('id').single();
     if (error || !e) throw new Error(error?.message || 'no entry');
     /* checked and cleared, so no check looks at the made-up repository and no sweep holds it */
@@ -281,6 +284,39 @@ export async function fill(m: Me, city: string, n = 8): Promise<{ added: number;
   await db.from('log').insert({ who: m.p, what: 'test run: ' + fresh.length + ' sample projects, ' + votes + ' votes', city, event: TEST_EVENT });
   forget(city);
   return { added: fresh.length, votes };
+}
+
+/* ---------------- the test builder's own project ---------------- */
+/* Gives the tester's builder a project in this place, as if they had submitted it: Launch Week's page with its real
+   screenshot, icon and scroll clip. With a fault, the checks found commits from before the start and a big first push,
+   so it waits for a host (off the list, the desk's Needs a look, the builder's held box); without, it is checked and in.
+   Checks in the builder and starts the clock at minute 40 if needed. */
+export async function builderProject(m: Me, city: string, fault: boolean) {
+  placeOK(m, city);
+  const db = admin();
+  const { data: c } = await db.from('cities').select('build_start, build_end').eq('id', city).single();
+  if (!c?.build_start) await setClock(m, city, 40);
+  else if (c.build_end && Date.parse(c.build_end as string) < Date.now()) throw new Error('Building has closed here: move the clock back first.');
+  await checkInBuilder(m, city, true);
+  const p = await ensurePerson(personaEmail('builder', m), personaName('builder', m));
+  await db.from('entries').delete().eq('owner', p.id).eq('event', TEST_EVENT);
+  const now = new Date().toISOString(), base = process.env.NEXT_PUBLIC_BASE_PATH || '';
+  const { data: e, error } = await db.from('entries').insert({
+    held_at: fault ? now : null, city, event: TEST_EVENT, owner: p.id, slug: 'launch-week', name: 'Launch Week',
+    pitch: 'Five days of launches from Supabase, one a day.', url: 'https://supabase.com/launch-week', repo: 'https://github.com/supabase/supabase',
+    picture: base + '/sample/shot.jpg', picture_from: 'shot', favicon: base + '/sample/icon.png', clip: base + '/sample/clip.mp4', products: ['database', 'auth', 'storage'],
+    created_at: now, updated_at: now, via: 'web',
+  }).select('id').single();
+  if (error || !e) throw new Error(error?.message || 'no entry');
+  const repo = 'https://github.com/supabase/supabase';
+  const signals = fault ? [
+    { id: 'old-commits', w: 0.6, say: 'Commits dated before the start: the first is from years ago.', link: repo + '/commits' },
+    { id: 'big-first', w: 0.35, say: 'The first push already held a large finished project.', link: repo },
+  ] : [];
+  /* read at the press, as a submit's checks are (swept_at would say it was read after the close) */
+  await db.from('entry_checks').upsert({ entry: e.id, score: fault ? 0.74 : 0, signals, notes: [], checked_at: now, swept_at: null });
+  await db.from('log').insert({ who: m.p, what: 'test run: builder project ' + (fault ? 'with a fault' : 'with no fault'), city, event: TEST_EVENT });
+  forget(city); await nudgeStage({ city });
 }
 
 /* ---------------- reset ---------------- */

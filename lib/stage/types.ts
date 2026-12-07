@@ -74,3 +74,5 @@ export type StageAction =
 /* a partner on the foot band: its name (the logo's alt) and its logo, an app path or a full address, in its own colours */
 /* h: the logo's height beside Supabase's 40 px lockup, as the city covers set it (DevKorea 40, Dreambase 21) */
 export type Partner = { name: string; logo: string; h?: number };
+/* how many partners a place shows after Supabase, as on Luma; the stage, the desk and the server keep to it */
+export const MAX_PARTNERS = 2;

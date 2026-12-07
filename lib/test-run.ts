@@ -17,8 +17,8 @@ export const PERSONA_DOMAIN = 'persona.test';
 export const isPersona = (email: string | null | undefined) => String(email || '').toLowerCase().endsWith('@' + PERSONA_DOMAIN);
 
 /* who a tester can be in the test run */
-export type AsWho = 'me' | 'builder' | 'voter' | 'scout';
-export const AS_LABEL: Record<AsWho, string> = { me: 'You (host and admin)', builder: 'Builder', voter: 'Voter', scout: 'Scout' };
+export type AsWho = 'me' | 'builder' | 'voter' | 'scout' | 'none';
+export const AS_LABEL: Record<AsWho, string> = { me: 'You (host and admin)', builder: 'Builder', voter: 'Voter', scout: 'Scout', none: 'No account' };
 /* the cookie the browser reads for the test run's bar (who you are acting as, and in which place); never a secret */
 export const AS_COOKIE = 'hd_test_as';
 export const readAs = (v: string | undefined | null): { as: AsWho; city: string } | null => {

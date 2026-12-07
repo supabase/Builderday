@@ -167,7 +167,7 @@ async function call(w: Who, name: string, a: Record<string, unknown>, req: Reque
     if (!e) return text('No entry yet. ' + clock + inRoom, false, { checkedIn: !inRoom });
     /* the checks, in the same words as the entry sheet */
     if (e.check?.standing === 'removed') return text('A host removed your entry' + (e.check.removedWhy ? ': ' + e.check.removedWhy : '.') + ' If you think this is wrong, talk to the host in the room.', false, { removed: true });
-    const held = e.check?.standing === 'check' ? ' A host will come by to look at your project with you. ' + e.check.reasons.join(' ') + ' ' + e.check.ready + ' Your entry stays in the list meanwhile.' : '';
+    const held = e.check?.standing === 'check' ? ' ' + ['A host will come by to look at your project with you.', ...e.check.reasons, e.check.ready].filter(Boolean).join(' ') + ' Your entry stays in the list meanwhile.' : '';
     const order = snap.entries.slice().sort(rankOrder), i = order.findIndex((x) => x.no === e.no), me = order[i];
     if (!me) return text('Your entry, ' + e.name + ', is hidden from the ranking for now: the hosts are looking at it. ' + clock, false, { place: null });
     /* while the counts are hidden the editor knows no more than the page: the entry is in, nothing about its count */

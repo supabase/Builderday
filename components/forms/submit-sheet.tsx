@@ -246,7 +246,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
           </div>
         ) : null}
       </form>
-      {edit || !SERVER.live || !MCP_ON ? null : <EditorFold city={cityName || undefined} label="Or submit from your editor" roomNote={false} />}
+      {edit || !SERVER.live || !MCP_ON ? null : <EditorFold city={cityName || undefined} label="Or submit from your agent" roomNote={false} />}
       </>}
       </div>
     </>
@@ -255,14 +255,17 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
 
 /* the checks, as the builder reads them: a host will come by (why, and what to have ready, and a word for the host), the
    host cleared it, or the host removed it and why */
-function CheckBox({ c }: { c: EntryCheck }) {
+export function CheckBox({ c }: { c: EntryCheck }) {
   const { id } = useSheet();
   const [note, setNote] = useState(c.note), [said, setSaid] = useState(''), [busy, setBusy] = useState(false);
   if (c.standing === 'cleared') return <p className={FM_NOTE + ' mt-2'} data-check="cleared">A host checked your entry. All good.</p>;
   if (c.standing === 'removed') return (
-    <div className="fm-check mt-3" data-check="removed" role="status">
-      <h3 className="gr-in">A host removed your entry</h3>
-      <p className={FM_P}>{c.removedWhy || 'It is off the list.'} If you think this is wrong, talk to the host in the room.</p>
+    <div className="fm-held" data-check="removed" role="status">
+      <p className="fm-held-lead"><i className="fm-held-dot" aria-hidden="true" />A host removed your entry.</p>
+      <dl className="fm-held-rows">
+        <div><dt>Why</dt><dd>{c.removedWhy || 'It is off the list.'}</dd></div>
+        <div><dt>Think it’s wrong?</dt><dd>Talk to the host in the room.</dd></div>
+      </dl>
     </div>
   );
   const save = async () => {
@@ -270,18 +273,23 @@ function CheckBox({ c }: { c: EntryCheck }) {
     const r = await store.noteEntry(note);
     setBusy(false); setSaid(r.ok ? (note.trim() ? 'Sent to the hosts.' : 'Note removed.') : r.error);
   };
+  /* older answers carry only the sentence: show it whole */
+  const have = c.have ?? (c.ready ? [c.ready] : []);
   return (
-    <div className="fm-check mt-3" data-check="check">
-      <h3 className="gr-in">A host will come by to look at your project with you</h3>
-      <p className={FM_P}>Our checks found something a host needs to see in the room. Until a host clears it, your entry is off the public list.</p>
-      {c.reasons.length ? <ul className="fm-reasons">{c.reasons.map((r) => <li key={r}>{r}</li>)}</ul> : null}
-      <p className={FM_NOTE}>{c.ready}</p>
-      <div className={FM_F + ' mt-2'}>
-        <label className={FM_L} htmlFor={id + '-note'}><span>Anything the host should know?</span><small>Optional</small></label>
-        <textarea className="fm-i" id={id + '-note'} rows={2} maxLength={500} value={note} placeholder="For example: I started from the Supabase Next.js template" onChange={(e) => setNote(e.target.value)} />
-      </div>
-      <div className={FM_ACT}><button className="fm-b" type="button" disabled={busy || note.trim() === c.note} aria-busy={busy || undefined} onClick={save}><Swap on={busy} idle="Send to the hosts" busy="Sending…" /></button></div>
-      <p className={FM_NOTE + (said ? '' : ' sr-only')} role="status">{said}</p>
+    <div className="fm-held" data-check="check">
+      <p className="fm-held-lead"><i className="fm-held-dot" aria-hidden="true" />A host comes by before your entry goes on the list.</p>
+      <dl className="fm-held-rows">
+        {c.reasons.length ? <div><dt>Why</dt><dd>{c.reasons.map((r) => <span key={r}>{r}</span>)}</dd></div> : null}
+        {c.fix ? <div><dt>To fix it</dt><dd>{c.fix}</dd></div> : null}
+        {have.length ? <div><dt>Have open</dt><dd>{have.map((h) => <span key={h}>{h}</span>)}</dd></div> : null}
+        <div><dt><label htmlFor={id + '-note'}>Note for the host</label></dt><dd>
+          <form className="fm-held-in" onSubmit={(e) => { e.preventDefault(); if (!busy && note.trim() !== c.note) save(); }}>
+            <input className="fm-i" id={id + '-note'} maxLength={500} value={note} placeholder="Optional" onChange={(e) => setNote(e.target.value)} />
+            <button className={FM_T} type="submit" disabled={busy || note.trim() === c.note} aria-busy={busy || undefined}><Swap on={busy} idle="Send" busy="Sending…" /></button>
+          </form>
+          <p className={FM_NOTE + (said ? '' : ' sr-only')} role="status">{said}</p>
+        </dd></div>
+      </dl>
     </div>
   );
 }

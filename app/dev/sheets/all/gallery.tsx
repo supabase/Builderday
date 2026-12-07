@@ -111,10 +111,16 @@ const ME: Me = {
   signedIn: true, email: 'ana@example.com', name: 'Ana', roles: [], entry: null, votes: {}, scouting: {}, editor: { url: 'https://zwyb.supabase.co/functions/v1/mcp/9f2c4a' },
   pass: { city: 'london', cityName: 'London', source: 'luma', checkedIn: false, start: '2026-12-10T18:00:00Z', offset: 0, editorSeen: null },
 };
+/* minutes from now, for a building that is on */
+const SOON = (m: number) => new Date(Date.now() + m * 60000).toISOString();
 function Accounts() {
   const A = (note: string, me: Me | null, extra: Partial<Parameters<typeof AccountBody>[0]> = {}) => <Card note={note} label="Your account" wide art={accountArt(me)}><AccountBody me={me} email={me?.email} onSignOut={noop} onSignIn={noop} {...extra} /></Card>;
   return (
     <>
+      {A('1 · A voter before the day: signed in, no place.', { ...ME, pass: null, open: false }, { claimLook: 'closed' })}
+      {A('2 · A voter on the day: signed in, no place.', { ...ME, pass: null, open: true }, { claimLook: 'closed' })}
+      {A('3 · A builder before the day: on the list for London.', { ...ME, open: false })}
+      {A('4 · A builder on the day: London building, checked in.', { ...ME, open: true, pass: { ...ME.pass!, checkedIn: true, start: SOON(-30), buildStart: SOON(-30) } })}
       {A('Signed out.', null)}
       {A('On the list for London, not checked in, editor not connected.', ME)}
       {A('Checked in, editor connected.', { ...ME, pass: { ...ME.pass!, checkedIn: true, editorSeen: '2026-12-09T14:02:00Z' } })}

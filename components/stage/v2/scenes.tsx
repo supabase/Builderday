@@ -267,7 +267,7 @@ function Questions({ url }: P) {
 function Board(p: P) {
   const { cfg, ev } = useWall(), w = p.world, live = w.phase === 'build' || w.phase === 'vote', at = showsAt(p);
   const lead = !w.hidden ? p.ranked.ranking[0] : null, newest = w.arrivals[0];
-  if (!live) return <OneLine top={w.phase === 'done' ? 'Voting has closed' : 'Building starts soon'} line={w.phase === 'done' ? plural(w.total, 'entry') + '.' : 'Get your editor open.'} />;
+  if (!live) return <OneLine top={w.phase === 'done' ? 'Voting has closed' : 'Building starts soon'} line={w.phase === 'done' ? plural(w.total, 'entry') + '.' : 'Get your agent open.'} />;
   return (
     <div className="v2-sc v2-board">
       <Kicker>{w.phase === 'build' ? 'Building and voting' : 'Voting'}</Kicker>
@@ -305,7 +305,7 @@ function Top3(p: P) {
   if (p.step === TOP3_PRESENT || p.step === TOP3_DECIDE) return (
     <div className="v2-sc v2-three" data-decide={p.step === TOP3_DECIDE ? '' : undefined}>
       <div className="v2-three-h">
-        <Kicker>{p.step === TOP3_DECIDE ? 'The hosts are choosing 1st, 2nd and 3rd' : 'The top 3 by votes · demos'}</Kicker>
+        <Kicker>{p.step === TOP3_DECIDE ? 'The judges are choosing the winner of this city' : 'The top 3 by votes · demos'}</Kicker>
         {talk !== null ? <p className="v2-talk v2-num">{mmss(talk)}</p> : null}
       </div>
       <ol className="v2-three-l">

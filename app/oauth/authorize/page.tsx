@@ -6,7 +6,7 @@ import { EVENT } from '@/lib/day-data';
 import { backendOn } from '@/lib/server/env';
 import { appAt, checkAsk, clientLabel } from '@/lib/server/oauth';
 
-export const metadata = { ...pageMeta('Connect your editor · ' + EVENT.name, 'Sign in to let your editor submit to ' + EVENT.name + '.'), robots: { index: false, follow: false } };
+export const metadata = { ...pageMeta('Connect your agent · ' + EVENT.name, 'Sign in to let your agent submit to ' + EVENT.name + '.'), robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
 
 /* /oauth/authorize: an editor's sign-in (lib/server/oauth.ts). It names the editor and where the answer goes, asks the
@@ -16,11 +16,11 @@ type Q = Record<string, string | string[] | undefined>;
 export default async function Authorize({ searchParams }: { searchParams: Promise<Q> }) {
   const raw = await searchParams, q: Record<string, string> = {};
   Object.entries(raw).forEach(([k, v]) => { if (typeof v === 'string') q[k] = v; });
-  if (!backendOn()) return <InCard word="Editor" title="Not open here" text="Signing in from an editor is not open on this site." />;
+  if (!backendOn()) return <InCard word="Editor" title="Not open here" text="Signing in from an agent is not open on this site." />;
   const a = await checkAsk(q);
   if (!a.ok) return (
     <InCard word="Editor" title="This sign-in can’t go on" text={a.error}>
-      {a.back ? <a className="fm-b w-full" href={a.back}>Back to your editor</a> : null}
+      {a.back ? <a className="fm-b w-full" href={a.back}>Back to your agent</a> : null}
     </InCard>
   );
   let to = '', web = false;

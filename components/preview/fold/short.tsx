@@ -72,7 +72,7 @@ export function FoldShort({ city, cityId, auto, step, more, signin = true }: { c
           </li>
           {/* the editor server needs a sign-in, so it goes with it */}
           {signin && MCP_ON ? <li className="rd-extra-ed" style={{ ['--i' as string]: 2 }}>
-            <div><h4>Submit from your editor</h4><p>The browser needs nothing. To submit by asking your editor instead, add the Builder Day server.</p></div>
+            <div><h4>Submit from your agent</h4><p>The browser needs nothing. To submit by asking your agent instead, add the Builder Day server.</p></div>
             <div className="rd-extra-line">
               <EditorLine url={fs.editor} signedIn={signedIn} onCopy={() => setWaiting(true)} />
               {fs.editor ? <Live s={seen ? 'on' : waiting ? 'wait' : 'idle'} seen={seen} city={mine} /> : null}
