@@ -1,9 +1,9 @@
 'use client';
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { StageCfg } from '@/lib/stage/config';
 import { createLocalDriver, type StageDriver } from '@/lib/stage/driver';
 import { createRealtimeDriver } from '@/lib/stage/realtime';
-import { worldFromSnap } from '@/lib/stage/live-world';
+import { stageMarks, worldFromSnap } from '@/lib/stage/live-world';
 import type { CityLive, StageRow, SceneRow, StageSnap } from '@/lib/stage/types';
 import type { World } from '@/lib/stage/world';
 import { BD_WALL, rankBy, type WallEvent } from '@/lib/stage/event';
@@ -12,6 +12,7 @@ import { REFRESH_EVENT } from '@/lib/test-run';
 import { stageCity, stageDrive } from '@/app/desk/[city]/remote/actions';
 import { StageWall } from './wall';
 import { StageRemote } from './remote';
+import { useSnap } from './use';
 import { at } from '@/lib/routes';
 
 /* The real wall (/city/<id>/stage) and the real remote (/desk/<id>/remote). With the backend reachable both run on
@@ -27,15 +28,17 @@ const realtime = (id: string, l: Live): StageDriver => createRealtimeDriver({
 });
 
 /* the city's numbers for the wall: its snapshot every few seconds, the other nine every half minute */
-function useNumbers(id: string, on: boolean, others = true) {
+function useNumbers(id: string, on: boolean, others = true, live?: CityLive) {
   const [snap, setSnap] = useState<CitySnap | null>(null);
   const [day, setDay] = useState<DaySnap | null>(null);
+  const readCity = useRef<() => void>(() => {});
   useEffect(() => {
     if (!on) return;
     let stop = false;
     const get = async <T,>(u: string, f: (v: T) => void) => { try { const r = await fetch(at(u), { cache: 'no-store' }); if (r.ok && !stop) f(await r.json() as T); } catch { /* the next read tries again */ } };
     const city = () => get<CitySnap>('/api/city/' + id + '/snapshot', setSnap), all = async () => { if (others) await get<DaySnap>('/api/day/snapshot', setDay); };
     void city(); void all();
+    readCity.current = () => { if (!stop) void city(); };
     /* a hidden page asks nothing; it reads both again when it is back (below) */
     const seen = () => document.visibilityState === 'visible';
     const a = window.setInterval(() => { if (seen()) void city(); }, 5000), b = window.setInterval(() => { if (seen()) void all(); }, 30000);
@@ -51,13 +54,27 @@ function useNumbers(id: string, on: boolean, others = true) {
       window.removeEventListener('online', back); window.removeEventListener('pageshow', back);
     };
   }, [id, on, others]);
-  return { snap, day };
+  /* a host's press (start, end of building, close) reaches the wall through Realtime at once: read the numbers now too */
+  const press = live ? [live.build_start, live.build_end, live.vote_end].join() : '';
+  useEffect(() => { if (on && press) readCity.current(); }, [on, press]);
+  /* and just after each of the wall's own moments (the reveal, the close): what is hidden is decided by the server at the
+     moment it answers, so the counts come with the first read after; a second read covers a clock a little ahead */
+  const marks = useMemo(() => (live ? stageMarks(live, snap) : []), [live, snap]);
+  useEffect(() => {
+    if (!on) return;
+    const now = Date.now(), next = marks.find((t) => t > now - 200);
+    if (next == null || next - now > 6 * 3600_000) return;
+    const ids = [300, 1500].map((d) => window.setTimeout(() => readCity.current(), Math.max(0, next - now) + d));
+    return () => ids.forEach((t) => window.clearTimeout(t));
+  }, [on, marks]);
+  return { snap, day, marks };
 }
 
 export function StageLive({ start }: { start: WallStart }) {
   const [driver] = useState<StageDriver>(() => start.live ? realtime(start.city, start.live) : createLocalDriver({ ...start.local!, talkMin: start.cfg.talkMin }));
   useEffect(() => () => driver.close(), [driver]);
-  const { snap, day } = useNumbers(start.city, !!start.live);
+  const cityLive = useSnap(driver).city;
+  const { snap, day, marks } = useNumbers(start.city, !!start.live, true, cityLive);
   /* the ranking counts what the place's event says (Builder Day: every vote, as always) */
   const ev = start.event ?? BD_WALL;
   const by = useCallback((done: boolean) => rankBy(ev, done), [ev]);
@@ -72,7 +89,7 @@ export function StageLive({ start }: { start: WallStart }) {
   }, []);
   return (
     <main className="sp" data-idle={idle ? '' : undefined}>
-      <StageWall driver={driver} cfg={start.cfg} name={start.name} url={start.url} seed={start.seed} content="seeded" first={start.first} keys source={start.live ? source : undefined} event={ev} />
+      <StageWall driver={driver} cfg={start.cfg} name={start.name} url={start.url} seed={start.seed} content="seeded" first={start.first} keys source={start.live ? source : undefined} marks={start.live ? marks : undefined} event={ev} />
       {start.note ? <p className="sp-note" role="status">{start.note}</p> : null}
     </main>
   );
@@ -89,7 +106,8 @@ export function RemoteLive({ city, name, first, live, event = BD_WALL, wall }: {
   const wide = useWide();
   /* the city's entries for the host's pick, newest first (the snapshot every few seconds, as the wall reads it); with
      the wall beside it, the other cities too, as the wall reads them */
-  const { snap, day } = useNumbers(city, true, wide);
+  const cityLive = useSnap(driver).city;
+  const { snap, day, marks } = useNumbers(city, true, wide, cityLive);
   const entries = snap ? snap.entries.slice().sort((a, b) => b.created - a.created).map((e) => ({ id: String(e.no), name: e.name, by: e.by ?? '', at: e.created })) : null;
   const by = useCallback((done: boolean) => rankBy(event, done), [event]);
   const source = useCallback((o: { city: CityLive; now: number; rows: number; arrivals: number }): World => worldFromSnap({ snap, day, ...o, by }), [snap, day, by]);
@@ -97,7 +115,7 @@ export function RemoteLive({ city, name, first, live, event = BD_WALL, wall }: {
     <main className="sp-rm" data-wide={wide ? '' : undefined}>
       {wide ? (
         <section className="sp-rm-wall" aria-label="What the screen shows">
-          <StageWall driver={driver} cfg={wall.cfg} name={name} url={wall.url} seed={wall.seed} content="seeded" first={first} source={source} event={event} framed mirror />
+          <StageWall driver={driver} cfg={wall.cfg} name={name} url={wall.url} seed={wall.seed} content="seeded" first={first} source={source} marks={marks} event={event} framed mirror />
         </section>
       ) : null}
       <StageRemote driver={driver} name={name} first={first} event={event} entries={entries} />

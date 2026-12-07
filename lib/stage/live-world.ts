@@ -29,6 +29,15 @@ function votesAt(steps: SnapStep[], t: number): Map<number, { v: number; j: numb
 }
 
 /* by: what the ranking counts (lib/stage/event.ts, from the place's event and the phase); Builder Day counts every vote */
+/* The moments the wall changes on its own (ms): the start, the counts shown, building's end and the close. The ranking
+   moves on the board tick, but crosses these the moment they pass, and the numbers are read again right after each,
+   so the reveal and the close show on the second. */
+export function stageMarks(city: CityLive, snap: CitySnap | null): number[] {
+  if (city.build_start == null) return [];
+  const s = city.build_start, be = city.build_end ?? s + city.build_min * 60000, end = city.vote_end ?? be + city.vote_after * 60000;
+  const showAt = snap?.city.showAt, show = snap?.hidden?.until ?? (showAt == null ? null : s + showAt * 60000);
+  return [...new Set([s, be, end, ...(show != null ? [Math.min(show, end)] : [])])].sort((a, b) => a - b);
+}
 export function worldFromSnap(o: { snap: CitySnap | null; day: DaySnap | null; city: CityLive; now: number; rows: number; arrivals: number; by?: (done: boolean) => RankBy }): World {
   const { city, now } = o, phase = phaseOf(city, now), by = o.by ? o.by(phase === 'done') : 'votes';
   /* the public snapshot is frozen while the counts are hidden; the wall then prints no count and nothing moves */

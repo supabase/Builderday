@@ -71,14 +71,18 @@ export type WallProps = {
   event?: WallEvent;
   /* the numbers behind the live scenes: the seeded world by default; the real pages pass the snapshots' */
   source?: (o: { city: CityLive; now: number; rows: number; arrivals: number }) => World;
+  /* moments the ranking crosses the second they pass instead of at the next tick (lib/stage/live-world.ts stageMarks) */
+  marks?: readonly number[];
 };
 
-export function StageWall({ driver, cfg, name, url, seed, content, first, keys = false, framed = false, mirror = false, className, source, event = BD_WALL }: WallProps) {
+export function StageWall({ driver, cfg, name, url, seed, content, first, keys = false, framed = false, mirror = false, className, source, marks, event = BD_WALL }: WallProps) {
   const snap = useSnap(driver), now = useSecond(driver, first), reduced = useReduced();
   const deck = visible(snap.deck), s = deck.find((x) => x.id === snap.row.scene) ?? deck[0], step = s ? snap.row.step : 0;
   const base = useArrival(s?.id ?? '', step);
   /* the ranking moves on the board tick; counts and the countdown on the second */
-  const tickMs = cfg.tick * 1000, tick = Math.floor(now / tickMs) * tickMs;
+  const tickMs = cfg.tick * 1000;
+  let tick = Math.floor(now / tickMs) * tickMs;
+  for (const m of marks ?? []) if (m > tick && m <= now) tick = m;
   const make = useMemo(() => source ?? ((x: { city: CityLive; now: number; rows: number; arrivals: number }) => worldAt({ seed, content, ...x })), [source, seed, content]);
   const world = useMemo(() => make({ city: snap.city, now, rows: cfg.rows, arrivals: cfg.arrivals }), [make, snap.city, now, cfg.rows, cfg.arrivals]);
   const ranked = useMemo(() => make({ city: snap.city, now: tick, rows: cfg.rows, arrivals: cfg.arrivals }), [make, snap.city, tick, cfg.rows, cfg.arrivals]);
