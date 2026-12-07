@@ -29,9 +29,8 @@ export function SubmitSheet({ o, who, done, again, share }: { o: SubmitOpts; who
   const [mine] = useState(() => store.entryFor(who.handle));
   const edit = !!mine, saved = useRef<Entry | null>(null), demoRef = useRef<HTMLInputElement>(null);
   const cityName = edit ? (mine!.cityName || cityLabel(mine!.city)) : (o.cityName || cityLabel(o.city));
-  /* a submit still being checked (or waiting for a host, or just refused) opens on its steps; Edit from there opens the
-     form (stepsSeen) */
-  const [doneEntry, setDoneEntry] = useState<Entry | null>(() => { const sub = meNow()?.submission; return mine && sub && sub.state !== 'published' && sub.state !== 'replaced' && stepsSeen !== sub.id ? mine : null; });
+  /* the sheet always opens on the form (Edit means edit); the steps show only right after a press */
+  const [doneEntry, setDoneEntry] = useState<Entry | null>(null);
   const [gone, setGone] = useState(false);
   const [needRoom] = useState(() => { const m = meNow(); return store.isLive() && !!m?.pass && !m.pass.checkedIn; }), roomRef = useRef<HTMLButtonElement>(null);
   /* signed in but on no city's list: they can vote, and the sheet says how to get on a list rather than show a form */
@@ -49,8 +48,6 @@ export function SubmitSheet({ o, who, done, again, share }: { o: SubmitOpts; who
     </Sheet>
   );
 }
-/* the submit whose steps were left by Edit: the next open shows the form */
-let stepsSeen: string | null = null;
 function deadlineOf(edit: boolean, mine: Entry | null, o: SubmitOpts) { return edit ? (mine!.deadline || o.deadline) : o.deadline; }
 function until(edit: boolean, mine: Entry | null, o: SubmitOpts) { const d = deadlineOf(edit, mine, o); return d ? atCity(d, o.off) : ''; }
 
@@ -376,8 +373,8 @@ function StepsView({ sub, edit, entry, cityName, until: untilT, again, share, h,
       <div className={FM_DONE}><div className={FM_ACT}>
         {sub.state === 'published' ? <button className="fm-b g" type="button" data-share onClick={() => share(entry)}>Share</button> : null}
         {sub.state === 'refused'
-          ? <button className="fm-b g" type="button" data-again onClick={() => { stepsSeen = sub.id; close(); again(); }}>Fix it</button>
-          : <button className="fm-b" type="button" data-again onClick={() => { stepsSeen = sub.id; close(); again(); }}>Edit</button>}
+          ? <button className="fm-b g" type="button" data-again onClick={() => { close(); again(); }}>Fix it</button>
+          : <button className="fm-b" type="button" data-again onClick={() => { close(); again(); }}>Edit</button>}
         <button className="fm-b" type="button" data-close>{sub.state === 'checking' ? 'Close' : 'Done'}</button>
       </div></div>
     </>
