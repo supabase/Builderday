@@ -112,10 +112,15 @@ export async function confirmToken(token: string): Promise<{ ok: true; person: P
 /* A preview signs in to a stand-in project (lib/signin.ts), whose accounts prove nothing about who someone is, and
    previews use the real database. So there a stand-in account is a test person of its own, never a real one: its email
    becomes <name>.<domain>@standin.test (no staff domain, no Luma place, no one else's roles), and it counts as a code
-   sign-in (it votes only with a place on a list). A role for it is given by hand on the desk. On a dev server with the
-   local database the stand-in is the real thing there, unless STAND_IN_GUARD=on (to test this). */
+   sign-in (it votes only with a place on a list). A role for it is given by hand on the desk. Off on the local database
+   (unless STAND_IN_GUARD=on, to test this) and on the staging branch a preview uses (next.config.ts sets it off). */
 const localDb = () => /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(process.env.NEXT_PUBLIC_SUPABASE_URL || '');
-export const standInGuarded = () => !!STAND_IN && (!localDb() || process.env.STAND_IN_GUARD === 'on');
+export const standInGuarded = () => {
+  if (!STAND_IN) return false;
+  const g = (process.env.STAND_IN_GUARD || '').trim().toLowerCase();
+  /* off only where next.config.ts says the database is staging; on for a real one, and on the local one when asked */
+  return g === 'on' || (g !== 'off' && !localDb());
+};
 export const STAND_IN_DOMAIN = 'standin.test';
 export function standInEmail(email: string): string {
   const e = norm(email), at = e.lastIndexOf('@');
