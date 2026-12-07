@@ -122,8 +122,8 @@ if (MODE === 'picked') {
     out.push(`insert into pick (event, place, entry) values (${q(EV)}, ${i + 1}, (select id from entries where city=${q(t.city)} and slug=${q(t.slug)}));`));
   out.push(`update events set picks_shown_at=now() where id=${q(EV)};`);
 }
-// a host for London and a super admin, to sign in as (the stand-in sign-in at /dev/sign-in)
-for (const [email, name, role, city] of [['bd.host.london@hackday.test', 'London host', 'host', 'london'], ['bd.admin@hackday.test', 'Admin', 'super', null]]) {
+// a host and a scout for London and a super admin, to sign in as (the stand-in sign-in at /dev/sign-in)
+for (const [email, name, role, city] of [['bd.host.london@hackday.test', 'London host', 'host', 'london'], ['bd.scout.london@hackday.test', 'London scout', 'scout', 'london'], ['bd.admin@hackday.test', 'Admin', 'super', null]]) {
   out.push(`insert into people (email, name) values (${q(email)}, ${q(name)});`);
   out.push(`insert into roles (person, role, event, city, budget) values (${pid(email)}, ${q(role)}, ${role === 'super' ? 'null' : q(EV)}, ${city ? q(city) : 'null'}, 50);`);
 }

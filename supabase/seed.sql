@@ -57,13 +57,14 @@ begin
   end loop;
 end $$;
 
--- people: a super admin, two hosts, two judges, builders and voters
+-- people: a super admin, two hosts, two judges, a scout, builders and voters
 insert into public.people (email, name) values
   ('owner@hackday.test', 'Owner'),
   ('host.berlin@hackday.test', 'Lena Vogel'),
   ('host.london@hackday.test', 'Sam Okafor'),
   ('judge.berlin@hackday.test', 'Ines Duarte'),
   ('judge.all@hackday.test', 'Kofi Mensah'),
+  ('scout.london@hackday.test', 'Ada Mensah'),
   ('dion.zeneli@supabase.io', 'Dion')
 on conflict (email) do nothing;
 insert into public.roles (person, role, city, event, budget)
@@ -73,7 +74,8 @@ select p.id, r.role, r.city, case when r.role = 'super' then null else 'builder-
   ('host.berlin@hackday.test', 'host', 'berlin'),
   ('host.london@hackday.test', 'host', 'london'),
   ('judge.berlin@hackday.test', 'judge', 'berlin'),
-  ('judge.all@hackday.test', 'judge', null)
+  ('judge.all@hackday.test', 'judge', null),
+  ('scout.london@hackday.test', 'scout', 'london')
 ) as r(email, role, city) join public.people p on p.email = r.email
 where not exists (select 1 from public.roles x where x.person = p.id and x.role = r.role and x.city is not distinct from r.city);
 

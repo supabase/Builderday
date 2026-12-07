@@ -97,6 +97,7 @@ Press Sign in on any page. On this machine it opens `/dev/sign-in` instead of su
 | `bd.admin@hackday.test` | Super admin: every place on the desk (`/desk`) |
 | `bd.host.london@hackday.test` | London's host: check-in, entries, the stage and its remote |
 | `bd.london.judge0@hackday.test` | A London judge (once London is past minute 60) |
+| `bd.scout.london@hackday.test` | A London scout: votes on the city page like anyone, each vote counts as 5, no desk |
 | `bd.london.0@hackday.test` | A London builder, checked in, with an entry |
 | any new address | A visitor: can vote and react, not submit |
 

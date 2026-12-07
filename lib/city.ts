@@ -122,6 +122,14 @@ export function world(c: CityCfg, voted: Votes, judged?: Readonly<Record<string,
   };
 }
 
+/* this visitor's votes left in the place, one per project (EVENT.voteBudget; null: no limit). The rows are the entries
+   on show, so a vote on one hidden since holds no place, as on the server (cast_vote) */
+export function votesLeft(W: CityWorld): number | null {
+  if (EVENT.voteBudget == null) return null;
+  return Math.max(0, EVENT.voteBudget - W.rows.filter((o) => o.mine > 0).length);
+}
+export const NO_VOTES_LEFT = 'You have used your ' + EVENT.voteBudget + ' votes here. Take one back to vote for this project.';
+
 export function slugOf(p: Project): string { return p.slug || slug(p.name); }
 
 export function projectPath(city: string, slug: string): string { return '/city/' + city + '/p/' + slug; }

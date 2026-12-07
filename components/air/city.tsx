@@ -5,7 +5,7 @@ import type { WheelCfg } from '@/components/wheel/config';
 import { useSecond, type DayClock } from '@/components/board/clock';
 import type { Day } from '@/components/board/day-model';
 import type { Item } from '@/components/board/announce';
-import { slugOf, type CityWorld, type Row, countsIn } from '@/lib/city';
+import { slugOf, votesLeft, type CityWorld, type Row, countsIn } from '@/lib/city';
 import type { HomeWorld } from '@/lib/home';
 import { EPOCH, EVENT, PICKERS, HAS_FINAL, toFinal } from '@/lib/day-data';
 import { CODE, PLACE } from '@/lib/places';
@@ -309,7 +309,7 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
   const before = useMemo(() => new Map(W10.ranked.map((o) => [o.p.id, o.v])), [W10]);
   const top = W.ranked[0]?.v ?? 0, scale = barScaleFor(air.barScale, hidden ? Math.max(...W.ranked.map((o) => o.v), 0) : top, air.barCells);
   const third = W.ranked[2], fourth = W.ranked[3];
-  const voted = W.rows.filter((o) => o.mine > 0).length;
+  const voted = W.rows.filter((o) => o.mine > 0).length, left = votesLeft(W);
   /* why the last vote did not go through, for a few seconds */
   const said = useVoteSaid(), [gone, setGone] = useState(0), sayIt = said && said.at !== gone ? said.text : '';
   useEffect(() => { if (!said) return; const t = window.setTimeout(() => setGone(said.at), 6000); return () => window.clearTimeout(t); }, [said]);
@@ -339,6 +339,7 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
           </InputGroup>
         </div>
         {gate.can && !hidden ? <p className="oa-key" aria-hidden="true">+N = votes in the last 10 min</p> : null}
+        {gate.can && left != null ? <p className="oa-key" aria-live="polite">{left} of {EVENT.voteBudget} votes left</p> : null}
       </div>
       {W.state === 'done' && W.ranked.some((o) => o.tie === 'open') ? <p className="oa-told">A tie on votes decides a top-{EVENT.finalists} place. The host settles it here soon.</p>
         : W.state === 'done' && W.ranked.some((o) => o.tie === 'settled') ? <p className="oa-rule">A tie on votes for a top-{EVENT.finalists} place was settled by the host.</p> : null}

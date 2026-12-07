@@ -385,6 +385,8 @@ export function meKnown(ms = 3000): Promise<void> {
 /* the person's sign-in and entry; nothing on the server and in the first render, so hydration matches */
 /* why the last vote did not go through, for a short line by the ranking */
 let voteSaid: { at: number; text: string } | null = null;
+/* a vote the page refuses before asking the server (no votes left): said where the ranking is, like a refusal */
+export function sayVote(text: string) { voteSaid = { at: Date.now(), text }; emit(); }
 export function useVoteSaid(): { at: number; text: string } | null { return useSyncExternalStore(subscribe, () => voteSaid, () => null); }
 export function useFormsState(): FormsState { return useSyncExternalStore(subscribe, snapshot, () => SERVER); }
 export function formsState(): FormsState { return snapshot(); }

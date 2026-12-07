@@ -44,8 +44,8 @@ import { cityAt, focusCity } from '@/components/board/day-model';
 import { clampTower, TOWER_BOUNDS, TOWER_DEF } from '@/components/air/tower';
 import { sampleFirst } from './day-city';
 import { routes } from '@/lib/routes';
-import { slugOf } from '@/lib/city';
-import { store, useFormsState, useVotes, useMe } from '@/components/forms/store';
+import { NO_VOTES_LEFT, slugOf, votesLeft } from '@/lib/city';
+import { sayVote, store, useFormsState, useVotes, useMe } from '@/components/forms/store';
 import { useForms } from '@/components/forms/forms-provider';
 import { HomePass } from '@/components/air/city';
 import { useReacts } from '@/components/air/reacts';
@@ -241,6 +241,7 @@ function HomeProject({ at: open, seed, world, cityHref, live, close }: {
     if (!W.voting) return;
     const mine = store.votes(voteKey);
     if (mine[id]) { const n = { ...mine }; delete n[id]; store.setVotes(voteKey, n); return; }
+    if (votesLeft(W) === 0) { sayVote(NO_VOTES_LEFT); return; }
     (forms ? forms.ensureVoter() : Promise.resolve(true)).then((ok) => { if (ok) store.setVotes(voteKey, { ...store.votes(voteKey), [id]: 1 }); });
   };
   if (!o) return null;
