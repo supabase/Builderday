@@ -15,6 +15,7 @@ import { loadFlowDiagram } from './flow-diagram-loader';
 import { TourProvider } from './tenant';
 import { useTour } from './session';
 import { useTone } from '@/components/stage/tone';
+import { Moves } from '@/components/shared/moves';
 import './tour.css';
 
 /* A platform-tour chapter as a slide on the wall: the console's chapter frame (badge, headline, the live proof),
@@ -49,7 +50,7 @@ export function TourChapterScene({ s, step, city }: Props) {
         ) : !ready && LIVE.includes(chapter.proof ?? '') ? null : !tour && LIVE.includes(chapter.proof ?? '') ? (
           <Note text="The platform tour’s Supabase project is not set up on this server." />
         ) : (
-          <TourProvider tour={tour}>
+          <Moves><TourProvider tour={tour}>
             <main className="flex h-full flex-col" style={PAD}>
               {/* every chapter's title sits in the same spot: content runs from the top, and the badge row is kept
                   even when a chapter has no badge */}
@@ -74,7 +75,7 @@ export function TourChapterScene({ s, step, city }: Props) {
                 ) : null}
               </div>
             </main>
-          </TourProvider>
+          </TourProvider></Moves>
         )}
       </div>
     </div>

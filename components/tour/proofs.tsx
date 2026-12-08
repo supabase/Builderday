@@ -10,7 +10,7 @@
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import QRCode from "qrcode";
 import { ImageUp, Table2 } from "lucide-react";
 import { createClient, createRealtimePeer, tourFetch } from "@/components/tour/client";
@@ -555,7 +555,7 @@ function TableConsole({
               <tbody>
                 <AnimatePresence initial={false}>
                   {rows.map((r, i) => (
-                    <motion.tr
+                    <m.tr
                       key={r.id}
                       // position only: a scaled layout animation squashes the row
                       layout="position"
@@ -592,7 +592,7 @@ function TableConsole({
                           </span>
                         </td>
                       ) : null}
-                    </motion.tr>
+                    </m.tr>
                   ))}
                 </AnimatePresence>
               </tbody>
@@ -604,7 +604,7 @@ function TableConsole({
           <ul className="-mx-4 -mt-2">
             <AnimatePresence initial={false}>
               {logs.map((l) => (
-                <motion.li
+                <m.li
                   key={l.n}
                   layout="position"
                   initial={{ opacity: 0, y: -6 }}
@@ -625,7 +625,7 @@ function TableConsole({
                   <span className={cn("text-right", l.note ? "text-destructive" : "text-muted-foreground")}>
                     {l.note ?? `${l.ms}ms`}
                   </span>
-                </motion.li>
+                </m.li>
               ))}
             </AnimatePresence>
           </ul>
@@ -937,7 +937,7 @@ export function TeamNotesProof() {
             {(notes ?? []).map((r, i) => {
               const got = lit?.includes(r.id) ?? false;
               return (
-                <motion.tr
+                <m.tr
                   key={r.id}
                   animate={{
                     opacity: lit && !got ? 0.3 : 1,
@@ -949,7 +949,7 @@ export function TeamNotesProof() {
                   <td className="py-2 pl-4 text-muted-foreground">{r.id}</td>
                   <td className="truncate py-2 pr-3">{r.title}</td>
                   <td className="truncate py-2 pr-4">{r.ownerName}</td>
-                </motion.tr>
+                </m.tr>
               );
             })}
           </tbody>

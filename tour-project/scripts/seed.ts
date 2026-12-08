@@ -132,6 +132,28 @@ async function main(): Promise<void> {
   }
   console.log(`ensured ${customerIds.size} retail customers`);
 
+  // 3b. The second Auth slide's notes. Its migration adds them only for people who already exist, so a project
+  //     migrated before this seed made the people has none: add them here, once.
+  const NOTES: [string, string][] = [
+    ["Book the venue", "dana"], ["Order coffee", "dana"], ["Print badges", "dana"],
+    ["Test the wifi", "mira"], ["Charge the mics", "mira"],
+    ["Draft the run of show", "theo"], ["Payroll for March", "rosa"],
+  ];
+  const { count: noteCount, error: noteCountError } = await admin
+    .schema("tour").from("team_notes").select("id", { count: "exact", head: true });
+  if (noteCountError) throw new Error(`team_notes count failed: ${noteCountError.message}`);
+  if (!noteCount) {
+    const owner = (who: string) => {
+      const id = customerIds.get(`${who}@kestrel.explain.internal`);
+      if (!id) throw new Error(`no person ${who} for the team notes`);
+      return id;
+    };
+    const { error: notesError } = await admin.schema("tour").from("team_notes")
+      .insert(NOTES.map(([title, who]) => ({ title, owner: owner(who) })));
+    if (notesError) throw new Error(`team_notes insert failed: ${notesError.message}`);
+    console.log(`seeded ${NOTES.length} team notes`);
+  }
+
   // 4. Orders. Deleted and rebuilt rather than upserted: the counts the room
   //    reads (Dana's four, Mira's nine, sixty-one in the table) are the point,
   //    and an accumulating seed would drift them on every re-run.
