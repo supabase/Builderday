@@ -157,8 +157,7 @@ function Submits() {
       {F('Sending.', { f: FILLED, busy: true })}
       {F('Closed while filling it in.', { f: FILLED, closed: true })}
       {F('Editing an entry.', {}, { mine: MINE })}
-      <Card note="Submitted." label="Submitted" wide art={{ city: 'manta' }}><DoneView edit={false} entry={MINE} cityName="Manta" until="12:00" again={noop} share={noop} /></Card>
-      <Card note="Changes saved." label="Saved" wide art={{ city: 'manta' }}><DoneView edit entry={MINE} cityName="Manta" until="12:00" again={noop} share={noop} /></Card>
+      <Card note="Submitted." label="Submitted" wide art={{ city: 'manta' }}><DoneView entry={MINE} cityName="Manta" again={noop} share={noop} /></Card>
       <Card note="Deleted." label="Entry" wide art={{ city: 'manta' }}><GoneView cityName="Manta" /></Card>
       <Card note="Signed in, on no list." label="Entry" wide art={{}}><NotListedView /></Card>
     </>

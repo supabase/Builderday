@@ -1,7 +1,7 @@
 /* entries.ts: the one submit, for both doors (the form on a city's page and the editor's MCP tool), with the checks of
    lib/hackday-server.ts really run:
    - the clock: only while building runs in the entry's city, and not while a super admin has paused submissions;
-   - one entry per person: a second submit edits the first;
+   - one entry per person, submitted once: a second submit is refused (delete the entry to send another);
    - the repository (required): GitHub must be able to read it, and it must be made on the day (a block); a fork is a
      flag for the hosts;
    - the demo link: fetched once, guarded; no answer is a flag, never a block.
@@ -214,6 +214,10 @@ export async function submitEntry(who: Person | { auth: string }, input: SubmitI
   const clock = clockSays(c, now);
   if (clock) return { ok: false, status: 409, error: clock, field: 'closed' };
   if (!gate.ok) return { ok: false, status: gate.status, error: gate.error, field: 'room' };
+  /* one submit per person (owner, 2026-12-07): what was captured at the press is what voters see, so an entry is never
+     edited. A refused first submit leaves no entry, so it can be sent again; to send a different project, the person
+     deletes the entry, and its votes go with it */
+  if (old) return { ok: false, status: 409, error: CHECKS.find((x) => x.id === 'one')!.say!({}), field: 'one' };
 
   /* the public name: Luma's, or what the person types the first time; never from the email */
   const by = String(input.by || '').trim().slice(0, 60);
@@ -228,22 +232,21 @@ export async function submitEntry(who: Person | { auth: string }, input: SubmitI
   if (demo && !urlOK(demo)) return { ok: false, error: 'Check the demo link. It needs to be a full web address.', field: 'demo' };
   if (video && !urlOK(video)) return { ok: false, error: 'Check the video link. It needs to be a full web address.', field: 'video' };
 
-  /* the picture the person sent, kept now (it travels with this submit); named by the person when the entry is new */
-  const first = !old || !!old.held_at;
-  const upload = o.upload ? await store(cityId, 'up-' + (old?.id || p.id), o.upload) : null;
+  /* the picture the person sent, kept now (it travels with this submit); always a first submit now */
+  const first = true;
+  const upload = o.upload ? await store(cityId, 'up-' + p.id, o.upload) : null;
   if (o.upload && !upload) return { ok: false, error: 'The picture could not be saved. Try again.', field: 'picture' };
 
-  /* one call for the write: the entry when there is none (held until its checks are done; an edit leaves the shown
-     version in place), the submission, and the entry as the person's page shows it */
+  /* one call for the write: the entry (held until its checks are done), the submission, and the entry as the person's
+     page shows it */
   const input2: Input = { repo, demo, video, keep: !!o.keepPicture, fromPage: !!o.fromPage, via: o.via, upload };
-  /* the page goes to a reader now, beside the other steps, unless the shown version was read from the same link in the
-     last half hour (that reading stands) or no reader is up (the run reads it in a sandbox of its own) */
-  const reread = !first && !!old && old.url === demo && old.capture === 'done' && !!old.captured_at && now - new Date(old.captured_at).getTime() < 30 * 60_000;
-  const queue = captureOn() && !!demo && !reread && (await readersUp()) > 0;
+  /* the page goes to a reader now, beside the other steps, unless no reader is up (the run reads it in a sandbox of its
+     own) */
+  const queue = captureOn() && !!demo && (await readersUp()) > 0;
   const steps0 = firstSteps({ demo: !!demo, repo: !!repo, capture: captureOn() && !!demo });
   if (queue) steps0.capture = { s: 'run', say: 'Waiting for a browser' };
   const w = await db.rpc('press_write', {
-    person: p.id, city: cityId, ev, entry: old?.id || null, name: newName,
+    person: p.id, city: cityId, ev, entry: null, name: newName,
     fresh: { slug: 'new-' + Math.random().toString(36).slice(2, 10), url: demo || repo, repo: repo || '', via: o.via },
     sub: { first, pressed_at: new Date(now).toISOString(), input: input2, steps: steps0, cap: queue ? 'queued' : 'none' },
   });
