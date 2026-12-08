@@ -531,7 +531,9 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       return { ok: true };
     }
     case 'scene.add': {
-      const kind = ['speaker', 'words', 'link', 'product'].indexOf(String(a.kind)) >= 0 ? String(a.kind) : 'words';
+      /* a host adds speakers only (owner, 2026-12-08) */
+      if (String(a.kind) !== 'speaker') return { ok: false, error: 'Only speaker slides can be added.', status: 400 };
+      const kind = 'speaker';
       const { data: last } = await db.from('scenes').select('position').eq('city', city!).order('position', { ascending: false }).limit(1);
       /* new slides go after Welcome by default, where speakers come in the evening */
       const at = Number.isInteger(a.position) ? Number(a.position) : (last?.[0]?.position ?? 0) + 1;

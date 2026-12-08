@@ -18,7 +18,8 @@ type Kind = 'speaker' | 'words' | 'link' | 'product';
 /* the deck opens with these, in this order, and they stay there: nothing moves them or goes before them */
 const PINNED = ['doors', 'video', 'welcome'];
 const pinned = (sc: DeskScene) => sc.event && PINNED.includes(sc.kind);
-const KINDS: Kind[] = ['speaker', 'words', 'link', 'product'];
+/* a host adds speakers only (owner, 2026-12-08); slides of the other kinds already in a deck stay and can be edited */
+const KINDS: Kind[] = ['speaker'];
 function sub(sc: DeskScene, city: string): string {
   const d = sc.data as Record<string, string | string[]>;
   if (sc.kind === 'speaker') return String(d.role || (d.name && d.name !== sc.title ? d.name : ''));
@@ -105,10 +106,10 @@ export function Deck({ s, c, act, ask }: { s: DeskState; c: DeskCity; act: DeskA
       <p className="dk-hint dl-sub">The stage shows these in order. Drive it from <a className="dk-t" href={at('/desk/' + c.id + '/remote')}>the remote</a>.</p>
 
       <Collapsible className="dl-fold">
-        <CollapsibleTrigger className="dl-fold-t"><span>Add a slide</span><small>A speaker, words, a link or a product</small><i aria-hidden="true" /></CollapsibleTrigger>
+        <CollapsibleTrigger className="dl-fold-t"><span>Add a speaker</span><small>Their name, title and photo</small><i aria-hidden="true" /></CollapsibleTrigger>
         <CollapsiblePanel className="dl-fold-b" keepMounted>
           <form className="dk-form" onSubmit={add}>
-            <Seg label="Kind of slide" value={kind} items={KINDS.map((k) => ({ value: k, label: KIND[k] }))} onPick={(v) => setKind(v as Kind)} />
+            {KINDS.length > 1 ? <Seg label="Kind of slide" value={kind} items={KINDS.map((k) => ({ value: k, label: KIND[k] }))} onPick={(v) => setKind(v as Kind)} /> : null}
             {kind === 'speaker' ? (
               <>
                 <div className="dk-two">
@@ -138,7 +139,7 @@ export function Deck({ s, c, act, ask }: { s: DeskState; c: DeskCity; act: DeskA
                 <p className="dk-hint" id="dk-ln-u-h">It opens in a new tab on the stage laptop while the stage holds a card with its name.</p>
               </>
             )}
-            <div className="dk-acts-row"><button type="submit" className="fm-b" disabled={busy === 'add'} aria-busy={busy === 'add'}>{busy === 'add' ? 'Adding…' : 'Add the slide'}</button></div>
+            <div className="dk-acts-row"><button type="submit" className="fm-b" disabled={busy === 'add'} aria-busy={busy === 'add'}>{busy === 'add' ? 'Adding…' : 'Add the speaker'}</button></div>
             <Status said={said} k="add" />
           </form>
         </CollapsiblePanel>
