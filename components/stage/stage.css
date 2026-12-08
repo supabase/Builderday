@@ -347,3 +347,8 @@
 .sw.sw.sw { --ground: oklch(0.145 0.004 165); }
 .sw.sw.sw[data-tone="light"] { --ground: oklch(0.99 0 0); }
 
+
+/* the remote's copy of a tour slide (components/tour/mirror.tsx): a picture of the wall, redrawn as it changes, so
+   nothing in it plays again with each redraw */
+.tour-mirror *, .tour-mirror *::before, .tour-mirror *::after { animation: none !important; transition: none !important; }
+.tour-mirror .tour-key:not(:disabled) { cursor: pointer; }

@@ -1,5 +1,5 @@
 'use client';
-import { type CSSProperties, useEffect, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { chapterOf } from '@/lib/tour/slides';
 import type { TourChapter } from '@/lib/tour/types';
 import { ProductBadge } from './badge';
@@ -15,6 +15,7 @@ import { useTone } from '@/components/stage/tone';
 import { Moves } from '@/components/shared/moves';
 import { Wire } from './wire';
 import { useWall } from '@/components/stage/use';
+import { MirrorTour, useSendTour } from './mirror';
 import './tour.css';
 
 /* A platform-tour chapter as a slide on the wall: the console's chapter frame (badge, headline, the live proof),
@@ -36,11 +37,12 @@ const PAD: CSSProperties = { padding: 'calc(var(--sy) + 102 * var(--px)) var(--s
 const WIRED = ['table', 'auth-jwt', 'auth-select', 'storage', 'functions', 'realtime', 'vector'];
 const LIVE = ['stats', 'table', 'auth-jwt', 'auth-select', 'storage', 'functions', 'realtime', 'vector'];
 
-type Props = { s: { data: { chapter?: string }; title: string }; step: number; city: { id: string } };
+type Props = { s: { id: string; data: { chapter?: string }; title: string }; step: number; city: { id: string } };
 
-/* the remote's copy of the wall never runs the tour: no session, no live requests, no second Realtime order */
+/* the remote's copy of the wall never runs the tour (no session, no live requests, no second Realtime order): it draws
+   what the wall sends (mirror.tsx) */
 export function TourChapterScene(p: Props) {
-  return useWall().mirror ? <MirrorNote title={chapterOf(p.s.data.chapter)?.title ?? p.s.title} /> : <TourChapterLive {...p} />;
+  return useWall().mirror ? <MirrorTour scene={p.s.id} title={chapterOf(p.s.data.chapter)?.title ?? p.s.title} /> : <TourChapterLive {...p} />;
 }
 
 function TourChapterLive({ s, step, city }: Props) {
@@ -50,10 +52,13 @@ function TourChapterLive({ s, step, city }: Props) {
   const { tour, ready, session } = useTour(city.id);
   /* the wire shows only this slide's requests: from the moment the slide arrived */
   const [since] = useState(() => Date.now());
+  /* what this slide shows goes to the remote's copy */
+  const root = useRef<HTMLDivElement>(null);
+  useSendTour(root, s.id);
   // the closing chapter's facts and logos load while the tour runs, so they are there when it arrives
   useEffect(() => { if (ready) void prefetchStats(); }, [ready]);
   return (
-    <div className={'tour-root ' + (tone === 'light' ? 'projector' : 'dark')} style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 1 }} data-chapter={chapter?.slug}>
+    <div ref={root} className={'tour-root ' + (tone === 'light' ? 'projector' : 'dark')} style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 1 }} data-chapter={chapter?.slug}>
       <div style={FRAME}>
         {!chapter ? (
           <Note text={'No tour chapter called “' + (s.data.chapter ?? '') + '”.'} />
@@ -131,16 +136,4 @@ function duetPlaces(id: string): [DuetPlace, DuetPlace] {
   const now = Date.now();
   const at = (c: string) => ({ name: cityName(c), time: localTime(ZONE[c] ? c : 'london', now) });
   return [at(id), at(far)];
-}
-
-/* the tour slide on the host's remote: what is on the wall, in words; the live demo runs only on the wall itself */
-function MirrorNote({ title }: { title: string }) {
-  return (
-    <div className="tour-root dark" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: '0 var(--sx)', zIndex: 1 }}>
-      <div className="text-center">
-        <p className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">Live on the wall</p>
-        <p className="mt-4 text-[calc(var(--px)*72)] leading-[1.05] tracking-[-0.025em]">{title}</p>
-      </div>
-    </div>
-  );
 }

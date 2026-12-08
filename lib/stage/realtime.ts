@@ -30,6 +30,7 @@ export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
   let offset = 0, walls = 0, closing = false, tracked = false, poll = 0, ending = 0, busy = false;
   let sb: SupabaseClient | null = null, ch: RealtimeChannel | null = null;
   const subs = new Set<() => void>();
+  const heard = new Map<string, Set<(p: Record<string, unknown>) => void>>();
   const set = (s: Partial<StageSnap>) => { snap = { ...snap, ...s }; subs.forEach((f) => f()); };
   const link = (l: Link) => { if (snap.link !== l) set({ link: l }); };
 
@@ -72,6 +73,10 @@ export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
       void pullCity();
     });
     c.on('postgres_changes', { event: '*', schema: 'public', table: 'scenes', filter: 'city=eq.' + id }, () => { void pullDeck(); });
+    c.on('broadcast', { event: '*' }, (m) => {
+      const fns = heard.get(String(m.event));
+      if (fns) for (const f of fns) f((m.payload ?? {}) as Record<string, unknown>);
+    });
     c.on('presence', { event: 'sync' }, () => {
       const st = c.presenceState() as Record<string, { screen?: boolean }[]>;
       set({ screens: Object.values(st).filter((m) => m.some((x) => x.screen)).length });
@@ -129,6 +134,13 @@ export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
 
   return {
     kind: 'realtime', talkMin: o.talkMin,
+    cast: (event, payload) => { if (ch && snap.link === 'live') void ch.send({ type: 'broadcast', event, payload }); },
+    onCast: (event, fn) => {
+      open();
+      let fns = heard.get(event); if (!fns) heard.set(event, (fns = new Set()));
+      fns.add(fn);
+      return () => { fns.delete(fn); };
+    },
     get: () => snap,
     subscribe: (fn) => { open(); subs.add(fn); return () => { subs.delete(fn); }; },
     now: () => Date.now() + offset,

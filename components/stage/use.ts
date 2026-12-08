@@ -38,7 +38,11 @@ export function useArrival(scene: string, step: number): number {
 
 /* what every scene can read: the look, the city's name, the place's event, and when its steps appeared */
 /* mirror: the remote's small copy of the wall, which must never act (no tour sessions, no live requests) */
-export type WallCtx = { cfg: StageCfg; name: string; ev: WallEvent; fresh: (i: number) => boolean; reduced: boolean; now: () => number; mirror?: boolean };
+export type WallCtx = { cfg: StageCfg; name: string; ev: WallEvent; fresh: (i: number) => boolean; reduced: boolean; now: () => number; mirror?: boolean;
+  /* the stage's channel between the screens (the Realtime driver only) and a tour key pressed on the remote's copy */
+  cast?: (event: string, payload: Record<string, unknown>) => void;
+  onCast?: (event: string, fn: (payload: Record<string, unknown>) => void) => () => void;
+  press?: (n: number) => void };
 export const Wall = createContext<WallCtx | null>(null);
 export const useWall = () => useContext(Wall)!;
 

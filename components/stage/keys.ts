@@ -12,7 +12,7 @@ import { toggleTone } from './tone';
 
 /* a tour slide's main keys, numbered 1 to 9 on the wall (tour.css): not a row's own small keys, not the invite; on the
    first wall only (the bench draws two) */
-const TOUR_KEY = '.tour-key:not([data-size="xs"]):not([data-variant="outline"])';
+export const TOUR_KEY = '.tour-key:not([data-size="xs"]):not([data-variant="outline"])';
 export function tourKey(n: number): HTMLButtonElement | null {
   const wall = document.querySelector('.sw .tour-keys');
   /* only keys on screen, as the wall's numbers count them (a hidden key gets no number) */
