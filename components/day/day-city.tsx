@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import dynamic from 'next/dynamic';
 import { CITIES, EPOCH, EVENT, sched } from '@/lib/day-data';
+import { VoteToasts } from '@/components/air/vote-toast';
 import { noVotesLeft, slugOf, votesLeft, type CityWorld, type Row, type Votes } from '@/lib/city';
 import { realMinute } from '@/lib/clock';
 import { hhmm } from '@/lib/format';
@@ -234,6 +235,7 @@ export function DayCity({ saved, parts, q, page, live }: {
 
   return (
     <>
+      <VoteToasts />
       {cfg.dir === 'facing' || cfg.dir === 'mix' ? (
         <AirCity W={W} W10={W10} H={H} day={day} clock={clock} first={cfg.t} bm={bm} vote={vote} side={side} reacts={reacts} show={show} open={open} close={close} submit={submit}
           pick={pk} elsewhere={H.picked && !pk ? { name: H.final.p.name, city: H.final.city.name } : null} homeHref={routes.home() + carry(bm)} href={href}

@@ -21,7 +21,7 @@ import { Sheet, FM_H, FM_P, useSheetId } from '@/components/forms/sheet';
 import { fallbackCopy } from '@/components/forms/share-sheet';
 import { useArtLook } from '@/components/forms/sheet-art';
 import type { ArtSubject, ProjectLook } from '@/components/forms/art-config';
-import { useMe, useVoteSaid, type Me } from '@/components/forms/store';
+import { useMe, type Me } from '@/components/forms/store';
 import { tokMs } from '@/components/shared/motion';
 import '@/components/day/rank-view.css';
 import endSaved from '@/saved/ending.config.json';
@@ -317,14 +317,16 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
   }
   const moved = tk.moved;
 
-  const voted = W.rows.filter((o) => o.mine > 0).length;
+  const voted = W.rows.filter((o) => o.own).length, side = useContext(SideCtx);
+  /* your votes, used of the budget: the count of what is left lives here, so the ranking needs no line for it */
+  const mineTab = voted > 0 || order === 'mine' || (W.voting && side.budget != null && !side.scout?.on);
   const rows = useMemo(() => {
     let r = W.ranked;
     if (phase === 'counts' && frozen) { const by = new Map(W.ranked.map((o) => [o.p.id, o])); r = frozen.split(',').map((id) => by.get(Number(id))!).filter(Boolean); }
     if (order === 'newest') r = r.slice().sort((a, b) => b.arrive - a.arrive);
     if (order === 'random') r = r.slice().sort((a, b) => deal(a.p.id, seed) - deal(b.p.id, seed));
     /* your votes: the projects you voted for, in the ranking's order, so you can take one back and vote for another */
-    if (order === 'mine') r = r.filter((o) => o.mine > 0);
+    if (order === 'mine') r = r.filter((o) => o.own);
     if (q.trim()) { const s = q.trim().toLowerCase(); r = r.filter((o) => o.p.name.toLowerCase().includes(s) || o.p.handle.toLowerCase().includes(s)); }
     return r;
   }, [W.ranked, phase, order, q, frozen, seed]);
@@ -339,9 +341,6 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
   const before = useMemo(() => new Map(W10.ranked.map((o) => [o.p.id, o.v])), [W10]);
   const top = W.ranked[0]?.v ?? 0, scale = barScaleFor(air.barScale, hidden ? Math.max(...W.ranked.map((o) => o.v), 0) : top, air.barCells);
   const third = W.ranked[2], fourth = W.ranked[3];
-  /* why the last vote did not go through, for a few seconds */
-  const said = useVoteSaid(), [gone, setGone] = useState(0), sayIt = said && said.at !== gone ? said.text : '';
-  useEffect(() => { if (!said) return; const t = window.setTimeout(() => setGone(said.at), 6000); return () => window.clearTimeout(t); }, [said]);
 
   /* idea 20: the docked line while your own entry's row is off screen */
   const youRow = useRef<HTMLLIElement>(null), [dock, setDock] = useState(false);
@@ -361,7 +360,7 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
             <SegmentedControlItem value="ranked">Ranked</SegmentedControlItem>
             <SegmentedControlItem value="random" onClick={() => setSeed((n) => n + 1)}>Random</SegmentedControlItem>
             <SegmentedControlItem value="newest">Newest</SegmentedControlItem>
-            {voted > 0 || order === 'mine' ? <SegmentedControlItem value="mine">Your votes ({voted})</SegmentedControlItem> : null}
+            {mineTab ? <SegmentedControlItem value="mine" aria-label={side.budget != null ? `Your votes, ${voted} of ${side.budget} used` : `Your votes, ${voted}`}>Your<span className="oa-yv-l"> votes</span><span className="oa-yv-s">s</span> <span className="oa-tab inline-block text-left" style={side.budget != null ? { minWidth: `${String(side.budget).length * 2 + 1}ch` } : undefined}>{side.budget != null ? `${voted}/${side.budget}` : voted}</span></SegmentedControlItem> : null}
           </SegmentedControl>
           <InputGroup className="oa-search">
             <Input type="search" placeholder="Search entries" aria-label="Search entries" value={q} onValueChange={(v) => setQ(v)} />
@@ -369,12 +368,11 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
           </InputGroup>
         </div>
         {gate.can && !hidden ? <p className="oa-key" aria-hidden="true">+N = votes in the last 10 min</p> : null}
-        <VotesLeft W={W} mine={order === 'mine'} />
+        <VotesLeft W={W} />
       </div>
       {W.state === 'done' && W.ranked.some((o) => o.tie === 'open') ? <p className="oa-told">A tie on votes decides a top-{EVENT.finalists} place. The host settles it here soon.</p>
         : W.state === 'done' && W.ranked.some((o) => o.tie === 'settled') ? <p className="oa-rule">A tie on votes for a top-{EVENT.finalists} place was settled by the host.</p> : null}
       {podium ? <Podium mode={podium} rows={rows.slice(0, 3)} W={W} before={before} voting={gate.can} vote={vote} show={show} pick={pick} /> : null}
-      <p className="oa-told" role="status" hidden={!sayIt}>{sayIt}</p>
       <p className="oa-empty" role="status" hidden={!(filtered && shown.length === 0 && W.arrived.length > 0)}>{filtered && shown.length === 0 ? (order === 'mine' && !q.trim() ? <>You have no votes in {W.city.name} yet.</> : <>No entries match “{q.trim()}”.</>) : null}</p>
       {W.arrived.length === 0 ? <p className="oa-empty">No entries yet. They show up here as they come in.</p> : (
         <ol className="oa-rank" data-reveal={phase === 'idle' ? undefined : phase} aria-label="Entries, ranked by votes" style={{ ['--oa-step' as string]: Math.min(40, 900 / Math.max(1, shown.length)) + 'ms' } as CSSProperties}>
@@ -413,13 +411,13 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
 }
 
 /* what is left of this visitor's votes, and a scout's own: said once by the ranking, while voting is open */
-function VotesLeft({ W, mine }: { W: CityWorld; mine?: boolean }) {
-  const side = useContext(SideCtx), gate = useGate(W), j = side.scout;
+function VotesLeft({ W }: { W: CityWorld }) {
+  const j = useContext(SideCtx).scout;
   if (!W.voting) return null;
   if (j && j.on) return <p className="oa-vleft" aria-live="polite"><b>Scout</b> {j.left} of {j.budget} votes left, each worth {j.weight}. Put several on one project if it earns them.</p>;
   const pre = j ? <><b>Scout</b> Your scout votes open at {j.from}. </> : null;
-  if (!gate.can || side.left == null) return pre ? <p className="oa-vleft">{pre}</p> : null;
-  return <p className="oa-vleft" aria-live="polite">{pre}{side.left} of {side.budget} votes left{side.left === 0 ? (mine ? '. Take one back to vote for another project.' : '. Open Your votes to take one back.') : ''}</p>;
+  /* everyone else: votes used show on the Your votes tab; an 11th press is refused with the reason in a toast (vote-toast.tsx) */
+  return pre ? <p className="oa-vleft">{pre}</p> : null;
 }
 
 /* the podium: 1st to 3rd with their pictures large; lead puts 1st large on the left and 2nd and 3rd beside it, row sets

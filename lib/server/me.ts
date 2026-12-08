@@ -29,6 +29,9 @@ export type Me = {
   submission: SubmissionView | null;
   votes: Record<string, number[]>;
   scouting: Record<string, { budget: number; used: number; per: Record<string, number> }>;
+  /* where votes and scouts decide together (Builder Day): the places this person scouts ('*' = every city). They vote
+     with the Vote key like anyone; only the account sheet tells them their votes count more */
+  scoutsIn?: string[];
   editor: { url: string } | null;
   /* the day pages are open (lib/server/gate.ts): before then the account sheet points nowhere but the preview page */
   open: boolean;
@@ -105,11 +108,12 @@ export async function meOf(p: Person, req?: Request): Promise<Me> {
       scouting[c] = { budget: Math.max(scouting[c]?.budget || 0, r.budget), used: r.city ? used[r.city] || 0 : usedAll, per };
     });
   });
+  const scoutsIn = [...new Set(roles.filter((r) => r.role === 'scout' && r.event && together.has(r.event)).map((r) => r.city || '*'))];
   /* the editor server's base: the one set, else the site's own (it answers at /api/mcp wherever the backend is on) */
   const mcp = SERVER.url || siteUrl(req) + '/api/mcp';
   return {
     signedIn: true, email: p.email, name: p.name, pass: passOut, roles: deskRoles(roles), entry, submission,
-    votes: mine, scouting,
+    votes: mine, scouting, scoutsIn,
     editor: pass && mcp ? { url: mcp + '/' + editorKeyFor(pass) } : null,
     open: gate.open,
   };

@@ -136,7 +136,7 @@ function AccountLive({ here, outRef }: { here?: string; outRef: RefObject<boolea
    their votes and what one is worth, and from when; they vote on the city page */
 function ScoutFacts({ me, here, titled }: { me: Me; here?: string; titled?: boolean }) {
   const keys = Object.keys(me.scouting || {});
-  if (!keys.length) return null;
+  if (!keys.length) return me.scoutsIn?.length ? <ScoutWeight me={me} places={me.scoutsIn} here={here} titled={titled} /> : null;
   const whole = keys.indexOf('*') >= 0, places = keys.filter((k) => k !== '*');
   const j = me.scouting[here || ''] || me.scouting[me.pass?.city || ''] || me.scouting['*'] || me.scouting[places[0]];
   const name = (id: string) => CITIES.find((c) => c.id === id)?.name || id;
@@ -152,6 +152,24 @@ function ScoutFacts({ me, here, titled }: { me: Me; here?: string; titled?: bool
         <div><dt>From</dt><dd>Minute <span className="oa-tab">{EVENT.scoutAt ?? 0}</span> of building, to the close</dd></div>
       </dl>
       <p className={FM_NOTE}>Vote on the city page. From minute {EVENT.scoutAt ?? 0} its Vote keys become yours to step up and down, and you can put several on one project. Before that you vote like anyone.</p>
+      {me.open && go ? <p className={FM_P}><a className="underline-link inline-flex min-h-11 items-center" href={at('/city/' + go)}>Go to {name(go)}’s page</a></p> : null}
+    </section>
+  );
+}
+
+/* a scout where votes and scouts decide together (Builder Day): the same Vote key and the same votes as anyone, each
+   counting more. Only they see this; nothing on the public pages marks a scout */
+function ScoutWeight({ me, places, here, titled }: { me: Me; places: string[]; here?: string; titled?: boolean }) {
+  const whole = places.indexOf('*') >= 0, name = (id: string) => CITIES.find((c) => c.id === id)?.name || id;
+  const go = here && (whole || places.indexOf(here) >= 0) ? null : whole ? null : places[0];
+  return (
+    <section className="ac-scout" aria-label="Scouting">
+      {titled ? null : <h3 className="ac-scout-h">You’re a scout</h3>}
+      <dl className="ac-facts">
+        <div><dt>Where</dt><dd>{whole ? 'Every city' : places.map(name).join(', ')}</dd></div>
+        <div><dt>Each vote counts</dt><dd>As <span className="oa-tab">{EVENT.scoutWeight}</span> votes</dd></div>
+      </dl>
+      <p className={FM_NOTE}>Vote on the city page with the Vote key, like everyone. Only you can see that you’re a scout.</p>
       {me.open && go ? <p className={FM_P}><a className="underline-link inline-flex min-h-11 items-center" href={at('/city/' + go)}>Go to {name(go)}’s page</a></p> : null}
     </section>
   );

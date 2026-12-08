@@ -148,7 +148,7 @@ export function Console({ me, places, city, as, asCity, state: first }: {
           <li>Press Start (here or on the desk) and step the deck from the remote.</li>
           <li>Be the builder and submit a real project from the city page.</li>
           <li>Add sample projects, then be the voter and vote.</li>
-          <li>Jump to 60: counts show. Be the scout and spend the 10 votes.</li>
+          <li>Be the scout and vote: each of your votes counts 5. Jump to 60 and the counts show.</li>
           <li>Close, then as yourself set 1st, 2nd and 3rd on the desk’s Entries and call them up on the stage.</li>
         </ol>
       </section>
