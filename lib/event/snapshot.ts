@@ -18,6 +18,9 @@ export type SnapCity = {
   scoutWeight: number;
   /* each person's votes in the place, one per project (vote_budget); null: no limit */
   voteBudget: number | null;
+  /* votes and scouts decide together (Builder Day): the public sees one count per project, never the scouts' share
+     (owner, Dec 3 call: "just one number on the leaderboard"). publicSnap takes the share out; the desk keeps it */
+  oneCount?: boolean;
 };
 export type SnapEntry = {
   no: number; slug: string; name: string; pitch: string; url: string; repo: string | null; video: string | null;
@@ -67,11 +70,18 @@ export function hiddenSpan(c: SnapCity): { from: number; until: number } | null 
 }
 function hiddenNow(c: SnapCity, ms: number): boolean { const h = hiddenSpan(c); return !!h && ms >= h.from && ms < h.until; }
 
+/* one count per project: no scout share on an entry, no scout mark on a vote step (each step keeps its points) */
+function oneCount(s: CitySnap): CitySnap {
+  if (!s.entries.some((e) => e.scout) && !s.steps.some((x) => x[3])) return s;
+  return { ...s, entries: s.entries.map((e) => (e.scout ? { ...e, scout: 0 } : e)), steps: s.steps.map((x) => (x[3] ? [x[0], x[1], x[2], 0] as SnapStep : x)) };
+}
+
 /* What the public may see of a city at a moment. While its counts are hidden: the steps cut at the start of the
    stretch (none), so every count is 0 and each entry's tie-break time is its arrival: the order is the order they
    came. Outside the stretch, the snapshot as it is. Idempotent: an answer already marked hidden is kept.
    The steps must be the full list (the server's own read); a snapshot without them is frozen with nothing counted. */
-export function publicSnap(s: CitySnap, ms: number): CitySnap {
+export function publicSnap(s0: CitySnap, ms: number): CitySnap {
+  const s = s0.city.oneCount ? oneCount(s0) : s0;
   if (s.hidden || !hiddenNow(s.city, ms)) return s;
   const span = hiddenSpan(s.city)!, from = span.from;
   const steps = s.steps.filter((x) => x[1] < from);

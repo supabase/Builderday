@@ -44,8 +44,8 @@ import { cityAt, focusCity } from '@/components/board/day-model';
 import { clampTower, TOWER_BOUNDS, TOWER_DEF } from '@/components/air/tower';
 import { sampleFirst } from './day-city';
 import { routes } from '@/lib/routes';
+import { VoteToasts } from '@/components/air/vote-toast';
 import { noVotesLeft, slugOf, votesLeft } from '@/lib/city';
-import { tellVote, VoteToasts } from '@/components/air/vote-toast';
 import { sayVote, store, useFormsState, useVotes, useMe } from '@/components/forms/store';
 import { useForms } from '@/components/forms/forms-provider';
 import { HomePass } from '@/components/air/city';
@@ -245,7 +245,7 @@ function HomeProject({ at: open, seed, world, cityHref, live, close }: {
     const mine = store.votes(voteKey);
     if (mine[id]) { const n = { ...mine }; delete n[id]; store.setVotes(voteKey, n); return; }
     if (EVENT.voteBudget != null && votesLeft(W, mine, EVENT.voteBudget) === 0) { sayVote(noVotesLeft(EVENT.voteBudget, W.city.name)); return; }
-    (forms ? forms.ensureVoter() : Promise.resolve(true)).then((ok) => { if (!ok) return; const n = { ...store.votes(voteKey), [id]: 1 as const }; store.setVotes(voteKey, n); tellVote(votesLeft(W, n, EVENT.voteBudget), EVENT.voteBudget, W.city.name); });
+    (forms ? forms.ensureVoter() : Promise.resolve(true)).then((ok) => { if (ok) store.setVotes(voteKey, { ...store.votes(voteKey), [id]: 1 }); });
   };
   if (!o) return null;
   return <HomePass W={W} o={o} close={close} vote={vote} reacts={reacts} cityHref={cityHref} />;

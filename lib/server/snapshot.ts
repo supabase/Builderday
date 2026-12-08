@@ -22,19 +22,19 @@ function cityOf(r: Row, rules: Map<string, Rules>): SnapCity {
     planned: ms(r.planned_start as string)!, buildMin: r.build_min as number, voteAfter: r.vote_after as number,
     buildStart: ms(r.build_start as string), buildEnd: ms(r.build_end as string), voteEnd: ms(r.vote_end as string),
     submissionsPaused: !!r.submissions_paused, votingPaused: !!r.voting_paused,
-    ...(rules.get(r.event as string) || { showAt: EVENT.showAt, publicAt: EVENT.publicAt, scoutAt: EVENT.scoutAt, scoutWeight: EVENT.scoutWeight, voteBudget: EVENT.voteBudget }),
+    ...(rules.get(r.event as string) || { showAt: EVENT.showAt, publicAt: EVENT.publicAt, scoutAt: EVENT.scoutAt, scoutWeight: EVENT.scoutWeight, voteBudget: EVENT.voteBudget, oneCount: true }),
   };
 }
-type Rules = { showAt: number | null; publicAt: number | null; scoutAt: number | null; scoutWeight: number; voteBudget: number | null };
+type Rules = { showAt: number | null; publicAt: number | null; scoutAt: number | null; scoutWeight: number; voteBudget: number | null; oneCount: boolean };
 /* each event's voting rules (show_at, public_at, scout_at, scout_weight); when the columns are not there yet (a
    database without the migrations) every place keeps the event's own defaults */
 async function rulesOf(): Promise<Map<string, Rules>> {
   const m = new Map<string, Rules>();
-  const { data, error } = await admin().from('events').select('id, show_at, public_at, scout_at, scout_weight, vote_budget');
+  const { data, error } = await admin().from('events').select('id, show_at, public_at, scout_at, scout_weight, vote_budget, decide');
   if (!error) (data || []).forEach((r: Row) => m.set(r.id as string, {
     showAt: r.show_at == null ? null : Number(r.show_at), publicAt: r.public_at == null ? null : Number(r.public_at),
     scoutAt: r.scout_at == null ? null : Number(r.scout_at), scoutWeight: Number(r.scout_weight) || 1,
-    voteBudget: r.vote_budget == null ? null : Number(r.vote_budget),
+    voteBudget: r.vote_budget == null ? null : Number(r.vote_budget), oneCount: r.decide === 'both',
   }));
   return m;
 }

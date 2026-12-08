@@ -154,7 +154,7 @@ export function Today({ s, c, now: now0, act, ask, go }: { s: DeskState; c: Desk
         ) : s.can.scout ? (
           <div className="dd-next">
             <button type="button" className="dk-key is-plain" onClick={() => go('entries')}>Scout the entries<IconGo /></button>
-            <p className="dk-note">{f.scouting === 'scores' ? 'Score every project 1 to 5 on each criterion, under Entries.' : 'Your votes are under Entries: several on one project if it earns them.'} Flags on entries are there too.</p>
+            <p className="dk-note">{f.scouting === 'scores' ? 'Score every project 1 to 5 on each criterion, under Entries.' : f.decide === 'both' ? `Vote on the city page with the Vote key, like everyone. Each of your votes counts ${f.scoutWeight}.` : 'Your votes are under Entries: several on one project if it earns them.'} Flags on entries are there too.</p>
           </div>
         ) : null}
 

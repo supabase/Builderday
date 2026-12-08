@@ -1,6 +1,6 @@
 -- The votes per person, on the server: every voter has the event's vote_budget in a place, one per project. Taking one
 -- back frees it, voting again for a project already voted for is no new vote, a vote on an entry hidden since holds no
--- place, and the votes are per place. A scout's own votes are apart from it.
+-- place, and the votes are per place. A scout has the same votes, kept as a scout's.
 begin;
 select plan(8);
 
@@ -55,14 +55,16 @@ set local role authenticated;
 select lives_ok($$ select public.cast_vote('20000000-0000-0000-0000-00000000000c') $$, 'a vote on a hidden entry holds no place');
 reset role;
 
--- a scout's own votes are apart: two public votes, then scout votes still go in
+-- a scout has the same votes per person: two votes, and the third is refused
+update public.entries set hidden_at = null where id = '20000000-0000-0000-0000-00000000000a';
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a8');
 set local role authenticated;
 select public.cast_vote('20000000-0000-0000-0000-00000000000b');
 select public.cast_vote('20000000-0000-0000-0000-00000000000c');
-select lives_ok($$ select public.scout_vote('20000000-0000-0000-0000-00000000000b', 3) $$, 'a scout''s own votes are not counted in the votes per person');
+select throws_ok($$ select public.cast_vote('20000000-0000-0000-0000-00000000000a') $$, 'P0001',
+  'You have used your 2 votes in Testville. Take one back to vote for this project.', 'a scout has the same votes per person');
 reset role;
-select is((select sum(n)::int from public.votes where kind = 'scout' and person = (select id from public.people where email = 'scout.s@t.test')), 3, 'and they went in');
+select is((select array_agg(kind || ':' || n) from public.votes where person = (select id from public.people where email = 'scout.s@t.test')), array['scout:1', 'scout:1'], 'and their votes are kept as a scout''s');
 
 select * from finish();
 rollback;

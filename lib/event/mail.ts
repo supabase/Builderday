@@ -65,7 +65,8 @@ function letter(t: Template, d: MailData): Letter {
         pre: 'You were added as ' + ROLE[role] + (d.city ? ' for ' + d.city : ' for every city') + '.',
         word: role === 'super' ? 'DESK' : role.toUpperCase(), stub: stub(role === 'scout' ? 'Scout' : role === 'super' ? 'Desk' : 'Host'), board: board(role === 'scout' ? 'Scout' : 'Host'),
         head: hi + (hi ? 'you' : 'You') + ' were added as ' + ROLE[role] + (d.city ? ' for ' + d.city : ' for every city') + '.',
-        lines: [role === 'scout' ? 'You have ' + EVENT.scoutVotes + ' votes for the day' + (EVENT.scoutWeight > 1 ? ', and each counts ' + EVENT.scoutWeight + ' times' : '') + '. You can put more than one on a project. Voting opens on the city pages' + opens() + '.'
+        /* Builder Day: a scout votes like everyone, with the same Vote key and the same votes, each counting more */
+        lines: [role === 'scout' ? 'You vote on the city page with the Vote key, like everyone: ' + (EVENT.voteBudget ?? 'unlimited') + ' votes in a city, one per project' + (EVENT.scoutWeight > 1 ? ', and each of yours counts ' + EVENT.scoutWeight + ' times' : '') + '. Voting opens on the city pages' + (opens() || ' when your host starts building') + '. Only you know you are a scout.'
           : 'The desk is where you run the day: the guest list, the entries, the stage and the door.',
           'Sign in with the Supabase account that uses this email. Does yours use another? Sign in with it, open your account and add this email there.'],
         link: d.link ? { href: d.link, label: role === 'scout' ? 'Open ' + (d.city || 'the cities') : 'Open the desk' } : undefined,

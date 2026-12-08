@@ -170,7 +170,7 @@ function Row({ r, cut, hidden }: { r: Ranked; cut: number; hidden?: boolean }) {
       <span className="st-row-p">{r.place}</span>
       <Pic p={r.p} className="st-row-pic" />
       <span className="st-row-n" title={r.p.name}>{r.p.name}</span>
-      <span className="st-row-j">{hidden ? '' : r.tie ? 'Level' : r.j ? r.j + ' from scouts' : ''}</span>
+      <span className="st-row-j">{hidden ? '' : r.tie ? 'Level' : ''}</span>
       <span className="st-row-v">{hidden ? <Num v={'··'.padStart(4)} width={4} /> : <Num v={String(r.v)} width={4} />}</span>
     </li>
   );
@@ -331,7 +331,7 @@ function RunFinal({ world }: LiveProps) {
   return (
     <div className="st-sc st-mid">
       <h1 className="st-d2"><Words v={w ? w.p.name : 'The winner'} /></h1>
-      <p className="st-h st-2">{w ? 'By ' + w.p.handle + ', with ' + w.v + (w.v === 1 ? ' vote' : ' votes') + ', the scouts’ included.' : 'The most votes at the close wins, scouts’ votes included.'}</p>
+      <p className="st-h st-2">{w ? 'By ' + w.p.handle + ', with ' + w.v + (w.v === 1 ? ' vote' : ' votes') + '.' : 'The most votes at the close wins.'}</p>
     </div>
   );
 }

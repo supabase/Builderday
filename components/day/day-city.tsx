@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import dynamic from 'next/dynamic';
 import { CITIES, EPOCH, EVENT, sched } from '@/lib/day-data';
-import { tellVote, VoteToasts } from '@/components/air/vote-toast';
+import { VoteToasts } from '@/components/air/vote-toast';
 import { noVotesLeft, slugOf, votesLeft, type CityWorld, type Row, type Votes } from '@/lib/city';
 import { realMinute } from '@/lib/clock';
 import { hhmm } from '@/lib/format';
@@ -192,7 +192,7 @@ export function DayCity({ saved, parts, q, page, live }: {
     const mine = store.votes(voteKey);
     if (mine[id]) { const n = { ...mine }; delete n[id]; setPresses((o) => ({ ...o, [id]: [-1, countNow(id)] })); store.setVotes(voteKey, n); step(P.sound === 'steps'); return; }
     if (budget != null && votesLeft(W, mine, budget) === 0) { sayVote(noVotesLeft(budget, W.city.name)); return; }
-    (forms ? forms.ensureVoter() : Promise.resolve(true)).then((ok) => { if (ok) { setPresses((o) => ({ ...o, [id]: [1, countNow(id)] })); const n = { ...store.votes(voteKey), [id]: 1 as const }; store.setVotes(voteKey, n); step(P.sound === 'steps'); tellVote(votesLeft(W, n, budget), budget, W.city.name); } });
+    (forms ? forms.ensureVoter() : Promise.resolve(true)).then((ok) => { if (ok) { setPresses((o) => ({ ...o, [id]: [1, countNow(id)] })); store.setVotes(voteKey, { ...store.votes(voteKey), [id]: 1 }); step(P.sound === 'steps'); } });
   };
   /* reactions: the same sign-in as a vote; counts hidden with the vote counts */
   const ensure = useCallback(() => (forms ? forms.ensureVoter() : Promise.resolve(true)), [forms]);
