@@ -70,7 +70,7 @@ const TOOLS = [
       type: 'object',
       properties: {
         repo: { ...str, description: 'The public GitHub repository, made after building started: https://github.com/owner/name' },
-        link: { ...str, description: 'The public link where the app runs (any public address, no login)' },
+        link: { ...str, description: 'The public link where the app runs: an address that anyone can open. Sign-in inside the app is fine.' },
         by: { ...str, maxLength: 60, description: 'Your name as it should show beside the project; only asked once, when the city’s list has no name for you' },
       },
       required: ['repo', 'link'], additionalProperties: false,
