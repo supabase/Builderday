@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/tour/server/supabase";
+import { createAdminClient, tourOn } from "@/lib/tour/server/supabase";
 import { listCustomerLogos } from "@/lib/tour/opener-data";
 import type { TourFacts, TourStats } from "@/lib/tour/types";
 
@@ -17,6 +17,7 @@ let kept: { at: number; body: unknown } | null = null;
 const cacheHeaders = { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60" };
 
 export async function GET() {
+  if (!tourOn()) return NextResponse.json({ error: "The platform tour project is not configured on this server." }, { status: 404 });
   if (kept && Date.now() - kept.at < KEEP_MS) return NextResponse.json(kept.body, { headers: cacheHeaders });
   const admin = await createAdminClient();
 
