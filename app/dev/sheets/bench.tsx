@@ -55,9 +55,9 @@ const SHEETS: { key: string; label: string; wide?: boolean; city: string | null;
   </> },
   { key: 'submit', label: 'Entry · Manta', wide: true, city: 'manta', body: <>
     <Head>Submit your project</Head>
-    <p className={FM_P}>Until 11:30 in Manta. You can edit it until then.</p>
+    <p className={FM_P}>Until 11:30 in Manta. You submit once.</p>
     <div className={FM_FORM}>
-      <div className={FM_F}><label className={FM_L} htmlFor="b-demo">Preview link</label><input className="fm-i" id="b-demo" placeholder="https://" /></div>
+      <div className={FM_F}><label className={FM_L} htmlFor="b-demo">Link to your app</label><input className="fm-i" id="b-demo" placeholder="https://" /></div>
       <div className={FM_F}><label className={FM_L} htmlFor="b-repo">GitHub repository</label><input className="fm-i" id="b-repo" placeholder="github.com/you/project" /></div>
       <button className="fm-b g w-full" type="button">Submit</button>
     </div>

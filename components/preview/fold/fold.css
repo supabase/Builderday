@@ -112,7 +112,7 @@
 :root:not([data-globes]) .pf-reg-lens[data-globe] { background: radial-gradient(circle at 40% 35%, #3a3b3b, #121313 70%); box-shadow: inset 0 0 0 1px var(--pf-rule); }
 /* the city: as wide as its own name (the cell is in the mono face, so its width is its count in ch), and when the city
    changes the width follows on screen, ease-in-out, while the flaps turn the letters; the cells to its left slide */
-.pf-reg-c { display: inline-block; text-align: left; white-space: pre; overflow: clip; overflow-clip-margin: 2px; vertical-align: bottom; transition: width var(--pf-reg-ms, 200ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)); }
+.pf-reg-c { display: inline-block; text-align: left; white-space: pre; overflow: clip; overflow-clip-margin: 2px; vertical-align: bottom; transition: width var(--pf-reg-ms, 200ms) var(--ease-move, cubic-bezier(0.77, 0, 0.175, 1)); }
 button.pf-cell { font: inherit; cursor: pointer; }
 /* the account cell: the figure and its word, as wide as "Sign in" whatever it says, so nothing moves when it changes */
 .pf-acct { justify-content: center; min-width: calc(16px + 8px + 7ch + 2 * var(--pf-cell-pad)); }
@@ -408,7 +408,9 @@ button.pf-go { padding: 0; border: 0; background: none; font: inherit; cursor: p
   .pf-board td:not(:last-child) { grid-column: 1 / -1; }
   .pf-city { text-wrap: balance; }
   /* a stacked row has no line to keep: only a row with a tag shows one */
-  .pf-you[data-none] { visibility: hidden; }
+  .pf-you[data-none] { display: none; }
+  /* a lone dash under the facts says nothing on a phone */
+  .pf-board td.pf-people-off { display: none; }
   .pf-you { margin: 2px 0 6px; }
   .pf-for { min-width: 0; }
   .pf-board td:nth-child(3)::before { content: 'For you: '; color: var(--pf-muted); }
@@ -688,7 +690,7 @@ button.pf-go { padding: 0; border: 0; background: none; font: inherit; cursor: p
 .how-dots2 i { display: block; width: 9px; height: 9px; background: var(--pf-rule); }
 .how-dots2 i[data-lane='0'] { background: var(--how-1); } .how-dots2 i[data-lane='1'] { background: var(--how-2); } .how-dots2 i[data-lane='2'] { background: var(--how-3); }
 @media (min-width: 1101px) { .how-grid:not([data-link='none']) .how-cols { --how-align: 21px; } }
-.how-cols { display: flex; overflow: hidden; margin-right: -22px; padding: var(--how-align, 0px) 0 4px; pointer-events: none; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--how-fade, 120px)), transparent); mask-image: linear-gradient(to right, #000 calc(100% - var(--how-fade, 120px)), transparent); }
+.how-cols { position: relative; display: flex; overflow: hidden; margin-right: -22px; padding: var(--how-align, 0px) 0 4px; pointer-events: none; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--how-fade, 120px)), transparent); mask-image: linear-gradient(to right, #000 calc(100% - var(--how-fade, 120px)), transparent); }
 .how-col { flex: 0 0 var(--how-col, 148px); box-sizing: border-box; padding: 0 14px; border-left: 1px solid var(--how-line); font: 400 13px/1 var(--wh-sans); color: var(--pf-muted); }
 .how-col[data-you] { flex-basis: calc(var(--how-col, 148px) + 12px); padding-left: 0; border-left: 0; color: var(--pf-ink); }
 .how-col[data-swap] { animation: how-col var(--dur-slide) var(--ease-out); }
@@ -846,10 +848,10 @@ button.pf-go { padding: 0; border: 0; background: none; font: inherit; cursor: p
 
 /* the checks, the same in both */
 .sw-checks { list-style: none; display: grid; gap: 4px; margin: 4px 0 0; padding: 0; font: 400 12px/1.5 var(--wh-mono); }
-.sw-checks li { display: grid; grid-template-columns: 3ch auto minmax(0, 1fr); gap: 8px; color: #6d6e6b; transition: color var(--dur-hover) var(--ease-out); }
-.sw-checks .ck { color: #6d6e6b; letter-spacing: 0.06em; }
+.sw-checks li { display: grid; grid-template-columns: 3ch auto minmax(0, 1fr); gap: 8px; color: #818280; transition: color var(--dur-hover) var(--ease-out); }
+.sw-checks .ck { color: #818280; letter-spacing: 0.06em; }
 .sw-checks .w { white-space: nowrap; }
-.sw-checks .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; font-size: 11px; color: #5d5e5c; white-space: nowrap; }
+.sw-checks .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; font-size: 11px; color: var(--pf-muted); white-space: nowrap; }
 .sw-checks li[data-run] { color: var(--pf-soft); }
 .sw-checks li[data-ok] { color: var(--pf-ink); } .sw-checks li[data-ok] .ck { color: var(--how-1); } .sw-checks li[data-ok] .n { color: var(--pf-muted); }
 
@@ -867,3 +869,7 @@ button.pf-go { padding: 0; border: 0; background: none; font: inherit; cursor: p
 .sw-arg .k { flex: none; width: 6ch; font-style: normal; color: var(--pf-muted); }
 .sw-tool .sw-checks { margin-top: 6px; padding-top: 8px; border-top: 1px dashed var(--how-line); }
 @media (prefers-reduced-motion: reduce) { .sw-way, .sw-tab, .sw-btn, .sw-btn > span, .sw-checks li, .sw-chat p, .sw-tool, .sw-f .v { transition: none !important; animation: none !important; } }
+/* the way on to every question and the rules, under a Questions section */
+.pf-faq-more { display: flex; flex-wrap: wrap; gap: 0 28px; margin: 20px 0 0; }
+.pf-faq-more a { font: 500 16px/1 var(--wh-sans); color: var(--pf-ink); }
+.pf-faq-more a:focus-visible { outline: 2px solid var(--pf-ink); outline-offset: 3px; }

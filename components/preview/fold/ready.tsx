@@ -28,7 +28,7 @@ function DryRun({ city, cityId, auto, step, hold }: { city: string; cityId: stri
   const box = useRef<HTMLElement>(null), [run, setRun] = useState(0), [shown, setShown] = useState<number | null>(null), [take, setTake] = useState<Take>('browser');
   const lines: [string, string][] = [
     ...(take === 'browser'
-      ? [['do', 'Your host checks you in at the door.'], ['do', `Open ${city}’s page and press Submit.`], ['do', 'Add your preview link and the GitHub repo.']] as [string, string][]
+      ? [['do', 'Your host checks you in at the door.'], ['do', `Open ${city}’s page and press Submit.`], ['do', 'Add the link to your app and the GitHub repo.']] as [string, string][]
       : [['do', 'Your host checks you in at the door.'], ['say', sayIt(city)]] as [string, string][]),
     ...RULES.map((r) => ['rule', r] as [string, string]),
     ['link', `Your project’s link: /city/${cityId}/p/your-project`],
@@ -51,7 +51,7 @@ function DryRun({ city, cityId, auto, step, hold }: { city: string; cityId: stri
   return (
     <figure ref={box} className="pf-dry" aria-labelledby="pf-dry-cap">
       <div className="pf-dry-takes" role="group" aria-label="Two ways to submit">
-        {([['browser', 'In the browser'], ['editor', 'From your editor']] as [Take, string][]).map(([t, label]) => (
+        {([['browser', 'In the browser'], ['editor', 'From your agent']] as [Take, string][]).map(([t, label]) => (
           <button key={t} type="button" className="pf-key pf-take" aria-pressed={take === t} onClick={() => pick(t)}>{label}</button>
         ))}
       </div>

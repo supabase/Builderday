@@ -8,7 +8,8 @@
 import { render, type MailData, type Template } from '@/lib/event/mail';
 import { admin } from './supabase';
 import { devMail } from './env';
-import { EVENT } from '@/lib/day-data';
+import { EVENT, RUN } from '@/lib/day-data';
+import { isPersona } from '@/lib/test-run';
 
 /* the local stack's mail catcher, and only when it is on this machine */
 function catcher(): string | null {
@@ -36,7 +37,9 @@ export async function send(to: string, template: Template, data: MailData, city?
   if (error || !row) throw new Error('The outbox refused the email: ' + (error?.message || 'no row'));
   const mail = render(template, data);
 
-  if (mailDriver() === 'outbox') {
+  /* the test run sends only the codes a tester asks for, to a real address: never a role email, never a made-up person */
+  const testHold = RUN === 'test' && (template === 'role' || isPersona(to));
+  if (mailDriver() === 'outbox' || testHold) {
     await db.from('outbox').update({ status: 'not_sent' }).eq('id', row.id);
     const c = catcher(); if (c) await toCatcher(c, to, mail);
     if (devMail()) console.log('[outbox] ' + template + ' to ' + to + ': ' + mail.subject + (data.link ? '\n         ' + data.link : ''));

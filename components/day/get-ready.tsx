@@ -70,7 +70,7 @@ export function Picker({ live, url, name: server = SERVER.name, choice, chooser 
   const ed = EDITORS.find((e) => e.id === pick), open = ours && live && !!pub && (!ed || !!ed.signIn);
   const address = open ? pub : url, line = live && address ? lineFor(ed, address, server) : '';
   const select = chooser ? <div className="gr-eds">
-    <label className="ex-k" htmlFor={name}>Your editor</label>
+    <label className="ex-k" htmlFor={name}>Your agent</label>
     <span className="gr-sel"><select id={name} value={pick} onChange={(e) => setPick(e.target.value)}>
       {[...EDITORS.map((e) => [e.id, e.name] as const), ['other', 'Another editor'] as const].map(([id, nm]) => <option key={id} value={id}>{nm}</option>)}
     </select></span>
@@ -96,7 +96,7 @@ export function Picker({ live, url, name: server = SERVER.name, choice, chooser 
       {select}
       <div className="gr-cmd" data-kind={ed?.kind}><pre ref={pre} tabIndex={ed?.kind === 'file' ? 0 : undefined} role={ed?.kind === 'file' ? 'region' : undefined} aria-label={ed?.kind === 'file' ? 'The lines for ' + ed.name : undefined}><code>{ed?.kind === 'command' ? words(line) : line}</code></pre><CopyKey text={line} label={ed ? 'Copy the line for ' + ed.name : 'Copy the address'} from={pre} /></div>
       <p className="gr-note">
-        {ed ? <>{howTo(ed, open)}{ed.kind === 'file' ? ' If your editor asks to allow or start the server, say yes.' : ''} <a href={docs || ed.docs} target="_blank" rel="noreferrer">{docs ? 'Supabase’s guide' : ed.name + '’s guide'}</a></> : open ? 'Give this address to any editor that can add a remote MCP server. It asks you to sign in the first time.' : 'Give this address to any editor that can add a remote MCP server.'}
+        {ed ? <>{howTo(ed, open)}{ed.kind === 'file' ? ' If your agent asks to allow or start the server, say yes.' : ''} <a href={docs || ed.docs} target="_blank" rel="noreferrer">{docs ? 'Supabase’s guide' : ed.name + '’s guide'}</a></> : open ? 'Give this address to any editor that can add a remote MCP server. It asks you to sign in the first time.' : 'Give this address to any editor that can add a remote MCP server.'}
       </p>
       {open && url ? <details className="gr-own">
         <summary>Editor can’t sign in? Use your own line</summary>
@@ -146,27 +146,27 @@ export function GetReady({ state = 'before', city, cityId, live = SERVER.live, u
           <div className="gr-body"><p className="ex-t">{now ? 'Submit your project' : 'On the day, submit your project'}</p>
             <ul className="gr-ways">
               <li className="gr-way"><p className="ex-k">In the browser</p>
-                <p className="gr-note">On {where}, once a host has checked you in, add your preview link and the GitHub repo. Nothing to set up.</p>
+                <p className="gr-note">On {where}, once a host has checked you in, add the link to your app and the GitHub repo. Nothing to set up.</p>
                 {now && onBrowser ? <button type="button" className="gr-a" onClick={onBrowser}>Submit in the browser</button> : null}</li>
-              <li className="gr-way"><p className="ex-k">From your editor</p>
-                <p className="gr-note">Say one sentence and your editor sends it all. It needs the Builder Day server, {now ? 'below.' : 'set up below.'}</p></li>
+              <li className="gr-way"><p className="ex-k">From your agent</p>
+                <p className="gr-note">Say one sentence and your agent sends it all. It needs the Builder Day server, {now ? 'below.' : 'set up below.'}</p></li>
             </ul></div>
         </li>
         <li className="gr-step"><span className="gr-n" aria-hidden="true">{n(2)}</span>
-          <div className="gr-body"><p className="ex-k">Optional</p><p className="ex-t">Let your editor set up your database</p>
+          <div className="gr-body"><p className="ex-k">Optional</p><p className="ex-t">Let your agent set up your database</p>
             <Picker live url={SUPABASE_MCP.url} name={SUPABASE_MCP.name} choice={choice} docs={SUPABASE_MCP.docs} />
             <p className="gr-note">This adds Supabase’s server. The first time, it asks you to sign in to Supabase.</p></div>
         </li>
         {/* the editor way, in one step: the line, then the sentence to say */}
         <li className="gr-step"><span className="gr-n" aria-hidden="true">{n(3)}</span>
-          <div className="gr-body"><p className="ex-k">Only to submit from your editor</p><p className="ex-t">Add the Builder Day server</p><Picker live={live} url={url} choice={choice} chooser={false} signedIn={signedIn} ours />
+          <div className="gr-body"><p className="ex-k">Only to submit from your agent</p><p className="ex-t">Add the Builder Day server</p><Picker live={live} url={url} choice={choice} chooser={false} signedIn={signedIn} ours />
             {live && !url && onSignIn && !EDITORS.find((e) => e.id === choice[0])?.signIn ? <p className="gr-note"><button type="button" className="gr-link" aria-haspopup="dialog" onClick={onSignIn}>{signedIn ? 'Open your account' : 'Sign in'}</button></p> : null}
             {url && pass ? (pass.editorSeen
               ? <p className="gr-note gr-seen" data-on="">Editor connected · last call {lastCall(pass.editorSeen)}</p>
-              : <><p className="gr-note gr-seen">Not connected yet. Once the line is in your editor, say this to test it:</p><Say say={checkIt()} /></>) : null}
+              : <><p className="gr-note gr-seen">Not connected yet. Once the line is in your agent, say this to test it:</p><Say say={checkIt()} /></>) : null}
             <p className="ex-t gr-then">{now ? 'Then say it' : 'On the day, say it'}</p>
             <Say say={say} />
-            <p className="gr-note">Once a host has checked you in, your editor sends your project and answers with its link.</p></div>
+            <p className="gr-note">Once a host has checked you in, your agent sends your project and answers with its link.</p></div>
         </li>
         <li className="gr-step"><span className="gr-n" aria-hidden="true">{n(4)}</span>
           <div className="gr-body"><p className="ex-t">What we check, both ways</p><ul className="gr-rules">{RULES.map((r) => <li key={r}>{r}</li>)}</ul></div>

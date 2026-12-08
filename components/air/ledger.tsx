@@ -8,6 +8,8 @@ import { Fav, Thumb } from './city';
 import { useReduced } from './parts';
 import { opener, type Open } from './tower';
 import { Peek } from './peek';
+import { AnimatePresence, m } from 'motion/react';
+import { moving, rootTimes } from '@/components/shared/moves';
 import './ledger.css';
 
 /* The ledger (hero `ledger`): the standings under the wheel's ticket. It always speaks for the city the wheel faces and
@@ -82,16 +84,18 @@ function Swap({ k, fid, children }: { k: string; fid: { current: string | null }
 }
 
 /* one row: place (or how long ago), picture, name and maker, votes. Compact rows (4th to 10th) have no picture */
-function Line({ o, k, W, counts, lit, link, open, cut, compact = false, win = false, peek = false }: {
+function Line({ o, k, W, counts, lit, link, open, cut, compact = false, win = false, peek = false, order }: {
+  /* the list's order (ids joined): the row is measured only when it changes */
+  order: string;
   o: Row; k: number; W: CityWorld; counts: boolean; lit: number | null; link: (city: string, o: Row) => string; open?: Open; cut?: boolean; compact?: boolean; win?: boolean; peek?: boolean;
 }) {
   return (
-    <li data-peek={peek ? o.p.id : undefined} className="oa-tw-row oa-lg-row" data-lit={lit === o.p.id ? '' : undefined} data-cut={cut ? '' : undefined} data-compact={compact ? '' : undefined} style={{ '--i': k } as CSSProperties}>
+    <m.li {...moving(rootTimes(), order)} data-peek={peek ? o.p.id : undefined} className="oa-tw-row oa-lg-row" data-lit={lit === o.p.id ? '' : undefined} data-cut={cut ? '' : undefined} data-compact={compact ? '' : undefined} style={{ '--i': k } as CSSProperties}>
       <span className="oa-tw-p">{counts ? ord(o.rank) : agoMin(W.now, o.arrive)}</span>
       {compact ? null : <Thumb p={o.p} cls="oa-tw-pic" />}
       <a className="oa-tw-n" href={link(W.city.id, o)} onClick={opener(open, W.city.id, o)}><span>{o.p.name}</span><span className="oa-tw-m">@{o.p.handle}{win ? ' · City winner' : ''}</span></a>
       <span className="oa-tw-v">{counts && o.votes != null ? o.votes : '··'}</span>
-    </li>
+    </m.li>
   );
 }
 
@@ -146,6 +150,7 @@ export function Ledger({ worlds, on, lit, n, link, open, more, setMore, pick, en
   const newest = W.arrived.filter((o) => o.arrive <= W.now).sort(byNew);
   const list = next ? [] : counts ? W.ranked : newest;
   const head = list.slice(0, n), rest = list.slice(n, 10), cap = Math.min(10, list.length);
+  const headOrder = head.map((o) => o.p.id).join(','), restOrder = rest.map((o) => o.p.id).join(',');
   const lastClosed = worlds.filter((w): w is CityWorld => !!w && w.state === 'done').sort((a, b) => b.x.end - a.x.end)[0];
   const first = worlds.filter((w): w is CityWorld => !!w && w.state === 'next').sort((a, b) => a.x.start - b.x.start || a.i - b.i)[0];
   const standing = next ? '' : done ? 'Closed ' + local(W.x.end) : W.hidden && W.showAt != null ? 'Counts at ' + local(W.showAt) : end ? end + ' left' : 'Live · ' + Math.max(0, Math.floor(W.now - W.x.start)) + '′ of ' + Math.round(W.x.end - W.x.start);
@@ -159,20 +164,22 @@ export function Ledger({ worlds, on, lit, n, link, open, more, setMore, pick, en
         <p className="oa-tw-h"><b>{title}</b><span className="oa-tw-name">{W.city.name}</span><span className="oa-tw-st" data-end={end && !next && !done ? '' : undefined}>{standing}</span></p>
         {next ? (
           <div className="oa-lg-soon">
-            <p className="oa-lg-when"><b>{local(W.x.start)}</b> local{mine(W.x.start)}</p>
+            {/* held: the doors have passed and the host has not started the clock, so no start time to give */}
+            <p className="oa-lg-when">{W.x.held ? <><b>Doors open</b> · building starts soon</> : <><b>{local(W.x.start)}</b> local{mine(W.x.start)}</>}</p>
             <Schedule worlds={worlds} on={on} pick={pick} />
             {lastClosed ? <p className="oa-lg-last"><span>Last to close</span> {lastClosed.city.name}, {hhmm(lastClosed.x.end + lastClosed.off)} local{lastClosed.ranked[0] ? ' · 1st ' + lastClosed.ranked[0].p.name : ''}</p> : null}
           </div>
         ) : (
           <>
             <ol className="oa-tw-top" aria-label={(counts ? 'Top ' : 'The last ') + n + ' in ' + W.city.name + (counts || !W.hidden ? '' : ', in the order they came in')}>
-              {head.length ? head.map((o, k) => <Line key={o.p.id} o={o} k={k} W={W} counts={counts} lit={lit} link={link} open={open} cut={counts && !done && k === n - 1 && list.length > n} win={done && counts && k === 0} />)
+              {/* rows that change places slide there; one that drops below the cut fades out, one that climbs fades in */}
+              {head.length ? <AnimatePresence initial={false} mode="popLayout">{head.map((o, k) => <Line key={o.p.id} order={headOrder} o={o} k={k} W={W} counts={counts} lit={lit} link={link} open={open} cut={counts && !done && k === n - 1 && list.length > n} win={done && counts && k === 0 && !W.unplaced} />)}</AnimatePresence>
                 : <li className="oa-tw-none">Nothing in yet</li>}
             </ol>
             {list.length > n ? (
                 <div className="oa-lg-more" data-open={more ? '' : undefined}>
                   <ol className="oa-tw-top" inert={!more} aria-label={(counts ? 'Places ' : 'More of the last ') + (n + 1) + ' to ' + cap}>
-                    {rest.map((o, k) => <Line key={o.p.id} o={o} k={k} W={W} counts={counts} lit={lit} link={link} open={open} compact peek />)}
+                    <AnimatePresence initial={false} mode="popLayout">{rest.map((o, k) => <Line key={o.p.id} order={restOrder} o={o} k={k} W={W} counts={counts} lit={lit} link={link} open={open} compact peek />)}</AnimatePresence>
                   </ol>
                 </div>
             ) : null}

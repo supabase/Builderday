@@ -28,7 +28,9 @@ import './air.css';
    - The cell of the part on screen is lit; a press on a cell lands on its part.
    - The page's ground is in the server's HTML (as on the preview), so the first paint is already it. */
 
-export function AirShell({ wheel, parts, action, near, wire, children, foot, label, plain = false, wait = false }: {
+export function AirShell({ wheel, parts, action, near, wire, children, foot, label, plain = false, wait = false, home }: {
+  /* the home's address, on every page but the home: the header's mark goes there */
+  home?: string;
   /* wait: the header's cells come in after the first screen, as on the preview (the home) */
   wait?: boolean;
   /* plain: the ground is flat black, with no screen over it (no grain, no glass) */
@@ -91,7 +93,7 @@ export function AirShell({ wheel, parts, action, near, wire, children, foot, lab
       {/* the screen (scan lines and fringe on the big type) is on with the flat ground too */}
       <DayScreen />
       <div className="pf-hdr-wrap">
-        <FoldHeader mark={wheel.mark} on={past} paper={paper || (wait && past)} parts={parts} lit={lit} lens={lens} jump={jump} flap={flap} topLink={false}
+        <FoldHeader home={home} mark={wheel.mark} on={past} paper={paper || (wait && past)} parts={parts} lit={lit} lens={lens} jump={jump} flap={flap} topLink={false}
           reg={{ href: action.href ?? '#', city: '', waiting: false }} dot={{ lat: near.lat, lon: near.lon }} acct={acct} action={action}
           ticker={wire ? <div className="oa-ticker" data-at={wire.at} style={{ ['--wire-ch' as string]: wire.ch }}><Wire compact items={wire.items} rate={wire.rate} hold={wire.hold} label={wire.label} empty={wire.empty} paused={wire.paused} /></div> : null} />
       </div>

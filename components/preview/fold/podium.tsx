@@ -53,7 +53,7 @@ export function FoldPodium({ city, auto, step }: { city: string; auto: boolean; 
           </li>
         ))}
       </ol>
-      <p className="pz-k"><b>In each of the 14 cities.</b> The 3 projects with the most votes in {city} and every other city.</p>
+      <p className="pz-k"><b>In each of the 14 cities.</b> The 3 projects with the most votes in {city} and every other city demo on stage, and the judges pick the winner of each city. All 3 go to the global final.</p>
       <div className="pz-city" data-pf-wait={wait} data-at={3}>
         <div className="pz-city-one">
           <PrizePhoto p="quest" look={LOOK} alt={'A ' + (C.winner.thing ?? '')} className="pz-art" quiet />

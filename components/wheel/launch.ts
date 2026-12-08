@@ -101,7 +101,7 @@ export async function launch(t: HTMLElement, to: P, c: LaunchCfg, landed?: () =>
     if (c.pressMs) await t.animate([{ transform: B + 'none' }, { transform: B + `scale(${p0})` }], { duration: c.pressMs, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'forwards' }).finished;
 
     /* the fold: the words fold away in its first part, then the outline creases to a nose and cuts to fins */
-    Array.from(t.children).forEach((ch) => (ch as HTMLElement).animate([{ opacity: 1 }, { opacity: 0 }], { duration: c.foldMs * 0.4, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }));
+    Array.from(t.children).forEach((ch) => (ch as HTMLElement).animate([{ opacity: 1 }, { opacity: 0 }], { duration: c.foldMs * 0.4, easing: getComputedStyle(document.documentElement).getPropertyValue('--ease-exit').trim() || 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'forwards' }));
     t.appendChild(crease);
     crease.animate([{ opacity: 0 }, { opacity: 1 }], { duration: c.foldMs * 0.6, delay: c.foldMs * 0.3, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'forwards' });
     await t.animate([

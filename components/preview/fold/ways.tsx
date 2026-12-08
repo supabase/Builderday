@@ -4,7 +4,7 @@ import { END_MIN, YOURS } from './how-data';
 import type { WaysLook } from './ways-config';
 
 /* 1 Build in How Builder Day works, drawn as the two ways to submit: one window on the day's clock, and the reader's
-   toggle swaps what is in it. In the browser: a form with two fields (the GitHub repo, the preview link); from the
+   toggle swaps what is in it. In the browser: a form with two fields (the GitHub repo, the link to your app); from the
    editor: you ask, and the editor server's submit sends the same two. Both run the same three checks and end on the same
    green Submitted (minute 44 as saved). Both ways are drawn in the same cell, the one not shown hidden, so the window is as tall
    as the taller and swapping never moves the page. A pure function of its progress p (0 to 1), finished at p = 1, so the
@@ -46,8 +46,8 @@ export const SubmitWays = memo(function SubmitWays({ p, look: w, way, setWay, yo
   const asked = p > w.lead * 0.6;
   const state = sent ? 'Submitted' : p > w.lead ? 'Submitting' : 'Building';
   const label = way === 'browser'
-    ? `Submitting in the browser: on supabase.com/builderday you paste your GitHub repo and your preview link, the three checks pass (a public repo, a real project verified behind the scenes, before minute ${END_MIN}), and at minute ${w.at} it is submitted.`
-    : `Submitting from your editor: you ask it to submit, the builder-day server sends your GitHub repo and your preview link, the same three checks pass, and at minute ${w.at} it is submitted.`;
+    ? `Submitting in the browser: on supabase.com/builderday you paste your GitHub repo and the link to your app, the three checks pass (a public repo, a real project verified behind the scenes, before minute ${END_MIN}), and at minute ${w.at} it is submitted.`
+    : `Submitting from your agent: you ask it to submit, the builder-day server sends your GitHub repo and the link to your app, the same three checks pass, and at minute ${w.at} it is submitted.`;
   const caret = (on: boolean) => (on ? <i className="sw-cur" aria-hidden="true" /> : null);
   return (
     <div className="sw" data-chrome={w.chrome} style={{ ['--sw-swap' as string]: w.swapMs + 'ms', ['--sw-rise' as string]: w.swapRise + 'px' } as CSSProperties}>
@@ -62,7 +62,7 @@ export const SubmitWays = memo(function SubmitWays({ p, look: w, way, setWay, yo
           <div className="sw-way sw-form" data-off={way !== 'browser' ? '' : undefined}>
             <p className="sw-title"><span>Submit <b>{YOURS}</b></span><span className="sw-city">{you.code}</span></p>
             <div className="sw-f" data-at={at === 'repo' ? '' : undefined}><span className="k">GitHub repo</span><span className="v">{r ? <span>{r}</span> : <span className="ph">github.com/…</span>}{caret(at === 'repo')}</span></div>
-            <div className="sw-f" data-at={at === 'link' ? '' : undefined}><span className="k">Preview link</span><span className="v">{l ? <span>{l}</span> : <span className="ph">https://…</span>}{caret(at === 'link')}</span></div>
+            <div className="sw-f" data-at={at === 'link' ? '' : undefined}><span className="k">Link to your app</span><span className="v">{l ? <span>{l}</span> : <span className="ph">https://…</span>}{caret(at === 'link')}</span></div>
             <Checks p={p} w={w} />
             <span className="sw-btn" data-sent={sent ? '' : undefined}><span className="a">Submit</span><span className="b">✓ Submitted · min {w.at}</span></span>
           </div>
@@ -83,7 +83,7 @@ export const SubmitWays = memo(function SubmitWays({ p, look: w, way, setWay, yo
         <div className="how-ways" role="group" aria-label="Two ways to submit">
           <span className="wk">Submit</span>
           {(['browser', 'editor'] as const).map((x) => (
-            <button key={x} type="button" aria-pressed={way === x} onClick={() => setWay(x)}>{x === 'browser' ? 'In your browser' : 'From your editor'}</button>
+            <button key={x} type="button" aria-pressed={way === x} onClick={() => setWay(x)}>{x === 'browser' ? 'In your browser' : 'From your agent'}</button>
           ))}
         </div>
       ) : null}

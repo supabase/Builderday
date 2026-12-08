@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DeskAct, DeskState } from '@/lib/event/desk';
 import { Desk } from './desk';
 import { DeskSignIn } from './sign-in';
+import { Claim } from '@/components/account/account';
 import './desk.css';
 import '@/components/forms/forms.css';
 import { at as withBase } from '@/lib/routes';
@@ -24,7 +25,7 @@ const stateUrl = (event: string | null, city: string | null, tab: string | null)
   return withBase('/api/desk/state') + (q.toString() ? '?' + q.toString() : '');
 };
 
-export type Load = { kind: 'loading' } | { kind: 'in'; why?: string } | { kind: 'no'; text: string } | { kind: 'ok'; s: DeskState; etag?: string };
+export type Load = { kind: 'loading' } | { kind: 'in'; why?: string } | { kind: 'no'; text: string; role?: boolean } | { kind: 'ok'; s: DeskState; etag?: string };
 
 /* a new read keeps the heavy parts it did not carry from the last one, when both show the same event and place */
 function merge(old: DeskState | null, s: DeskState): DeskState {
@@ -48,9 +49,11 @@ const NOW: Partial<Record<string, (s: DeskState, p: Record<string, unknown>) => 
   'guest.out': (s, p) => ({ ...s, guests: s.guests.map((g) => (g.person === p.person ? { ...g, inRoom: null } : g)), counts: s.counts && { ...s.counts, inRoom: Math.max(0, s.counts.inRoom - 1) } }),
 };
 
-export function DeskLive({ event: event0, city: city0, mail, tab, initial }: { event: string | null; city: string | null; mail: 'resend' | 'outbox'; tab?: string; initial?: Load }) {
+/* at: the server's clock when it drew the page, so the first render here says the same "20 min ago" as its HTML (the
+   browser's own clock takes over right after) */
+export function DeskLive({ event: event0, city: city0, mail, tab, initial, drawnAt }: { event: string | null; city: string | null; mail: 'resend' | 'outbox'; tab?: string; initial?: Load; drawnAt?: number }) {
   const [load, setLoad] = useState<Load>(initial || { kind: 'loading' });
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => drawnAt ?? Date.now());
   const at0 = initial?.kind === 'ok' ? { event: initial.s.event, city: initial.s.city } : { event: event0, city: city0 };
   const city = useRef(at0.city), event = useRef(at0.event);
   const tabNow = useRef<string | null>(tab || null);
@@ -70,7 +73,7 @@ export function DeskLive({ event: event0, city: city0, mail, tab, initial }: { e
       if (r.status === 304) { setNow(Date.now()); return true; }
       const j = await r.json().catch(() => ({}));
       if (r.status === 401) { setLoad({ kind: 'in', why: /code from your email/.test(j.error || '') ? j.error : undefined }); return true; }
-      if (r.status === 403) { setLoad({ kind: 'no', text: j.error || 'This email has no role on the desk.' }); return true; }
+      if (r.status === 403) { setLoad({ kind: 'no', text: j.error || 'This email has no role on the desk.', role: true }); return true; }
       if (r.status === 503) { setLoad({ kind: 'no', text: 'The desk opens when this site has its backend.' }); return true; }
       if (!r.ok) { setLoad((l) => (l.kind === 'ok' ? l : { kind: 'no', text: j.error || 'The desk could not be read. Try again in a moment.' })); return false; }
       const s = merge(last.current, j as DeskState);
@@ -150,10 +153,11 @@ export function DeskLive({ event: event0, city: city0, mail, tab, initial }: { e
     /* every 10 seconds without Realtime, every 30 with it */
     let quiet = 0;
     const poll = () => { if (document.visibilityState !== 'visible') return; if (liveOn.current && ++quiet < 3) return; quiet = 0; read(); };
-    const a = setInterval(tick, 1000 * 15), b = setInterval(poll, 10000);
+    /* the first tick right away: the first render counted from the server's clock */
+    const t0 = setTimeout(tick, 0), a = setInterval(tick, 1000 * 15), b = setInterval(poll, 10000);
     const vis = () => { if (document.visibilityState === 'visible') read(); };
     document.addEventListener('visibilitychange', vis);
-    return () => { clearInterval(a); clearInterval(b); document.removeEventListener('visibilitychange', vis); };
+    return () => { clearTimeout(t0); clearInterval(a); clearInterval(b); document.removeEventListener('visibilitychange', vis); };
   }, [read]);
 
   const act: DeskAct = useCallback(async (action, p = {}) => {
@@ -194,7 +198,10 @@ export function DeskLive({ event: event0, city: city0, mail, tab, initial }: { e
     <div className="dk"><main className="dk-in"><div className="dk-in-card">
       <p className="dk-kicker">Desk</p>
       <div><h1 className="dk-h">The desk is not open to you</h1><p className="dk-p">{load.text}</p></div>
-      <div className="dk-acts-row"><button type="button" className="fm-b" onClick={signOut}>Sign in with another email</button><Link className="dk-t" href="/">Go to the site</Link></div>
+      {/* added under another email (a Gmail address, say) than this Supabase account's: the code moves the role here */}
+      {load.role ? <Claim startOpen onDone={() => { setLoad({ kind: 'loading' }); read(); }} /> : null}
+      {/* one way in: the Supabase account, with another email added to it by code (above), never a second sign-in */}
+      <div className="dk-acts-row"><Link className="dk-t" href="/">Go to the site</Link></div>
     </div></main></div>
   );
   return <Desk s={load.s} act={act} now={now} onGo={onGo} onTab={onTab} onSignOut={signOut} tab={tab} live={live} />;

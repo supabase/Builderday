@@ -615,6 +615,8 @@ export function createWheel(els: Els, first: { cfg: WheelCfg; cities: WheelCity[
           grip.dataset.at = gk; const r = held.radius / R;
           grip.style.translate = `${held.x / R - r}px ${held.y / R - r}px`; grip.style.width = grip.style.height = `${2 * r}px`;
           grip.toggleAttribute('data-docked', k > 0.5);
+          /* focusable only once it has a place over the globe: a grip with no box would show its ring in the page's corner */
+          if (grip.tabIndex !== 0) grip.tabIndex = 0;
         }
       }
       fl.gx = held.x / R; fl.gy = held.y / R; fl.gr = held.radius / R;

@@ -1,13 +1,13 @@
 'use client';
 import { Fragment } from 'react';
 import clsx from 'clsx';
-import { EVENT, type Top } from '@/lib/day-data';
-import { dur, fmtN, hhmm, ord } from '@/lib/format';
+import { EVENT, PICKERS, PICK_WHEN, type Top } from '@/lib/day-data';
+import { dur, fmtN, ord } from '@/lib/format';
 import { cityHref, localSpan, type HomeCity, type HomeWorld } from '@/lib/home';
 import { PRIZES, globalPrize } from '@/lib/prizes';
 import { LABEL } from '@/components/shared/page-parts';
 import { useDay } from './day-context';
-import { JudgeMark, liveOf } from './sheet-parts';
+import { liveOf } from './sheet-parts';
 
 /* What the final below the Sheet is drawn from: a city's three places in the final and how sure each one is, the
    sentence over the final, the questions in the new format, and the footer with the ten cities. The home's tuning page
@@ -33,10 +33,10 @@ export function finalCount(W: HomeWorld): { in: number; of: number } {
 /* the final's one sentence, at the moment */
 export function finalLine(W: HomeWorld): string {
   const f = W.final, c = finalCount(W);
-  if (W.picked) return EVENT.pickers + ' picked ' + f.p.name + ', ' + ord(f.place) + ' in ' + f.city.name + '.';
-  if (W.allDone) return 'All ' + c.of + ' finalists are in. ' + EVENT.pickers + ' pick one at ' + hhmm(W.S.pickAt) + ' UTC.';
-  if (!c.in) return 'The top 3 in each city go to the final. ' + EVENT.pickers + ' pick one at ' + hhmm(W.S.pickAt) + ' UTC.';
-  return c.in + ' of ' + c.of + ' finalists are in. ' + EVENT.pickers + ' pick one at ' + hhmm(W.S.pickAt) + ' UTC.';
+  if (W.picked) return PICKERS + ' picked ' + f.p.name + ', ' + ord(f.place) + ' in ' + f.city.name + '.';
+  if (W.allDone) return 'All ' + c.of + ' finalists are in. ' + PICKERS + ' announces the global 1st, 2nd and 3rd ' + PICK_WHEN + '.';
+  if (!c.in) return 'The top 3 in each city go to the final. ' + PICKERS + ' announces the global 1st, 2nd and 3rd ' + PICK_WHEN + '.';
+  return c.in + ' of ' + c.of + ' finalists are in. ' + PICKERS + ' announces the global 1st, 2nd and 3rd ' + PICK_WHEN + '.';
 }
 /* a city's state in a few words, for the column beside its name */
 function cityNote(x: HomeCity): string {
@@ -49,14 +49,14 @@ function cityNote(x: HomeCity): string {
 export function cityPrizeName(): string { const w = PRIZES.city.what; return w ? w.replace(/^an? /, '').replace(/^./, (s) => s.toUpperCase()) : 'To be announced'; }
 export function globalPrizeName(): string { const w = PRIZES.global.what; return w ? w.replace(/^an? /, '').replace(/^./, (s) => s.toUpperCase()) : 'To be announced'; }
 
-/* one place: rank, name, votes with the judge mark */
+/* one place: rank, name, votes with the scout mark */
 export function PlaceText({ p, cls }: { p: Place; cls?: string }) {
   const t = p.t;
   return (
     <span className={clsx('grid min-w-0 grid-cols-[16px_minmax(0,1fr)_auto] items-baseline gap-x-2 tabular-nums', cls)}>
       <span className={clsx('text-xs', p.sure === 'pick' ? 'text-accent' : 'text-ink-2')} data-g={p.sure === 'pick' ? '1' : undefined}>{p.k + 1}</span>
       {t ? <span className={clsx('truncate', p.sure === 'now' ? 'text-ink-2' : 'text-ink', p.k === 0 && p.sure !== 'now' && 'font-medium')}>{t.p.name}</span> : <span className="text-ink-3">—</span>}
-      {t ? <span className="flex items-baseline gap-2 text-xs text-ink-2"><JudgeMark j={t.j} />{fmtN(t.v)}<span className="sr-only"> votes</span></span> : <span />}
+      {t ? <span className="flex items-baseline gap-2 text-xs text-ink-2">{fmtN(t.v)}<span className="sr-only"> votes</span></span> : <span />}
     </span>
   );
 }
@@ -85,7 +85,7 @@ export function PickBlock({ cls, big, bare }: { cls?: string; big?: boolean; bar
           <p className="text-sm text-ink-2">{ord(f.place)} in {f.city.name} · {fmtN(f.v)} votes</p>
         </>
       ) : (
-        <p className={clsx('leading-[1.1] tracking-snug text-ink-2', big ? 'text-h1' : 'text-h2')}>One of {finalCount(W).of}, at {hhmm(W.S.pickAt)} UTC</p>
+        <p className={clsx('leading-[1.1] tracking-snug text-ink-2', big ? 'text-h1' : 'text-h2')}>One of {finalCount(W).of}, announced {PICK_WHEN}</p>
       )}
       <p className="text-sm text-ink-2">{globalPrize(W.picked)}</p>
     </div>

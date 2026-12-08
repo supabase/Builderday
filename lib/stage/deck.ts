@@ -3,12 +3,13 @@
    the event scenes can be hidden, never deleted. At most twelve words on an intro scene. The wording says "your
    editor"; a city may set the tool's name in its deck data (`editor`). Pure. */
 
+import { HAS_FINAL } from '@/lib/day-data';
 import type { SceneData, SceneKind, SceneRow } from './types';
 import { TOUR_SLIDES, stepsOfChapter } from '@/lib/tour/slides';
 
 /* the seven needs: what an app needs behind it, and what you would otherwise wire yourself */
 export const NEEDS: [string, string][] = [
-  ['Write the app', 'your editor'],
+  ['Write the app', 'your agent'],
   ['Store your data', 'a database server, backups'],
   ['Store files and media', 'a bucket, a CDN, signed links'],
   ['Run backend logic', 'a server, deploys, cold starts'],
@@ -24,44 +25,57 @@ export const ONE: string[] = ['Postgres', 'Storage', 'Edge Functions', 'Auth', '
    the same way as each other */
 export const TO_SUBMIT = 'To submit, sign in with your Supabase account and get checked in by a host at the door. Then the Submit button works.';
 export const TO_VOTE = 'Anyone can vote: sign in with a Supabase account.';
+/* Live: building and voting are one 90-minute block, so one scene carries both */
+export const BUILD_NOTES = 'Start the clock here. Counts show at 60: read the top 3 out from then. Pick what the wall shows, or put one project in the spotlight.';
 export const RULES = ['Start a new public repository today.', 'Push as you go, not all at the end.', 'Build anything, as long as it uses Supabase.'];
+
+/* The Supabase tour (owner, 2026-12-04: "not meant to explain what the platform is but what supabase is"): the
+   question, one product a press, then the whole project. Each product is shown working on this event's own data (the
+   wall reads it live), so the room sees Supabase run the night it is watching. */
+export type Supa = { key: 'ask' | 'db' | 'auth' | 'storage' | 'realtime' | 'functions' | 'one'; name: string; line: string };
+export const SUPA: Supa[] = [
+  { key: 'ask', name: 'What is a backend?', line: 'Everything your app needs behind the screen.' },
+  { key: 'db', name: 'Database', line: 'A full Postgres database. Every entry today is a row in it.' },
+  { key: 'auth', name: 'Auth', line: 'Sign-in for your app. It is how you vote today.' },
+  { key: 'storage', name: 'Storage', line: 'Files, pictures and video. Every project’s picture lives here.' },
+  { key: 'realtime', name: 'Realtime', line: 'Every change, on every screen, as it happens. This wall included.' },
+  { key: 'functions', name: 'Edge Functions', line: 'Your own code, run on the server. The Builder Day server you submit with is one.' },
+  { key: 'one', name: 'One project.', line: 'Everything your app needs.' },
+];
+export const SUPA_PRODUCTS = SUPA.filter((x) => x.key !== 'ask' && x.key !== 'one');
+
+/* How it works: the 90-minute block on its timeline, one beat a press, then the rules */
+export const HOW_STEPS = ['90 minutes', 'Build and submit', 'Anyone can vote', 'Counts show at 60', 'All closes at 90', 'The rules'];
 
 const sc = (city: string, position: number, kind: SceneKind, title: string, notes: string, data: SceneData = {}, hidden = false): SceneRow =>
   ({ id: city + '-' + position, city, position, kind, title, data, notes, hidden });
 
-/* The default deck. sample: the lab's speaker slides and hosts (made-up, marked as samples in the notes); the real
-   deck starts with none and the host adds their own. */
+/* The default deck (owner, 2026-12-04): the doors, the welcome, the speakers, what Supabase is, how the block works,
+   the prizes, the site, submitting, questions, then Live and the end. sample: the lab's speaker slide and hosts
+   (made-up, marked as samples in the notes); the real deck starts with none and the host adds their own. */
 export function defaultDeck(city: string, sample = false): SceneRow[] {
   let n = 0; const p = () => ++n;
   const deck: SceneRow[] = [
-    sc(city, p(), 'doors', 'Doors', 'On while people arrive. Builders sign in with their Supabase account and a host checks them in at the door; that unlocks Submit. Someone not on the list is added on the desk first. Anyone signed in can vote.'),
-    sc(city, p(), 'welcome', 'Welcome', 'Say who you are and who is helping tonight.', sample ? { hosts: ['Ana Costa', 'Femi Adeyemi'] } : {}),
+    sc(city, p(), 'doors', 'Doors', 'On while people arrive. A host checks each builder in at the door; that unlocks Submit. Someone not on the list is added on the desk first.'),
+    sc(city, p(), 'welcome', 'Welcome', 'Say who you are and who is helping.', sample ? { hosts: ['Ana Costa', 'Femi Adeyemi'] } : {}),
   ];
-  if (sample) {
-    deck.push(sc(city, p(), 'speaker', 'Speaker: Ana Costa', 'Sample speaker slide. Hosts add their own on the desk.', { name: 'Ana Costa', role: 'Developer advocate, Supabase', line: 'Ship it before lunch.' }));
-    deck.push(sc(city, p(), 'words', 'Tonight', 'Sample words slide: a heading and up to three lines.', { heading: 'Tonight', lines: ['A short talk', 'Time to build', 'Votes, then the top 3'] }));
-  }
+  if (sample) deck.push(sc(city, p(), 'speaker', 'Speaker: Ana Costa', 'Sample speaker slide. Hosts add their own on the desk.', { name: 'Ana Costa', role: 'Developer advocate, Supabase', line: 'Ship it before lunch.' }));
   deck.push(
-    sc(city, p(), 'question', 'What is Supabase?', 'Most of the room may never have coded. Ask, then let it sit.'),
-    /* hidden: the tour's opening slide says the same thing */
-    sc(city, p(), 'needs', 'A handful of things', 'One press per need. The last press folds them into one project.', {}, true),
-    // hidden: the tour now runs as slides right here, so there is no next tab to send the room to
-    sc(city, p(), 'tour', 'Platform tour', 'Optional. Open the tour in the next tab; come back here and press Next.', {}, true),
+    sc(city, p(), 'supabase', 'What Supabase is', 'Ask the question, let it sit, then one product a press. Each shows this event’s own data.'),
     /* the platform tour's chapters as slides (lib/tour/slides.ts) */
     ...TOUR_SLIDES.map((t) => sc(city, p(), 'chapter', t.title, t.notes, { chapter: t.chapter })),
-    sc(city, p(), 'say', 'Say what you want', 'Nobody needs to know how it works.'),
-    sc(city, p(), 'line', 'Prototype to Petabyte', 'Tonight is the prototype. The same backend goes all the way.'),
-    sc(city, p(), 'deadline', 'The deadline', 'The second press turns the wall to the deadline. Nobody has been told yet.'),
-    sc(city, p(), 'rules', 'The rules', 'One rule per press. The last press sets the two apart: submitting needs a place on the Luma list and a check-in at the door; voting is open to anyone signed in.'),
-    sc(city, p(), 'prizes', 'The prizes', 'First the city prize, then the global 1st, 2nd and 3rd.'),
-    sc(city, p(), 'submit', 'How to submit', 'The editor line, then the web. Both need a check-in at the door before Submit works. Not on the list: a host adds them on the desk; they can vote meanwhile.'),
-    sc(city, p(), 'questions', 'Questions?', 'Then go to Building and start the clock.'),
-    sc(city, p(), 'building', 'Building', 'Start the clock from here. Add minutes if the room needs them. The counts show from minute 60: put the chart up then.'),
-    sc(city, p(), 'voting', 'Voting', 'Voting runs with building, from the start to the close. The counts are hidden until minute 60, then judges vote too. Read the top out from then on.'),
-    sc(city, p(), 'showcase', 'What was built', 'Off by default. The entries in turn, one a board tick: picture, name, who built it, the pitch. Leave it on while people vote or eat.', {}, true),
-    sc(city, p(), 'top3', 'The top 3', 'One press per place, third first. Start the talk timer as each one presents.'),
-    sc(city, p(), 'tombola', 'Tombola', 'Off by default. A draw among everyone outside the top 3. Ask for a drum roll.', {}, true),
-    sc(city, p(), 'final', 'The final', 'Where to watch the final. The cities fill in as they finish.'),
+    sc(city, p(), 'line', 'Prototype to Petabyte', 'Today’s project is the prototype. The same backend goes all the way.'),
+    sc(city, p(), 'how', 'How it works', 'One beat a press: build, vote, the counts at 60, the close at 90. Then the rules.'),
+    sc(city, p(), 'prizes', 'The prizes', 'First the city prize, then the global 1st, 2nd and 3rd.', {}, !HAS_FINAL),
+    sc(city, p(), 'tour', 'The site', 'The city page, live. One part a press.'),
+    sc(city, p(), 'submit', 'How to submit', 'From your agent, then the web. Both need a check-in at the door. Not on the list: a host adds them on the desk; they can vote meanwhile.'),
+    sc(city, p(), 'questions', 'Questions?', 'Then go to Live and start the clock.'),
+    sc(city, p(), 'building', 'Live', BUILD_NOTES),
+    sc(city, p(), 'showcase', 'What was built', 'Off by default. The entries in turn: picture, name, who built it, the pitch.', {}, true),
+    sc(city, p(), 'top3', 'The top 3', 'Call the three up; start the talk timer as each demos. The judges pick the winner and tell the host, who sets 1st, 2nd and 3rd on the desk; one press per place reveals them, third first.'),
+    HAS_FINAL
+      ? sc(city, p(), 'final', 'The final', 'Where to watch the final.')
+      : sc(city, p(), 'final', 'The winner', 'Names the 1st once voting has closed.'),
   );
   return deck;
 }
@@ -69,35 +83,51 @@ export function defaultDeck(city: string, sample = false): SceneRow[] {
 /* the steps of a scene: step 0 is what the wall shows on arrival; each press moves one on */
 export function stepsOf(s: SceneRow): number {
   switch (s.kind) {
-    case 'needs': return NEEDS.length + 2; /* the heading alone, the seven, the fold */
-    case 'line': return 4;                 /* Prototype alone, the line to Petabyte, the captions, the heading */
-    case 'deadline': return 2;
-    case 'rules': return RULES.length + 1;
+    case 'supabase': return SUPA.length;
+    case 'how': return HOW_STEPS.length;
+    case 'line': return 3;                 /* Prototype alone, the line to Petabyte, the heading */
     case 'prizes': return 2;
     case 'submit': return 2;
-    case 'top3': return 4;                 /* three closed places, then third, second, first */
-    case 'tombola': return 2;              /* ready, then the spin */
-    case 'words': return 1;
+    case 'top3': return 6;                 /* closed, the three called up to demo, the hosts decide, then third, second, first */
+    case 'tour': return TOUR_STEPS.length;
     case 'chapter': return stepsOfChapter(s.data.chapter);
     default: return 1;
   }
 }
 
-export const visible = (deck: SceneRow[]) => deck.filter((s) => !s.hidden).sort((a, b) => a.position - b.position);
-export const editorOf = (s: SceneRow | undefined) => (s?.data.editor ? s.data.editor : 'your editor');
+/* The site tour: the real city page on the wall, one part a press, in the order a builder meets them (the wall finds
+   each part by these selectors, first match; several matches make one part with `n`). A part the page does not show
+   yet leaves the whole page in view with its caption. */
+export const TOUR_STEPS: { cap: string; sub: string; sel: string; n?: number }[] = [
+  { cap: 'Sign in', sub: 'With your Supabase account.', sel: '.pf-acct, .ac-cell' },
+  { cap: 'Submit', sub: 'Up here once building starts.', sel: '.pf-reg[data-action]' },
+  { cap: 'Vote', sub: 'On anything but your own.', sel: '.oa-vote' },
+  { cap: 'Watch it move', sub: 'Every vote, live from minute 60.', sel: '.oa-chart-panel, .oa-tape-slot, .oa-mix-world' },
+];
+
+/* The end of the night (votes pick the three, the hosts set the places): what each step of the top 3 shows, and how
+   many places are revealed at a step (third first) */
+export const TOP3_STEPS = ['Three closed places', 'Call up the three to demo', 'Enter the judges’ choice', 'Reveal third', 'Reveal second', 'Reveal first'];
+export const TOP3_PRESENT = 1, TOP3_DECIDE = 2, TOP3_REVEAL = 3;
+export const placesShown = (step: number) => Math.max(0, Math.min(3, step - TOP3_REVEAL + 1));
+/* a scene of a kind the wall no longer draws is left out wherever it is still stored: the tombola (removed 2026-12-04)
+   and voting (folded into Live the same day: building and voting are one block); the old Supabase and rules slides
+   (the question, the needs, say, the deadline, the rules), folded into the Supabase tour and How it works */
+export const GONE = new Set(['tombola', 'voting', 'question', 'needs', 'say', 'deadline', 'rules']);
+export const visible = (deck: SceneRow[]) => deck.filter((s) => !s.hidden && !GONE.has(s.kind)).sort((a, b) => a.position - b.position);
+export const editorOf = (s: SceneRow | undefined) => (s?.data.editor ? s.data.editor : 'your agent');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /* what the wall shows at a step, in a few words, for the remote's "Next:" line */
 function stepWords(s: SceneRow, step: number): string {
   switch (s.kind) {
-    case 'needs': return step === 0 ? 'The heading' : step <= NEEDS.length ? NEEDS[step - 1][0] : 'Fold them into one project';
-    case 'line': return ['Prototype', 'The line to Petabyte', 'A weekend project, a public company', 'Same experience, every stage'][step] ?? '';
-    case 'deadline': return step ? 'Flip to the deadline' : 'You have the minutes';
-    case 'rules': return step < RULES.length ? 'Rule ' + (step + 1) + ': ' + RULES[step].replace(/\.$/, '') : 'Who submits, who votes';
+    case 'supabase': return SUPA[step]?.name ?? '';
+    case 'how': return HOW_STEPS[step] ?? '';
+    case 'tour': return TOUR_STEPS[step]?.cap ?? '';
+    case 'line': return ['Prototype', 'The line to Petabyte', 'Same experience, every stage'][step] ?? '';
     case 'prizes': return step ? 'The global prizes' : 'The city prize';
     case 'submit': return step ? 'On the web' : 'From ' + editorOf(s);
-    case 'top3': return step === 0 ? 'Three closed places' : ['', 'Call up third', 'Call up second', 'Call up first'][step];
-    case 'tombola': return step ? 'Spin' : 'Ready to draw';
+    case 'top3': return TOP3_STEPS[step] ?? '';
     default: return s.title;
   }
 }

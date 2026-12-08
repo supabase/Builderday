@@ -1,5 +1,5 @@
 {
-  "dir": "tube",
+  "dir": "broadcast",
   "lines": 0.26,
   "pitch": 3,
   "fringe": 1.6,
@@ -15,8 +15,11 @@
   "glideMs": 700,
   "spinMs": 15000,
   "tick": 10,
-  "talkMin": 2,
+  "talkMin": 3,
   "arrivals": 5,
   "rows": 10,
-  "sound": 0
+  "sound": 0,
+  "door": "plate",
+  "doorQr": 360,
+  "doorSplit": 1
 }

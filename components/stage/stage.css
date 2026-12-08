@@ -15,6 +15,8 @@
 }
 .sw * { box-sizing: border-box; }
 .sw-in { position: absolute; inset: 0; padding: var(--sy) var(--sx); }
+/* one scene, the wall's full height (a wrapper so it can leave with a fade) */
+.sw-scene { height: 100%; }
 .sw p, .sw h1, .sw ol, .sw ul, .sw figure { margin: 0; padding: 0; }
 .sw ol, .sw ul { list-style: none; }
 
@@ -45,7 +47,7 @@
 /* a step a press added: it lands, 12px up and in, on the brand's enter curve; nothing moves under reduced motion */
 .st-in { animation: st-in var(--st-enter) var(--ease-out) both; }
 @keyframes st-in { from { opacity: 0; transform: translateY(calc(12 * var(--px))); } }
-@media (prefers-reduced-motion: reduce) { .st-in, .st-reel-w, .st-arr-new .st-pic::after { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .st-in, .st-arr-new .st-pic::after { animation: none !important; } }
 
 /* ---------- the scene frame ---------- */
 .st-sc { position: relative; height: 100%; }
@@ -243,6 +245,8 @@
 .st-top3 { display: grid; grid-template-rows: auto 1fr; gap: calc(40 * var(--px)); }
 .st-top3-h { display: flex; justify-content: space-between; align-items: baseline; }
 .st-talk { display: flex; align-items: baseline; gap: calc(20 * var(--px)); font-size: calc(96 * var(--px)); }
+/* past the pitch's time: the count goes on, in amber, so the room sees how far over it is */
+.st-talk[data-over] { color: #f5a524; }
 .st-podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(48 * var(--px)); align-items: start; }
 .st-place { display: grid; gap: calc(18 * var(--px)); min-width: 0; }
 .st-place-k { font: 500 calc(56 * var(--px))/1 var(--bd-face); color: var(--ink-2); }
@@ -251,19 +255,7 @@
 .st-place-n { font-size: calc(60 * var(--px)); line-height: 1.08; letter-spacing: -0.015em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: calc(130 * var(--px)); }
 .st-place-closed { display: block; aspect-ratio: 16 / 9; border: calc(2 * var(--px)) dashed var(--cell); }
 
-/* ---------- 17. Tombola ---------- */
-.st-tombola { display: grid; align-content: center; gap: calc(36 * var(--px)); padding-bottom: calc(40 * var(--px)); }
-.st-reel { display: grid; gap: calc(14 * var(--px)); }
-.st-reel-o { font-size: calc(56 * var(--px)); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: calc(32 * var(--px)); }
-.st-reel-w { display: block; border: calc(3 * var(--px)) solid var(--ink); padding: calc(18 * var(--px)) calc(30 * var(--px)); }
-.st-reel-n { display: block; font-size: calc(112 * var(--px)); letter-spacing: -0.025em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.05; }
-/* landing: the window is lit once (the change flash: lit, then fading) */
-.st-tombola[data-landed] .st-reel-w { border-color: var(--g); animation: st-land var(--dur-flash) var(--ease-out) both; }
-@keyframes st-land { from { background: color-mix(in srgb, var(--ink) 22%, transparent); } to { background: transparent; } }
-.st-reel-who { display: flex; align-items: center; gap: calc(32 * var(--px)); }
-.st-reel-pic { width: calc(320 * var(--px)); }
-
-/* ---------- 18. The final ---------- */
+/* ---------- 17. The final ---------- */
 .st-final { display: grid; align-content: start; gap: calc(24 * var(--px)); }
 .st-ten { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: calc(32 * var(--px)) !important; }
 .st-ten-c { display: grid; align-content: start; gap: calc(8 * var(--px)); min-height: calc(300 * var(--px)); padding: calc(20 * var(--px)); border: max(1px, calc(1 * var(--px))) dashed var(--cell); margin: 0 -1px -1px 0; min-width: 0; }
@@ -314,6 +306,11 @@
 .sp[data-idle], .sp[data-idle] * { cursor: none; }
 .sp-note { position: fixed; left: 12px; bottom: 12px; margin: 0; max-width: 46ch; padding: 6px 10px; background: #0c0d0d; color: #b3b3ae; font: 500 14px/1.35 var(--font-sans); border: 1px solid #3a3b3b; }
 .sp-rm { height: 100dvh; background: #0c0d0d; }
+/* a wide window: the wall on the left as the room sees it, the remote in a column on the right */
+.sp-rm[data-wide] { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 24px; padding-left: 24px; }
+.sp-rm-wall { display: grid; place-items: center; min-width: 0; min-height: 0; }
+.sp-rm-wall > .sw { width: min(100%, calc((100dvh - 48px) * 16 / 9)); }
+.sp-rm[data-wide] > .rm { height: 100dvh; overflow-y: auto; border-left: 1px solid #2a2b2b; }
 .sp-msg { display: grid; align-content: center; gap: 16px; padding: 24px; color: #f4f4f2; font: 500 17px/1.4 var(--font-sans); }
 .sp-msg h1 { margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.015em; }
 .sp-msg p { margin: 0; max-width: 34ch; }

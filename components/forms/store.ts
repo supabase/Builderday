@@ -15,23 +15,33 @@ export type Session = { email: string; handle: string; voter: boolean };
 /* what the live driver knows about the person (GET /api/me) */
 export type Me = {
   signedIn: true; email: string; name: string | null;
-  pass: { city: string; cityName: string; source: string; checkedIn: boolean; editorSeen?: string | null; listedAs?: string | null; start?: string; offset?: number } | null;
-  roles: { id: string; role: 'super' | 'host' | 'judge'; city: string | null; budget: number }[];
+  pass: { city: string; cityName: string; source: string; checkedIn: boolean; editorSeen?: string | null; listedAs?: string | null; start?: string; offset?: number; buildStart?: string; buildEnd?: string } | null;
+  roles: { id: string; role: 'super' | 'host' | 'scout'; city: string | null; budget: number }[];
   entry: (Entry & { no: number; url: string; pictureFrom: string | null; hidden: boolean }) | null;
   votes: Record<string, number[]>;
-  judging: Record<string, { budget: number; used: number; per: Record<string, number> }>;
+  scouting: Record<string, { budget: number; used: number; per: Record<string, number> }>;
+  scoutsIn?: string[];
   editor: { url: string } | null;
   open?: boolean;
+  /* the latest submit while its checks run, it waits for a host, or it was just refused (lib/server/submit-job.ts) */
+  submission?: Submission | null;
 };
+export type StepId = 'link' | 'repo' | 'capture' | 'checks' | 'publish';
+export type Submission = { id: string; state: 'checking' | 'published' | 'held' | 'refused' | 'replaced'; steps: Record<StepId, { s: 'wait' | 'run' | 'ok' | 'warn' | 'fail' | 'skip'; say?: string }>;
+  error: string | null; field: string | null; note: string | null; pressedAt: string; doneAt: string | null; name: string | null };
 type Result<T = unknown> = { ok: true; data: T } | { ok: false; error: string; wait?: number; field?: string };
 export type Entry = {
   id: string; handle: string; slug: string; name: string; pitch: string; repo: string; demo: string; video: string;
   city: string; cityName: string; deadline: string; picture: string | null; createdAt: string; updatedAt: string;
+  /* not public yet: its first checks are still running, or it waits for a host (the live site only) */
+  held?: boolean;
   /* a host is checking it (the live site only) */
   check?: EntryCheck | null;
+  /* what the page read at the press gave (the live site only) */
+  favicon?: string | null; clip?: string | null; products?: string[];
 };
 /* the checks, as the builder reads them (lib/server/me.ts) */
-export type EntryCheck = { standing: 'check' | 'cleared' | 'removed'; reasons: string[]; ready: string; note: string; removedWhy: string };
+export type EntryCheck = { standing: 'check' | 'cleared' | 'removed'; reasons: string[]; ready: string; have?: string[]; fix?: string; note: string; removedWhy: string };
 type EntryFields = Pick<Entry, 'name' | 'pitch' | 'repo' | 'demo' | 'video' | 'city' | 'cityName' | 'deadline'>;
 /* editor: the person's own address for the Builder Day MCP server, once they are signed in on a live site */
 export type FormsState = Readonly<{ signedIn: boolean; handle: string | null; email: string | null; voter: boolean; entry: Entry | null; editor: string | null }>;
@@ -103,9 +113,9 @@ const standIn = {
   /* this visitor's own votes, per city and seed */
   votes(key: string): Record<string, 1> { return read<Record<string, Record<string, 1>>>('votes', {})[key] || {}; },
   setVotes(key: string, v: Record<string, 1>) { const all = read<Record<string, Record<string, 1>>>('votes', {}); all[key] = v; write('votes', all); emit(); },
-  /* a judge's votes, per city and seed: several may go on one project (by project id) */
-  judged(key: string): Record<string, number> { return read<Record<string, Record<string, number>>>('judged', {})[key] || {}; },
-  setJudged(key: string, v: Record<string, number>) { const all = read<Record<string, Record<string, number>>>('judged', {}); all[key] = v; write('judged', all); emit(); },
+  /* a scout's votes, per city and seed: several may go on one project (by project id) */
+  scouted(key: string): Record<string, number> { return read<Record<string, Record<string, number>>>('scouted', {})[key] || {}; },
+  setScouted(key: string, v: Record<string, number>) { const all = read<Record<string, Record<string, number>>>('scouted', {}); all[key] = v; write('scouted', all); emit(); },
 
   me(): Me | null { return null; },
   isLive() { return false; },
@@ -130,7 +140,28 @@ async function loadMe(): Promise<void> {
   if (w) delete w.__hdMe;
   const r: Result<Me | { signedIn: false }> = early ? { ok: true, data: early } : await call<Me | { signedIn: false }>('/api/me', 'GET');
   if (r.ok) { me = r.data.signedIn ? r.data as Me : null; loaded = true; emit(); }
+  if (me?.submission?.state === 'checking') followSubmit(me.submission.id);
   meShown();
+}
+/* a submit being checked: its state read until it is shown, kept for a host or refused; then the account
+   is read again, so the entry shows its new version */
+let subWatch: string | null = null;
+function followSubmit(id: string) {
+  if (subWatch === id || typeof window === 'undefined') return;
+  subWatch = id;
+  const tick = async (n: number) => {
+    if (subWatch !== id) return;
+    const r = await call<{ submission: Submission }>('/api/entry/status?id=' + encodeURIComponent(id), 'GET');
+    if (subWatch !== id) return;
+    if (r.ok && me) { me = { ...me, submission: r.data.submission }; emit(); }
+    const st = r.ok ? r.data.submission.state : 'checking';
+    if (st !== 'checking') { subWatch = null; void loadMe(); return; }
+    /* every two seconds (the server answers from its board of recent changes, not one database call per ask), slower
+       after a few minutes or while the tab is away; a little spread so a room's sheets do not ask in step */
+    const next = document.hidden ? 15000 : n < 90 ? 2000 : 6000;
+    setTimeout(() => void tick(n + 1), next + Math.random() * 600);
+  };
+  setTimeout(() => void tick(0), 600);
 }
 /* what depends on the person shows again (html[data-me=wait] keeps it blank): two frames after the answer, so the
    answer is drawn first */
@@ -167,15 +198,19 @@ const live = {
     supaRun = { email: acct.email, p };
     return p;
   },
-  /* "Add the email you used on Luma": a code to the address on the list, then the place moves to this account */
+  /* "Registered with another email?": a code to that address, then its place and desk roles move to this account */
   claim(email: string): Promise<Result<{ sent: boolean; wait: number }>> { return call('/api/auth/claim', 'POST', { email }); },
-  claimVerify(email: string, code: string): Promise<Result<{ claimed: boolean; city: string; cityName: string; replaced: string | null }>> {
-    return call<{ claimed: boolean; city: string; cityName: string; replaced: string | null }>('/api/auth/claim/verify', 'POST', { email, code }).then(async (r) => { if (r.ok) await loadMe(); return r; });
+  claimVerify(email: string, code: string): Promise<Result<{ claimed: boolean; city: string | null; cityName: string | null; replaced: string | null; roles: string | null }>> {
+    return call<{ claimed: boolean; city: string | null; cityName: string | null; replaced: string | null; roles: string | null }>('/api/auth/claim/verify', 'POST', { email, code }).then(async (r) => { if (r.ok) await loadMe(); return r; });
   },
   /* signing out here leaves supabase.com signed in, so this browser stops following that login until Sign in is pressed */
   signOut() {
     const was = me?.email || null;
-    return call('/api/auth/out', 'POST').then(() => { me = null; write('code', null); write('via', null); if (was) write('out-of', was); emit(); });
+    return call('/api/auth/out', 'POST').then(() => {
+      me = null; write('code', null); write('via', null); if (was) write('out-of', was); emit();
+      /* a run for the team only: signed out, the page goes back behind its wall (the server draws it) */
+      if (RUN) location.reload();
+    });
   },
 
   entryFor(handle: string | null): Entry | null { void handle; return me ? me.entry : null; },
@@ -190,9 +225,10 @@ const live = {
     if (file) f.append('picture', file);
     let r: Response;
     try { r = await fetch(at('/api/entry'), { method: 'POST', body: f, credentials: 'same-origin' }); } catch { throw Object.assign(new Error('No connection. Check you are online and try again.'), { field: '' }); }
-    const j = await r.json().catch(() => ({})) as { entry?: Me['entry']; error?: string; field?: string };
+    const j = await r.json().catch(() => ({})) as { entry?: Me['entry']; submission?: Submission; error?: string; field?: string };
     if (!r.ok || !j.entry) throw Object.assign(new Error(j.error || 'Your entry was not saved. Try again.'), { field: j.field || '' });
-    if (me) { me = { ...me, entry: j.entry, name: me.name || by || null }; emit(); }
+    if (me) { me = { ...me, entry: j.entry, submission: j.submission || null, name: me.name || by || null }; emit(); }
+    if (j.submission) { subWatch = null; followSubmit(j.submission.id); }
     return j.entry;
   },
   /* the builder's word to the host while their entry is being checked */
@@ -227,16 +263,16 @@ const live = {
       });
     });
   },
-  judged(key: string): Record<string, number> { return me?.judging[cityOfKey(key)]?.per || me?.judging['*']?.per || {}; },
-  setJudged(key: string, v: Record<string, number>) {
+  scouted(key: string): Record<string, number> { return me?.scouting[cityOfKey(key)]?.per || me?.scouting['*']?.per || {}; },
+  setScouted(key: string, v: Record<string, number>) {
     if (!me) return;
-    const city = cityOfKey(key), j = me.judging[city] || me.judging['*']; if (!j) return;
+    const city = cityOfKey(key), j = me.scouting[city] || me.scouting['*']; if (!j) return;
     const before = j.per, keys = new Set(Object.keys(before).concat(Object.keys(v)));
     keys.forEach((k) => {
       const d = (v[k] || 0) - (before[k] || 0); if (!d) return;
-      call<{ used: number }>('/api/judge', 'POST', { city, entry: Number(k), delta: d }).then(() => loadMe());
+      call<{ used: number }>('/api/scout', 'POST', { city, entry: Number(k), delta: d }).then(() => loadMe());
     });
-    me = { ...me, judging: { ...me.judging, [city]: { ...j, per: { ...v }, used: j.used + Object.values(v).reduce((a, n) => a + n, 0) - Object.values(before).reduce((a, n) => a + n, 0) } } }; emit();
+    me = { ...me, scouting: { ...me.scouting, [city]: { ...j, per: { ...v }, used: j.used + Object.values(v).reduce((a, n) => a + n, 0) - Object.values(before).reduce((a, n) => a + n, 0) } } }; emit();
   },
 
   me(): Me | null { return me; },
@@ -245,6 +281,8 @@ const live = {
   reset() { live.signOut(); },
 };
 const RESEND = 30;
+/* the claim straight to the server, for pages without the forms provider (the desk) */
+export const claimLive = { claim: live.claim, claimVerify: live.claimVerify };
 
 type Driver = typeof standIn & Partial<Pick<typeof live, 'deleteEntry' | 'claim' | 'claimVerify'>>;
 let driver: Driver = standIn;
@@ -274,12 +312,16 @@ export function useDriver(on: boolean, signin = false) {
    came from it. Elsewhere a supabase.com login is never read into a session here. */
 let following = false, followRun: Promise<void> | null = null;
 let followOn = false, returned = false, lookedBack = false, pressed = false;
+/* the test run (lib/test-run.ts AS_COOKIE): acting as a test person (builder, voter, scout) or as No account, the
+   supabase.com login is not followed, or it would sign the tester straight back in as themselves (a staff account,
+   which is a scout everywhere). Only You follows it again, or a press on Sign in */
+const testingAsOther = () => RUN === 'test' && typeof document !== 'undefined' && /(?:^|; )hd_test_as=(?:none|builder|voter|scout)(?:%3A|:)/.test(document.cookie);
 function follow(): Promise<void> {
   if (!liveOn() || !loaded) return Promise.resolve();
   if (followRun) return followRun;
   followRun = (async () => {
     const mayIn = followOn || returned || pressed || (!!me && read<string | null>('via', null) === 'supabase');
-    if (!mayIn) return;
+    if (!mayIn || (testingAsOther() && !pressed)) return;
     const acct = await supa.current();
     if (acct) {
       if (me && me.email === acct.email) return;
@@ -310,6 +352,8 @@ export function meNow(): Me | null { return liveOn() ? me : null; }
 /* the same, for a component's render: null while the page hydrates (the server never knows who is signed in), then
    the account, so the first client render matches the server's HTML */
 export function useMe(): Me | null { return useSyncExternalStore(subscribe, meNow, () => null); }
+/* the person's latest submit, as it moves (null on the stand-in and with none) */
+export function useSubmission(): Submission | null { return useSyncExternalStore(subscribe, () => (liveOn() ? me?.submission ?? null : null), () => null); }
 /* the first /api/me has answered (always true for the stand-in) */
 export function meLoaded(): boolean { return !liveOn() || loaded; }
 /* every method goes to the driver in use */
@@ -328,7 +372,7 @@ function snapshot(): FormsState {
   return cached;
 }
 /* after any write the sheets make: everyone reading the state renders again */
-export function emit() { cached = null; voteCache.clear(); judgedCache.clear(); subs.forEach((fn) => fn()); }
+export function emit() { cached = null; voteCache.clear(); scoutedCache.clear(); subs.forEach((fn) => fn()); }
 let listening = false;
 function onStorage(e: StorageEvent) { if (e.key && e.key.indexOf(PREFIX) === 0) emit(); }
 function subscribe(fn: () => void) {
@@ -351,6 +395,8 @@ export function meKnown(ms = 3000): Promise<void> {
 /* why the last vote did not go through, for a short line by the ranking */
 let voteSaid: { at: number; text: string } | null = null;
 export function useVoteSaid(): { at: number; text: string } | null { return useSyncExternalStore(subscribe, () => voteSaid, () => null); }
+/* a vote the page refuses before asking the server (no votes left): said where the ranking is, like a refusal */
+export function sayVote(text: string) { voteSaid = { at: Date.now(), text }; emit(); }
 export function useFormsState(): FormsState { return useSyncExternalStore(subscribe, snapshot, () => SERVER); }
 export function formsState(): FormsState { return snapshot(); }
 
@@ -359,6 +405,13 @@ const voteCache = new Map<string, Readonly<Record<string, 1>>>();
 const NO_VOTES: Readonly<Record<string, 1>> = Object.freeze({});
 function votesSnapshot(key: string) { let v = voteCache.get(key); if (!v) { v = Object.freeze(store.votes(key)); voteCache.set(key, v); } return v; }
 export function useVotes(key: string): Readonly<Record<string, 1>> { return useSyncExternalStore(subscribe, () => votesSnapshot(key), () => NO_VOTES); }
-/* a judge's votes for one city and seed; none on the server and in the first render */
-const judgedCache = new Map<string, Readonly<Record<string, number>>>();
+/* a scout's votes for one city and seed; none on the server and in the first render */
+const scoutedCache = new Map<string, Readonly<Record<string, number>>>();
+const NO_SCOUTD: Readonly<Record<string, number>> = Object.freeze({});
+function scoutedSnapshot(key: string) { let v = scoutedCache.get(key); if (!v) { v = Object.freeze({ ...store.scouted(key) }); scoutedCache.set(key, v); } return v; }
+export function useScouted(key: string): Readonly<Record<string, number>> { return useSyncExternalStore(subscribe, () => scoutedSnapshot(key), () => NO_SCOUTD); }
+/* a scout's budget in a city (their role there, or for the whole event); null for anyone else and in the first render */
+export type Scouting = { budget: number; used: number; per: Record<string, number> };
+function scoutingOf(city: string): Scouting | null { const m = driver.me?.() as Me | null | undefined; return m?.scouting?.[city] || m?.scouting?.['*'] || null; }
+export function useScouting(city: string): Scouting | null { return useSyncExternalStore(subscribe, () => scoutingOf(city), () => null); }
 

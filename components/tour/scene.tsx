@@ -30,7 +30,7 @@ const FlowDiagram = dynamic(loadFlowDiagram, { ssr: false });
 
 /* the wall's scene props this needs (components/stage/intro.tsx SceneProps) */
 /* the chapters that read the tour project live; the rest (the opening build, the diagram) draw without it */
-const LIVE = ['stats', 'table', 'auth-jwt', 'storage', 'functions', 'realtime', 'vector', 'studio'];
+const LIVE = ['stats', 'table', 'auth-jwt', 'auth-select', 'storage', 'functions', 'realtime', 'vector', 'studio'];
 
 type Props = { s: { data: { chapter?: string }; title: string }; step: number; city: { id: string } };
 

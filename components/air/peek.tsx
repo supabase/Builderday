@@ -1,4 +1,5 @@
 'use client';
+import { countsIn } from '@/lib/city';
 import type { CSSProperties } from 'react';
 import type { CityWorld, Row } from '@/lib/city';
 import { hhmm, ord } from '@/lib/format';
@@ -14,7 +15,7 @@ import './peek.css';
 export function Peek({ o, W, cls = '', style }: { o: Row; W: CityWorld; cls?: string; style?: CSSProperties }) {
   const rm = useReduced(), p = o.p, play = !!p.clip && !rm;
   const n = W.ranked.length, hidden = W.hidden || o.votes == null;
-  const stat = hidden ? (W.showAt != null && W.state !== 'done' ? 'Counts show at ' + hhmm(W.showAt + W.off) : 'Counts hidden')
+  const stat = hidden ? (W.showAt != null && W.state !== 'done' ? countsIn(W.showAt, W.now) : 'Counts hidden')
     : (o.votes === 1 ? '1 vote' : o.votes + ' votes') + (o.rank ? ' · ' + ord(o.rank) + ' of ' + n : '');
   const built = productNames(p.products);
   return (

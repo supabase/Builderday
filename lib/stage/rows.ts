@@ -1,10 +1,10 @@
 /* The tables' rows as the stage's shapes, and back (supabase/migrations, `cities`, `scenes`, `stage`). Times in the
    database are timestamps; on the stage they are ms. The stage row's `timer` json keeps the plan's talk timer
-   ({ ends_at, paused_left }, ms); the QR is the row's `qr` column; the deadline the wall said and the tombola's draw
-   live in the row's `data` json. Pure. */
+   ({ ends_at, paused_left }, ms); the QR is the row's `qr` column; the deadline the wall said lives in the row's
+   `data` json. Pure. */
 
 import { ZONE, localTime } from '@/lib/places';
-import type { CityLive, SceneKind, SceneRow, StageRow, StageTimer } from './types';
+import { MAX_PARTNERS, type CityLive, type Partner, type SceneKind, type SceneRow, type StageRow, type StageTimer } from './types';
 
 type Json = Record<string, unknown>;
 const ms = (v: unknown): number | null => {
@@ -20,14 +20,13 @@ function sceneFrom(r: Json): SceneRow {
     title: String(r.title ?? ''), data: obj(r.data), notes: String(r.notes ?? ''), hidden: !!r.hidden,
   };
 }
-export const deckFrom = (rows: Json[]) => rows.map(sceneFrom).sort((a, b) => a.position - b.position);
+export const deckFrom = (rows: Json[]) => rows.map(sceneFrom).filter((s) => s.kind !== ('tombola' as SceneKind)).sort((a, b) => a.position - b.position);
 
 export function stageFrom(r: Json): StageRow {
-  const t = obj(r.timer), d = obj(r.data), spin = obj(d.spin);
+  const t = obj(r.timer), d = obj(r.data);
   const timer: StageTimer = {
     ends_at: ms(t.ends_at), paused_left: typeof t.paused_left === 'number' ? t.paused_left : null,
     qr: !!r.qr, deadline: ms(d.deadline),
-    spin: typeof spin.at === 'number' && typeof spin.seed === 'number' ? { at: spin.at, seed: spin.seed } : null,
   };
   return {
     city: String(r.city), scene: r.scene ? String(r.scene) : '', step: Number(r.step) || 0, timer,
@@ -39,7 +38,7 @@ export function stageTo(r: StageRow): Json {
   return {
     scene: r.scene || null, step: r.step, chart_on: r.chart_on, blank: r.blank, qr: !!r.timer.qr,
     timer: { ends_at: r.timer.ends_at ?? null, paused_left: r.timer.paused_left ?? null },
-    data: { deadline: r.timer.deadline ?? null, spin: r.timer.spin ?? null },
+    data: { deadline: r.timer.deadline ?? null },
     updated_at: new Date(r.updated_at || Date.now()).toISOString(), updated_by: r.updated_by,
   };
 }
@@ -49,10 +48,18 @@ export function cityFrom(r: Json, extra: { room_code: string | null; listed: num
   return {
     id: String(r.id), planned_start: ms(r.planned_start) ?? 0, build_min: Number(r.build_min) || 90, vote_after: Number(r.vote_after) || 0,
     build_start: ms(r.build_start), build_end: ms(r.build_end), vote_end: ms(r.vote_end),
-    submissions_paused: !!r.submissions_paused, voting_paused: !!r.voting_paused, zone: r.zone ? String(r.zone) : null, ...extra,
+    submissions_paused: !!r.submissions_paused, voting_paused: !!r.voting_paused, zone: r.zone ? String(r.zone) : null,
+    partners: partnersOf(r.partners), ...extra,
   };
 }
-export const CITY_COLS = 'id, zone, planned_start, build_min, vote_after, build_start, build_end, vote_end, submissions_paused, voting_paused';
+export const CITY_COLS = 'id, zone, planned_start, build_min, vote_after, build_start, build_end, vote_end, submissions_paused, voting_paused, partners';
+
+/* the partners column, kept to what the band can draw */
+export function partnersOf(v: unknown): Partner[] {
+  return (Array.isArray(v) ? v : []).flatMap((x) => x && typeof x === 'object' && typeof (x as Partner).logo === 'string' && (x as Partner).logo
+    ? [{ name: String((x as Partner).name || ''), logo: String((x as Partner).logo), h: partnerH((x as Partner).h) }] : []).slice(0, MAX_PARTNERS);
+}
+export const partnerH = (v: unknown) => Math.max(12, Math.min(48, Math.round(Number(v) || 32)));
 
 /* the time at the place at ms, as 09:41: Builder Day's cities by the code's zone (as before), any other place by its
    row's zone */

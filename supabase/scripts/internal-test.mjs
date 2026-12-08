@@ -45,7 +45,7 @@ const citySnap = async () => (await host.go('/api/city/' + ID + '/snapshot')).bo
 
 const host = await bySupabase('owner@hackday.test');
 const desk = (a) => host.go('/api/desk', a);
-const [bd] = await rest(e, 'events?id=eq.' + DAY + '&select=public_at,show_at,judge_at,judge_budget,judge_weight,demo_required,pickers');
+const [bd] = await rest(e, 'events?id=eq.' + DAY + '&select=public_at,show_at,scout_at,scout_budget,scout_weight,demo_required,pickers');
 const FORMAT = bd;
 const dayRows = async () => JSON.stringify([await rest(e, 'events?id=eq.' + DAY + '&select=*'), await rest(e, 'cities?event=eq.' + DAY + '&select=*&order=id'), await rest(e, 'entries?event=eq.' + DAY + '&select=id')]);
 const day0 = await dayRows();
@@ -87,13 +87,14 @@ try {
 
   // C. the pages: the preview until they open, then the day; only this run's place
   const shut = await desk({ action: 'gate.set', open: 'closed' });
-  await sleep(5500);
+  /* the gate is served from what is kept and re-read behind it: the first ask after the keep runs out wakes the re-read */
+  await sleep(5500); await viewer.go('/city/' + ID); await sleep(1500);
   const before = await viewer.go('/city/' + ID);
   check('before the day pages open, its page sends people to the preview', shut.body?.ok && before.status === 307, before.status);
   const pre = await viewer.go('/');
   check('the preview names the run and its date', pre.status === 200 && /Internal Builder Day/.test(pre.text) && /4 December/.test(pre.text), pre.status);
   const open = await desk({ action: 'gate.set', open: 'open' });
-  await sleep(5500);   /* the gate is kept 5 seconds where pages are served */
+  await sleep(5500); await viewer.go('/city/' + ID); await sleep(1500);   /* kept 5 seconds, then re-read behind the first ask */
   const page = await viewer.go('/city/' + ID);
   check('once the desk opens the day pages, its page opens for anyone', open.body?.ok && page.status === 200, page.status + ' ' + page.to);
   const london = await viewer.go('/city/london');

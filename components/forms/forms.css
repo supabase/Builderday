@@ -124,7 +124,7 @@
   .fm-art { height: calc(var(--fm-band, 132px) * 0.78); }
 }
 }
-/* no movement under reduced motion: the sheet and its backdrop only fade */
+/* reduced motion: the sheet and its backdrop appear and go at once (globals.css sets every duration to 0) */
 @media (prefers-reduced-motion: reduce) {
   .fm, .fm.is-wide { transform: none !important; }
   .fm[data-starting-style], .fm[data-ending-style] { opacity: 0 !important; }
@@ -205,11 +205,19 @@
 .fm-from dt small { display: block; font: inherit; color: var(--c-ink-3); }
 .fm-from dd { margin: 0; color: var(--c-ink); overflow-wrap: anywhere; }
 
-/* the checks, as the builder reads them in their entry: a ruled box, the reasons as a short list */
-.fm-check { display: grid; gap: var(--s-2); padding: var(--s-3) 0 var(--s-3) var(--s-3); border-left: 2px solid var(--c-ink); }
-.fm-check .gr-in { margin: 0; padding: 0; border: 0; font: var(--w-medium) var(--t-md)/1.35 var(--font-sans); letter-spacing: normal; text-transform: none; color: var(--c-ink); text-wrap: pretty; }
-.fm-reasons { margin: 0; padding-left: 1.1em; list-style: disc; display: grid; gap: 2px; font-size: var(--t-sm, 14px); }
-.fm-check textarea.fm-i { height: auto; min-height: 64px; padding: var(--s-2) var(--s-3); line-height: 1.5; resize: vertical; }
+/* the checks, as the builder reads them in their entry: one line with the state's dot, then the account sheet's rows
+   (a quiet label on the left, the fact on the right), the note for the host as the last row */
+.fm-held { margin-top: var(--s-5, 20px); }
+.fm-held-lead { display: flex; align-items: baseline; gap: 10px; margin: 0; color: var(--c-ink); text-wrap: pretty; }
+.fm-held-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #e5a54b; translate: 0 -1px; }
+[data-check='removed'] .fm-held-dot { background: #ff8a8d; }
+.fm-held-rows { margin: var(--s-3, 12px) 0 0; display: grid; border-top: var(--line-thin, 1px) solid var(--c-line); }
+.fm-held-rows > div { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: var(--line-thin, 1px) solid var(--c-line); }
+.fm-held-rows dt { color: var(--c-ink-3); font-size: var(--t-sm, 14px); line-height: 1.5; }
+.fm-held-rows dd { margin: 0; display: grid; gap: 4px; color: var(--c-ink); font-size: var(--t-sm, 14px); line-height: 1.5; overflow-wrap: anywhere; }
+.fm-held-in { display: flex; align-items: center; gap: var(--s-3, 12px); }
+.fm-held-in .fm-i { flex: 1; min-width: 0; }
+@media (max-width: 480px) { .fm-held-rows > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 
 /* a folded extra in a sheet (the editor way in): one row, a plus that turns, the panel's height eased */
 .fm-fold { margin-top: var(--s-6, 24px); border-top: 1px solid var(--c-line); border-bottom: 1px solid var(--c-line); }
@@ -234,7 +242,7 @@
 /* Share: the project's picture at 16:9 with its name under it */
 .fm-cover-img { object-fit: cover; object-position: top; }
 /* contain, on the card's own ground: a phone's band can be a little taller than the card, and a crop would cut its frame */
-.fm-cover-card { object-fit: contain; background: #0e0f0e; height: calc(100% - var(--line-thin, 1px)) !important; opacity: 0; transition: opacity var(--dur-reveal, 0ms) var(--ease-out); }
+.fm-cover-card { object-fit: contain; background: #0e0f0e; height: calc(100% - var(--line-thin, 1px)) !important; opacity: 0; transition: opacity var(--dur-panel, 0ms) var(--ease-out); }
 .fm-cover-card[data-on], .fm-cover-card[aria-hidden] { opacity: 1; }
 .fm-cover-wait { display: grid; place-items: center; padding: 16px; font-size: 14px; color: var(--c-ink-3); text-align: center;
   background: radial-gradient(circle, color-mix(in srgb, var(--c-ink) 14%, transparent) 1px, transparent 1.5px) 0 0 / 12px 12px; }
@@ -249,3 +257,38 @@
 @media (max-width: 719px) { .fm.has-cover, .fm.has-cover.is-wide { --fm-band: calc(100vw * var(--fm-ratio, 0.5625)); } }
 .fm-cover { overflow: hidden; }
 .fm-cover > * { position: absolute; inset: 0 0 var(--line-thin, 1px); width: 100%; height: auto; }   /* the perforation's line stays below the picture */
+
+/* a submit's checks, one row each, as they move (submit-sheet.tsx StepsView) */
+.fm-steps { position: relative; display: grid; gap: 0; margin: var(--s-5) 0 0; padding: 0; list-style: none; border-top: var(--line-thin) solid var(--c-tint-2); }
+.fm-steps li { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: var(--s-3); padding: var(--s-3) 0; border-bottom: var(--line-thin) solid var(--c-tint-2); }
+.fm-step-dot { width: 8px; height: 8px; border-radius: 50%; transform: translateY(-1px); background: var(--c-tint-3); transition: background-color var(--dur-wash) var(--ease-out), box-shadow var(--dur-wash) var(--ease-out); }
+.fm-step-w { display: grid; gap: 2px; color: var(--c-ink-2); transition: color var(--dur-wash) var(--ease-out); }
+.fm-step-w small { font-size: var(--t-sm); color: var(--c-ink-2); text-wrap: pretty; }
+.fm-step-s { font-size: var(--t-sm); color: var(--c-ink-2); font-variant-numeric: tabular-nums; }
+.fm-steps li[data-s='run'] .fm-step-dot { background: var(--c-ink); }
+.fm-steps li[data-s='ok'] .fm-step-dot { background: var(--c-accent); }
+.fm-steps li[data-s='ok'] .fm-step-w, .fm-steps li[data-s='run'] .fm-step-w { color: var(--c-ink); }
+.fm-steps li[data-s='warn'] .fm-step-dot { background: none; box-shadow: inset 0 0 0 var(--line-thick) var(--c-ink); }
+.fm-steps li[data-s='fail'] .fm-step-dot { border-radius: 1px; background: var(--c-ink); }
+.fm-steps li[data-s='fail'] .fm-step-s { color: var(--c-ink); }
+@media (prefers-reduced-motion: no-preference) {
+  .fm-steps li[data-s='run'] .fm-step-dot { animation: fm-step-pulse calc(var(--dur-draw) * 2.5) ease-in-out infinite; }
+}
+@keyframes fm-step-pulse { 50% { opacity: 0.35; } }
+
+/* Swap (swap.tsx): two labels in one cell, the hidden one still holds its width */
+.fm-swap { display: inline-grid; }
+.fm-swap > span { grid-area: 1 / 1; }
+.fm-swap > span:not([data-on]) { visibility: hidden; }
+
+/* Your entry, once in: the project sheet's order and sizes (components/air/air.css .oa-pass), in the sheet's own tokens.
+   The name carries the page's icon; the links are underlined words; the products sit quiet at the foot; Delete sits apart under its own rule, after Done. */
+.fm-mine-h .fm-mine-fav { display: inline-block; width: 20px; height: 20px; margin-right: 10px; vertical-align: -2px; }
+.fm-mine-by { margin: 8px 0 0; font-size: 14px; line-height: 1.4; color: var(--c-ink-3); overflow-wrap: anywhere; }
+.fm-mine-p { margin-top: 12px; }
+.fm-mine-links { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 12px; }
+.fm-mine-a { display: inline-flex; align-items: center; min-height: 44px; color: var(--c-ink); font-size: 14px; line-height: 1; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; text-decoration-color: var(--c-ink-3); transition: text-decoration-color var(--dur-hover, 150ms) var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .fm-mine-a:hover { text-decoration-color: var(--c-ink); } }
+.fm-mine-a:focus-visible { outline: 2px solid var(--c-ink); outline-offset: 2px; }
+.fm-mine-built { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--c-line); font-size: 13px; color: var(--c-ink-3); }
+.fm-mine-del { margin-top: 24px; padding-top: 16px; }

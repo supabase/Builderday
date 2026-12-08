@@ -9,7 +9,7 @@ import partsSaved from '@/saved/parts.config.json';
 import type { Project } from '@/lib/data';
 import type { Other } from '@/lib/stage/world';
 import { useWall } from './use';
-import { isCover } from '@/lib/stage/config';
+import { isCover, isV2 } from '@/lib/stage/config';
 
 /* The wall's small parts: a step that lands, numbers on the board's flaps, the countdown, the QR with the address and
    the room code, the other nine cities, and a project picture. Every size is in the wall's own pixels (1920 by 1080),
@@ -27,7 +27,7 @@ export function In({ i, className, children, as: As = 'div' }: { i: number; clas
 /* a number the room reads: on the flaps in Tube and Board (a change turns them), plain in Plain */
 export function Num({ v, width, className }: { v: string; width?: number; className?: string }) {
   const { cfg } = useWall();
-  if (cfg.dir === 'plain' || isCover(cfg.dir)) return <span className={'st-num' + (className ? ' ' + className : '')}>{v}</span>;
+  if (cfg.dir === 'plain' || isCover(cfg.dir) || isV2(cfg.dir)) return <span className={'st-num' + (className ? ' ' + className : '')}>{v}</span>;
   /* a count: on the board it keeps its width with blank cells in front (never a gap after the digit); in the tube,
      where blank cells do not show, it takes its own width */
   const count = /^[0-9]+$/.test(v), t = count && width && cfg.dir === 'board' ? v.padStart(width) : v;
@@ -41,6 +41,11 @@ export function Words({ v, className }: { v: string; className?: string }) {
 }
 
 const p2 = (n: number) => String(n).padStart(2, '0');
+/* the pitch timer, in seconds: what is left, and past 0 how far over (negative); null when it is not running. It never
+   moves the wall on: a host does, once the next finalist is ready */
+export const talkLeft = (ends: number | null | undefined, now: number): number | null => (ends ? (ends - now) / 1000 : null);
+/* 02:41, then past the end +00:20 */
+export const talkText = (left: number): string => (left >= 0 ? mmss(left) : '+' + mmss(-left));
 /* 59:59, or 1:29:59 past the hour */
 export function mmss(secs: number): string {
   const s = Math.max(0, Math.ceil(secs)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;

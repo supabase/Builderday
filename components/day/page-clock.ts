@@ -10,9 +10,13 @@ export function useRealClock(clock: DayClock, real: boolean, q: Record<string, s
   const moved = !!(q.moment || q.t || q.m), still = q.still === '1';
   useEffect(() => {
     if (!real || moved || still) return;
+    /* back to real time when the page wakes (it may wake long after the server drew it, as in a background tab), when it
+       comes back into view, and every 15 s while it is seen, so a reveal or a close is never shown late */
     const on = () => { if (!document.hidden) clock.set(realMinute(Date.now())); };
+    on();
+    const t = window.setInterval(on, 15000);
     document.addEventListener('visibilitychange', on);
-    return () => document.removeEventListener('visibilitychange', on);
+    return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', on); };
   }, [clock, real, moved, still]);
   return moved;
 }

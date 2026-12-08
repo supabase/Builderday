@@ -1,5 +1,5 @@
 // desk-roles.mjs: every desk role against the real routes on the local stack. A host cannot touch another city, a
-// judge cannot act as a host, a builder has no desk and cannot check anyone in, and only a super admin does super
+// scout cannot act as a host, a builder has no desk and cannot check anyone in, and only a super admin does super
 // things. Signs in with the stand-in Supabase account (the site runs with HACKDAY_FAKE_SUPABASE=1). Needs the dev server (SITE, default http://localhost:4320) and the seed.
 //   node supabase/scripts/desk-roles.mjs
 import { env, rest } from './env.mjs';
@@ -32,7 +32,7 @@ async function expect(who, j, action, want) {
 }
 
 const host = await signIn('host.berlin@hackday.test');
-const judge = await signIn('judge.berlin@hackday.test');
+const scout = await signIn('scout.berlin@hackday.test');
 const sup = await signIn('owner@hackday.test');
 const builder = await signIn('mara@builder.test');
 const hostL = await signIn('host.london@hackday.test');
@@ -40,8 +40,8 @@ const hostL = await signIn('host.london@hackday.test');
 // state: each sees only what their role allows
 const hs = await host.go('/api/desk/state?city=london'); n++;
 if (hs.body.city !== 'berlin' || hs.body.cities.length !== 1) { bad++; console.log('FAIL host state opened ' + hs.body.city); } else console.log('ok   host.berlin    state ?city=london         -> shows berlin only');
-const js = await judge.go('/api/desk/state?city=berlin'); n++;
-if (js.body.guests.length || js.body.entries.some((x) => x.byEmail)) { bad++; console.log('FAIL judge sees guest emails'); } else console.log('ok   judge.berlin   state                      -> no guest list, no emails');
+const js = await scout.go('/api/desk/state?city=berlin'); n++;
+if (js.status !== 403) { bad++; console.log('FAIL scout opened the desk ' + js.status); } else console.log('ok   scout.berlin   state                      -> no desk (403)');
 
 await expect('host.berlin', host, { action: 'guest.add', city: 'london', email: 'x1@t.test' }, 403);
 await expect('host.berlin', host, { action: 'entry.hide', city: 'london', no: 9 }, 403);
@@ -50,13 +50,13 @@ await expect('host.berlin', host, { action: 'clock.add', city: 'london', what: '
 await expect('host.berlin', host, { action: 'scene.add', city: 'london', kind: 'words', title: 'x' }, 403);
 await expect('host.berlin', host, { action: 'switch', city: 'berlin', votingPaused: true }, 403);
 await expect('host.berlin', host, { action: 'clock.end', city: 'berlin', what: 'vote' }, 403);
-await expect('host.berlin', host, { action: 'role.add', email: 'x2@t.test', role: 'judge', roleCity: 'berlin' }, 403);
+await expect('host.berlin', host, { action: 'role.add', email: 'x2@t.test', role: 'scout', roleCity: 'berlin' }, 403);
 await expect('host.berlin', host, { action: 'guest.add', city: 'berlin', email: 'guest.one@t.test', name: 'Guest One' }, 200);
 await expect('host.berlin', host, { action: 'guest.add', city: 'berlin', email: 'walk.in@t.test', name: 'Walk In', checkIn: true }, 200);
-await expect('judge.berlin', judge, { action: 'entry.hide', city: 'berlin', no: 1 }, 403);
-await expect('judge.berlin', judge, { action: 'guest.add', city: 'berlin', email: 'x3@t.test' }, 403);
+await expect('scout.berlin', scout, { action: 'entry.hide', city: 'berlin', no: 1 }, 403);
+await expect('scout.berlin', scout, { action: 'guest.add', city: 'berlin', email: 'x3@t.test' }, 403);
 const [femi] = await rest(e, 'people?email=eq.femi%40builder.test&select=id');
-await expect('judge.berlin', judge, { action: 'guest.in', city: 'berlin', person: femi.id }, 403);
+await expect('scout.berlin', scout, { action: 'guest.in', city: 'berlin', person: femi.id }, 403);
 await expect('mara (builder)', builder, { action: 'guest.in', city: 'berlin', person: femi.id }, 403);
 await expect('host.london', hostL, { action: 'guest.in', city: 'berlin', person: femi.id }, 403);
 await expect('host.berlin', host, { action: 'guest.in', city: 'berlin', person: femi.id }, 200);
@@ -65,7 +65,7 @@ await expect('mara (builder)', builder, { action: 'entry.hide', city: 'berlin', 
 await expect('owner (super)', sup, { action: 'guest.in', city: 'berlin', person: femi.id }, 200);
 await expect('owner (super)', sup, { action: 'guest.out', city: 'berlin', person: femi.id }, 200);
 await expect('owner (super)', sup, { action: 'switch', city: 'london', votingPaused: false }, 200);
-await expect('owner (super)', sup, { action: 'role.add', email: 'judge.new@t.test', role: 'judge', roleCity: 'london', budget: 50 }, [200, 400]);
+await expect('owner (super)', sup, { action: 'role.add', email: 'scout.new@t.test', role: 'scout', roleCity: 'london', budget: 50 }, [200, 400]);
 
 console.log(bad ? bad + ' of ' + n + ' failed.' : 'All ' + n + ' passed.');
 process.exit(bad ? 1 : 0);

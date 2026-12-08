@@ -19,7 +19,7 @@ export type Verdict = {
   ok: boolean;
   /* blocks: the entry does not go in, and each says how to fix it */
   refused: Refusal[];
-  /* flags: for the hosts and judges, never shown on the public page */
+  /* flags: for the hosts and scouts, never shown on the public page */
   flags: string[];
   /* this entry replaces the person's earlier one */
   replaces: boolean;
@@ -35,6 +35,8 @@ export function verify(d: Draft, ctx: { now: Date; hasEntry: boolean; off?: numb
   const refused: Refusal[] = [], flags: string[] = [], later: string[] = [];
   /* sent after building closed in that city */
   if (d.deadline && ctx.now.getTime() > new Date(d.deadline).getTime()) refused.push({ check: 'closed', say: say('closed', { city: d.cityName, time: atCity(d.deadline, ctx.off) }) });
+  /* one submit per person: an entry is never changed, only deleted (with its votes) and sent again */
+  if (ctx.hasEntry) refused.push({ check: 'one', say: say('one', {}) });
   /* the repository: its address here, the rest from what the server read */
   const r = ctx.noRepo ? undefined : ctx.repo;
   if (ctx.noRepo) return { ok: refused.length === 0, refused, flags, replaces: ctx.hasEntry, later };

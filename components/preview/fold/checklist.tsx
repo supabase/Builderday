@@ -74,12 +74,12 @@ export function FoldList({ city, cityId, auto, step }: { city: string; cityId: s
         <li data-s={s2} data-pf-wait={wait}>
           <span className="rd-tick" aria-hidden="true" />
           <div className="rd-step">
-            <h3>Pick how you’ll submit<span className="rd-vh">{s2 === 'done' ? ', done: your editor is connected' : s2 === 'now' ? ', next' : ''}</span></h3>
+            <h3>Pick how you’ll submit<span className="rd-vh">{s2 === 'done' ? ', done: your agent is connected' : s2 === 'now' ? ', next' : ''}</span></h3>
             <p>Both work the same on the day. You can switch any time.</p>
             <div className="rd-ways">
               <article className="rd-way" data-ready={placed ? '' : undefined}>
                 <header><h4>In your browser</h4><span className="rd-state">{placed ? 'Ready' : 'Nothing to set up'}</span></header>
-                <p>On the day, open {mine}’s page and press Submit. Add your preview link and the GitHub repo.</p>
+                <p>On the day, open {mine}’s page and press Submit. Add the link to your app and the GitHub repo.</p>
                 {/* what that form asks, drawn as the editor's line is: the three fields and the key, nothing to press here */}
                 <div className="rd-form" aria-hidden="true">
                   <span><i>Name</i><b>Your project</b></span>
@@ -89,7 +89,7 @@ export function FoldList({ city, cityId, auto, step }: { city: string; cityId: s
                 </div>
               </article>
               <article className="rd-way" data-ready={seen ? '' : undefined}>
-                <header><h4>From your editor</h4><span className="rd-state">{seen ? 'Connected' : 'Add the server'}</span></header>
+                <header><h4>From your agent</h4><span className="rd-state">{seen ? 'Connected' : 'Add the server'}</span></header>
                 <EditorLine url={fs.editor} signedIn={fs.signedIn} onCopy={() => setWaiting(true)} />
                 {fs.editor ? <Live s={seen ? 'on' : waiting ? 'wait' : 'idle'} seen={seen} city={mine} /> : null}
               </article>
@@ -161,7 +161,7 @@ export function EditorLine({ url, signedIn, onCopy }: { url: string | null; sign
   };
   return (
     <div className="rd-line">
-      <div className="rd-eds" role="group" aria-label="Your editor">
+      <div className="rd-eds" role="group" aria-label="Your agent">
         {TOP.map((id) => { const e = EDITORS.find((x) => x.id === id)!; return <button key={id} type="button" className="rd-ed" aria-pressed={pick === id} onClick={() => setPick(id)}>{e.name}</button>; })}
         <label className="rd-ed rd-ed-more" data-on={TOP.includes(pick) ? undefined : ''}>
           <span className="rd-vh">Another editor</span>
@@ -200,8 +200,8 @@ export function Live({ s, seen, city }: { s: 'idle' | 'wait' | 'on'; seen: strin
       <span className="rd-dot" aria-hidden="true" />
       <span className="rd-live-t">
         <span data-on={s === 'on' ? '' : undefined} aria-hidden={s !== 'on' || undefined}><b>Connected</b> · last call {seen ? lastCall(seen) : ''}. On the day it submits to {city}.</span>
-        <span data-on={s === 'wait' ? '' : undefined} aria-hidden={s !== 'wait' || undefined}><b>Waiting for your editor.</b> Ask it: <q>{checkIt()}</q> This page sees the call when you come back to it.</span>
-        <span data-on={s === 'idle' ? '' : undefined} aria-hidden={s !== 'idle' || undefined}>Then ask your editor: <q>{checkIt()}</q> It runs the whole path and enters nothing.</span>
+        <span data-on={s === 'wait' ? '' : undefined} aria-hidden={s !== 'wait' || undefined}><b>Waiting for your agent.</b> Ask it: <q>{checkIt()}</q> This page sees the call when you come back to it.</span>
+        <span data-on={s === 'idle' ? '' : undefined} aria-hidden={s !== 'idle' || undefined}>Then ask your agent: <q>{checkIt()}</q> It runs the whole path and enters nothing.</span>
       </span>
     </div>
   );

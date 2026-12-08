@@ -1,5 +1,5 @@
 /* POST /api/auth/claim { email }: "Registered with a different email?" Sends a six-digit code to that address if a
-   place is listed under it; the answer is the same either way (lib/server/claim.ts). Needs a signed-in person. */
+   place or a desk role is under it; the answer is the same either way (lib/server/claim.ts). Needs a signed-in person. */
 import { body, no, offline, ok, str } from '@/lib/server/http';
 import { authUser } from '@/lib/server/supabase';
 import { personByAuth } from '@/lib/server/people';

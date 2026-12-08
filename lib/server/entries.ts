@@ -1,7 +1,7 @@
 /* entries.ts: the one submit, for both doors (the form on a city's page and the editor's MCP tool), with the checks of
    lib/hackday-server.ts really run:
    - the clock: only while building runs in the entry's city, and not while a super admin has paused submissions;
-   - one entry per person: a second submit edits the first;
+   - one entry per person, submitted once: a second submit is refused (delete the entry to send another);
    - the repository (required): GitHub must be able to read it, and it must be made on the day (a block); a fork is a
      flag for the hosts;
    - the demo link: fetched once, guarded; no answer is a flag, never a block.
@@ -12,26 +12,25 @@ import { lookup } from 'node:dns/promises';
 import { lookup as dnsLookup } from 'node:dns';
 import { Agent, fetch as ufetch } from 'undici';
 import { isIP } from 'node:net';
-import { verify, type Draft, type RepoFacts, type Verdict } from '@/lib/submit';
-import { githubOK, slugOf, urlOK, withScheme, entryName, PIC_TYPES, MAX_PIC } from '@/lib/forms';
+import { type RepoFacts } from '@/lib/submit';
+import { githubOK, urlOK, withScheme, PIC_TYPES, MAX_PIC } from '@/lib/forms';
 import { CHECKS } from '@/lib/hackday-server';
 import { atCity } from '@/lib/forms';
 import { admin } from './supabase';
-import { EVENT_ID, type Person } from './people';
+import { EVENT_ID, type Pass, type Person } from './people';
 import { eventById } from './events';
 import { mayBuild } from './room';
-import { entryOf, entryRowOf, type MyEntry } from './me';
+import { entryRowOf, myEntryFrom, type EntryRow, type MyEntry } from './me';
 import { forget } from './snapshot';
-import { guardKey } from './repo-key';
 import { whenLocal } from './time';
 import { after } from 'next/server';
-import { captureEntry, captureOn } from './capture';
-import { checkEntry } from './checks';
-import { pageFacts, nameAndPitch } from './page';
+import { captureOn, readersUp } from './capture';
+import { gh, repoSnap } from './github';
+import { runSubmission, firstSteps, viewOf, type Input, type SubmissionView } from './submit-job';
 
 export type SubmitInput = { name: string; pitch: string; repo: string; demo?: string; video?: string; by?: string };
 export type Upload = { bytes: Uint8Array; type: string };
-export type SubmitResult = { ok: true; entry: MyEntry; verdict: Verdict; keyFound?: string } | { ok: false; error: string; field?: string; verdict?: Verdict; status?: number };
+export type SubmitResult = { ok: true; entry: MyEntry; submission: SubmissionView } | { ok: false; error: string; field?: string; status?: number };
 type Row = Record<string, unknown>;
 
 const T = 5000;
@@ -94,23 +93,17 @@ export async function repoFacts(repo: string, dayStart: string | null): Promise<
   /* the local stack only: a stand-in GitHub that reads every repository as made now, for local tests and the load run.
      Never on a real project: it needs the database to be on this machine. */
   if (process.env.HACKDAY_FAKE_GITHUB === '1' && /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(process.env['NEXT_PUBLIC_SUPABASE_URL'] || '')) return { readable: !/not-found/.test(repo), createdAt: new Date().toISOString(), fork: /fork/.test(repo), dayStart: dayStart || undefined };
-  try {
-    const h: Record<string, string> = { accept: 'application/vnd.github+json', 'user-agent': 'SupabaseBuilderDay/1' };
-    if (process.env.GITHUB_TOKEN) h.authorization = 'Bearer ' + process.env.GITHUB_TOKEN;
-    const at = 'https://api.github.com/repos/' + m[1] + '/' + m[2];
-    let r = await fetch(at, { headers: h, signal: AbortSignal.timeout(T) });
-    /* an organisation can refuse a token by its own rules (an enterprise that caps a token's lifetime, say); a public
-       repository can still be read without one */
-    if ((r.status === 401 || r.status === 403) && h.authorization) {
-      delete h.authorization;
-      r = await fetch(at, { headers: h, signal: AbortSignal.timeout(T) });
-    }
-    if (r.status === 404) return { readable: false };
-    if (!r.ok) return null;   /* rate limit or GitHub down: not checked, never refused for it */
-    const j = await r.json() as { created_at?: string; fork?: boolean; private?: boolean };
-    if (j.private) return { readable: false };
-    return { readable: true, createdAt: j.created_at, fork: !!j.fork, dayStart: dayStart || undefined };
-  } catch { return null; }
+  /* through gh(): a 403 with none left is the rate limit (not a refused token), and once GitHub says none are left
+     nothing is asked until the hour turns */
+  /* one GraphQL query (its own allowance, and the fair-play checks reuse its answer); REST when it cannot be asked */
+  const q = await repoSnap(m[1], m[2]);
+  if (q) return q.status === 404 || q.repo.private ? { readable: false } : { readable: true, createdAt: q.repo.created_at, fork: !!q.repo.fork, dayStart: dayStart || undefined };
+  const r = await gh<{ created_at?: string; fork?: boolean; private?: boolean }>('/repos/' + m[1] + '/' + m[2]);
+  if (!r) return null;   /* rate limit or GitHub down: not checked, never refused for it */
+  if (r.status === 404 || r.status === 451) return { readable: false };
+  const j = r.json;
+  if (!j || j.private) return j ? { readable: false } : null;
+  return { readable: true, createdAt: j.created_at, fork: !!j.fork, dayStart: dayStart || undefined };
 }
 
 /* the demo page's own share image (og:image, then twitter:image), copied into our bucket */
@@ -126,7 +119,7 @@ async function shareImage(demo: string): Promise<Upload | null> {
   if (!img || PIC_TYPES.indexOf(img.type) < 0 || img.body.length >= MAX_PIC) return null;
   return { bytes: img.body, type: img.type };
 }
-/* The preview link has to be a real, public page, and not a site that harms or shocks the people who open it from the
+/* The link to your app has to be a real, public page, and not a site that harms or shocks the people who open it from the
    ranking. Two checks, both on every submit (and early, when the form reads the page):
    - it answers: a public address, a 2xx page within the time limit, no login wall (a protected Vercel preview answers
      401 or 403);
@@ -150,8 +143,8 @@ async function blocked(host: string): Promise<'harm' | 'adult' | null> {
   return harm ? 'harm' : family ? 'adult' : null;
 }
 export async function checkLink(url: string): Promise<LinkVerdict> {
-  let u: URL; try { u = new URL(url); } catch { return { ok: false, error: 'Check the preview link. Use a full address, like https://my-app.vercel.app.' }; }
-  if (u.protocol !== 'https:' && u.protocol !== 'http:') return { ok: false, error: 'The preview link has to be a web address, starting with https://.' };
+  let u: URL; try { u = new URL(url); } catch { return { ok: false, error: 'Check the link to your app. Use a full address, like https://my-app.vercel.app.' }; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return { ok: false, error: 'The link to your app has to be a web address, starting with https://.' };
   const host = u.hostname.replace(/^\[|\]$/g, '');
   const say = (b: 'harm' | 'adult' | null): LinkVerdict | null => b === 'harm' ? { ok: false, error: 'That site is flagged for malware or phishing, so it can’t be an entry.' }
     : b === 'adult' ? { ok: false, error: 'That site is flagged as adult content, so it can’t be an entry.' } : null;
@@ -165,15 +158,15 @@ export async function checkLink(url: string): Promise<LinkVerdict> {
     const code = (e as { code?: string; cause?: { code?: string } }).code || (e as { cause?: { code?: string } }).cause?.code || '';
     if (code === 'PRIVATE') return { ok: false, error: 'That address is not on the public internet. Use the link people can open.' };
     const gone = /ENOTFOUND/.test(code);
-    return { ok: false, soft: !gone, error: gone ? 'That address does not exist. Check the spelling.' : 'The preview link did not open within 5 seconds. Check it loads, then try again.' };
+    return { ok: false, soft: !gone, error: gone ? 'That address does not exist. Check the spelling.' : 'The link to your app did not open within 5 seconds. Check it loads, then try again.' };
   }
   let end = host; try { end = new URL(final).hostname; } catch { /* kept */ }
   const after = end !== host ? say(await blocked(end)) : null; if (after) return after;
   /* a protected preview sends people to a login on another host (Vercel's answers 200 at vercel.com/login) */
   let wall = false; try { const f = new URL(final); wall = end !== host && /(^|\/)(login|sign-?in|sso[-\w]*|auth)(\/|$)/i.test(f.pathname); } catch { /* kept */ }
-  if (status === 429 || status >= 500 || (challenged && (status === 403 || status === 503))) return { ok: false, soft: true, error: 'The preview link is not answering right now (' + status + '). Check it loads, then try again.' };
-  if (wall || status === 401 || status === 403) return { ok: false, error: 'The preview link asks for a login. Make the deployment public so people can try it.' };
-  if (status >= 400) return { ok: false, error: 'The preview link answers with an error (' + status + '). Check the page loads.' };
+  if (status === 429 || status >= 500 || (challenged && (status === 403 || status === 503))) return { ok: false, soft: true, error: 'The link to your app is not answering right now (' + status + '). Check it loads, then try again.' };
+  if (wall || status === 401 || status === 403) return { ok: false, error: 'The link to your app asks for a login. Make the deployment public so people can try it.' };
+  if (status >= 400) return { ok: false, error: 'The link to your app answers with an error (' + status + '). Check the page loads.' };
   return { ok: true, final };
 }
 
@@ -194,100 +187,77 @@ function clockSays(c: Row, now: number): string | null {
   return null;
 }
 
-/* event: the event the entry is in (Builder Day unless named; the editor server names the one of the person's key).
-   The event's own rules decide what is asked: a host's check-in, a repository, one made on the day, a demo link. */
-export async function submitEntry(p: Person, input: SubmitInput, o: { via: 'web' | 'editor'; upload?: Upload | null; keepPicture?: boolean; event?: string; fromPage?: boolean }): Promise<SubmitResult> {
+/* The press. Only what can be known at once is checked here (the list and the check-in, the clock at this moment, the
+   links' form, a demo link when the event asks for one); the answer comes within a second with the submission to
+   follow. Everything else (the page, GitHub, the editor key, the capture, the fair-play checks) runs after it, in
+   submit-job.ts, and the version is shown only once that is done. event: the entry's event (Builder Day unless named;
+   the editor server names the one of the person's key). */
+export async function submitEntry(who: Person | { auth: string }, input: SubmitInput, o: { via: 'web' | 'editor'; keepPicture?: boolean; event?: string; fromPage?: boolean; rate?: [number, number] }): Promise<SubmitResult> {
   const db = admin(), now = Date.now(), ev = o.event || EVENT_ID;
-  /* the event's rules, and the person's entry if they have one (a second submit edits it), read at once */
-  const [evRec, old] = await Promise.all([eventById(ev), entryRowOf(p.id, ev, 'id, city, slug, name, url, picture, picture_from, capture')]);
-  const rules = evRec?.f;
+  /* one call for everything the press decides on: the person, the place on the list, the entry, the city, the event's
+     check-in switch, and a hit on the allowance */
+  const byAuth = 'auth' in who;
+  const f = await db.rpc('press_facts', { uid: byAuth ? who.auth : null, pid: byAuth ? null : who.id, ev, rate_max: o.rate?.[0] || 0, rate_win: o.rate?.[1] || 0 });
+  if (f.error || !f.data) { console.error('press facts', f.error?.message); return { ok: false, status: 503, error: 'Your entry was not saved. Try again.' }; }
+  const F = f.data as { person: Person | null; rate_ok: boolean; pass: Pass | null; entry: { id: string; city: string; held_at: string | null; url?: string | null; capture?: string | null; captured_at?: string | null } | null; city: Row | null; room_code: boolean };
+  const p = F.person;
+  if (!p) return { ok: false, status: 401, error: 'Sign in to submit.' };
+  if (!F.rate_ok) return { ok: false, status: 429, error: 'That is a lot of tries. Wait a minute and try again.' };
+  const rules = (await eventById(ev))?.f, old = F.entry;
   /* rule 7c: on the city's list, then the clock, then checked in by a host (so a late press reads "closed",
-     not "type the code") */
-  const gate = await mayBuild(p, (old?.city as string) || null, ev);
+     not "check in first") */
+  const gate = await mayBuild(p, old?.city || null, ev, F.pass);
   if (!gate.ok && gate.field === 'list') return { ok: false, status: gate.status, error: gate.error, field: 'list' };
-  const cityId = (old?.city as string) || (gate.ok ? gate.pass.city : gate.city!);
-  const { data: c } = await db.from('cities').select('*').eq('id', cityId).single();
+  const c = F.city;
   if (!c) return { ok: false, error: 'That city is not on the list.' };
+  const cityId = c.id as string;
   const clock = clockSays(c, now);
   if (clock) return { ok: false, status: 409, error: clock, field: 'closed' };
   if (!gate.ok) return { ok: false, status: gate.status, error: gate.error, field: 'room' };
+  /* one submit per person (owner, 2026-12-07): what was captured at the press is what voters see, so an entry is never
+     edited. A refused first submit leaves no entry, so it can be sent again; to send a different project, the person
+     deletes the entry and loses its votes */
+  if (old) return { ok: false, status: 409, error: CHECKS.find((x) => x.id === 'one')!.say!({}), field: 'one' };
 
   /* the public name: Luma's, or what the person types the first time; never from the email */
-  let name = p.name;
   const by = String(input.by || '').trim().slice(0, 60);
-  if (!name && by) { await db.from('people').update({ name: by }).eq('id', p.id); name = by; }
-  if (!name) return { ok: false, error: 'Say your name as it should show beside your project.', field: 'by' };
+  const newName = !p.name && by ? by : null;
+  if (!p.name && !newName) return { ok: false, error: 'Say your name as it should show beside your project.', field: 'by' };
 
-  const d: Draft = { name: String(input.name || '').trim().slice(0, 40), pitch: String(input.pitch || '').trim().slice(0, 140), repo: withScheme(String(input.repo || '').trim()), demo: input.demo ? withScheme(String(input.demo).trim()) : '', video: input.video ? withScheme(String(input.video).trim()) : '', city: cityId, cityName: c.name, deadline: c.build_end };
+  const repo = withScheme(String(input.repo || '').trim()), demo = input.demo ? withScheme(String(input.demo).trim()) : '', video = input.video ? withScheme(String(input.video).trim()) : '';
   const needRepo = rules?.repoRequired !== false;
-  if ((needRepo || d.repo) && !githubOK(d.repo)) return { ok: false, error: CHECKS.find((x) => x.id === 'repo')!.say!({ repo: d.repo || 'the repository' }), field: 'repo' };
-  if (rules?.demoRequired && !d.demo) return { ok: false, error: 'Add the link where your project runs, so people can try it.', field: 'demo' };
-  if (!d.repo && !d.demo) return { ok: false, error: 'Add a link to your demo or your repository.', field: 'demo' };
-  if (d.demo && !urlOK(d.demo)) return { ok: false, error: 'Check the demo link. It needs to be a full web address.', field: 'demo' };
-  if (d.video && !urlOK(d.video)) return { ok: false, error: 'Check the video link. It needs to be a full web address.', field: 'video' };
-  /* the name and pitch are always the page's own, its title and description, read again on every save; nothing typed
-     replaces them. Never the repository's name: a page with no title keeps the entry's name on an edit, and a new entry
-     is numbered in its city ("Entry 12") */
-  if (d.demo) {
-    const np = nameAndPitch(await pageFacts(d.demo));
-    d.name = np.name; d.pitch = np.pitch;
-  }
-  if (!d.name && old?.name) d.name = String(old.name);
-  if (!d.name) {
-    /* one past the city's count and past any "Entry N" still showing, so a deletion never makes two of the same */
-    const [{ count }, { data: named }] = await Promise.all([db.from('entries').select('id', { count: 'exact', head: true }).eq('city', cityId), db.from('entries').select('name').eq('city', cityId).like('name', 'Entry %')]);
-    const top = Math.max(0, ...(named || []).map((r) => parseInt(String(r.name).slice(6), 10) || 0));
-    d.name = entryName(Math.max((count || 0) + 1, top + 1));
-  }
+  if ((needRepo || repo) && !githubOK(repo)) return { ok: false, error: CHECKS.find((x) => x.id === 'repo')!.say!({ repo: repo || 'the repository' }), field: 'repo' };
+  if (rules?.demoRequired && !demo) return { ok: false, error: 'Add the link where your project runs, so people can try it.', field: 'demo' };
+  if (!repo && !demo) return { ok: false, error: 'Add a link to your demo or your repository.', field: 'demo' };
+  if (demo && !urlOK(demo)) return { ok: false, error: 'Check the demo link. It needs to be a full web address.', field: 'demo' };
+  if (video && !urlOK(video)) return { ok: false, error: 'Check the video link. It needs to be a full web address.', field: 'video' };
 
-  const [facts, link] = await Promise.all([d.repo ? repoFacts(d.repo, c.build_start as string) : Promise.resolve({ readable: true } as RepoFacts), d.demo ? checkLink(d.demo) : Promise.resolve({ ok: true, final: '' } as LinkVerdict)]);
-  if (!link.ok && !link.soft) return { ok: false, error: link.error, field: 'demo' };
-  const verdict = verify(d, { now: new Date(now), hasEntry: !!old, off: c.offset_min as number, repo: facts || undefined, noRepo: !d.repo });
-  if (!link.ok) verdict.flags.push('demo');
-  if (!facts) verdict.later = ['age', 'fork', 'push', 'dates', 'supabase'];
-  /* an event that allows older repositories: made before the day is a flag for the hosts, not a block */
-  if (rules && !rules.repoNew && verdict.refused.some((r) => r.check === 'age')) { verdict.refused = verdict.refused.filter((r) => r.check !== 'age'); verdict.flags.push('age'); verdict.ok = verdict.refused.length === 0; }
-  if (!verdict.ok) { const r = verdict.refused[0]; return { ok: false, error: r.say, field: r.check === 'closed' ? 'closed' : 'repo', verdict }; }
-  /* the editor key in the repository: replaced, the entry still taken, the hosts told by a flag */
-  const leak = d.repo ? await guardKey(gate.pass, d.repo) : null;
-  if (leak) verdict.flags.push('key');
+  /* always a first submit now; the picture comes from the page only (the capture's screenshot, else its share image) */
+  const first = true;
 
-  /* the slug: from the first name, unique in the city, then kept for good, so a link shared before a rename still opens */
-  let slug = old?.slug as string | undefined;
-  if (!slug) {
-    const base = slugOf(d.name); slug = base;
-    let q = db.from('entries').select('slug').eq('city', cityId).like('slug', base + '%');
-    if (old) q = q.neq('id', old.id as string);
-    const { data: taken } = await q;
-    const set = new Set((taken || []).map((t) => t.slug)); for (let k = 2; set.has(slug); k++) slug = base + '-' + k;
-  }
-  const row = { city: cityId, slug, name: d.name, pitch: d.pitch, url: d.demo || d.repo, repo: d.repo || null, video: d.video || null, via: o.via, flags: verdict.flags, updated_at: new Date().toISOString() };
-  /* a first entry is the submitter's; an edit keeps its owner */
-  /* two entries with one name at the same moment can pick the same slug: on that clash, the next free one is tried */
-  const save = (r: typeof row) => old
-    ? db.from('entries').update(r).eq('id', old.id as string).select('id').single()
-    : db.from('entries').insert({ ...r, owner: p.id }).select('id').single();
-  let w = await save(row);
-  for (let k = 2; w.error?.code === '23505' && /slug/.test(w.error.message || '') && k < 8; k++) w = await save({ ...row, slug: slug + '-' + (Math.floor(Math.random() * 900) + 100) });
-  if (w.error || !w.data) return { ok: false, error: w.error?.code === '23505' ? 'You already have an entry. Reload the page to edit it.' : 'Your entry was not saved. Try again.' };
-  const id = w.data.id as string;
-
-  /* the picture: an upload replaces; no upload keeps the old one when asked; otherwise the demo's share image */
-  let pic: { url: string; from: string } | null = null;
-  if (o.upload) { const u = await store(cityId, id, o.upload); if (u) pic = { url: u, from: 'upload' }; }
-  else if (!(o.keepPicture && old?.picture) && d.demo) { const s = await shareImage(d.demo); if (s) { const u = await store(cityId, id, s); if (u) pic = { url: u, from: 'share' }; } }
-  if (pic) await db.from('entries').update({ picture: pic.url, picture_from: pic.from }).eq('id', id);
-  else if (!o.keepPicture && old?.picture && !o.upload) await db.from('entries').update({ picture: null, picture_from: null }).eq('id', id);
-
-  /* the capture: a new or changed demo link (or one never read) is read again after the answer */
-  const recap = captureOn() && !!d.demo && (o.fromPage || !old || old.url !== d.demo || !old.capture || old.capture === 'failed');
-  if (recap) await db.from('entries').update({ capture: 'queued' }).eq('id', id);
-  else if (!d.demo && old) await db.from('entries').update({ favicon: null, clip: null, products: [], capture: null }).eq('id', id);
-  /* then the checks (lib/server/checks.ts), once the capture has said whether the page calls Supabase */
-  after(async () => { if (recap) await captureEntry(id); await checkEntry(id, { force: true }); });
-
-  forget(cityId);
-  return { ok: true, entry: (await entryOf(p.id, ev))!, verdict, ...(leak ? { keyFound: leak.say } : {}) };
+  /* one call for the write: the entry (held until its checks are done), the submission, and the entry as the person's
+     page shows it */
+  const input2: Input = { repo, demo, video, keep: !!o.keepPicture, fromPage: !!o.fromPage, via: o.via, upload: null };
+  /* the page goes to a reader now, beside the other steps, unless no reader is up (the run reads it in a sandbox of its
+     own) */
+  const queue = captureOn() && !!demo && (await readersUp()) > 0;
+  const steps0 = firstSteps({ demo: !!demo, repo: !!repo, capture: captureOn() && !!demo });
+  if (queue) steps0.capture = { s: 'run', say: 'Waiting for a browser' };
+  const w = await db.rpc('press_write', {
+    person: p.id, city: cityId, ev, entry: null, name: newName,
+    fresh: { slug: 'new-' + Math.random().toString(36).slice(2, 10), url: demo || repo, repo: repo || '', via: o.via },
+    sub: { first, pressed_at: new Date(now).toISOString(), input: input2, steps: steps0, cap: queue ? 'queued' : 'none' },
+  });
+  const W = w.data as { submission?: Row; entry?: EntryRow; error?: string } | null;
+  if (w.error || !W?.submission || !W.entry) { console.error('press write', w.error?.message || W?.error); return { ok: false, error: 'Your entry was not saved. Try again.' }; }
+  const sid = W.submission.id as string;
+  /* an earlier submit still being checked is replaced by this one (after the answer: the newest press is the one that
+     counts, and a run that finds itself replaced stops at its next write) */
+  after(async () => {
+    await db.from('submissions').update({ state: 'replaced', done_at: new Date().toISOString() }).eq('person', p.id).eq('event', ev).in('state', ['checking', 'held']).neq('id', sid);
+    await runSubmission(sid);
+  });
+  return { ok: true, entry: myEntryFrom(W.entry), submission: viewOf(W.submission) };
 }
 
 /* Delete: the person's own entry, until building closes in its city */
@@ -300,29 +270,20 @@ export async function deleteEntry(p: Person, event: string = EVENT_ID): Promise<
   if (!gate.ok && gate.field === 'list') return { ok: false, status: gate.status, error: gate.error, field: 'list' };
   if (c.build_end && Date.now() >= new Date(c.build_end as string).getTime()) return { ok: false, status: 409, error: closedSay(c.name as string, c.build_end as string, c.offset_min as number) };
   if (!gate.ok) return { ok: false, status: gate.status, error: gate.error, field: 'room' };
-  const { error } = await db.from('entries').delete().eq('id', e.id as string);
+  /* a host removed it (it broke the rules): it is not swapped for another project (the rules: you cannot submit something
+     else instead) */
+  const { data: ck } = await db.from('entry_checks').select('review').eq('entry', e.id as string).maybeSingle();
+  if (ck?.review === 'removed') return { ok: false, status: 409, error: 'A host removed this entry, so you can’t send a different project instead. Talk to the host in the room.' };
+  await db.from('submissions').update({ state: 'replaced', done_at: new Date().toISOString() }).eq('entry', e.id as string).in('state', ['checking', 'held']);
+  /* kept first (deleted_entries), so a host can restore it if the delete was a mistake */
+  const { error } = await db.rpc('delete_entry_kept', { entry_id: e.id as string, by_person: p.id });
   if (error) { console.error('entry delete failed:', error.message); return { ok: false, status: 500, error: 'Your entry could not be deleted. Try again in a minute.' }; }
   forget(e.city as string);
   return { ok: true };
 }
 
-/* Refresh picture: the demo's share image again (the person's own upload is replaced only when they ask) */
-export async function refreshPicture(entryId: string, o: { anyTime?: boolean } = {}): Promise<{ ok: true; picture: string | null } | { ok: false; error: string }> {
-  const db = admin();
-  const { data: e } = await db.from('entries').select('id, city, url, repo').eq('id', entryId).maybeSingle();
-  if (!e) return { ok: false, error: 'That entry is gone.' };
-  if (e.url === e.repo) return { ok: false, error: 'This entry has no demo link to take a picture from.' };
-  /* the builder's own refresh keeps the submit clock (not while paused, not after building closes); a host may any time */
-  if (!o.anyTime) {
-    const { data: c } = await db.from('cities').select('*').eq('id', e.city).single();
-    const clock = c ? clockSays(c, Date.now()) : 'That city is not one of ours.';
-    if (clock) return { ok: false, error: clock };
-  }
-  const s = await shareImage(e.url as string);
-  if (!s) return { ok: false, error: 'The demo page has no share image we could read. Upload a picture instead.' };
-  const u = await store(e.city as string, e.id as string, s);
-  if (!u) return { ok: false, error: 'The picture could not be saved. Try again.' };
-  await db.from('entries').update({ picture: u, picture_from: 'share' }).eq('id', e.id);
-  forget(e.city as string);
-  return { ok: true, picture: u };
+/* the demo page's share image, stored; its address or null */
+export async function shareImageUrl(city: string, key: string, demo: string): Promise<string | null> {
+  const img = await shareImage(demo);
+  return img ? store(city, key, img) : null;
 }

@@ -1,6 +1,7 @@
 /* prizes.ts: what the day gives away (the prize sheet of 2026-11-25, final list of 2026-11-26).
 
-   City: the top 3 in each city are its finalists and all go on to the global round. First place wins the city:
+   City: the top 3 by votes in each city are its finalists and all go on to the global round. They demo on stage and
+   the judges pick the winner and the hosts set 1st, 2nd and 3rd on the desk. First place wins the city:
    a Meta Quest 3, $300 in Supabase credits and a swag box. The other two finalists get $150 in credits and a swag
    box each. There is no 2nd or 3rd prize in a city.
    Global: the Supabase team picks 1st, 2nd and 3rd from all the finalists, announced at the end of Launch Week.

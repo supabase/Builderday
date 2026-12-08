@@ -9,17 +9,19 @@
    that count first). Pure. */
 
 import {
-  CITIES, CITY_IDS, EPOCH, EVENT, LONG_NAME, SCHED, all, arriveAt, cityState, hiddenAt, hideMin, inAt, minOfVote, sched, seedData, votesAtMin, judgeAtMin,
+  CITIES, CITY_IDS, EPOCH, LONG_NAME, SCHED, all, arriveAt, cityState, hiddenAt, hideMin, inAt, minOfVote, sched, seedData, votesAtMin, scoutAtMin,
   type CitySched, type Entry, type SeedCity,
 } from '@/lib/day-data';
-import type { Project } from '@/lib/data';
+import { SAMPLE_CAPTURE, type Project } from '@/lib/data';
+import { sampleProducts, sampleReacts } from '@/lib/reactions';
 import { CODE } from '@/lib/places';
 import type { CityLive } from './types';
 
 export type Content = 'seeded' | 'none' | 'many' | 'long' | 'tie';
 
 export type Phase = 'before' | 'build' | 'vote' | 'done';
-export type Ranked = { p: Project; v: number; j: number; place: number; was: number | null; tie: boolean; r: Entry };
+/* at: when it came in (the live wall's, in ms; the seeded wall reads r instead), so the three can be called up in the order they came */
+export type Ranked = { p: Project; v: number; j: number; place: number; was: number | null; tie: boolean; r: Entry; at?: number };
 type Arrival = { p: Project; at: number };
 export type Other = { id: string; code: string; name: string; word: string; state: 'next' | 'build' | 'vote' | 'done'; top: { p: Project; v: number }[] };
 export type Series = { p: Project; place: number; pts: [number, number][] };
@@ -35,8 +37,6 @@ export type World = {
   /* the tie at third, in words, or null */
   tieNote: string | null;
   others: Other[];
-  /* the tombola's pool: every entry outside the top 3 */
-  pool: Project[];
   /* every entry in so far, oldest first (the showcase walks them in turn) */
   all: Project[];
   /* when each of those came in, ms, in the same order (the pulse counts them) */
@@ -50,7 +50,8 @@ const CACHE = new Map<string, SeedCity>();
 function seedCity(seed: number, id: string, content: Content): SeedCity {
   const key = seed + ':' + id + ':' + content, hit = CACHE.get(key); if (hit) return hit;
   const base = seedData(seed).cities[Math.max(0, CITY_IDS.indexOf(id))];
-  const c: SeedCity = { ...base, list: base.list.map((r) => ({ ...r, p: { ...r.p } })), _all: null };
+  /* the lab's entries carry what a real one does once captured: the products it called, and on every third the sample clip */
+  const c: SeedCity = { ...base, list: base.list.map((r, i) => ({ ...r, p: { ...r.p, products: sampleProducts(r.p.id), clip: i % 3 === 0 ? SAMPLE_CAPTURE.clip : undefined, favicon: i % 2 === 0 ? SAMPLE_CAPTURE.favicon : undefined } })), _all: null };
   if (content === 'none') c.entries = 0;
   if (content === 'many') c.entries = 182;
   if (content === 'long') { c.list[0].p.name = LONG_NAME; c.list[3].p.name = 'Shared Grocery Lists for Night-Shift Nurses'.slice(0, 40); }
@@ -91,7 +92,7 @@ export function worldAt(o: { seed: number; content: Content; city: CityLive; now
   const arrived = phase === 'before' ? [] : all(sd).filter((r) => r.a < inNow).map((r) => ({ p: r.p, at: EPOCH + arriveAt(r, x) * 60000 })).sort((a, b) => b.at - a.at);
   const late = hidden ? all(sd).filter((r) => r.a >= inAt(sd, x, mm) && r.a < inNow).sort((a, b) => a.a - b.a).map((r) => ({ r, v: 0, at: arriveAt(r, x) })) : [];
   const now10 = rankAt(sd, x, mm).concat(late), ago = hidden ? now10 : rankAt(sd, x, mm - 10), wasOf = new Map(ago.map((t, i) => [t.r.p.id, i + 1]));
-  const ranking: Ranked[] = now10.slice(0, o.rows).map((t, i) => ({ p: t.r.p, v: t.v, j: t.v ? judgeAtMin(t.r, x, mm) : 0, place: i + 1, was: wasOf.get(t.r.p.id) ?? null, tie: false, r: t.r }));
+  const ranking: Ranked[] = now10.slice(0, o.rows).map((t, i) => ({ p: hidden ? t.r.p : { ...t.r.p, reacts: sampleReacts(t.r.p.id, t.v) }, v: t.v, j: t.v ? scoutAtMin(t.r, x, mm) : 0, place: i + 1, was: wasOf.get(t.r.p.id) ?? null, tie: false, r: t.r }));
   let tieNote: string | null = null;
   const third = now10[2], fourth = now10[3];
   if (!hidden && third && fourth && third.v === fourth.v && third.v > 0) {
@@ -115,14 +116,10 @@ export function worldAt(o: { seed: number; content: Content; city: CityLive; now
     const word = st.state === 'next' ? name + ' starts in ' + waitWords(st.wait ?? 0) : st.state === 'build' ? name + ' is building' : st.state === 'vote' ? name + ' is voting' : name + ' has its top 3';
     return { id: c.city.id, code: CODE[c.city.id], name, word, state: st.state, top: st.top.map((t) => ({ p: t.p, v: t.v })) };
   });
-  const top3 = new Set(now10.slice(0, EVENT.finalists).map((t) => t.r.p.id));
-  const pool = phase === 'before' ? [] : all(sd).filter((r) => r.a < inNow && !top3.has(r.p.id)).map((r) => r.p);
   const oldest = arrived.slice().reverse(), every = oldest.map((x) => x.p), times = oldest.map((x) => x.at);
-  return { phase, now, left, total, inNow, arrivals: arrived.slice(0, o.arrivals), ranking, chart: { series, span, max }, tieNote, others, pool, all: every, times, hidden };
+  return { phase, now, left, total, inNow, arrivals: arrived.slice(0, o.arrivals), ranking, chart: { series, span, max }, tieNote, others, all: every, times, hidden };
 }
 
 /* "3 h", "40 min" */
 export function waitWords(min: number): string { return min >= 2880 ? Math.round(min / 1440) + ' days' : min >= 90 ? Math.round(min / 60) + ' h' : Math.max(1, Math.round(min)) + ' min'; }
 
-/* the tombola's draw: the same seed lands every screen on the same entry */
-export function drawOf(pool: Project[], seed: number): number { if (!pool.length) return -1; let h = seed >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489917) >>> 0; return (h ^ (h >>> 16)) % pool.length; }
