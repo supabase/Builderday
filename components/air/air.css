@@ -607,6 +607,8 @@ button.oa-vb:focus-visible { outline: 2px solid var(--pf-ink); outline-offset: 3
 .oa-mix-left { margin: 0; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
 .oa-mix-left-n { font: 500 clamp(36px, 3.6vw, 52px)/1 var(--wh-sans); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--pf-ink); }
 .oa-mix-left-k { font: 500 13px/1.2 var(--oa-mono); color: var(--pf-muted); }
+/* after the close: what happens now (the pitches, the judges), under the Closed line */
+.oa-mix-next { margin: 8px 0 0; max-width: 34ch; font: 400 15px/1.45 var(--wh-sans); color: var(--pf-soft); text-wrap: pretty; }
 
 /* the vote tape: while a city's counts hide, votes land without saying for what. It sits on the chart's frame: the
    canvas draws the ruler, the Live line, the dots; the words are placed on the same cells (vote-tape.tsx) */

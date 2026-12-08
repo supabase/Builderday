@@ -4,7 +4,7 @@
    builder reads). A host can take a decision back. Scouts read it and decide nothing. */
 import { useId, useRef, useState } from 'react';
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
-import { pct, waiting } from '@/lib/event/checks';
+import { pct, standingOf, waiting } from '@/lib/event/checks';
 import { clockText, type DeskCity, type DeskEntry } from '@/lib/event/desk';
 import { ago, IconOut, Status, usePress } from './parts';
 import type { DeskAct } from '@/lib/event/desk';
@@ -99,7 +99,7 @@ export function CheckPanel({ e, c, now, act, host, open: startOpen }: { e: DeskE
               <div className="dl-ck-done">
                 <p><b>{k.review === 'cleared' ? 'Cleared' : 'Removed'}</b>{k.reviewBy ? ' by ' + k.reviewBy : ''}{k.reviewAt ? ' at ' + clockText(k.reviewAt, c.offset) : ''}</p>
                 {k.reviewNote ? <p className="dl-ck-said">{k.reviewNote}</p> : null}
-                {host ? <button type="button" className="fm-b is-quiet dl-quiet" disabled={busy === key} onClick={() => run(key, 'entry.reopen', { city: c.id, no: e.no }, () => 'Taken back. The entry is on the list again' + (k.review === 'removed' ? ' and shown.' : '.'))}>Take the decision back</button> : null}
+                {host ? <button type="button" className="fm-b is-quiet dl-quiet" disabled={busy === key} onClick={() => run(key, 'entry.reopen', { city: c.id, no: e.no }, () => waiting(standingOf(k.score, null)) ? 'Taken back. The checks still flag it, so it waits for a host again, off the public list.' : 'Taken back. The entry is on the list again' + (k.review === 'removed' ? ' and shown.' : '.'))}>Take the decision back</button> : null}
               </div>
             </section>
           ) : null}

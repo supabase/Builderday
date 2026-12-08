@@ -270,6 +270,10 @@ export async function deleteEntry(p: Person, event: string = EVENT_ID): Promise<
   if (!gate.ok && gate.field === 'list') return { ok: false, status: gate.status, error: gate.error, field: 'list' };
   if (c.build_end && Date.now() >= new Date(c.build_end as string).getTime()) return { ok: false, status: 409, error: closedSay(c.name as string, c.build_end as string, c.offset_min as number) };
   if (!gate.ok) return { ok: false, status: gate.status, error: gate.error, field: 'room' };
+  /* a host removed it (it broke the rules): it is not swapped for another project (the rules: you cannot submit something
+     else instead) */
+  const { data: ck } = await db.from('entry_checks').select('review').eq('entry', e.id as string).maybeSingle();
+  if (ck?.review === 'removed') return { ok: false, status: 409, error: 'A host removed this entry, so you can’t send a different project instead. Talk to the host in the room.' };
   await db.from('submissions').update({ state: 'replaced', done_at: new Date().toISOString() }).eq('entry', e.id as string).in('state', ['checking', 'held']);
   /* kept first (deleted_entries), so a host can restore it if the delete was a mistake */
   const { error } = await db.rpc('delete_entry_kept', { entry_id: e.id as string, by_person: p.id });
