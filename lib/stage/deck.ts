@@ -27,7 +27,7 @@ export const TO_SUBMIT = 'To submit, sign in with your Supabase account and get 
 export const TO_VOTE = 'Anyone can vote: sign in with a Supabase account.';
 /* Live: building and voting are one 90-minute block, so one scene carries both */
 export const BUILD_NOTES = 'Start the clock here. Counts show at 60: read the top 3 out from then. Pick what the wall shows, or put one project in the spotlight.';
-export const RULES = ['Start a new public repository today.', 'Push as you go, not all at the end.', 'Build anything, as long as it uses Supabase.'];
+export const RULES = ['Start a new public repository today.', 'Ask your agent to push code regularly, not all at the end.', 'Build anything, as long as it uses Supabase.'];
 
 /* The Supabase tour (owner, 2026-12-04: "not meant to explain what the platform is but what supabase is"): the
    question, one product a press, then the whole project. Each product is shown working on this event's own data (the
@@ -45,7 +45,7 @@ export const SUPA: Supa[] = [
 export const SUPA_PRODUCTS = SUPA.filter((x) => x.key !== 'ask' && x.key !== 'one');
 
 /* How it works: the 90-minute block on its timeline, one beat a press, then the rules */
-export const HOW_STEPS = ['90 minutes', 'Build and submit', 'Anyone can vote', 'Counts show at 60', 'All closes at 90', 'The rules'];
+export const HOW_STEPS = ['90 mins', 'Anyone can vote', 'Counts show at 60', 'All closes at 90', 'The rules'];
 
 const sc = (city: string, position: number, kind: SceneKind, title: string, notes: string, data: SceneData = {}, hidden = false): SceneRow =>
   ({ id: city + '-' + position, city, position, kind, title, data, notes, hidden });
@@ -61,13 +61,16 @@ export function defaultDeck(city: string, sample = false): SceneRow[] {
   ];
   if (sample) deck.push(sc(city, p(), 'speaker', 'Speaker: Ana Costa', 'Sample speaker slide. Hosts add their own on the desk.', { name: 'Ana Costa', role: 'Developer advocate, Supabase', line: 'Ship it before lunch.' }));
   deck.push(
-    sc(city, p(), 'supabase', 'What Supabase is', 'Ask the question, let it sit, then one product a press. Each shows this event’s own data.'),
+    /* hidden: the platform tour's slides below say what Supabase is */
+    sc(city, p(), 'supabase', 'What Supabase is', 'Ask the question, let it sit, then one product a press. Each shows this event’s own data.', {}, true),
+    sc(city, p(), 'question', 'What is Supabase?', 'Most of the room may never have coded. Ask, then let it sit.'),
     /* the platform tour's chapters as slides (lib/tour/slides.ts) */
     ...TOUR_SLIDES.map((t) => sc(city, p(), 'chapter', t.title, t.notes, { chapter: t.chapter })),
     sc(city, p(), 'line', 'Prototype to Petabyte', 'Today’s project is the prototype. The same backend goes all the way.'),
     sc(city, p(), 'how', 'How it works', 'One beat a press: build, vote, the counts at 60, the close at 90. Then the rules.'),
     sc(city, p(), 'prizes', 'The prizes', 'First the city prize, then the global 1st, 2nd and 3rd.', {}, !HAS_FINAL),
-    sc(city, p(), 'tour', 'The site', 'The city page, live. One part a press.'),
+    /* hidden: the platform tour's slides take its place */
+    sc(city, p(), 'tour', 'The site', 'The city page, live. One part a press.', {}, true),
     sc(city, p(), 'submit', 'How to submit', 'From your agent, then the web. Both need a check-in at the door. Not on the list: a host adds them on the desk; they can vote meanwhile.'),
     sc(city, p(), 'questions', 'Questions?', 'Then go to Live and start the clock.'),
     sc(city, p(), 'building', 'Live', BUILD_NOTES),
@@ -113,7 +116,7 @@ export const placesShown = (step: number) => Math.max(0, Math.min(3, step - TOP3
 /* a scene of a kind the wall no longer draws is left out wherever it is still stored: the tombola (removed 2026-12-04)
    and voting (folded into Live the same day: building and voting are one block); the old Supabase and rules slides
    (the question, the needs, say, the deadline, the rules), folded into the Supabase tour and How it works */
-export const GONE = new Set(['tombola', 'voting', 'question', 'needs', 'say', 'deadline', 'rules']);
+export const GONE = new Set(['tombola', 'voting', 'needs', 'say', 'deadline', 'rules']);
 /* a tour chapter the tour no longer has (removed from lib/tour/content.ts) is left out the same way */
 const goneChapter = (s: SceneRow) => s.kind === 'chapter' && !chapterOf(s.data.chapter);
 export const visible = (deck: SceneRow[]) => deck.filter((s) => !s.hidden && !GONE.has(s.kind) && !goneChapter(s)).sort((a, b) => a.position - b.position);

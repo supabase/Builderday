@@ -85,13 +85,6 @@ export const TOUR_CHAPTERS: TourChapter[] = [
     explainId: "tour-vector",
   },
   {
-    slug: "platform",
-    title: "This presentation is a Supabase app",
-    lede: "Everything you've watched for the last twenty minutes has been running on the platform it describes.",
-    proof: "studio",
-    explainId: "tour-studio",
-  },
-  {
     slug: "opener",
     title: "Supabase by the numbers",
     lede: "Weekend projects and public companies run on the same open-source core.",

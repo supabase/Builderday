@@ -99,7 +99,7 @@ function Doors(p: P) {
   /* no clock time: building starts when the host says go */
   return (
     <div className="v3-sc v3-doors">
-      <Two a={name} b={COUNTRY[c.id] ?? EVENT.name} size={name.length > 10 ? 'd' : 'x'} />
+      <Two a={name} size={name.length > 10 ? 'd' : 'x'} />
       <Cells tag="Scan to sign in" items={[DAY, c.build_min + ' minutes', ...(c.here != null ? [c.here + ' checked in'] : [])]} />
       {p.url ? <div className="v3-doors-qr"><Door url={p.url} /></div> : null}
     </div>

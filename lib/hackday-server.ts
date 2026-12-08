@@ -29,7 +29,7 @@ export const sayIt = (city?: string) => 'Submit my project to ' + EVENT.name + (
 export const RULES = [
   'Start a new repository once building starts.',
   'Keep it public, so it can be read.',
-  'Push as you go, not all at the end.',
+  'Ask your agent to push code regularly, not all at the end.',
 ];
 
 /* Every check, named by what it catches, where it reads from, and what it does. A block stops the entry and says how to fix it; a flag goes to
