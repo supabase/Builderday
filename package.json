@@ -16,7 +16,6 @@
     "@ui-sdk/core": "^0.1.0-beta.20",
     "@ui-sdk/react": "^0.1.0-beta.20",
     "@vercel/sandbox": "^5.0.0",
-    "@xyflow/react": "12.12.1",
     "ai": "7.0.162",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",

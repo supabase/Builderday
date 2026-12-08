@@ -5,9 +5,6 @@ import type { Locale } from "./locale";
 
 const LocaleContext = createContext<Locale>("en");
 
-/** Set by the tour from the presenter's setting; everything outside it is English. */
-export const LocaleProvider = LocaleContext.Provider;
-
 export function useLocale(): Locale {
   return useContext(LocaleContext);
 }

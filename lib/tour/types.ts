@@ -16,11 +16,8 @@ export type TourProof =
   | "storage" // upload -> signed URL renders
   | "functions" // invoke enrich-note, show model result + secret + rail
   | "realtime" // presence + broadcast trail on a session channel
-  | "vector" // semantic search over the active pack corpus
-  | "studio" // lift the hood on THIS project
-  | "compute" // Supabase Compute (private alpha): what it runs, no live call
-  | "multigres" // Multigres (private alpha): scripted failover diagram, no live call
-  | "diagram"; // composition finale (architecture-view engine)
+  | "vector"; // semantic search over the active pack corpus
+
 
 export interface TourChapter {
   slug: string;

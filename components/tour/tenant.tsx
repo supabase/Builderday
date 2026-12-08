@@ -28,6 +28,3 @@ export function useTenant(): PublicTour {
   return t;
 }
 
-export function useTourOptional(): PublicTour | null {
-  return useContext(TourContext);
-}

@@ -6,7 +6,7 @@ import { PRODUCT_COLOR } from "@/components/tour/product-glyph";
 import { ProductSquare } from "@/components/tour/badge";
 import { BrandChip } from "@/components/tour/brand-chip";
 import { copy } from "@/lib/tour/i18n/locale";
-import { useCopy, useLocale } from "@/lib/tour/i18n/locale-context";
+import { useCopy } from "@/lib/tour/i18n/locale-context";
 import {
   stackVariantFor,
   type ConsoleShape,
@@ -43,7 +43,7 @@ export function StackBuild({
   step: number;
   opener?: TourOpener;
 }) {
-  const v = stackVariantFor(opener, useLocale());
+  const v = stackVariantFor(opener);
   const done = step >= v.snapStep;
   const revealed = Math.min(step, v.rows.length);
 
@@ -333,7 +333,7 @@ function Rail({
       <div className={cn("mt-4 transition-opacity duration-500", done ? "opacity-100" : "opacity-0")}>
         <Label>{t.whoWorks}</Label>
       </div>
-      <Expertise v={v} revealed={revealed} done={done} />
+      <Expertise v={v} done={done} />
     </div>
   );
 }
@@ -568,11 +568,9 @@ function Skeleton({
 
 function Expertise({
   v,
-  revealed,
   done,
 }: {
   v: StackVariant;
-  revealed: number;
   done: boolean;
 }) {
   const dense = isDense(v);
@@ -679,22 +677,10 @@ const STACK_COPY = copy({
     needs: "Your app needs to",
     consoles: "Consoles you live in",
     oneConsole: "One console",
-    whoKnows: "Who has to know it",
     whoWorks: "Who works on it",
     team: "Your team",
     agents: "Your agents",
     through: "through Supabase MCP and plugins",
     more: "+ many more",
-  },
-  ja: {
-    needs: "アプリに必要なこと",
-    consoles: "日々向き合うコンソール",
-    oneConsole: "コンソールは1つ",
-    whoKnows: "誰かが把握し続けること",
-    whoWorks: "誰が作業するか",
-    team: "チーム",
-    agents: "エージェント",
-    through: "Supabase MCP とプラグイン経由",
-    more: "ほか多数",
   },
 });

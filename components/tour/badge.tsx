@@ -34,10 +34,6 @@ const PRODUCT_STYLES: Record<SupabaseProduct, { label: string; cls: string }> =
     },
   };
 
-export function productLabel(product: SupabaseProduct): string {
-  return PRODUCT_STYLES[product].label;
-}
-
 /** The chapter's product, at the head of a slide: a square in the product's colour with its icon in it (supabase.com's
  *  product icons), and the name beside it. */
 export function ProductBadge({

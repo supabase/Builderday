@@ -28,15 +28,6 @@
  */
 
 import type { SupabaseProduct } from "@/lib/tour/demo-types";
-import { overlay, type Locale } from "@/lib/tour/i18n/locale";
-import {
-  JA_CONSTANTS,
-  JA_PAIRS,
-  JA_ROW_CHANGES,
-  JA_STACK_ROWS,
-  JA_VARIANTS,
-  jaCaptionsFor,
-} from "./ja/stack";
 
 /** Skeleton shapes that make each console read as a different product. */
 export type ConsoleShape =
@@ -107,7 +98,7 @@ export interface StackPair {
  * server code are settled, so the build counts only what sits behind them,
  * and the turn lands Supabase alongside Vercel rather than instead of it.
  */
-export type TourOpener = "platform" | "vercel" | "claude" | "aws";
+export type TourOpener = "platform";
 
 /** An agent tool shown under "Your agents" on the turn. */
 export interface AgentTool {
@@ -223,94 +214,6 @@ export const STACK_ROWS: StackRow[] = [
   },
 ];
 
-/*
- * The Vercel room. Vercel already covers the front end and the server code, so
- * those are the constants and the build counts the five services behind them.
- * Edge Functions leave the list: Vercel Functions run this audience's request
- * path, and claiming that ground at their own event is the wrong argument.
- *
- * Like the platform room, it names no vendors. Vercel's own products stay out
- * of the pile too: the point is that Supabase plugs into Vercel, and
- * listing Vercel as part of the problem would argue against the room.
- */
-const VERCEL_CONSTANTS: ConstantRow[] = [
-  {
-    need: "Ship the front end",
-    vendors: "Vercel and Next.js",
-    owns: "previews, global CDN, your code unchanged",
-    mark: "Vercel",
-  },
-  {
-    need: "Run server code",
-    vendors: "Vercel Functions",
-    owns: "route handlers, server actions, AI SDK",
-    mark: "Vercel",
-  },
-];
-
-const VERCEL_ROWS: StackRow[] = [
-  {
-    id: "database",
-    product: "database",
-    need: "Store your data",
-    vendors: "You need somewhere to store your data",
-    owns: "pooler, migrations, a branch per preview",
-    becomes: "Postgres",
-    console: "Postgres console",
-    consoleShape: "rows",
-    expertise: "migrations and pooling",
-    caption: "someone who owns migrations and connection pooling",
-  },
-  {
-    id: "auth",
-    product: "auth",
-    need: "Authenticate users",
-    vendors: "You need a way to sign users in",
-    owns: "token checks, mapping users to rows",
-    becomes: "Auth",
-    console: "User directory",
-    consoleShape: "list",
-    expertise: "tokens and sessions",
-    caption: "someone who owns tokens and sessions",
-  },
-  {
-    id: "storage",
-    product: "storage",
-    need: "Store files & media",
-    vendors: "You need somewhere to store and serve your files",
-    owns: "bucket, CORS, presigned URLs",
-    becomes: "Storage",
-    console: "Bucket browser",
-    consoleShape: "tiles",
-    expertise: "the bucket policy",
-    caption: "someone who knows the bucket policy",
-  },
-  {
-    id: "vector",
-    product: "vector",
-    need: "Search embeddings",
-    vendors: "You need somewhere to store and search embeddings",
-    owns: "an index, plus a sync job from your DB",
-    becomes: "Vector",
-    console: "Index metrics",
-    consoleShape: "histogram",
-    expertise: "the reindex job",
-    caption: "someone who babysits the reindex job",
-  },
-  {
-    id: "realtime",
-    product: "realtime",
-    need: "Send live updates",
-    vendors: "You need a way to push live updates",
-    owns: "channels, fan-out, replay",
-    becomes: "Realtime",
-    console: "Channel monitor",
-    consoleShape: "channels",
-    expertise: "dropped connections",
-    caption: "someone on call for dropped connections",
-  },
-];
-
 function captionsFor(rows: StackRow[], start: string, turn: string): string[] {
   return [
     start,
@@ -328,65 +231,6 @@ function variant(
   return { ...v, snapStep: v.rows.length + 1, steps: v.rows.length + 2 };
 }
 
-/**
- * The Claude room: Claude writes the app, so the front end is a given and the
- * build counts the same six services behind it. The turn lands one Supabase
- * project that Claude works on directly through the Supabase MCP server.
- */
-const CLAUDE_CONSTANTS: ConstantRow[] = [
-  {
-    need: "Write the app",
-    vendors: "Claude",
-    owns: "the code, from prompt to pull request",
-    mark: "Claude",
-  },
-];
-
-/**
- * The AWS room (re:Invent). It builds like the platform room: a front end,
- * then one service at a time. AWS shows up on the turn, beside the Supabase
- * product it works with: Auth with Amazon Cognito, Edge Functions with AWS
- * Lambda kept as an option, Vector with Amazon Bedrock's embeddings. Each
- * lead says the relation, so nothing reads as running on the AWS service.
- */
-const AWS_PAIRS: StackPair[] = [
-  { row: "auth", lead: "works with", service: "Amazon Cognito" },
-  { row: "compute", lead: "or keep", service: "AWS Lambda" },
-  { row: "vector", lead: "embeddings from", service: "Amazon Bedrock" },
-];
-
-// The Edge Functions row offers AWS Lambda on the turn, so its pile text
-// doesn't list Lambda's trade-offs (IAM, cold starts) as the problem.
-const AWS_ROW_CHANGES: Partial<Record<StackRow["id"], Partial<StackRow>>> = {
-  compute: { owns: "deploys, secrets, logs" },
-};
-
-/**
- * Supabase Compute (https://supabase.com/compute): agent sandboxes and
- * always-on services next to the database. It is in private alpha, so the
- * row carries an "alpha" badge and the talk track says so. It sits beside
- * Edge Functions as a separate service, and neither runs on AWS Lambda.
- */
-const SUPABASE_COMPUTE_ROW: StackRow = {
-  id: "supabase-compute",
-  product: "edge-functions",
-  need: "Run agents & jobs",
-  vendors: "You need somewhere to run agents and long jobs",
-  owns: "sandboxes, workers, schedules",
-  becomes: "Compute",
-  badge: "alpha",
-  console: "Service logs",
-  consoleShape: "logs",
-  expertise: "the worker fleet",
-  caption: "someone who runs the worker fleet",
-};
-
-// Compute comes last: the six the platform room counts, then the alpha.
-const AWS_ROWS: StackRow[] = [
-  ...STACK_ROWS.map((r) => ({ ...r, ...AWS_ROW_CHANGES[r.id] })),
-  SUPABASE_COMPUTE_ROW,
-];
-
 const agent = (name: string, src = `/tour-logos/${name.toLowerCase()}.svg`): AgentTool => ({
   name,
   src,
@@ -399,13 +243,6 @@ const PLATFORM_AGENTS: AgentTool[] = [
   agent("Cursor"),
   agent("GitHub Copilot", "/tour-logos/github.svg"),
   agent("Gemini"),
-];
-
-/** Kiro (the Supabase power) leads in the AWS room. */
-const AWS_AGENTS: AgentTool[] = [
-  agent("Kiro"),
-  agent("Claude"),
-  agent("ChatGPT", "/tour-logos/openai.png"),
 ];
 
 export const STACK_VARIANTS: Record<TourOpener, StackVariant> = {
@@ -423,79 +260,9 @@ export const STACK_VARIANTS: Record<TourOpener, StackVariant> = {
       "One Supabase project provides all six: Postgres, Storage, Edge Functions, Auth, Vector, and Realtime. One console, one team, and the front end is unchanged. Your agents work on it too: Claude, ChatGPT, Cursor, GitHub Copilot, Gemini, and many more, through the Supabase MCP server and plugins."
     ),
   }),
-  vercel: variant({
-    id: "vercel",
-    constants: VERCEL_CONSTANTS,
-    rows: VERCEL_ROWS,
-    wiringLabel: "On your own",
-    doneLabel: "With one Supabase project, from the Vercel Marketplace",
-    projectLabel: "Your Supabase project",
-    linkedTo: "Keys synced to your Vercel project",
-    captions: captionsFor(
-      VERCEL_ROWS,
-      "A front end and server code on Vercel, and nothing behind them yet.",
-      "One Supabase project, added from the Vercel Marketplace, provides all five: Postgres, Auth, Storage, Vector, and Realtime. Its keys sync into the Vercel project, and the Vercel side is unchanged."
-    ),
-  }),
-  claude: variant({
-    id: "claude",
-    constants: CLAUDE_CONSTANTS,
-    rows: STACK_ROWS,
-    wiringLabel: "On your own",
-    doneLabel: "With one Supabase project, built with Claude",
-    projectLabel: "Your Supabase project",
-    linkedTo: "Connected to Claude via the Supabase MCP server",
-    captions: captionsFor(
-      STACK_ROWS,
-      "An app Claude is writing, and nothing behind it yet.",
-      "One Supabase project provides all six: Postgres, Storage, Edge Functions, Auth, Vector, and Realtime. Claude reads its schema and ships changes to it through the Supabase MCP server."
-    ),
-  }),
-  aws: variant({
-    id: "aws",
-    constants: [FRONTEND_ROW],
-    rows: AWS_ROWS,
-    wiringLabel: "On your own",
-    doneLabel: "With one Supabase project, from AWS Marketplace",
-    projectLabel: "Your Supabase project",
-    linkedTo: "Your AWS region, your AWS bill",
-    pairs: AWS_PAIRS,
-    agents: AWS_AGENTS,
-    captions: captionsFor(
-      AWS_ROWS,
-      "A front end, and nothing behind it yet.",
-      "One Supabase project, from AWS Marketplace, provides all seven: Postgres, Storage, Edge Functions, Auth, Vector, Realtime, and Compute (private alpha). Backend code runs in Edge Functions or stays in AWS Lambda, Auth works with Amazon Cognito, and Vector stores embeddings from Amazon Bedrock. Your agents work on it too: Kiro, Claude, ChatGPT, and many more, through the Supabase MCP server and plugins."
-    ),
-  }),
 };
 
-const localized = new Map<TourOpener, StackVariant>();
-
-/**
- * The opener's build in the presenter's language. English is STACK_VARIANTS
- * itself; Japanese overlays lib/tour/ja/stack.ts onto it (rows and pairs by
- * id, constants by their English need), keeping ids, products, product names
- * and step counts, so the build steps identically in both.
- */
-export function stackVariantFor(opener: TourOpener, locale: Locale): StackVariant {
-  const v = STACK_VARIANTS[opener];
-  if (locale === "en") return v;
-  const hit = localized.get(opener);
-  if (hit) return hit;
-  const changes = JA_ROW_CHANGES[opener] ?? {};
-  const rows = v.rows.map((r) => ({ ...r, ...JA_STACK_ROWS[r.id], ...changes[r.id] }));
-  const t = JA_VARIANTS[opener];
-  const ja: StackVariant = {
-    ...v,
-    constants: overlay(v.constants, (c) => c.need, JA_CONSTANTS),
-    rows,
-    pairs: v.pairs && overlay(v.pairs, (p) => p.row, JA_PAIRS),
-    wiringLabel: t.wiringLabel,
-    doneLabel: t.doneLabel,
-    projectLabel: t.projectLabel,
-    linkedTo: v.linkedTo && (t.linkedTo ?? v.linkedTo),
-    captions: jaCaptionsFor(rows, t.start, t.turn),
-  };
-  localized.set(opener, ja);
-  return ja;
+/** The opener's build. */
+export function stackVariantFor(opener: TourOpener): StackVariant {
+  return STACK_VARIANTS[opener];
 }
