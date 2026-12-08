@@ -42,7 +42,7 @@ type Props = { s: { id: string; data: { chapter?: string }; title: string }; ste
 /* the remote's copy of the wall never runs the tour (no session, no live requests, no second Realtime order): it draws
    what the wall sends (mirror.tsx) */
 export function TourChapterScene(p: Props) {
-  return useWall().mirror ? <MirrorTour scene={p.s.id} title={chapterOf(p.s.data.chapter)?.title ?? p.s.title} /> : <TourChapterLive {...p} />;
+  return useWall().mirror ? <MirrorTour scene={p.s.id} city={p.city.id} title={chapterOf(p.s.data.chapter)?.title ?? p.s.title} /> : <TourChapterLive {...p} />;
 }
 
 function TourChapterLive({ s, step, city }: Props) {
@@ -54,7 +54,7 @@ function TourChapterLive({ s, step, city }: Props) {
   const [since] = useState(() => Date.now());
   /* what this slide shows goes to the remote's copy */
   const root = useRef<HTMLDivElement>(null);
-  useSendTour(root, s.id);
+  useSendTour(root, s.id, city.id);
   // the closing chapter's facts and logos load while the tour runs, so they are there when it arrives
   useEffect(() => { if (ready) void prefetchStats(); }, [ready]);
   return (

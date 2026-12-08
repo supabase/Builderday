@@ -43,9 +43,7 @@ export type LiveView = 'auto' | 'overview' | 'chart' | 'ranking' | 'spot';
 export const LIVE_VIEWS: [LiveView, string][] = [['auto', 'Auto'], ['overview', 'Overview'], ['chart', 'Chart'], ['ranking', 'Ranking'], ['spot', 'Spotlight']];
 /* live: the view a host set (null or auto: the wall's own); pick: the project a host put in the spotlight (its id), and
    when (it lets go after a minute) */
-export type StageTimer = { ends_at?: number | null; paused_left?: number | null; qr?: boolean; deadline?: number | null; view?: BoardView | null; show?: number | null; live?: LiveView | null; pick?: string | null; pick_at?: number | null;
-  /* a tour key pressed on the remote's copy of the wall: the wall presses its own key n, once, if it still shows that scene */
-  press?: { n: number; at: number; scene: string | null } | null };
+export type StageTimer = { ends_at?: number | null; paused_left?: number | null; qr?: boolean; deadline?: number | null; view?: BoardView | null; show?: number | null; live?: LiveView | null; pick?: string | null; pick_at?: number | null };
 
 /* the `stage` row */
 export type StageRow = { city: string; scene: string; step: number; timer: StageTimer; chart_on: boolean; blank: boolean; updated_at: number; updated_by: string | null };
@@ -77,8 +75,7 @@ export type StageAction =
   | { t: 'start' } | { t: 'add'; min: number } | { t: 'close' }
   | { t: 'talk' }
   | { t: 'view'; v: BoardView | null } | { t: 'show'; d: -1 | 0 | 1 }
-  | { t: 'live'; v: LiveView } | { t: 'pick'; id: string | null }
-  | { t: 'press'; n: number };
+  | { t: 'live'; v: LiveView } | { t: 'pick'; id: string | null };
 
 /* a partner on the foot band: its name (the logo's alt) and its logo, an app path or a full address, in its own colours */
 /* h: the logo's height beside Supabase's 40 px lockup, as the city covers set it (DevKorea 40, Dreambase 21) */

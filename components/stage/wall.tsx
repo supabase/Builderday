@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { isCover, isV2, stageVars, type StageCfg } from '@/lib/stage/config';
 import { TO_SUBMIT, TO_VOTE, placeIn, visible } from '@/lib/stage/deck';
 import { BD_WALL, hasVote, type WallEvent } from '@/lib/stage/event';
@@ -21,7 +21,7 @@ import { Foot, Head, V3 } from './v3/scenes';
 import { TourChapterScene } from '@/components/tour/scene';
 import { useTone } from './tone';
 import { Wall as WallCtx, useArrival, useReduced, useSecond, useSnap, useAwake } from './use';
-import { tourKey, useStageKeys } from './keys';
+import { useStageKeys } from './keys';
 import '@/components/board/board.css';
 import '@/components/day/explain.css';
 import './stage.css';
@@ -99,18 +99,7 @@ export function StageWall({ driver, cfg, name, url, seed, content, first, keys =
     if (q) setAsk({ q, a }); else void driver.send(a);
   }, onList: () => setList((v) => !v), ask, onConfirm: () => { if (ask) void driver.send(ask.a); setAsk(null); }, onCancel: () => { setAsk(null); setList(false); }, onNum: setNum });
   const style = { ...stageVars(cfg), ...PARTS } as CSSProperties;
-  const ctx = useMemo(() => ({ cfg, name, ev: event, fresh: (i: number) => i > base, reduced, now: driver.now, mirror, cast: driver.cast, onCast: driver.onCast,
-    press: (n: number) => { void driver.send({ t: 'press', n }); } }), [cfg, name, event, base, reduced, driver, mirror]);
-  /* a tour key pressed on the remote's copy: the wall presses its own, once, while it still shows that slide (a press
-     made before this page opened is never replayed) */
-  const press = snap.row.timer.press ?? null, pressed = useRef(press?.at ?? 0);
-  useEffect(() => {
-    if (mirror || !press || press.at <= pressed.current) return;
-    pressed.current = press.at;
-    if (press.scene !== snap.row.scene) return;
-    const k = tourKey(press.n);
-    if (k && !k.disabled) k.click();
-  }, [press, mirror, snap.row.scene]);
+  const ctx = useMemo(() => ({ cfg, name, ev: event, fresh: (i: number) => i > base, reduced, now: driver.now, mirror, cast: driver.cast, onCast: driver.onCast  }), [cfg, name, event, base, reduced, driver, mirror]);
   const props = s ? { s, step, city: snap.city, world, now, url, ranked, chart: snap.row.chart_on, talkEnds: snap.row.timer.ends_at ?? null, view: snap.row.timer.view ?? null, show: snap.row.timer.show ?? null,
     live: snap.row.timer.live ?? null, pick: snap.row.timer.pick ?? null, pickAt: snap.row.timer.pick_at ?? null } : null;
   /* a tour chapter keeps the look's head and foot bands but no globe: its slide sits between the bands */

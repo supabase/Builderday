@@ -74,8 +74,6 @@ export function act(deck: SceneRow[], row: StageRow, city: CityLive, a: StageAct
     /* Live's view: a host's pick of view lets go of a held project */
     case 'live': return out({ timer: { ...row.timer, live: a.v, pick: null, pick_at: null } });
     case 'pick': return out({ timer: { ...row.timer, pick: a.id, pick_at: a.id ? now : null } });
-    /* a tour key from the remote: only on a tour slide, keys 1 to 9 */
-    case 'press': return s?.kind === 'chapter' && Number.isInteger(a.n) && a.n >= 1 && a.n <= 9 ? out({ timer: { ...row.timer, press: { n: a.n, at: now, scene: row.scene } } }) : null;
     /* the showcase by hand: a press moves one project on or back (the wall wraps it round its list); 0 hands it back */
     case 'show': return s?.kind === 'showcase' ? out({ timer: { ...row.timer, show: a.d === 0 ? null : (row.timer.show ?? (a.d > 0 ? -1 : 0)) + a.d } }) : null;
   }
