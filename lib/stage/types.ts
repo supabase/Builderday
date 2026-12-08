@@ -9,7 +9,11 @@ export type SceneKind =
   | 'supabase' | 'how'
   /* a host's own slides: words (a heading and up to three lines), a link (opens in a new tab while the wall holds a
      card), and a product (a Supabase product's name, one line, a picture, and its link as a QR) */
-  | 'words' | 'link' | 'product';
+  | 'words' | 'link' | 'product'
+  /* a platform-tour chapter (components/tour, lib/tour/slides.ts) */
+  | 'chapter'
+  /* The founders' intro message, between Doors and Welcome (lib/stage/video.ts) */
+  | 'video';
 
 
 export type SceneData = {
@@ -18,7 +22,9 @@ export type SceneData = {
   /* words */ heading?: string; lines?: string[];
   /* link */ url?: string; label?: string;
   /* product: heading (its name), line, picture, and url (shown as a QR on the wall) */
+  /* video: the language of its captions */ lang?: 'en' | 'es' | 'fr';
   /* a city may name the tool on the wall ("your editor" when unset) */ editor?: string;
+  /* chapter: which platform-tour chapter (lib/tour/content.ts slug) */ chapter?: string;
 };
 
 /* a row of `scenes` */

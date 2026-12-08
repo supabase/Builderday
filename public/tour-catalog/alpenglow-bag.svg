@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Alpenglow Bag minus 7">
+  <rect width="320" height="200" fill="#eceae5"/>
+  <ellipse cx="162" cy="156" rx="88" ry="8" fill="#000" opacity="0.09"/>
+  <!-- mummy cut, laid out flat: shoulder end left, foot box right -->
+  <path d="M82 62
+           C 134 48, 202 62, 248 86
+           Q 266 100, 248 114
+           C 202 138, 134 152, 82 138
+           Q 60 100, 82 62 Z" fill="#6b3f6e"/>
+  <!-- baffles, perpendicular to the taper -->
+  <g stroke="#8a5690" stroke-width="5" stroke-linecap="round" opacity="0.85">
+    <path d="M110 57 q9 43 0 86"/>
+    <path d="M142 57 q9 43 0 86"/>
+    <path d="M174 63 q8 37 0 74"/>
+    <path d="M206 73 q7 27 0 54"/>
+    <path d="M234 84 q6 16 0 32"/>
+  </g>
+  <!-- hood opening -->
+  <ellipse cx="84" cy="100" rx="19" ry="37" fill="#4d2b52"/>
+  <ellipse cx="87" cy="100" rx="10" ry="26" fill="#2f1a33"/>
+  <!-- draft collar around the opening -->
+  <ellipse cx="84" cy="100" rx="19" ry="37" fill="none" stroke="#e8dcc2" stroke-width="5" opacity="0.9"/>
+  <!-- zip along the lower edge -->
+  <path d="M104 133 C 152 145, 206 133, 242 110" stroke="#e8dcc2" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.85"/>
+</svg>
