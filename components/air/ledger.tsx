@@ -172,7 +172,7 @@ export function Ledger({ worlds, on, lit, n, link, open, more, setMore, pick, en
           <>
             <ol className="oa-tw-top" aria-label={(counts ? 'Top ' : 'The last ') + n + ' in ' + W.city.name + (counts || !W.hidden ? '' : ', in the order they came in')}>
               {/* rows that change places slide there; one that drops below the cut fades out, one that climbs fades in */}
-              {head.length ? <AnimatePresence initial={false} mode="popLayout">{head.map((o, k) => <Line key={o.p.id} order={headOrder} o={o} k={k} W={W} counts={counts} lit={lit} link={link} open={open} cut={counts && !done && k === n - 1 && list.length > n} win={done && counts && k === 0} />)}</AnimatePresence>
+              {head.length ? <AnimatePresence initial={false} mode="popLayout">{head.map((o, k) => <Line key={o.p.id} order={headOrder} o={o} k={k} W={W} counts={counts} lit={lit} link={link} open={open} cut={counts && !done && k === n - 1 && list.length > n} win={done && counts && k === 0 && !W.unplaced} />)}</AnimatePresence>
                 : <li className="oa-tw-none">Nothing in yet</li>}
             </ol>
             {list.length > n ? (

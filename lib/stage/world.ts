@@ -20,7 +20,8 @@ import type { CityLive } from './types';
 export type Content = 'seeded' | 'none' | 'many' | 'long' | 'tie';
 
 export type Phase = 'before' | 'build' | 'vote' | 'done';
-export type Ranked = { p: Project; v: number; j: number; place: number; was: number | null; tie: boolean; r: Entry };
+/* at: when it came in (the live wall's, in ms; the seeded wall reads r instead), so the three can be called up in the order they came */
+export type Ranked = { p: Project; v: number; j: number; place: number; was: number | null; tie: boolean; r: Entry; at?: number };
 type Arrival = { p: Project; at: number };
 export type Other = { id: string; code: string; name: string; word: string; state: 'next' | 'build' | 'vote' | 'done'; top: { p: Project; v: number }[] };
 export type Series = { p: Project; place: number; pts: [number, number][] };

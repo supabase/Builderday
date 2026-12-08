@@ -47,7 +47,7 @@ export function SubmitSheet({ o, who, done, again, share }: { o: SubmitOpts; who
       {unlisted ? <NotListedView />
         : gone ? <GoneView cityName={cityName} />
         : doneEntry
-        ? <DoneView entry={doneEntry} cityName={cityName} again={again} share={share} />
+        ? <DoneView entry={doneEntry} cityName={cityName} off={o.off} again={again} share={share} />
         : <SubmitForm o={o} who={who} mine={mine} cityName={cityName} demoRef={demoRef} roomRef={roomRef} needRoom={needRoom} onShare={() => share(mine!)} onSaved={(e) => { saved.current = e; setDoneEntry(e); }} onDeleted={() => { saved.current = null; setGone(true); }} />}
       </Grow>
     </Sheet>
@@ -207,7 +207,8 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
           {onShare && !mine!.held ? <button className="fm-b g" type="button" data-share onClick={onShare}>Share</button> : null}
           <button className="fm-b" type="button" data-close>Done</button>
         </div></div>
-        {live ? <DeleteEntry name={mine!.name} cityName={cityName} onDeleted={() => { if (openRef.current) onDeleted(); }} onRoom={() => toRoom('Not deleted. Get checked in first.')} /> : null}
+        {/* a removed entry stays removed: breaking the rules can't be undone by sending another project */}
+        {live && mine!.check?.standing !== 'removed' ? <DeleteEntry name={mine!.name} cityName={cityName} onDeleted={() => { if (openRef.current) onDeleted(); }} onRoom={() => toRoom('Not deleted. Get checked in first.')} /> : null}
       </> : <>
       <p className={FM_P}>Two links are all we need. We fill in the rest.</p>
       <p className={FM_NOTE + ' mt-3'}><b className="font-medium text-ink">Submit when your page explains your project.</b> You submit once: we take your preview then, and it doesn’t change. You can keep building until minute 90.</p>
@@ -380,11 +381,11 @@ export function GoneView({ cityName }: { cityName: string }) {
   );
 }
 
-export function DoneView({ entry, cityName, again, share }: { entry: Entry; cityName: string; again: () => void; share: (e: Entry) => void }) {
+export function DoneView({ entry, cityName, off, again, share }: { entry: Entry; cityName: string; off?: number; again: () => void; share: (e: Entry) => void }) {
   const { id, close } = useSheet(), h = useRef<HTMLHeadingElement>(null);
   const sub = useSubmission();
   useEffect(() => { h.current?.focus({ preventScroll: true }); }, []);
-  if (sub && sub.state !== 'replaced') return <StepsView sub={sub} entry={entry} cityName={cityName} again={again} share={share} h={h} id={id} close={close} />;
+  if (sub && sub.state !== 'replaced') return <StepsView sub={sub} entry={entry} cityName={cityName} off={off} again={again} share={share} h={h} id={id} close={close} />;
   return (
     <>
       <h2 ref={h} className={FM_H} id={id + '-h'} tabIndex={-1}>{entry.name + ' is in'}</h2>
@@ -405,9 +406,10 @@ const STEP_WORDS: Record<StepId, string> = {
   capture: 'Screenshot and video of the page', checks: 'Fair-play checks', publish: 'On the city page',
 };
 const STATE_WORDS = { wait: 'Waiting', run: 'Checking', ok: 'Done', warn: 'Look', fail: 'Stopped', skip: '' } as const;
-function StepsView({ sub, entry, cityName, again, share, h, id, close }: { sub: Submission; entry: Entry; cityName: string; again: () => void; share: (e: Entry) => void; h: React.RefObject<HTMLHeadingElement | null>; id: string; close: () => void }) {
+function StepsView({ sub, entry, cityName, off, again, share, h, id, close }: { sub: Submission; entry: Entry; cityName: string; off?: number; again: () => void; share: (e: Entry) => void; h: React.RefObject<HTMLHeadingElement | null>; id: string; close: () => void }) {
   const name = sub.name || entry.name, city = cityName || 'the city';
-  const pressed = new Date(sub.pressedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  /* the city's own time, as everywhere on its page (UTC when the city is not known) */
+  const pressed = atCity(sub.pressedAt, off).split(' (')[0];
   const head = sub.state === 'published' ? name + ' is in'
     : sub.state === 'held' ? 'A host will take a look'
     : sub.state === 'refused' ? 'Not entered yet'

@@ -244,7 +244,7 @@ function Top3(p: P) {
   const talk = p.talkEnds && p.talkEnds > p.now ? (p.talkEnds - p.now) / 1000 : null;
   if (!top.length) return <OneLine top="The top 3" line="No entries in this city yet." />;
   if (p.step < TOP3_PRESENT) return <OneLine top={p.world.phase === 'done' ? 'Voting has closed.' : 'Voting closes soon.'} line="The top 3." />;
-  const byArrival = top.slice().sort((a, b) => a.r.a - b.r.a);
+  const came = (o: (typeof top)[number]) => o.at ?? o.r?.a ?? 0, byArrival = top.slice().sort((a, b) => came(a) - came(b));
   if (p.step === TOP3_PRESENT || p.step === TOP3_DECIDE) return (
     <div className="v3-sc v3-three" data-decide={p.step === TOP3_DECIDE ? '' : undefined}>
       <div className="v3-three-h">

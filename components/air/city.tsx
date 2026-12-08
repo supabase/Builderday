@@ -111,6 +111,10 @@ function ScoutStep({ o, box, count }: { o: Row; box?: boolean; count?: ReactNode
     : <span className="oa-js oa-js-line" data-on={n ? '' : undefined} role="group" aria-label={'Scout votes for ' + o.p.name}>{keys}</span>;
 }
 
+/* what happens once a city closes: the top 3 pitch and the judges pick the winner (the hosts then set the places) */
+function afterClose(W: CityWorld): string {
+  return W.unplaced ? `The top ${EVENT.finalists} pitch now. The judges pick ${W.city.name}’s winner.` : `The judges picked ${W.city.name}’s winner.${HAS_FINAL ? ` All ${EVENT.finalists} go on to the global final.` : ''}`;
+}
 /* who may vote now: everyone alike, from publicAt (the start) until the close; scouts from scoutAt */
 /* your own entry: the sample day's "you", or on a live day the entry your account holds in this city */
 function isYours(W: CityWorld, o: Row, me: Me | null): boolean {
@@ -246,7 +250,7 @@ function Mix(c: Ctx & { hidden: boolean; action: Act; gate: ReturnType<typeof us
           { k: 'Local time', v: hhmm(s + W.off), live: true },
         ]} />
         {/* closed, the countdown's place says so: nothing under it jumps up at minute 90 */}
-        {W.state === 'done' ? <p className="oa-mix-left" data-sk-skip=""><span className="oa-mix-left-n">Closed</span> <span className="oa-mix-left-k">at {hhmm(W.x.end + W.off)} local</span></p> : <p className="oa-mix-left" data-sk-skip="" aria-live="off"><span className="oa-mix-left-n">{hms(W.state === 'next' ? W.x.start - s : W.x.end - s)}</span> <span className="oa-mix-left-k">{W.state === 'next' ? 'until it opens' : W.state === 'build' ? 'left to build and vote' : 'of voting left'}</span></p>}
+        {W.state === 'done' ? <><p className="oa-mix-left" data-sk-skip=""><span className="oa-mix-left-n">Closed</span> <span className="oa-mix-left-k">at {hhmm(W.x.end + W.off)} local</span></p><p className="oa-mix-next" role="status">{afterClose(W)}</p></> : <p className="oa-mix-left" data-sk-skip="" aria-live="off"><span className="oa-mix-left-n">{hms(W.state === 'next' ? W.x.start - s : W.x.end - s)}</span> <span className="oa-mix-left-k">{W.state === 'next' ? 'until it opens' : W.state === 'build' ? 'left to build and vote' : 'of voting left'}</span></p>}
         {/* the leader as one line, the same size as any other: a big first place would draw the votes to it */}
         {pick ? <p className="oa-mix-lead"><span className="oa-leader-k">Picked</span> <b>{pick.name}</b>, {ord(pick.place)} here</p>
           : lead && !hidden && !charted ? <p className="oa-mix-lead"><span className="oa-leader-k">{W.state === 'done' ? (W.unplaced ? 'Most votes' : '1st') : 'Leading'}</span> <b>{lead.p.name}</b>{votes != null ? <span className="oa-tab"> · {plural(votes, 'vote')}</span> : null}</p> : null}
@@ -403,7 +407,7 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
     <section id="ranking" className="pf-part oa-part" data-part="ranking" data-pylon={pylon ? '' : undefined} aria-labelledby="ranking-h">
       <div className="oa-rank-main">
         <h2 id="ranking-h" className="pf-h">{W.state === 'done' ? 'The results' : 'The ranking'}</h2>
-        <p className="pf-lede">{W.state === 'next' ? (W.publicAt <= W.x.start ? `Entries and votes open at ${hhmm(W.x.start + W.off)} local.` : `Entries show up here from ${hhmm(W.x.start + W.off)} local. Voting opens at ${hhmm(W.publicAt + W.off)}.`) : W.state === 'done' ? `The top ${EVENT.finalists} by votes went to the final.`
+        <p className="pf-lede">{W.state === 'next' ? (W.publicAt <= W.x.start ? `Entries and votes open at ${hhmm(W.x.start + W.off)} local.` : `Entries show up here from ${hhmm(W.x.start + W.off)} local. Voting opens at ${hhmm(W.publicAt + W.off)}.`) : W.state === 'done' ? (W.unplaced ? `The top ${EVENT.finalists} by votes pitch to the judges, who pick ${W.city.name}’s winner.` : `The judges picked ${W.city.name}’s winner. ${HAS_FINAL ? `All ${EVENT.finalists} go on to the global final.` : ''}`.trim())
           : `The top ${EVENT.finalists} by votes ${toFinal()}. Scouts vote too, and each of their votes counts ${W.scoutWeight}. Voting closes at ${hhmm(W.x.end + W.off)} local.`}</p>
         {rank}
       </div>
@@ -527,6 +531,8 @@ export function PassBody({ o, W, vote, hidden, reacts, more, look = 'poster' }: 
   /* once yours, yours while the sheet is open: after a delete it still says so */
   const [mine, setMine] = useState(false);
   if (own && !mine && me?.entry) setMine(true);
+  /* yours, and deleted while the sheet is open: nothing left to vote on or react to */
+  const gone = mine && !own;
   const copy = () => {
     const after = (ok: boolean) => { setCopied(ok); window.clearTimeout(tm.current); tm.current = window.setTimeout(() => setCopied(null), 1600); };
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(link).then(() => after(true), () => after(fallbackCopy(link)));
@@ -542,14 +548,14 @@ export function PassBody({ o, W, vote, hidden, reacts, more, look = 'poster' }: 
       {look === 'compact' ? <div className="oa-pass-top"><Clip o={o} small />{<div>{head}</div>}</div> : head}
       {o.p.pitch ? <p className={FM_P + ' oa-pass-p'}>{o.p.pitch}</p> : null}
       {look === 'ticket' ? <Clip o={o} /> : null}
-      <PassVote o={o} W={W} vote={vote} hidden={hidden} big={look === 'ticket'} />
+      {gone ? null : <PassVote o={o} W={W} vote={vote} hidden={hidden} big={look === 'ticket'} />}
       <div className="oa-pass-links">
         {o.p.demo ? <a className="oa-link" href={o.p.demo} target="_blank" rel="noopener">Open the demo<span aria-hidden="true"> ↗</span><span className="sr-only"> (opens in a new tab)</span></a> : null}
         {o.p.repo ? <a className="oa-link" href={o.p.repo} target="_blank" rel="noopener">See the code<span aria-hidden="true"> ↗</span><span className="sr-only"> (opens in a new tab)</span></a> : null}
         <button type="button" className="oa-link" aria-live="polite" onClick={copy}>{copied == null ? 'Copy link' : copied ? 'Link copied' : 'Copy failed'}</button>
         {more ? <a className="oa-link" href={at(more.href)}>{more.words}</a> : null}
       </div>
-      {reacts ? <div className="oa-pass-rr"><RowReacts o={o} r={reacts} label={o.p.name} own={own} /></div> : null}
+      {reacts && !gone ? <div className="oa-pass-rr"><RowReacts o={o} r={reacts} label={o.p.name} own={own} /></div> : null}
       {products.length ? <p className="oa-built">Built with {productNames(products).join(', ')}</p> : null}
       {mine ? <OwnParts W={W} /> : null}
     </div>
