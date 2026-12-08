@@ -20,7 +20,7 @@ const subs = new Set<() => void>();
 const emit = () => { for (const f of subs) f(); };
 
 export function record(l: Omit<WireLine, 'id' | 'at'>): void {
-  lines = [...lines, { ...l, id: ++seq, at: Date.now() }].slice(-12);
+  lines = [...lines, { ...l, path: l.path.startsWith('realtime:') ? l.path : tidyPath(l.path), id: ++seq, at: Date.now() }].slice(-12);
   emit();
 }
 

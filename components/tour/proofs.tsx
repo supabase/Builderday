@@ -291,39 +291,38 @@ type TableLog = {
 };
 type RowFlash = { id: number | "all"; kind: "new" | "edit" | "delete" | "select" | "refused" } | null;
 
+/* a row's state, as a wash (deck plan, section 5): added green, edited amber, refused or deleted red, a read in ink.
+   The wash holds for three seconds, then fades over one: long enough to be seen from the back of a room, and a hold
+   then a fade reads cleanly on a 30 fps projector where a blink does not. */
 const ROW_CLEAR = "rgba(0, 0, 0, 0)";
-const ROW_GREEN = "rgba(62, 207, 142, 0.28)";
-const ROW_ORANGE = "rgba(245, 158, 11, 0.28)";
-const ROW_RED = "rgba(239, 68, 68, 0.3)";
-const ROW_BLUE = "rgba(59, 130, 246, 0.22)";
+const ROW_GREEN = "rgba(62, 207, 142, 0.24)";
+const ROW_ORANGE = "rgba(245, 181, 68, 0.24)";
+const ROW_RED = "rgba(242, 85, 90, 0.26)";
+const ROW_READ = "rgba(250, 250, 250, 0.10)";
+const HOLD = { duration: 4, times: [0, 0.75, 1], ease: [0.32, 0.72, 0, 1] as const };
 
-/** A row's colour for what just happened to it: blue for a read, green fades out
-    of a new row, orange out of an edited one, red flickers on a row being deleted
-    and fades out of one the database refused to change. */
 function rowLight(kind: NonNullable<RowFlash>["kind"] | null, index = 0) {
   if (kind === "select") {
+    /* a read touches every row: each lights in ink, top to bottom, a beat apart, then settles */
     return {
       opacity: 1,
       y: 0,
-      backgroundColor: [ROW_BLUE, ROW_CLEAR],
-      transition: { duration: 0.8, ease: "easeOut" as const, delay: index * 0.06 },
+      backgroundColor: [ROW_READ, ROW_READ, ROW_CLEAR],
+      transition: { backgroundColor: { duration: 1.6, times: [0, 0.5, 1], ease: "easeOut" as const, delay: index * 0.08 } },
     };
   }
   if (kind === "new" || kind === "edit" || kind === "refused") {
+    const c = kind === "new" ? ROW_GREEN : kind === "edit" ? ROW_ORANGE : ROW_RED;
     return {
       opacity: 1,
       y: 0,
-      backgroundColor: [kind === "new" ? ROW_GREEN : kind === "edit" ? ROW_ORANGE : ROW_RED, ROW_CLEAR],
-      transition: { duration: 1.2, ease: "easeOut" as const, opacity: { duration: 0.25 }, y: { duration: 0.25 } },
+      backgroundColor: [c, c, ROW_CLEAR],
+      transition: { backgroundColor: HOLD, opacity: { duration: 0.45, ease: [0.32, 0.72, 0, 1] as const }, y: { duration: 0.45, ease: [0.32, 0.72, 0, 1] as const } },
     };
   }
   if (kind === "delete") {
-    return {
-      opacity: [1, 0.35, 1, 0.35, 1],
-      y: 0,
-      backgroundColor: ROW_RED,
-      transition: { duration: 0.6, ease: "linear" as const },
-    };
+    /* steady red while the delete goes; the row then fades and the rows close up (its exit) */
+    return { opacity: 1, y: 0, backgroundColor: ROW_RED, transition: { duration: 0.2, ease: "easeOut" as const } };
   }
   return { opacity: 1, y: 0, backgroundColor: ROW_CLEAR, transition: { duration: 0.25, ease: "easeOut" as const } };
 }
@@ -431,7 +430,8 @@ function TableConsole({
 
   useEffect(() => {
     if (!flash || flash.kind === "delete") return;
-    const id = setTimeout(() => setFlash(null), 1400);
+    /* clear once the wash has held and faded (rowLight: 4 s), never sooner, so the hold is not cut short */
+    const id = setTimeout(() => setFlash(null), 4200);
     return () => clearTimeout(id);
   }, [flash]);
 
@@ -561,7 +561,7 @@ function TableConsole({
                     layout="position"
                     initial={{ opacity: 0, y: -8 }}
                     animate={rowLight(flash && (flash.id === r.id || flash.id === "all") ? flash.kind : null, i)}
-                    exit={{ opacity: 0, transition: { duration: 0.25 } }}
+                    exit={{ opacity: 0, transition: { duration: 0.25, ease: "easeIn" } }}
                     className="border-b border-[#2b2b2b] last:border-0"
                   >
                     <td className="py-1.5 pl-5 font-mono text-muted-foreground">{r.id}</td>

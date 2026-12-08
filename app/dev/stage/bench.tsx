@@ -34,6 +34,10 @@ export function StageBench({ first, show: start }: { first: number; show?: strin
   const [content, setContent] = useState<Content>('seeded');
   const [right, setRight] = useState<StageDir>('keynote');
   /* both walls, or one at the page's full width (?show=broadcast in the address does the same) */
+  /* the projector view: the wall as a room might see it (deck plan, section 6): off, a washed projector (lower contrast,
+     a slight blur), or the back row (the wall at the size it reads from about 15 m). A page cannot slow the browser's
+     own frames, so the 30 fps check is a Lapse take recorded at 30 fps. */
+  const [proj, setProj] = useState<'off' | 'wash' | 'back'>('off');
   const [show, setShow] = useState<'both' | StageDir>(() => (LOOKS.some(([d]) => d === start) ? start as StageDir : 'both'));
   const base = clampStage(saved as Partial<StageCfg>);
   /* the way in (the QR and its address): its look, the code's width, the address on one line or two; Save writes them
@@ -101,6 +105,7 @@ export function StageBench({ first, show: start }: { first: number; show?: strin
           <input type="range" min={-1} max={95} value={min ?? -1} onChange={(e) => { const v = Number(e.target.value); setMinute(v < 0 ? null : v); }} />
         </label>
         <label>Entries <select value={content} onChange={(e) => setContent(e.target.value as Content)}>{CONTENT.map((c) => <option key={c}>{c}</option>)}</select></label>
+        <label>Projector <select value={proj} onChange={(e) => setProj(e.target.value as 'off' | 'wash' | 'back')}><option value="off">Off</option><option value="wash">Washed out</option><option value="back">Back row</option></select></label>
         <label>Show <select value={show} onChange={(e) => setShow(e.target.value as 'both' | StageDir)}><option value="both">Both</option>{LOOKS.map(([d, l]) => <option key={d} value={d}>{l} only</option>)}</select></label>
         <label>QR <select value={door.door} onChange={(e) => setDoor({ ...door, door: e.target.value as StageDoor })}>{STAGE_DOORS.map(([d, l]) => <option key={d} value={d}>{l}</option>)}</select></label>
         <label className="dsb-min"><span>QR {door.doorQr}</span><input type="range" min={240} max={440} step={10} value={door.doorQr} onChange={(e) => setDoor({ ...door, doorQr: Number(e.target.value) })} /></label>
@@ -117,7 +122,7 @@ export function StageBench({ first, show: start }: { first: number; show?: strin
       </nav>
       <section className="dsb-walls" data-remote="" data-one={show !== 'both' ? '' : undefined}>
         {(show === 'both' ? ['broadcast', right] as StageDir[] : [show]).map((dir) => (
-          <figure key={dir}>
+          <figure key={dir} data-proj={proj}>
             <figcaption>{LOOKS.find(([d]) => d === dir)?.[1]}</figcaption>
             <StageWall driver={driver} cfg={cfgOf(dir)} name={NAME} url="https://supabase.com/builderday/city/london" seed={17} content={content} first={first} framed />
           </figure>
