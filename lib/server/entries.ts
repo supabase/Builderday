@@ -271,7 +271,8 @@ export async function deleteEntry(p: Person, event: string = EVENT_ID): Promise<
   if (c.build_end && Date.now() >= new Date(c.build_end as string).getTime()) return { ok: false, status: 409, error: closedSay(c.name as string, c.build_end as string, c.offset_min as number) };
   if (!gate.ok) return { ok: false, status: gate.status, error: gate.error, field: 'room' };
   await db.from('submissions').update({ state: 'replaced', done_at: new Date().toISOString() }).eq('entry', e.id as string).in('state', ['checking', 'held']);
-  const { error } = await db.from('entries').delete().eq('id', e.id as string);
+  /* kept first (deleted_entries), so a host can restore it if the delete was a mistake */
+  const { error } = await db.rpc('delete_entry_kept', { entry_id: e.id as string, by_person: p.id });
   if (error) { console.error('entry delete failed:', error.message); return { ok: false, status: 500, error: 'Your entry could not be deleted. Try again in a minute.' }; }
   forget(e.city as string);
   return { ok: true };

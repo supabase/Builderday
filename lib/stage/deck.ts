@@ -26,7 +26,7 @@ export const TO_SUBMIT = 'To submit, sign in with your Supabase account and get 
 export const TO_VOTE = 'Anyone can vote: sign in with a Supabase account.';
 /* Live: building and voting are one 90-minute block, so one scene carries both */
 export const BUILD_NOTES = 'Start the clock here. Counts show at 60: read the top 3 out from then. Pick what the wall shows, or put one project in the spotlight.';
-export const RULES = ['Start a new public repository today.', 'Push as you go, not all at the end.', 'Build anything, as long as it uses Supabase.'];
+export const RULES = ['Start a new public repository today.', 'Push as you go, not all at the end.', 'Build anything, as long as it uses Supabase.', 'Stop pushing once you submit.'];
 
 /* The Supabase tour (owner, 2026-12-04: "not meant to explain what the platform is but what supabase is"): the
    question, one product a press, then the whole project. Each product is shown working on this event's own data (the

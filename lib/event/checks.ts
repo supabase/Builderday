@@ -1,12 +1,13 @@
 /* checks.ts: what the outside world says about an entry, in words, and how sure it makes us that the entry was not
    built in the room. Each reason has a weight (how sure we would be if it were the only one); the reasons add up as the
    chance that at least one is right: 1 − (1−w₁)(1−w₂)… From 0.3 a host checks the entry in the room; from 0.7 it is
-   likely. It is a hold for a person to decide, never a removal.
+   likely. It is a hold for a person to decide, never a removal, with one exception: pushes after the submit remove the
+   entry (lib/server/checks.ts), since you submit once.
    Never a reason: how much code there is, or how it was written. In 90 minutes nobody knows every file. The checks read time instead: when GitHub received each push, against the city's start.
    Pure: the server (lib/server/checks.ts) finds the reasons, the desk and the builder's sheet say them. */
 
 export type SignalId =
-  | 'old-commits' | 'other-history' | 'big-first' | 'fork-old' | 'own-template' | 'others' | 'late-push' | 'force'
+  | 'old-commits' | 'other-history' | 'big-first' | 'fork-old' | 'own-template' | 'others' | 'after-submit' | 'late-push' | 'force'
   | 'gone' | 'elsewhere' | 'archived' | 'no-supabase' | 'no-supabase-repo' | 'same' | 'votes';
 type NoteId = 'template' | 'supabase-old' | 'key' | 'demo' | 'no-deploys' | 'unchecked' | 'fork';
 
@@ -18,7 +19,7 @@ export type CommitMark = { at: number; mine: boolean };
 
 export const WEIGHT: Record<SignalId, number> = {
   'old-commits': 0.6, 'other-history': 0.2, 'big-first': 0.35, 'fork-old': 0.6, 'own-template': 0.5, others: 0.4,
-  'late-push': 0.35, force: 0.25, gone: 0.6, elsewhere: 0.45, archived: 0.8, 'no-supabase': 0.5, 'no-supabase-repo': 0.3,
+  'after-submit': 0.35, 'late-push': 0.35, force: 0.25, gone: 0.6, elsewhere: 0.45, archived: 0.8, 'no-supabase': 0.5, 'no-supabase-repo': 0.3,
   same: 0.7, votes: 0.4,
 };
 
@@ -57,6 +58,7 @@ const STEP: Partial<Record<SignalId, string[]>> = {
   'fork-old': ['Open the repo it was forked from: what was in it before today?'],
   'own-template': ['Open their template: what was in it before today?'],
   others: ['Ask who else committed. Builder Day is solo.'],
+  'after-submit': ['Removed by itself: the repository was pushed to after the submit. Bring it back only if those pushes changed nothing in the app.'],
   'late-push': ['Compare the live page with the screenshot from the close. The close is what counts.'],
   gone: ['Ask them to make the repo public, then press Check again.'],
   elsewhere: [DASH], archived: [DASH, 'Open the Wayback Machine link: was this app there before today?'],
@@ -79,6 +81,7 @@ const TELL: Partial<Record<SignalId, string>> = {
   'fork-old': 'Your repository is a fork of one made before today.',
   'own-template': 'Your repository was made from a template of your own.',
   others: 'Someone else has committed to your repository.',
+  'after-submit': 'There were pushes after you submitted.',
   'late-push': 'There were pushes after building closed.',
   force: 'Your repository’s history was rewritten (a force push).',
   gone: 'Your repository is private or gone, so it can’t be read.',
@@ -98,6 +101,7 @@ const HAVE: Partial<Record<SignalId, string>> = {
   'fork-old': 'The repo you forked, and what you changed today.',
   'own-template': 'Your template, and what you changed today.',
   others: 'Who else committed, and why.',
+  'after-submit': 'Your git log: what you pushed after you submitted.',
   elsewhere: 'Your Vercel (or other host) project, linked to this repo.',
   archived: 'Your Vercel (or other host) project, with its first deploy.',
   'no-supabase': 'Your Supabase dashboard, open on what your app uses.',

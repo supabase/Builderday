@@ -155,7 +155,7 @@ async function call(w: Who, name: string, a: Record<string, unknown>, req: Reque
     if (v.state === 'published') notes.push('You are in: ' + url, 'It is called ' + (v.name || e.name) + '.');
     else if (v.state === 'held') notes.push('Your submit is in and waits for a host before it shows' + (v.note ? ': ' + v.note : '.') + ' A host will look at it with you.');
     else notes.push('Your submit is in, at ' + new Date(v.pressedAt).toISOString().slice(11, 16) + ' UTC, which is the time that counts. Its checks are still running; it shows on the page once they pass. Call status to see where it stands.');
-    notes.push('You submit once, so the entry can’t be changed. You can keep building until building ends; people who open your link see the latest version.');
+    notes.push('You submit once, so the entry can’t be changed. We keep checking the repository, and a push after the submit removes the entry.');
     return text(notes.join(' '), false, { url, name: v.name || e.name, state: v.state, steps: v.steps });
   }
   if (name === 'status') {
@@ -166,7 +166,7 @@ async function call(w: Who, name: string, a: Record<string, unknown>, req: Reque
     const inRoom = who.pass.checked_in_at ? '' : ' Not checked in yet: a host checks you in at the door before you can submit.';
     if (!e) return text('No entry yet. ' + clock + inRoom, false, { checkedIn: !inRoom });
     /* the checks, in the same words as the entry sheet */
-    if (e.check?.standing === 'removed') return text('A host removed your entry' + (e.check.removedWhy ? ': ' + e.check.removedWhy : '.') + ' If you think this is wrong, talk to the host in the room.', false, { removed: true });
+    if (e.check?.standing === 'removed') return text('Your entry was removed' + (e.check.removedWhy ? ': ' + e.check.removedWhy : '.') + ' If you think this is wrong, talk to a host in the room.', false, { removed: true });
     const held = e.check?.standing === 'check' ? ' ' + ['A host will come by to look at your project with you.', ...e.check.reasons, e.check.ready].filter(Boolean).join(' ') + ' Your entry stays in the list meanwhile.' : '';
     const order = snap.entries.slice().sort(rankOrder), i = order.findIndex((x) => x.no === e.no), me = order[i];
     if (!me) return text('Your entry, ' + e.name + ', is hidden from the ranking for now: the hosts are looking at it. ' + clock, false, { place: null });

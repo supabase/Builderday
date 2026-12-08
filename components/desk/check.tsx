@@ -1,7 +1,7 @@
 'use client';
 /* An entry's checks, for the hosts: where it stands and why, each reason with where to look, GitHub's pushes on the
    building clock, what to do in the room, the builder's word, and the decision (Cleared, or Removed with a reason the
-   builder reads). A super admin can take a decision back. Scouts read it and decide nothing. */
+   builder reads). A host can take a decision back. Scouts read it and decide nothing. */
 import { useId, useRef, useState } from 'react';
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
 import { pct, waiting } from '@/lib/event/checks';
@@ -50,7 +50,7 @@ const STANDS: Record<string, string> = { clear: 'Looks fine', check: 'Needs a lo
 
 const Look = ({ href }: { href: string }) => <a className="dk-t dl-look" href={href} target="_blank" rel="noreferrer">Look<IconOut /></a>;
 
-export function CheckPanel({ e, c, now, act, host, sup, open: startOpen }: { e: DeskEntry; c: DeskCity; now: number; act: DeskAct; host: boolean; sup: boolean; open?: boolean }) {
+export function CheckPanel({ e, c, now, act, host, open: startOpen }: { e: DeskEntry; c: DeskCity; now: number; act: DeskAct; host: boolean; open?: boolean }) {
   const { busy, said, run } = usePress(act);
   const [note, setNote] = useState(''), [removing, setRemoving] = useState(false), [noting, setNoting] = useState(false), [miss, setMiss] = useState(false);
   const writing = removing || noting;
@@ -97,9 +97,9 @@ export function CheckPanel({ e, c, now, act, host, sup, open: startOpen }: { e: 
             <section className="dl-ck-row">
               <h4>Decision</h4>
               <div className="dl-ck-done">
-                <p><b>{k.review === 'cleared' ? 'Cleared' : 'Removed'}</b>{k.reviewBy ? ' by ' + k.reviewBy : ''}{k.reviewAt ? ' at ' + clockText(k.reviewAt, c.offset) : ''}</p>
+                <p><b>{k.review === 'cleared' ? 'Cleared' : 'Removed'}</b>{k.reviewBy ? ' by ' + k.reviewBy : k.review === 'removed' ? ' by itself (pushed to after the submit)' : ''}{k.reviewAt ? ' at ' + clockText(k.reviewAt, c.offset) : ''}</p>
                 {k.reviewNote ? <p className="dl-ck-said">{k.reviewNote}</p> : null}
-                {sup ? <button type="button" className="fm-b is-quiet dl-quiet" disabled={busy === key} onClick={() => run(key, 'entry.reopen', { city: c.id, no: e.no }, () => 'Taken back. The entry is on the list again' + (k.review === 'removed' ? ' and shown.' : '.'))}>Take the decision back</button> : null}
+                {host ? <button type="button" className="fm-b is-quiet dl-quiet" disabled={busy === key} onClick={() => run(key, 'entry.reopen', { city: c.id, no: e.no }, () => 'Taken back. The entry is on the list again' + (k.review === 'removed' ? ' and shown.' : '.'))}>Take the decision back</button> : null}
               </div>
             </section>
           ) : null}

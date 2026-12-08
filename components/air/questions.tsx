@@ -1,6 +1,6 @@
 'use client';
 import { useMemo } from 'react';
-import { FoldQuestions } from '@/components/preview/fold/questions';
+import { FoldQuestions, QuestionsMore } from '@/components/preview/fold/questions';
 import { MCP_ON, RULES, SERVER } from '@/lib/hackday-server';
 import { EVENT, SCHED } from '@/lib/day-data';
 import { PRIZE_SHEET, credits, prizeLine } from '@/lib/prizes';
@@ -31,6 +31,7 @@ export function DayQuestions({ finalists }: { finalists: number }) {
     <section id="questions" className="pf-part pf-q oa-part" data-part="questions" aria-labelledby="questions-h">
       <h2 id="questions-h" className="pf-h">Questions</h2>
       <FoldQuestions how={how} mode="open" />
+      <QuestionsMore />
     </section>
   );
 }

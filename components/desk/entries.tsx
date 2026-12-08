@@ -209,7 +209,7 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
                     <p className="dl-words">
                       <span>{ago(e.created, now)}</span>
                       <span>{e.via === 'editor' ? 'From an agent' : 'From the web'}</span>
-                      {e.hidden ? <span className="dk-mark-box">Hidden</span> : null}
+                      {e.hidden ? <span className="dk-mark-box">{e.check?.review === 'removed' ? 'Removed' : 'Hidden'}</span> : null}
                       {e.pending?.state === 'held' ? <span className="dk-mark-box">Waiting for you</span> : e.pending ? <span className="dk-mark-box">Checking</span> : e.held && !e.hidden ? <span className="dk-mark-box">{e.check ? 'Not public until cleared' : 'Not shown'}</span> : null}
                     </p>
                     {e.pending?.state === 'held' ? (
@@ -234,7 +234,7 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
                   ) : null}
                 </div>
                 {e.flags.length ? <ul className="dk-flags dl-flags" aria-label="Signs on the votes">{e.flags.map((fl) => <li key={fl}>{FLAG_WORDS[fl] || fl}</li>)}</ul> : null}
-                {e.check ? <CheckPanel e={e} c={c} now={now} act={act} host={s.can.host} sup={s.can.super} open={toCheck(e)} /> : null}
+                {e.check ? <CheckPanel e={e} c={c} now={now} act={act} host={s.can.host} open={toCheck(e)} /> : null}
                 {budget && !e.hidden ? (
                   <div className="dl-scout">
                     <span className="dl-scout-n" id={'dk-jv-' + e.no}><b className="dl-n">{mine}</b> of yours</span>
@@ -271,6 +271,27 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
       ) : all.length ? (
         <div className="dk-empty"><b>Nothing matches</b>{show === 'look' ? 'No entry is waiting for a look.' : show === 'cleared' ? 'No entry has been cleared yet.' : show === 'voted' ? (scores ? 'You have not scored a project yet.' : 'You have not put votes on a project yet.') : 'No project or builder has “' + q + '”.'} <button type="button" className="dk-t" onClick={() => { setQ(''); setShow('all'); }}>Show every entry</button></div>
       ) : <div className="dk-empty"><b>No entries yet</b>They appear here the moment someone submits, from the web or an agent.</div>}
+      {s.can.host && s.deleted?.length ? (
+        <section className="dl-del" aria-labelledby="dk-del">
+          <h3 className="dl-del-h" id="dk-del">Deleted by their builders <small>{s.deleted.length}</small></h3>
+          <p className="dk-note">Kept in case a delete was a mistake. Restore puts it back with its number and votes, while its builder has no other entry.</p>
+          <ul className="dl-del-list">
+            {s.deleted.map((x) => {
+              const k = 'd:' + x.id;
+              return (
+                <li key={x.id} className="dl-del-row">
+                  <div className="dl-del-what">
+                    <b title={x.name}>{x.name}</b>
+                    <span>{[x.by, x.votes + (x.votes === 1 ? ' vote' : ' votes'), 'deleted ' + ago(x.at, now)].filter(Boolean).join(' · ')}</span>
+                  </div>
+                  <button type="button" className="fm-b dl-del-b" aria-label={busy === k ? 'Restoring ' + x.name : 'Restore ' + x.name} disabled={busy === k} aria-busy={busy === k || undefined} onClick={() => run(k, 'entry.restore', { city: c.id, id: x.id }, () => x.name + ' is back, with its votes.')}>{busy === k ? 'Restoring…' : 'Restore'}</button>
+                  <Status said={said} k={k} />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
     </section>
   );
 }

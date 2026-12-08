@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StillSheet } from '@/components/forms/sheet';
 import { SignInBody, signInArt, type SignInOpts } from '@/components/forms/sign-in-sheet';
-import { SubmitForm, DoneView, GoneView, NotListedView, type SubmitLook } from '@/components/forms/submit-sheet';
+import { SubmitForm, EntryCover, DoneView, GoneView, NotListedView, type SubmitLook } from '@/components/forms/submit-sheet';
 import { CARD_RATIO, ShareBody, ShareCover } from '@/components/forms/share-sheet';
 import { at as withBase } from '@/lib/routes';
 import { AccountBody, accountArt } from '@/components/account/account';
@@ -13,6 +13,8 @@ import { useReacts } from '@/components/air/reacts';
 import { DEF, world, type CityWorld, type Row } from '@/lib/city';
 import { SAMPLE_CAPTURE, type Project } from '@/lib/data';
 import type { Entry, Me } from '@/components/forms/store';
+import { CITIES } from '@/lib/day-data';
+import { testId } from '@/lib/test-run';
 import '@/components/forms/forms.css';
 import '@/components/board/board.css';
 import '@/components/day/rank-view.css';
@@ -54,9 +56,12 @@ export function Gallery({ kind, look: asked }: { kind: string; look?: string }) 
   );
 }
 
+/* a city's id as this site has it: the test run's places are test-<city> */
+function cid(id: string): string { return (CITIES.find((c) => c.id === id || c.id === testId(id)) ?? CITIES[0]).id; }
+
 /* ---------- project: Rosario's sample day at several minutes ---------- */
-const W0 = world({ ...DEF, city: 'rosario' }, {});
-const at = (m: number, voted: Record<string, 1> = {}): CityWorld => world({ ...DEF, city: 'rosario', now: W0.x.start + m }, voted);
+const W0 = world({ ...DEF, city: cid('rosario') }, {});
+const at = (m: number, voted: Record<string, 1> = {}): CityWorld => world({ ...DEF, city: cid('rosario'), now: W0.x.start + m }, voted);
 const LONG: Partial<Project> = { name: 'Queue for Night Shifts and Weekend Rotas', pitch: 'A typed client that lets open-source maintainers hand the pager to whoever is awake, with a calm summary of what broke while they slept.' };
 function rowOf(W: CityWorld, rank: number, p: Partial<Project> = {}, extra: Partial<Row> = {}): Row {
   const o = W.ranked[Math.min(rank, W.ranked.length) - 1] ?? W.rows[0];
@@ -89,7 +94,7 @@ function Projects() {
 }
 
 /* ---------- sign in ---------- */
-const VOTE: SignInOpts = { label: 'Vote', title: 'Sign in to vote', reason: 'One vote per project for each account.', city: 'london', cityName: 'London' };
+const VOTE: SignInOpts = { label: 'Vote', title: 'Sign in to vote', reason: 'One vote per project for each account.', city: cid('london'), cityName: 'London' };
 function SignIns() {
   const first = useRef<HTMLButtonElement | HTMLInputElement | null>(null);
   const S = (note: string, o: SignInOpts, look: Parameters<typeof SignInBody>[0]['look']) => <Card note={note} label={o.label || 'Sign in'} art={signInArt(o)}><SignInBody o={o} firstRef={first} onSignedIn={noop} look={look} /></Card>;
@@ -109,7 +114,7 @@ function SignIns() {
 /* ---------- account ---------- */
 const ME: Me = {
   signedIn: true, email: 'ana@example.com', name: 'Ana', roles: [], entry: null, votes: {}, scouting: {}, editor: { url: 'https://zwyb.supabase.co/functions/v1/mcp/9f2c4a' },
-  pass: { city: 'london', cityName: 'London', source: 'luma', checkedIn: false, start: '2026-12-10T18:00:00Z', offset: 0, editorSeen: null },
+  pass: { city: cid('london'), cityName: 'London', source: 'luma', checkedIn: false, start: '2026-12-10T18:00:00Z', offset: 0, editorSeen: null },
 };
 /* minutes from now, for a building that is on */
 const SOON = (m: number) => new Date(Date.now() + m * 60000).toISOString();
@@ -124,7 +129,7 @@ function Accounts() {
       {A('Signed out.', null)}
       {A('On the list for London, not checked in, editor not connected.', ME)}
       {A('Checked in, editor connected.', { ...ME, pass: { ...ME.pass!, checkedIn: true, editorSeen: '2026-12-09T14:02:00Z' } })}
-      {A('A host for London.', { ...ME, roles: [{ id: 'r1', role: 'host', city: 'london', budget: 0 }] })}
+      {A('A host for London.', { ...ME, roles: [{ id: 'r1', role: 'host', city: cid('london'), budget: 0 }] })}
       {A('Signed in, no place: the claim, closed.', { ...ME, pass: null }, { claimLook: 'closed' })}
       {A('Claim: the Luma email.', { ...ME, pass: null }, { claimLook: 'email' })}
       {A('Claim: the code.', { ...ME, pass: null }, { claimLook: 'code' })}
@@ -135,14 +140,16 @@ function Accounts() {
 
 /* ---------- submit ---------- */
 const WHO = { handle: 'ana', email: 'ana@example.com' };
-const MINE: Entry = { id: 'e1', handle: 'ana', slug: 'gig-map', name: 'Gig map', pitch: 'Every gig in town on one map, updated as venues post.', repo: 'https://github.com/ana/gig-map', demo: 'https://gig-map.vercel.app', video: '', city: 'manta', cityName: 'Manta', deadline: '2026-12-10T17:00:00Z', picture: null, createdAt: '', updatedAt: '' };
+const MINE: Entry = { id: 'e1', handle: 'ana', slug: 'gig-map', name: 'Gig map', pitch: 'Every gig in town on one map, updated as venues post.', repo: 'https://github.com/ana/gig-map', demo: 'https://gig-map.vercel.app', video: '', city: cid('manta'), cityName: 'Manta', deadline: '2026-12-10T17:00:00Z', picture: null, createdAt: '', updatedAt: '' };
+/* your entry once in, as the page read it at the press */
+const TAKEN: Entry = { ...MINE, handle: 'Ana Ruiz', createdAt: '2026-12-10T16:41:00Z', picture: SAMPLE_CAPTURE.image!, clip: SAMPLE_CAPTURE.clip!, favicon: SAMPLE_CAPTURE.favicon!, products: ['database', 'auth', 'realtime'] };
 const FILLED = { demo: 'https://gig-map.vercel.app', repo: 'https://github.com/ana/gig-map', rules: true };
 function Submits() {
   const r2 = useRef<HTMLInputElement>(null), r3 = useRef<HTMLButtonElement>(null);
-  const o = { city: 'manta', cityName: 'Manta', deadline: '2026-12-10T17:00:00Z', off: -300 };
+  const o = { city: cid('manta'), cityName: 'Manta', deadline: '2026-12-10T17:00:00Z', off: -300 };
   const F = (note: string, look: SubmitLook, extra: { mine?: Entry | null; room?: boolean } = {}) => (
-    <Card note={note} label="Entry · Manta" wide art={{ city: 'manta' }}>
-      <SubmitForm o={o} who={WHO} mine={extra.mine ?? null} cityName="Manta" demoRef={r2} roomRef={r3} needRoom={!!extra.room} onSaved={noop} onDeleted={noop} look={{ live: true, ...look }} />
+    <Card note={note} label={extra.mine ? 'Your entry · Manta' : 'Entry · Manta'} wide art={{ city: cid('manta') }} cover={extra.mine && (extra.mine.clip || extra.mine.picture) ? <EntryCover e={extra.mine} /> : undefined}>
+      <SubmitForm o={o} who={WHO} mine={extra.mine ?? null} cityName="Manta" demoRef={r2} roomRef={r3} needRoom={!!extra.room} onSaved={noop} onDeleted={noop} onShare={noop} look={{ live: true, ...look }} />
     </Card>
   );
   return (
@@ -156,9 +163,12 @@ function Submits() {
       {F('Every field wrong.', { f: { demo: 'gig-map', repo: 'github.com/ana' }, err: { demo: 'Check the link to your app. Use a full address, like https://my-app.vercel.app.', repo: 'Use the GitHub link to the repo, like https://github.com/you/project.', rules: 'Check the box to confirm you built this during Builder Day.' } })}
       {F('Sending.', { f: FILLED, busy: true })}
       {F('Closed while filling it in.', { f: FILLED, closed: true })}
-      {F('Editing an entry.', {}, { mine: MINE })}
-      <Card note="Submitted." label="Submitted" wide art={{ city: 'manta' }}><DoneView entry={MINE} cityName="Manta" again={noop} share={noop} /></Card>
-      <Card note="Deleted." label="Entry" wide art={{ city: 'manta' }}><GoneView cityName="Manta" /></Card>
+      {F('Your entry: the clip and what the page read, as voters see it.', {}, { mine: TAKEN })}
+      {F('Your entry, still being checked: no Share, no city page link yet.', {}, { mine: { ...TAKEN, held: true } })}
+      {F('Your entry, a still only (no clip).', {}, { mine: { ...TAKEN, clip: null, products: [] } })}
+      {F('Your entry before its screenshot: the globe stub.', {}, { mine: MINE })}
+      <Card note="Submitted." label="Submitted" wide art={{ city: cid('manta') }}><DoneView entry={MINE} cityName="Manta" again={noop} share={noop} /></Card>
+      <Card note="Deleted." label="Entry" wide art={{ city: cid('manta') }}><GoneView cityName="Manta" /></Card>
       <Card note="Signed in, on no list." label="Entry" wide art={{}}><NotListedView /></Card>
     </>
   );
@@ -177,9 +187,9 @@ function ShareStates() {
   const S = (note: string, p: Parameters<typeof ShareBody>[0]['p'], s: number) => <Card note={note} label="Share" wide cover={<ShareCover p={p} card={withBase('/dev/card?s=' + s)} />} ratio={CARD_RATIO}><ShareBody p={p} linkRef={l1} /></Card>;
   return (
     <>
-      {S('With its picture (the screenshot of the preview).', { name: 'Gig map', pitch: 'Every gig in town on one map, updated as venues post.', handle: 'ana', city: 'seoul', cityName: 'Seoul', slug: 'gig-map', picture: SAMPLE_CAPTURE.image }, 0)}
-      {S('Just submitted: the picture is still being taken.', { name: 'Gig map', handle: 'ana', city: 'seoul', cityName: 'Seoul', slug: 'gig-map' }, 1)}
-      {S('A long name.', { name: LONG.name!, handle: 'jintar_k', city: 'rosario', cityName: 'Rosario', slug: 'queue', picture: SAMPLE_CAPTURE.image }, 2)}
+      {S('With its picture (the screenshot of the preview).', { name: 'Gig map', pitch: 'Every gig in town on one map, updated as venues post.', handle: 'ana', city: cid('seoul'), cityName: 'Seoul', slug: 'gig-map', picture: SAMPLE_CAPTURE.image }, 0)}
+      {S('Just submitted: the picture is still being taken.', { name: 'Gig map', handle: 'ana', city: cid('seoul'), cityName: 'Seoul', slug: 'gig-map' }, 1)}
+      {S('A long name.', { name: LONG.name!, handle: 'jintar_k', city: cid('rosario'), cityName: 'Rosario', slug: 'queue', picture: SAMPLE_CAPTURE.image }, 2)}
     </>
   );
 }

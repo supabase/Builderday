@@ -14,6 +14,7 @@ import { gh, ghRaw, repoName, githubLimited, repoSnap, type RepoRecord, type Rep
 import { WEIGHT, scoreOf, standingOf, waiting, type Review, type Push, type CommitMark, type Signal, type SignalId } from '@/lib/event/checks';
 import { clockText } from '@/lib/event/desk';
 import { at } from '@/lib/routes';
+import { forget } from './snapshot';
 
 type Row = Record<string, unknown>;
 const MIN = 60000, SKEW = 2 * MIN, FIRST = 15 * MIN, BIG = 80_000;
@@ -21,7 +22,7 @@ const ms = (v: unknown) => (v ? new Date(v as string).getTime() : NaN);
 const day = (t: number) => new Date(t).toISOString().slice(0, 10);
 
 /* the reasons that come from GitHub; kept as they were when nothing new reached GitHub since the last run */
-const GH: string[] = ['old-commits', 'other-history', 'big-first', 'fork-old', 'own-template', 'others', 'late-push', 'force', 'elsewhere', 'no-supabase', 'no-supabase-repo', 'template', 'no-deploys', 'fork'];
+const GH: string[] = ['old-commits', 'other-history', 'big-first', 'fork-old', 'own-template', 'others', 'after-submit', 'late-push', 'force', 'elsewhere', 'no-supabase', 'no-supabase-repo', 'template', 'no-deploys', 'fork'];
 
 /* commits a tool or a bot made for the builder: never someone else (Builder Day is solo, tools are welcome) */
 const TOOL = /\[bot\]|\bbot\b|cursor|\bv0\b|lovable|bolt|replit|jules|github-actions|vercel|netlify|dependabot|renovate/i;
@@ -70,7 +71,7 @@ export type CheckAs = { repo?: string | null; url?: string; products?: string[];
 export async function checkEntry(id: string, o: { force?: boolean; sweep?: boolean; cascade?: boolean; as?: CheckAs } = {}): Promise<CheckOut> {
   const db = admin();
   const [{ data: e }, { data: prevRow }] = await Promise.all([
-    db.from('entries').select('id, no, event, city, slug, name, repo, url, owner, products, capture, flags, hidden_at, cities(name, build_start, build_end, offset_min)').eq('id', id).maybeSingle(),
+    db.from('entries').select('id, no, event, city, slug, name, repo, url, owner, products, capture, flags, hidden_at, created_at, cities(name, build_start, build_end, offset_min)').eq('id', id).maybeSingle(),
     db.from('entry_checks').select('*').eq('entry', id).maybeSingle(),
   ]);
   if (!e) return { ok: false, why: 'gone' };
@@ -86,7 +87,7 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
 
   /* ---- GitHub ---- */
   const rn = e.repo ? repoName(e.repo as string) : null;
-  let repoUses: boolean | null = null, ghRead = false, etag: string | null = null;
+  let repoUses: boolean | null = null, ghRead = false, etag: string | null = null, lastAfter = 0, afterN = 0;
   if (rn) {
     const base = '/repos/' + rn.owner + '/' + rn.name;
     /* the push log first: when nothing is new since the last run, GitHub's reasons stand and the rest is not asked. Asked
@@ -160,6 +161,12 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
         const forced = acts.filter((a) => a.activity_type === 'force_push' && ms(a.timestamp) >= start && (!Number.isFinite(end) || ms(a.timestamp) <= end));
         if (forced.length) add('force', 'History rewritten (force push) at minute ' + forced.map((a) => minute(ms(a.timestamp))).join(', ') + '.', 'https://github.com/' + rn.owner + '/' + rn.name + '/activity');
         const late = Number.isFinite(end) ? acts.filter((a) => ms(a.timestamp) > end + MIN) : [];
+        /* one submit per person: pushes after the press (a little after it, for one already on its way) and before the
+           close. The submit is what counts, so the entry is removed (below) */
+        const pressed = ms(e.created_at as string);
+        const after = Number.isFinite(pressed) ? acts.filter((a) => a.activity_type !== 'branch_creation' && ms(a.timestamp) > pressed + 2 * MIN && (!Number.isFinite(end) || ms(a.timestamp) <= end + MIN)) : [];
+        if (after.length) { afterN = after.length; lastAfter = ms(after[after.length - 1].timestamp); }
+        if (after.length) add('after-submit', 'Pushed ' + after.length + (after.length === 1 ? ' time' : ' times') + ' after the submit at ' + hhmm(pressed) + ', the last at ' + hhmm(ms(after[after.length - 1].timestamp)) + '.', 'https://github.com/' + rn.owner + '/' + rn.name + '/activity');
         if (late.length) add('late-push', 'Pushed ' + late.length + (late.length === 1 ? ' time' : ' times') + ' after building closed, the last at ' + hhmm(ms(late[late.length - 1].timestamp)) + '.', 'https://github.com/' + rn.owner + '/' + rn.name + '/activity');
 
         /* the deploys Vercel and Netlify write back: did one go to the submitted preview? */
@@ -239,11 +246,19 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
     const seen = (prev.review_sig as string[]) || [];
     if (signals.some((s) => seen.indexOf(s.id) < 0)) Object.assign(row, { review: null, review_sig: [], review_note: null, review_by: null, review_at: null });
   }
+  /* pushed after the submit (owner, 2026-12-08: "not flag but remove"): removed as a host's Remove does, with the line
+     the builder reads. Once per push: a super admin who brings it back is not overruled by the same push, only a newer one */
+  let removed = false;
+  if (lastAfter && (prev.review as Review) !== 'removed' && !e.hidden_at && lastAfter > (Number(page.afterActed) || 0)) {
+    page.afterActed = lastAfter; removed = true;
+    Object.assign(row, { page, review: 'removed', review_sig: [], review_note: 'Pushed to the repository after the submit (' + afterN + (afterN === 1 ? ' time' : ' times') + ', the last at ' + hhmm(lastAfter) + '). You submit once, so the entry is off the list.', review_by: null, review_at: new Date(now).toISOString() });
+  }
   const w = await db.from('entry_checks').upsert(row, { onConflict: 'entry' });
   if (w.error) return { ok: false, why: w.error.message };
+  if (removed) { await db.from('entries').update({ hidden_at: new Date(now).toISOString() }).eq('id', id); forget(e.city as string); }
   /* whether a held entry is shown is the submit's to decide (lib/server/submit-job.ts publishes it) */
   if (o.cascade !== false) for (const x of twins.slice(0, 3)) await checkEntry(x.id as string, { cascade: false });
-  const review = (row.review === null ? null : (prev.review as Review) ?? null);
+  const review = (row.review === null ? null : ((row.review as Review) ?? (prev.review as Review)) ?? null);
   return { ok: true, score, signals, waits: waiting(standingOf(score, review)), unchecked: out.some((s) => s.id === 'unchecked') };
 }
 

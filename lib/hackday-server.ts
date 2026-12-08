@@ -7,15 +7,15 @@
    SERVER.live is false and no address is shown anywhere: the site says the server is not open yet.
 
    The install lines are copied from each editor's own docs (checked 2026-11-17, see EDITORS). Pure. */
-import { EVENT, RUN } from '@/lib/day-data';
+import { EVENT } from '@/lib/day-data';
 import foldSaved from '@/saved/fold.config.json';
 
 const BASE = (process.env.NEXT_PUBLIC_HACKDAY_MCP_URL || '').replace(/\/+$/, '');
 /* With no address set but the backend on, the server is the site's own /api/mcp (lib/server/me.ts writes the address
    from the site's own; url stays null here). With neither, it is not open. */
 export const SERVER: { live: boolean; url: string | null; name: string } = { live: !!BASE || !!process.env.NEXT_PUBLIC_SUPABASE_URL, url: BASE || null, name: 'builder-day' };
-/* the editor way on the pages (saved/fold.config.json mcp): off hides it everywhere; a run-through always shows it */
-export const MCP_ON = (foldSaved as { mcp?: string }).mcp !== 'off' || !!RUN;
+/* the editor way on the pages (saved/fold.config.json mcp): off hides it everywhere, the test and internal runs too */
+export const MCP_ON = (foldSaved as { mcp?: string }).mcp !== 'off';
 /* Supabase's own hosted server, added first so the editor can make the project's database; it asks the builder to
    sign in to Supabase in the browser the first time (supabase.com/docs/guides/ai-tools/mcp, checked 2026-11-18) */
 export const SUPABASE_MCP = { url: 'https://mcp.supabase.com/mcp', name: 'supabase', docs: 'https://supabase.com/docs/guides/ai-tools/mcp' };
@@ -30,6 +30,7 @@ export const RULES = [
   'Start a new repository once building starts.',
   'Keep it public, so it can be read.',
   'Push as you go, not all at the end.',
+  'Stop pushing once you submit: a push after it removes your entry.',
 ];
 
 /* Every check, named by what it catches, where it reads from, and what it does. A block stops the entry and says how to fix it; a flag goes to

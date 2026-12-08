@@ -6,6 +6,7 @@ import type { WheelEngine, WheelFlow } from '@/components/wheel/engine';
 import { HERO, Wheel, wheelVars } from '@/components/wheel/wheel';
 import type { HeroCfg } from '@/components/wheel/hero-config';
 import { GetReady } from '@/components/day/get-ready';
+import { FoldFaq } from './questions';
 import { DayScreen } from '@/components/day/shared';
 import { DayFooter } from '@/components/day/footer';
 import { Ending, type EndCity } from '@/components/day/ending';
@@ -390,6 +391,7 @@ export function FoldPage({ cfg, wheel, ours, forced, here = null, noGl, nowMs, e
         {line && cfg.bar === 'cells' ? <FoldBar cells={barCells} flap={flap} dot={cfg.dotSize} live={cfg.arrive === 'tube'} /> : null}
         {line ? null : <p className="pf-lede pf-plain-lede">{lede}</p>}
         {order.map(section)}
+        <FoldFaq />
       </main>
       <div className="pf-foot" data-part="" onClick={footJump}>
         {end.end === 'board'
