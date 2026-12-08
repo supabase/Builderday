@@ -159,7 +159,8 @@ export function DayFooter({ W, day, href, sound, city, cfg: given, sections, min
         <nav className="ft-cells ft-sec" aria-label="On this page and before the day">
           <a href={sections.how}>How it works</a>
           <a href={sections.prizes}>Prizes</a>
-          <a href="/preview#questions">Questions</a>
+          <a href={at('/rules')}>Rules</a>
+          <a href={at('/faq')}>FAQ</a>
           {placed ? <button type="button" aria-haspopup="dialog" onClick={placed}>Your place</button> : LUMA_LIVE ? <a href={lumaHref(city)} {...away(lumaHref(city))}>Register</a> : null}
         </nav>
         <nav className="ft-cells ft-sb" aria-label="Supabase">

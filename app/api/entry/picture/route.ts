@@ -1,22 +1,8 @@
-/* POST /api/entry/picture: take your entry's picture again from the demo page's share image */
-import { no, offline, ok } from '@/lib/server/http';
-import { signedIn } from '@/lib/server/supabase';
-import { entryRowOf } from '@/lib/server/me';
-import { personById } from '@/lib/server/people';
-import { refreshPicture } from '@/lib/server/entries';
-import { mayBuild } from '@/lib/server/room';
-import { limited } from '@/lib/server/limit';
+/* POST /api/entry/picture: a builder once took their entry's picture again here. One submit per person (owner,
+   2026-12-07): the picture taken at the press stays, so this only refuses; a host can still take it again on the desk. */
+import { no, offline } from '@/lib/server/http';
 
-export async function POST(req: Request) {
+export async function POST() {
   const off = offline(); if (off) return off;
-  const u = await signedIn(); const p = u ? await personById(u.id) : null;
-  if (!p) return no('Sign in first.', 401);
-  /* each take stores a new picture */
-  const lim = await limited(req, 'picture', { id: p.id }, { person: [20, 600] }); if (lim) return lim;
-  const e = await entryRowOf(p.id);
-  if (!e) return no('You have no entry yet.', 404);
-  const gate = await mayBuild(p, e.city as string);   // an edit like any other: on the list and in the room
-  if (!gate.ok) return no(gate.error, gate.status, { field: gate.field });
-  const r = await refreshPicture(e.id as string);
-  return r.ok ? ok(r) : no(r.error, 422);
+  return no('Your entry can’t be changed after you submit.', 409, { field: 'one' });
 }

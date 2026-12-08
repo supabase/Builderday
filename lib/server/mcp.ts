@@ -65,12 +65,12 @@ const TOOLS = [
   },
   {
     name: 'submit', title: 'Submit the project',
-    description: 'Enters the project, or edits the entry if there is one already (one entry per person, editable until building ends). Answers with the project’s link, or says in words what was refused.',
+    description: 'Enters the project. One entry per person, submitted once: at the press the site records the page (a video, the title, the description and the icon), and that never changes. A second submit is refused; to send a different project, delete the entry on the site first. The deleted entry loses all its votes. Answers with the project’s link, or says in words what was refused.',
     inputSchema: {
       type: 'object',
       properties: {
         repo: { ...str, description: 'The public GitHub repository, made after building started: https://github.com/owner/name' },
-        link: { ...str, description: 'The public link where the app runs (any public address, no login)' },
+        link: { ...str, description: 'The public link where the app runs: an address that anyone can open. Sign-in inside the app is fine.' },
         by: { ...str, maxLength: 60, description: 'Your name as it should show beside the project; only asked once, when the city’s list has no name for you' },
       },
       required: ['repo', 'link'], additionalProperties: false,
@@ -130,7 +130,7 @@ async function call(w: Who, name: string, a: Record<string, unknown>, req: Reque
     const [e, city] = await Promise.all([entryOf(who.person.id, ev), nameOfCity(who.pass.city)]), inRoom = !!who.pass.checked_in_at;
     return text((who.person.name ? who.person.name + ', you are' : 'You are') + ' signed in for ' + city + '. '
       + (inRoom ? 'Checked in by a host. ' : 'Not checked in yet: a host checks you in at the door before you can submit. ')
-      + (e ? 'You have an entry: ' + e.name + ', ' + site + '/city/' + e.city + '/p/' + e.slug + '. Submitting again edits it.' : 'No entry yet.')
+      + (e ? 'You have an entry: ' + e.name + ', ' + site + '/city/' + e.city + '/p/' + e.slug + '. It can’t be changed. To send a different project, delete it on the site first.' : 'No entry yet.')
       + (who.person.name ? '' : ' Your city’s list has no name for you: pass by with your name when you submit.'),
     false, { city: who.pass.city, cityName: city, name: who.person.name, checkedIn: inRoom, entry: e ? { name: e.name, url: site + '/city/' + e.city + '/p/' + e.slug } : null });
   }
@@ -152,10 +152,10 @@ async function call(w: Who, name: string, a: Record<string, unknown>, req: Reque
     const url = site + '/city/' + e.city + '/p/' + e.slug;
     if (v.state === 'refused') return text('Not entered: ' + (v.error || 'the checks refused it.') + ' Fix it and submit again.', true, { refused: true, field: v.field });
     const notes: string[] = [];
-    if (v.state === 'published') notes.push((r.entry.held ? 'You are in: ' : 'Your entry is updated: ') + url, 'It is called ' + (v.name || e.name) + '.');
+    if (v.state === 'published') notes.push('You are in: ' + url, 'It is called ' + (v.name || e.name) + '.');
     else if (v.state === 'held') notes.push('Your submit is in and waits for a host before it shows' + (v.note ? ': ' + v.note : '.') + ' A host will look at it with you.');
     else notes.push('Your submit is in, at ' + new Date(v.pressedAt).toISOString().slice(11, 16) + ' UTC, which is the time that counts. Its checks are still running; it shows on the page once they pass. Call status to see where it stands.');
-    notes.push('You can edit it until building ends; submit again to change it.');
+    notes.push('You submit once, so the entry can’t be changed: its preview stays as it was taken. You can keep building until building ends, and people who open your link see the latest version.');
     return text(notes.join(' '), false, { url, name: v.name || e.name, state: v.state, steps: v.steps });
   }
   if (name === 'status') {
@@ -167,7 +167,7 @@ async function call(w: Who, name: string, a: Record<string, unknown>, req: Reque
     if (!e) return text('No entry yet. ' + clock + inRoom, false, { checkedIn: !inRoom });
     /* the checks, in the same words as the entry sheet */
     if (e.check?.standing === 'removed') return text('A host removed your entry' + (e.check.removedWhy ? ': ' + e.check.removedWhy : '.') + ' If you think this is wrong, talk to the host in the room.', false, { removed: true });
-    const held = e.check?.standing === 'check' ? ' A host will come by to look at your project with you. ' + e.check.reasons.join(' ') + ' ' + e.check.ready + ' Your entry stays in the list meanwhile.' : '';
+    const held = e.check?.standing === 'check' ? ' ' + ['A host will come by to look at your project with you.', ...e.check.reasons, e.check.ready].filter(Boolean).join(' ') + ' Your entry stays in the list meanwhile.' : '';
     const order = snap.entries.slice().sort(rankOrder), i = order.findIndex((x) => x.no === e.no), me = order[i];
     if (!me) return text('Your entry, ' + e.name + ', is hidden from the ranking for now: the hosts are looking at it. ' + clock, false, { place: null });
     /* while the counts are hidden the editor knows no more than the page: the entry is in, nothing about its count */

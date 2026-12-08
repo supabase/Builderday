@@ -20,6 +20,7 @@ export type Me = {
   entry: (Entry & { no: number; url: string; pictureFrom: string | null; hidden: boolean }) | null;
   votes: Record<string, number[]>;
   scouting: Record<string, { budget: number; used: number; per: Record<string, number> }>;
+  scoutsIn?: string[];
   editor: { url: string } | null;
   open?: boolean;
   /* the latest submit while its checks run, it waits for a host, or it was just refused (lib/server/submit-job.ts) */
@@ -36,9 +37,11 @@ export type Entry = {
   held?: boolean;
   /* a host is checking it (the live site only) */
   check?: EntryCheck | null;
+  /* what the page read at the press gave (the live site only) */
+  favicon?: string | null; clip?: string | null; products?: string[];
 };
 /* the checks, as the builder reads them (lib/server/me.ts) */
-export type EntryCheck = { standing: 'check' | 'cleared' | 'removed'; reasons: string[]; ready: string; note: string; removedWhy: string };
+export type EntryCheck = { standing: 'check' | 'cleared' | 'removed'; reasons: string[]; ready: string; have?: string[]; fix?: string; note: string; removedWhy: string };
 type EntryFields = Pick<Entry, 'name' | 'pitch' | 'repo' | 'demo' | 'video' | 'city' | 'cityName' | 'deadline'>;
 /* editor: the person's own address for the Builder Day MCP server, once they are signed in on a live site */
 export type FormsState = Readonly<{ signedIn: boolean; handle: string | null; email: string | null; voter: boolean; entry: Entry | null; editor: string | null }>;
@@ -311,12 +314,16 @@ export function useDriver(on: boolean, signin = false) {
    came from it. Elsewhere a supabase.com login is never read into a session here. */
 let following = false, followRun: Promise<void> | null = null;
 let followOn = false, returned = false, lookedBack = false, pressed = false;
+/* the test run (lib/test-run.ts AS_COOKIE): acting as a test person (builder, voter, scout) or as No account, the
+   supabase.com login is not followed, or it would sign the tester straight back in as themselves (a staff account,
+   which is a scout everywhere). Only You follows it again, or a press on Sign in */
+const testingAsOther = () => RUN === 'test' && typeof document !== 'undefined' && /(?:^|; )hd_test_as=(?:none|builder|voter|scout)(?:%3A|:)/.test(document.cookie);
 function follow(): Promise<void> {
   if (!liveOn() || !loaded) return Promise.resolve();
   if (followRun) return followRun;
   followRun = (async () => {
     const mayIn = followOn || returned || pressed || (!!me && read<string | null>('via', null) === 'supabase');
-    if (!mayIn) return;
+    if (!mayIn || (testingAsOther() && !pressed)) return;
     const acct = await supa.current();
     if (acct) {
       if (me && me.email === acct.email) return;

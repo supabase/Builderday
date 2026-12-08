@@ -64,8 +64,8 @@ export function worldFromSnap(o: { snap: CitySnap | null; day: DaySnap | null; c
   const agoOrder = entries.slice().sort((a, b) => (ago.get(b.no)?.v ?? 0) - (ago.get(a.no)?.v ?? 0) || (ago.get(a.no)?.reached ?? a.created) - (ago.get(b.no)?.reached ?? b.created) || a.created - b.created);
   const wasOf = new Map((hidden ? order : agoOrder).map((e, i) => [e.no, i + 1]));
   const ranking: Ranked[] = order.slice(0, o.rows).map((e, i) => ({
-    p: projectOf(e), v: val(e), j: by === 'votes' ? e.scout : 0, place: i + 1, was: wasOf.get(e.no) ?? null, tie: false,
-    /* the seeded world's entry record is not used on the wall; the row reads p, v, j, place and tie */
+    p: projectOf(e), v: val(e), j: by === 'votes' ? e.scout : 0, place: i + 1, was: wasOf.get(e.no) ?? null, tie: false, at: e.created,
+    /* the seeded world's entry record is not on the live wall: the row reads p, v, j, place, tie and at */
     r: null as unknown as Ranked['r'],
   }));
   let tieNote: string | null = null;

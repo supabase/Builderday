@@ -1,36 +1,35 @@
 'use client';
-import { useMemo } from 'react';
-import { FoldQuestions } from '@/components/preview/fold/questions';
-import { MCP_ON, RULES, SERVER } from '@/lib/hackday-server';
-import { EVENT, SCHED } from '@/lib/day-data';
-import { PRIZE_SHEET, credits, prizeLine } from '@/lib/prizes';
+import { FoldQuestions, QuestionsMore } from '@/components/preview/fold/questions';
+import { FAQ } from '@/lib/info/faq';
+import type { Block } from '@/lib/info/blocks';
+import { MCP_ON } from '@/lib/hackday-server';
 
-/* Questions on the day pages, in the preview's open table. The day's own set: the preview asks how to take part before
-   the day; on the day people ask why the counts are hidden, how voting works and when the winners are known. The
-   numbers come from the event's record, so they match How it works. finalists: the page's own count. */
+/* Questions on the day pages, in the preview's open table: the ones people ask on the day, taken word for word from
+   the FAQ (lib/info/faq.ts), so the two never say different things. The whole FAQ and the rules are a link away. */
+const DAY = [
+  'How does voting work?',
+  'Who are the scouts?',
+  'When can I see who is winning?',
+  'What decides the top 3?',
+  'Can I submit again later?',
+  'What happens at minute 90?',
+  'When are the global winners announced?',
+];
 
-const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-
-function dayQuestions(finalists: number): [string, string][] {
-  const end = SCHED.buildMin, show = EVENT.showAt ?? 0, scoutAt = EVENT.scoutAt ?? show, top = EVENT.finalists;
-  const place = ['1st', '2nd', '3rd'];
-  return [
-    ['Why can’t I see the vote counts?', `Each city keeps its counts hidden for the first ${show} minutes, so an entry doesn’t lead just because it came in early. Until then the list is in the order entries arrived. At minute ${show} the counts appear and stay live until everything closes at minute ${end}.`],
-    ['How do I vote?', `Sign in with your Supabase account and press Vote on an entry. You have ${EVENT.voteBudget ?? 'unlimited'} votes in your city, one per entry. Press again to take a vote back, and the vote is yours to give again. Voting runs from the start to minute ${end}.`],
-    ['How do the scouts vote?', `From minute ${scoutAt}. Each scout has ${EVENT.scoutVotes} votes worth ${EVENT.scoutWeight} each, and can put more than one on the same entry. Their votes go into the same count as everyone else’s.`],
-    ['How do I submit?', `${MCP_ON ? 'On your city’s page, or from your editor with the Builder Day server.' + (SERVER.live ? '' : ' The editor server opens soon.') : 'On your city’s page, with your GitHub repo and the link to your app.'} Your host checks you in at the door first. Only checked-in people on the list can submit, until minute ${end}.`],
-    ['What is checked?', RULES.join(' ')],
-    ['Who goes to the final?', `The top ${top} by votes in each city when it closes, ${finalists} in all. Votes only pick the ${top}. They demo on stage, and the hosts watch the demos and set 1st, 2nd and 3rd. 1st place wins the city: ${prizeLine(PRIZE_SHEET.city.winner)}. 2nd and 3rd get ${prizeLine(PRIZE_SHEET.city.finalist)} each.`],
-    ['When are the global winners known?', `${cap(PRIZE_SHEET.picker)} picks 1st, 2nd and 3rd from the ${finalists} finalists and announces them ${PRIZE_SHEET.announce}. ${PRIZE_SHEET.global.map((g) => place[g.place - 1] + ' wins a ' + g.thing + ' and ' + credits(g)).join('. ')}.`],
-  ];
+/* an answer as one paragraph: its links as their words, a list as its lines */
+const plain = (t: string) => t.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+function text(blocks: Block[]): string {
+  return blocks.map((b) => typeof b === 'string' ? plain(b) : 'list' in b ? b.list.map(plain).join(' ') : 'when' in b ? (MCP_ON ? text([b.then]) : '') : '').filter(Boolean).join(' ');
 }
+const HOW: [string, string][] = DAY.map((q) => FAQ.flatMap((g) => g.items).find((x) => x.q === q)).filter((x) => !!x)
+  .map((x) => [x!.q, text(x!.a)]);
 
-export function DayQuestions({ finalists }: { finalists: number }) {
-  const how = useMemo(() => dayQuestions(finalists), [finalists]);
+export function DayQuestions() {
   return (
     <section id="questions" className="pf-part pf-q oa-part" data-part="questions" aria-labelledby="questions-h">
       <h2 id="questions-h" className="pf-h">Questions</h2>
-      <FoldQuestions how={how} mode="open" />
+      <FoldQuestions how={HOW} mode="open" />
+      <QuestionsMore />
     </section>
   );
 }

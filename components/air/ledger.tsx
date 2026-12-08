@@ -164,7 +164,8 @@ export function Ledger({ worlds, on, lit, n, link, open, more, setMore, pick, en
         <p className="oa-tw-h"><b>{title}</b><span className="oa-tw-name">{W.city.name}</span><span className="oa-tw-st" data-end={end && !next && !done ? '' : undefined}>{standing}</span></p>
         {next ? (
           <div className="oa-lg-soon">
-            <p className="oa-lg-when"><b>{local(W.x.start)}</b> local{mine(W.x.start)}</p>
+            {/* held: the doors have passed and the host has not started the clock, so no start time to give */}
+            <p className="oa-lg-when">{W.x.held ? <><b>Doors open</b> · building starts soon</> : <><b>{local(W.x.start)}</b> local{mine(W.x.start)}</>}</p>
             <Schedule worlds={worlds} on={on} pick={pick} />
             {lastClosed ? <p className="oa-lg-last"><span>Last to close</span> {lastClosed.city.name}, {hhmm(lastClosed.x.end + lastClosed.off)} local{lastClosed.ranked[0] ? ' · 1st ' + lastClosed.ranked[0].p.name : ''}</p> : null}
           </div>
@@ -172,7 +173,7 @@ export function Ledger({ worlds, on, lit, n, link, open, more, setMore, pick, en
           <>
             <ol className="oa-tw-top" aria-label={(counts ? 'Top ' : 'The last ') + n + ' in ' + W.city.name + (counts || !W.hidden ? '' : ', in the order they came in')}>
               {/* rows that change places slide there; one that drops below the cut fades out, one that climbs fades in */}
-              {head.length ? <AnimatePresence initial={false} mode="popLayout">{head.map((o, k) => <Line key={o.p.id} order={headOrder} o={o} k={k} W={W} counts={counts} lit={lit} link={link} open={open} cut={counts && !done && k === n - 1 && list.length > n} win={done && counts && k === 0} />)}</AnimatePresence>
+              {head.length ? <AnimatePresence initial={false} mode="popLayout">{head.map((o, k) => <Line key={o.p.id} order={headOrder} o={o} k={k} W={W} counts={counts} lit={lit} link={link} open={open} cut={counts && !done && k === n - 1 && list.length > n} win={done && counts && k === 0 && !W.unplaced} />)}</AnimatePresence>
                 : <li className="oa-tw-none">Nothing in yet</li>}
             </ol>
             {list.length > n ? (

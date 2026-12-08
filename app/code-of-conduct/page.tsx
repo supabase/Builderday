@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { BackLink } from '@/components/shared/arrow-link';
 import { EVENT } from '@/lib/day-data';
 import { pageMeta } from '@/lib/meta';
 import './conduct.css';
@@ -15,7 +15,7 @@ const mail = (subject: string) => `mailto:${MAIL}?subject=${encodeURIComponent(s
 export default function CodeOfConduct() {
   return (
     <main className="coc">
-      <p className="coc-back"><Link href="/">← {EVENT.name}</Link></p>
+      <p className="coc-back"><BackLink href="/">{EVENT.name}</BackLink></p>
       <h1>Code of Conduct</h1>
       <p>
         Supabase is committed to creating events where participants feel welcome, respected, and safe. All attendees,

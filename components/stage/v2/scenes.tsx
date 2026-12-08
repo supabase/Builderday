@@ -11,7 +11,7 @@ import type { Other, Ranked } from '@/lib/stage/world';
 import type { SceneKind } from '@/lib/stage/types';
 import type { SceneProps } from '../intro';
 import type { LiveProps } from '../live';
-import { Door, In, Pic, mmss } from '../parts';
+import { Door, In, Pic, mmss, talkLeft, talkText } from '../parts';
 import { Mark } from '../brand';
 import { useWall } from '../use';
 import './v2.css';
@@ -267,7 +267,7 @@ function Questions({ url }: P) {
 function Board(p: P) {
   const { cfg, ev } = useWall(), w = p.world, live = w.phase === 'build' || w.phase === 'vote', at = showsAt(p);
   const lead = !w.hidden ? p.ranked.ranking[0] : null, newest = w.arrivals[0];
-  if (!live) return <OneLine top={w.phase === 'done' ? 'Voting has closed' : 'Building starts soon'} line={w.phase === 'done' ? plural(w.total, 'entry') + '.' : 'Get your editor open.'} />;
+  if (!live) return <OneLine top={w.phase === 'done' ? 'Voting has closed' : 'Building starts soon'} line={w.phase === 'done' ? plural(w.total, 'entry') + '.' : 'Get your agent open.'} />;
   return (
     <div className="v2-sc v2-board">
       <Kicker>{w.phase === 'build' ? 'Building and voting' : 'Voting'}</Kicker>
@@ -298,15 +298,15 @@ function Showcase(p: P) {
    each a reveal package: the place, the picture settling, the name; first in green with the prize. */
 function Top3(p: P) {
   const { cfg } = useWall(), top = p.world.ranking.slice(0, EVENT.finalists), shown = placesShown(p.step);
-  const talk = p.talkEnds && p.talkEnds > p.now ? (p.talkEnds - p.now) / 1000 : null;
+  const talk = talkLeft(p.talkEnds, p.now);
   if (!top.length) return <OneLine top="The top 3" line="No entries in this city yet." />;
   if (p.step < TOP3_PRESENT) return <OneLine top={p.world.phase === 'done' ? 'Voting has closed' : 'Voting closes soon'} line="The top 3." />;
-  const byArrival = top.slice().sort((a, b) => a.r.a - b.r.a);
+  const came = (o: (typeof top)[number]) => o.at ?? o.r?.a ?? 0, byArrival = top.slice().sort((a, b) => came(a) - came(b));
   if (p.step === TOP3_PRESENT || p.step === TOP3_DECIDE) return (
     <div className="v2-sc v2-three" data-decide={p.step === TOP3_DECIDE ? '' : undefined}>
       <div className="v2-three-h">
-        <Kicker>{p.step === TOP3_DECIDE ? 'The hosts are choosing 1st, 2nd and 3rd' : 'The top 3 by votes · demos'}</Kicker>
-        {talk !== null ? <p className="v2-talk v2-num">{mmss(talk)}</p> : null}
+        <Kicker>{p.step === TOP3_DECIDE ? 'The judges are choosing the winner of this city' : 'The top 3 by votes · demos'}</Kicker>
+        {talk !== null ? <p className="v2-talk v2-num" data-over={talk < 0 ? '' : undefined}>{talkText(talk)}</p> : null}
       </div>
       <ol className="v2-three-l">
         {byArrival.map((r) => (

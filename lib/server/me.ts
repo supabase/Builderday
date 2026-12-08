@@ -5,6 +5,7 @@ import { admin } from './supabase';
 import { siteUrl } from './env';
 import { EVENT_ID, deskRoles, editorKeyFor, passOf, rolesOf, type Person, type Role } from './people';
 import { dayGate } from './gate';
+import { eventById } from './events';
 import { latestOf, type SubmissionView } from './submit-job';
 import { builderWords, standingOf, waiting, type Review, type Signal } from '@/lib/event/checks';
 
@@ -15,8 +16,10 @@ export type MyEntry = {
   held: boolean;
   /* a host is checking it (or has): only once the checks put it on the hosts' list, never the score */
   check: EntryCheck | null;
+  /* what the page read at the press gave: its icon, the scroll clip, the Supabase products it called */
+  favicon: string | null; clip: string | null; products: string[];
 };
-type EntryCheck = { standing: 'check' | 'cleared' | 'removed'; reasons: string[]; ready: string; note: string; removedWhy: string };
+type EntryCheck = { standing: 'check' | 'cleared' | 'removed'; reasons: string[]; ready: string; have?: string[]; fix?: string; note: string; removedWhy: string };
 export type Me = {
   signedIn: true; email: string; name: string | null;
   /* checkedIn: a host checked them in at the door (rule 7c); editorSeen: the last call from their editor ("editor connected");
@@ -28,12 +31,15 @@ export type Me = {
   submission: SubmissionView | null;
   votes: Record<string, number[]>;
   scouting: Record<string, { budget: number; used: number; per: Record<string, number> }>;
+  /* where votes and scouts decide together (Builder Day): the places this person scouts ('*' = every city). They vote
+     with the Vote key like anyone; only the account sheet tells them their votes count more */
+  scoutsIn?: string[];
   editor: { url: string } | null;
   /* the day pages are open (lib/server/gate.ts): before then the account sheet points nowhere but the preview page */
   open: boolean;
 };
 
-export type EntryRow = { id: string; no: number; slug: string; name: string; pitch: string; url: string; repo: string | null; video: string | null; picture: string | null; picture_from: string | null;
+export type EntryRow = { id: string; no: number; slug: string; name: string; pitch: string; url: string; repo: string | null; video: string | null; picture: string | null; picture_from: string | null; favicon?: string | null; clip?: string | null; products?: string[] | null;
   city: string; created_at: string; updated_at: string; hidden_at: string | null; held_at: string | null; with_names: string | null; cities: unknown; people: unknown; entry_checks: unknown };
 const iso = (v: string | null) => (v ? new Date(v).toISOString() : '');
 type Row = Record<string, unknown>;
@@ -45,7 +51,7 @@ export async function entryRowOf(person: string, event: string = EVENT_ID, cols 
 }
 
 export async function entryOf(person: string, event: string = EVENT_ID): Promise<MyEntry | null> {
-  const e = await entryRowOf(person, event, 'id, no, slug, name, pitch, url, repo, video, picture, picture_from, city, created_at, updated_at, hidden_at, held_at, with_names, cities(name, build_end, planned_start, build_min), people!entries_owner_fkey(name), entry_checks(score, signals, review, review_note, builder_note)') as unknown as EntryRow | null;
+  const e = await entryRowOf(person, event, 'id, no, slug, name, pitch, url, repo, video, picture, picture_from, favicon, clip, products, city, created_at, updated_at, hidden_at, held_at, with_names, cities(name, build_end, planned_start, build_min), people!entries_owner_fkey(name), entry_checks(score, signals, review, review_note, builder_note)') as unknown as EntryRow | null;
   return e ? myEntryFrom(e) : null;
 }
 /* the same, from a row already read with those columns (the press gets it back with its write) */
@@ -57,6 +63,7 @@ export function myEntryFrom(e: EntryRow): MyEntry {
     id: e.id, no: e.no, handle: e.with_names || by?.name || '', slug: e.slug, name: e.name, pitch: e.pitch, url: e.url, repo: e.repo || '', demo: e.url, video: e.video || '',
     city: e.city, cityName: c.name, deadline: iso(deadline), picture: e.picture, pictureFrom: e.picture_from, createdAt: iso(e.created_at), updatedAt: iso(e.updated_at), hidden: !!e.hidden_at, held: !!e.held_at,
     check: checkFor(e.entry_checks),
+    favicon: e.favicon || null, clip: e.clip || null, products: e.products || [],
   };
 }
 
@@ -68,14 +75,14 @@ function checkFor(raw: unknown): EntryCheck | null {
   const st = standingOf(k.score, k.review);
   if (st === 'clear') return null;
   const words = builderWords((k.signals || []).map((s) => s.id));
-  return { standing: waiting(st) ? 'check' : st === 'removed' ? 'removed' : 'cleared', reasons: waiting(st) ? words.reasons : [], ready: words.ready, note: k.builder_note || '', removedWhy: st === 'removed' ? k.review_note || '' : '' };
+  return { standing: waiting(st) ? 'check' : st === 'removed' ? 'removed' : 'cleared', reasons: waiting(st) ? words.reasons : [], ready: words.ready, have: words.have, fix: words.fix, note: k.builder_note || '', removedWhy: st === 'removed' ? k.review_note || '' : '' };
 }
 
 export async function meOf(p: Person, req?: Request): Promise<Me> {
   const db = admin();
   const [pass, roles, entry, votes, gate, submission] = await Promise.all([
     passOf(p.id), rolesOf(p.id), entryOf(p.id),
-    db.from('votes').select('n, kind, entries(no, city)').eq('person', p.id),
+    db.from('votes').select('n, kind, entries(no, city, event)').eq('person', p.id),
     dayGate(), latestOf(p.id, EVENT_ID),
   ]);
   let passOut: Me['pass'] = null;
@@ -87,24 +94,29 @@ export async function meOf(p: Person, req?: Request): Promise<Me> {
   }
   const mine: Record<string, number[]> = {}, scouted: Record<string, Record<string, number>> = {}, used: Record<string, number> = {};
   let usedAll = 0;
+  /* where votes and scouts decide together (Builder Day), a scout votes with the same key as anyone: their votes are
+     their own Vote presses, and they get no scout side on the page (owner, 2026-12-07) */
+  const evIds = [...new Set([...(votes.data || []).map((v) => (v.entries as unknown as { event: string } | null)?.event), ...roles.map((r) => r.event)].filter((x): x is string => !!x))];
+  const together = new Set((await Promise.all(evIds.map((id) => eventById(id)))).filter((e) => e?.f.decide === 'both').map((e) => e!.id));
   (votes.data || []).forEach((v) => {
-    const en = v.entries as unknown as { no: number; city: string } | null; if (!en) return;
-    if (v.kind === 'public') (mine[en.city] = mine[en.city] || []).push(en.no);
+    const en = v.entries as unknown as { no: number; city: string; event: string } | null; if (!en) return;
+    if (v.kind === 'public' || (together.has(en.event) && v.n > 0)) (mine[en.city] = mine[en.city] || []).push(en.no);
     else { const j = (scouted[en.city] = scouted[en.city] || {}); j[en.no] = (j[en.no] || 0) + v.n; used[en.city] = (used[en.city] || 0) + v.n; usedAll += v.n; }
   });
   const scouting: Me['scouting'] = {};
-  roles.filter((r) => r.role === 'scout').forEach((r) => {
+  roles.filter((r) => r.role === 'scout' && !(r.event && together.has(r.event))).forEach((r) => {
     const cities = r.city ? [r.city] : Object.keys(scouted).concat(['*']);
     cities.forEach((c) => {
       const per = Object.fromEntries(Object.entries(scouted[c] || {}).filter(([, n]) => n > 0));
       scouting[c] = { budget: Math.max(scouting[c]?.budget || 0, r.budget), used: r.city ? used[r.city] || 0 : usedAll, per };
     });
   });
+  const scoutsIn = [...new Set(roles.filter((r) => r.role === 'scout' && r.event && together.has(r.event)).map((r) => r.city || '*'))];
   /* the editor server's base: the one set, else the site's own (it answers at /api/mcp wherever the backend is on) */
   const mcp = SERVER.url || siteUrl(req) + '/api/mcp';
   return {
     signedIn: true, email: p.email, name: p.name, pass: passOut, roles: deskRoles(roles), entry, submission,
-    votes: mine, scouting,
+    votes: mine, scouting, scoutsIn,
     editor: pass && mcp ? { url: mcp + '/' + editorKeyFor(pass) } : null,
     open: gate.open,
   };

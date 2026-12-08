@@ -58,7 +58,8 @@ export function moments(c: CityCfg): Moment[] {
 
 /* ---------------- the world ---------------- */
 export type Votes = Readonly<Record<string, 1>>;
-/* v: votes now, yours included; mine: yours (one as a visitor, any number as a scout); j: how many are scouts' (a
+/* v: votes now, yours included; mine: yours (one as a visitor, any number as a scout), only while voting is open;
+   own: you voted for it, open or closed (the ranking's Your votes); j: how many are scouts' (a
    scout's own included).
    While the city's counts are hidden (W.hidden): v and j are the counts as they stood when hiding began (no later vote, not
    even yours, moves them), rank is the frozen order, and votes and scouts are null; mine still says which are yours.
@@ -66,7 +67,7 @@ export type Votes = Readonly<Record<string, 1>>;
    after hiding began (it sits at the bottom, in the order it came). j and scouts are in counted votes (a scout's vote at
    EVENT.scoutWeight). tie: once voting has closed, in a tie on votes that touches the top EVENT.finalists, 'open' until
    the host has settled it at the desk, then 'settled' (the order is the host's); null otherwise */
-export type Row = { r: Entry; p: Project; k: number; a: number; arrive: number; v: number; mine: number; rank: number; j: number; votes: number | null; scouts: number | null; late: boolean; tie: 'open' | 'settled' | null };
+export type Row = { r: Entry; p: Project; k: number; a: number; arrive: number; v: number; mine: number; own: boolean; rank: number; j: number; votes: number | null; scouts: number | null; late: boolean; tie: 'open' | 'settled' | null };
 export type CityWorld = {
   /* voting has closed and the hosts have not set 1st to 3rd yet: the top 3 show as the top 3, with no places */
   unplaced?: boolean;
@@ -97,7 +98,7 @@ export function world(c: CityCfg, voted: Votes, scouted?: Readonly<Record<string
     const v = votesOn && !late ? votesAtMin(r, x, cm) : 0, jm = voting && scouted ? scouted[r.p.id] || 0 : 0, mine = (voting && voted[r.p.id] ? 1 : 0) + jm;
     /* your own presses on the count: a visitor's one vote, a scout's votes at their weight */
     const vv = hidden ? v : v + (mine - jm) + jm * EVENT.scoutWeight, jj = hidden ? scoutOf(r, v) : scoutOf(r, v) + jm * EVENT.scoutWeight;
-    return { r, p: r.p, k: r.k, a: r.a, arrive: arriveAt(r, x), v: vv, mine, rank: 0, j: jj, votes: hidden ? null : vv, scouts: hidden ? null : jj, late, tie: null as Row['tie'] };
+    return { r, p: r.p, k: r.k, a: r.a, arrive: arriveAt(r, x), v: vv, mine, own: !!voted[r.p.id] || !!scouted?.[r.p.id], rank: 0, j: jj, votes: hidden ? null : vv, scouts: hidden ? null : jj, late, tie: null as Row['tie'] };
   });
   const arrived = st.state === 'next' ? [] : st.state === 'build' ? rows.filter((o) => o.a < st.n!) : rows;
   let ranked: Row[];

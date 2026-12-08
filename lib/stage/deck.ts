@@ -8,7 +8,7 @@ import type { SceneData, SceneKind, SceneRow } from './types';
 
 /* the seven needs: what an app needs behind it, and what you would otherwise wire yourself */
 export const NEEDS: [string, string][] = [
-  ['Write the app', 'your editor'],
+  ['Write the app', 'your agent'],
   ['Store your data', 'a database server, backups'],
   ['Store files and media', 'a bucket, a CDN, signed links'],
   ['Run backend logic', 'a server, deploys, cold starts'],
@@ -38,8 +38,8 @@ export const SUPA: Supa[] = [
   { key: 'auth', name: 'Auth', line: 'Sign-in for your app. It is how you vote today.' },
   { key: 'storage', name: 'Storage', line: 'Files, pictures and video. Every project’s picture lives here.' },
   { key: 'realtime', name: 'Realtime', line: 'Every change, on every screen, as it happens. This wall included.' },
-  { key: 'functions', name: 'Edge Functions', line: 'Your own code, run on the server. The editor server you submit with is one.' },
-  { key: 'one', name: 'One project.', line: 'All of it in one place.' },
+  { key: 'functions', name: 'Edge Functions', line: 'Your own code, run on the server. The Builder Day server you submit with is one.' },
+  { key: 'one', name: 'One project.', line: 'Everything your app needs.' },
 ];
 export const SUPA_PRODUCTS = SUPA.filter((x) => x.key !== 'ask' && x.key !== 'one');
 
@@ -65,11 +65,11 @@ export function defaultDeck(city: string, sample = false): SceneRow[] {
     sc(city, p(), 'how', 'How it works', 'One beat a press: build, vote, the counts at 60, the close at 90. Then the rules.'),
     sc(city, p(), 'prizes', 'The prizes', 'First the city prize, then the global 1st, 2nd and 3rd.', {}, !HAS_FINAL),
     sc(city, p(), 'tour', 'The site', 'The city page, live. One part a press.'),
-    sc(city, p(), 'submit', 'How to submit', 'From the editor, then the web. Both need a check-in at the door. Not on the list: a host adds them on the desk; they can vote meanwhile.'),
+    sc(city, p(), 'submit', 'How to submit', 'From your agent, then the web. Both need a check-in at the door. Not on the list: a host adds them on the desk; they can vote meanwhile.'),
     sc(city, p(), 'questions', 'Questions?', 'Then go to Live and start the clock.'),
     sc(city, p(), 'building', 'Live', BUILD_NOTES),
     sc(city, p(), 'showcase', 'What was built', 'Off by default. The entries in turn: picture, name, who built it, the pitch.', {}, true),
-    sc(city, p(), 'top3', 'The top 3', 'Call the three up; start the talk timer as each demos. Then the hosts set 1st, 2nd and 3rd on the desk, and one press per place reveals them, third first.'),
+    sc(city, p(), 'top3', 'The top 3', 'Call the three up; start the talk timer as each demos. The judges pick the winner and tell the host, who sets 1st, 2nd and 3rd on the desk; one press per place reveals them, third first.'),
     HAS_FINAL
       ? sc(city, p(), 'final', 'The final', 'Where to watch the final.')
       : sc(city, p(), 'final', 'The winner', 'Names the 1st once voting has closed.'),
@@ -103,7 +103,7 @@ export const TOUR_STEPS: { cap: string; sub: string; sel: string; n?: number }[]
 
 /* The end of the night (votes pick the three, the hosts set the places): what each step of the top 3 shows, and how
    many places are revealed at a step (third first) */
-export const TOP3_STEPS = ['Three closed places', 'Call up the three to demo', 'The hosts decide', 'Reveal third', 'Reveal second', 'Reveal first'];
+export const TOP3_STEPS = ['Three closed places', 'Call up the three to demo', 'Enter the judges’ choice', 'Reveal third', 'Reveal second', 'Reveal first'];
 export const TOP3_PRESENT = 1, TOP3_DECIDE = 2, TOP3_REVEAL = 3;
 export const placesShown = (step: number) => Math.max(0, Math.min(3, step - TOP3_REVEAL + 1));
 /* a scene of a kind the wall no longer draws is left out wherever it is still stored: the tombola (removed 2026-12-04)
@@ -111,7 +111,7 @@ export const placesShown = (step: number) => Math.max(0, Math.min(3, step - TOP3
    (the question, the needs, say, the deadline, the rules), folded into the Supabase tour and How it works */
 export const GONE = new Set(['tombola', 'voting', 'question', 'needs', 'say', 'deadline', 'rules']);
 export const visible = (deck: SceneRow[]) => deck.filter((s) => !s.hidden && !GONE.has(s.kind)).sort((a, b) => a.position - b.position);
-export const editorOf = (s: SceneRow | undefined) => (s?.data.editor ? s.data.editor : 'your editor');
+export const editorOf = (s: SceneRow | undefined) => (s?.data.editor ? s.data.editor : 'your agent');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /* what the wall shows at a step, in a few words, for the remote's "Next:" line */

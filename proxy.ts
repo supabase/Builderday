@@ -6,6 +6,7 @@ import { SESSION_COOKIE } from '@/lib/session-cookie';
 import { dayGate, gateKnown, seesEarly } from '@/lib/server/gate';
 import { CITY_IDS, RUN } from '@/lib/day-data';
 import { DEMO } from '@/lib/demo';
+import { unseal } from '@/lib/server/keys';
 import { backTo } from '@/lib/signin';
 
 /* Three jobs.
@@ -31,6 +32,12 @@ async function signedIn(req: NextRequest): Promise<Read> {
   return r;
 }
 const carry = (from: NextResponse, to: NextResponse) => { from.cookies.getAll().forEach((c) => to.cookies.set(c)); return to; };
+/* a tester's signed cookie from /try/in (lib/server/test-run.ts ME_COOKIE), still good */
+function testerIn(req: NextRequest): boolean {
+  const v = req.cookies.get('hd_test_me')?.value;
+  const m = v ? unseal<{ x: number }>('test-me', v) : null;
+  return !!m && m.x > Date.now();
+}
 /* in a run, the pages anyone may open: the team sign-in itself, the dev server's stand-in, the code email's link */
 const OPEN_IN_RUN = /^\/(?:team|dev\/sign-in|in\/confirm|try\/in)(?:\/|$)/;
 
@@ -64,7 +71,9 @@ async function route(req: NextRequest, steps: Steps): Promise<NextResponse> {
   let read: Read | null = null;
   if (RUN && !OPEN_IN_RUN.test(url.pathname)) {
     read = await timed(steps, 'session', () => signedIn(req));
-    if (!read.user || !(await runLets(read.user.email))) {
+    /* the test run: a tester who chose No account (signed out on purpose) still passes, by their own signed cookie */
+    const tester = RUN === 'test' && !read.user && testerIn(req);
+    if (!tester && (!read.user || !(await runLets(read.user.email)))) {
       const to = req.nextUrl.clone(); to.pathname = '/team'; to.search = '';
       const out = carry(read.res, NextResponse.rewrite(to, { request: req }));
       out.headers.set('Cache-Control', 'private, no-store'); out.headers.set('X-Robots-Tag', 'noindex, nofollow');

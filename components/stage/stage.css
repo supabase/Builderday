@@ -245,6 +245,8 @@
 .st-top3 { display: grid; grid-template-rows: auto 1fr; gap: calc(40 * var(--px)); }
 .st-top3-h { display: flex; justify-content: space-between; align-items: baseline; }
 .st-talk { display: flex; align-items: baseline; gap: calc(20 * var(--px)); font-size: calc(96 * var(--px)); }
+/* past the pitch's time: the count goes on, in amber, so the room sees how far over it is */
+.st-talk[data-over] { color: #f5a524; }
 .st-podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(48 * var(--px)); align-items: start; }
 .st-place { display: grid; gap: calc(18 * var(--px)); min-width: 0; }
 .st-place-k { font: 500 calc(56 * var(--px))/1 var(--bd-face); color: var(--ink-2); }

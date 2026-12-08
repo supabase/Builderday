@@ -160,8 +160,8 @@ export type AskCheck = { ok: true; client: Client; ask: Ask; sealed: string } | 
 export async function checkAsk(q: Record<string, string>): Promise<AskCheck> {
   const id = q.client_id || '', redirect = q.redirect_uri || '';
   const client = id ? await clientOf(id) : null;
-  if (!client) return { ok: false, error: 'This editor is not registered with Builder Day. Remove the server from your editor and add it again.' };
-  if (!redirect || !redirectFor(client, redirect)) return { ok: false, error: 'This sign-in asks to go back to an address the editor did not register. Start again from your editor.' };
+  if (!client) return { ok: false, error: 'This agent is not registered with Builder Day. Remove the server from your agent and add it again.' };
+  if (!redirect || !redirectFor(client, redirect)) return { ok: false, error: 'This sign-in asks to go back to an address the agent did not register. Start again from your agent.' };
   const back = (err: string) => withQuery(redirect, { error: err, state: q.state || undefined });
   if (q.response_type !== 'code') return { ok: false, error: 'This editor asked for a kind of sign-in we do not offer.', back: back('unsupported_response_type') };
   if (!q.code_challenge || q.code_challenge_method !== 'S256') return { ok: false, error: 'This editor did not send the check we need (PKCE with S256).', back: back('invalid_request') };
@@ -178,8 +178,8 @@ export function withQuery(url: string, q: Record<string, string | undefined>): s
 /* Allow (or Cancel) on the page: the code goes back to the editor's redirect */
 export function answerAsk(sealed: string, person: string | null): { ok: true; to: string } | { ok: false; error: string } {
   const a = unseal<Ask>('ask', sealed);
-  if (!a) return { ok: false, error: 'This sign-in is not one of ours. Start again from your editor.' };
-  if (Date.now() > a.x) return { ok: false, error: 'This sign-in waited too long. Start again from your editor.' };
+  if (!a) return { ok: false, error: 'This sign-in is not one of ours. Start again from your agent.' };
+  if (Date.now() > a.x) return { ok: false, error: 'This sign-in waited too long. Start again from your agent.' };
   if (!person) return { ok: true, to: withQuery(a.r, { error: 'access_denied', state: a.st || undefined }) };
   const code = seal('code', { p: person, c: a.c, r: a.r, ch: a.ch, res: a.res, x: Date.now() + CODE_MS, n: Math.random().toString(36).slice(2) });
   return { ok: true, to: withQuery(a.r, { code, state: a.st || undefined }) };

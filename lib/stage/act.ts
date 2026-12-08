@@ -66,7 +66,8 @@ export function act(deck: SceneRow[], row: StageRow, city: CityLive, a: StageAct
       return out({}, { build_end: Math.min(city.build_end ?? now, now), vote_end: now });
     }
     case 'talk': {
-      const on = row.timer.ends_at && row.timer.ends_at > now;
+      /* running or over time, a press stops it; the next press starts a fresh one for the next finalist */
+      const on = !!row.timer.ends_at;
       return out({ timer: { ...row.timer, ends_at: on ? null : now + talkMin * 60000, paused_left: null } });
     }
     case 'view': return out({ timer: { ...row.timer, view: a.v } });

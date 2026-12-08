@@ -1,7 +1,7 @@
 /* entries.ts: the one submit, for both doors (the form on a city's page and the editor's MCP tool), with the checks of
    lib/hackday-server.ts really run:
    - the clock: only while building runs in the entry's city, and not while a super admin has paused submissions;
-   - one entry per person: a second submit edits the first;
+   - one entry per person, submitted once: a second submit is refused (delete the entry to send another);
    - the repository (required): GitHub must be able to read it, and it must be made on the day (a block); a fork is a
      flag for the hosts;
    - the demo link: fetched once, guarded; no answer is a flag, never a block.
@@ -193,7 +193,7 @@ function clockSays(c: Row, now: number): string | null {
    follow. Everything else (the page, GitHub, the editor key, the capture, the fair-play checks) runs after it, in
    submit-job.ts, and the version is shown only once that is done. event: the entry's event (Builder Day unless named;
    the editor server names the one of the person's key). */
-export async function submitEntry(who: Person | { auth: string }, input: SubmitInput, o: { via: 'web' | 'editor'; upload?: Upload | null; keepPicture?: boolean; event?: string; fromPage?: boolean; rate?: [number, number] }): Promise<SubmitResult> {
+export async function submitEntry(who: Person | { auth: string }, input: SubmitInput, o: { via: 'web' | 'editor'; keepPicture?: boolean; event?: string; fromPage?: boolean; rate?: [number, number] }): Promise<SubmitResult> {
   const db = admin(), now = Date.now(), ev = o.event || EVENT_ID;
   /* one call for everything the press decides on: the person, the place on the list, the entry, the city, the event's
      check-in switch, and a hit on the allowance */
@@ -215,6 +215,10 @@ export async function submitEntry(who: Person | { auth: string }, input: SubmitI
   const clock = clockSays(c, now);
   if (clock) return { ok: false, status: 409, error: clock, field: 'closed' };
   if (!gate.ok) return { ok: false, status: gate.status, error: gate.error, field: 'room' };
+  /* one submit per person (owner, 2026-12-07): what was captured at the press is what voters see, so an entry is never
+     edited. A refused first submit leaves no entry, so it can be sent again; to send a different project, the person
+     deletes the entry and loses its votes */
+  if (old) return { ok: false, status: 409, error: CHECKS.find((x) => x.id === 'one')!.say!({}), field: 'one' };
 
   /* the public name: Luma's, or what the person types the first time; never from the email */
   const by = String(input.by || '').trim().slice(0, 60);
@@ -229,22 +233,19 @@ export async function submitEntry(who: Person | { auth: string }, input: SubmitI
   if (demo && !urlOK(demo)) return { ok: false, error: 'Check the demo link. It needs to be a full web address.', field: 'demo' };
   if (video && !urlOK(video)) return { ok: false, error: 'Check the video link. It needs to be a full web address.', field: 'video' };
 
-  /* the picture the person sent, kept now (it travels with this submit); named by the person when the entry is new */
-  const first = !old || !!old.held_at;
-  const upload = o.upload ? await store(cityId, 'up-' + (old?.id || p.id), o.upload) : null;
-  if (o.upload && !upload) return { ok: false, error: 'The picture could not be saved. Try again.', field: 'picture' };
+  /* always a first submit now; the picture comes from the page only (the capture's screenshot, else its share image) */
+  const first = true;
 
-  /* one call for the write: the entry when there is none (held until its checks are done; an edit leaves the shown
-     version in place), the submission, and the entry as the person's page shows it */
-  const input2: Input = { repo, demo, video, keep: !!o.keepPicture, fromPage: !!o.fromPage, via: o.via, upload };
-  /* the page goes to a reader now, beside the other steps, unless the shown version was read from the same link in the
-     last half hour (that reading stands) or no reader is up (the run reads it in a sandbox of its own) */
-  const reread = !first && !!old && old.url === demo && old.capture === 'done' && !!old.captured_at && now - new Date(old.captured_at).getTime() < 30 * 60_000;
-  const queue = captureOn() && !!demo && !reread && (await readersUp()) > 0;
+  /* one call for the write: the entry (held until its checks are done), the submission, and the entry as the person's
+     page shows it */
+  const input2: Input = { repo, demo, video, keep: !!o.keepPicture, fromPage: !!o.fromPage, via: o.via, upload: null };
+  /* the page goes to a reader now, beside the other steps, unless no reader is up (the run reads it in a sandbox of its
+     own) */
+  const queue = captureOn() && !!demo && (await readersUp()) > 0;
   const steps0 = firstSteps({ demo: !!demo, repo: !!repo, capture: captureOn() && !!demo });
   if (queue) steps0.capture = { s: 'run', say: 'Waiting for a browser' };
   const w = await db.rpc('press_write', {
-    person: p.id, city: cityId, ev, entry: old?.id || null, name: newName,
+    person: p.id, city: cityId, ev, entry: null, name: newName,
     fresh: { slug: 'new-' + Math.random().toString(36).slice(2, 10), url: demo || repo, repo: repo || '', via: o.via },
     sub: { first, pressed_at: new Date(now).toISOString(), input: input2, steps: steps0, cap: queue ? 'queued' : 'none' },
   });
@@ -270,8 +271,13 @@ export async function deleteEntry(p: Person, event: string = EVENT_ID): Promise<
   if (!gate.ok && gate.field === 'list') return { ok: false, status: gate.status, error: gate.error, field: 'list' };
   if (c.build_end && Date.now() >= new Date(c.build_end as string).getTime()) return { ok: false, status: 409, error: closedSay(c.name as string, c.build_end as string, c.offset_min as number) };
   if (!gate.ok) return { ok: false, status: gate.status, error: gate.error, field: 'room' };
+  /* a host removed it (it broke the rules): it is not swapped for another project (the rules: you cannot submit something
+     else instead) */
+  const { data: ck } = await db.from('entry_checks').select('review').eq('entry', e.id as string).maybeSingle();
+  if (ck?.review === 'removed') return { ok: false, status: 409, error: 'A host removed this entry, so you can’t send a different project instead. Talk to the host in the room.' };
   await db.from('submissions').update({ state: 'replaced', done_at: new Date().toISOString() }).eq('entry', e.id as string).in('state', ['checking', 'held']);
-  const { error } = await db.from('entries').delete().eq('id', e.id as string);
+  /* kept first (deleted_entries), so a host can restore it if the delete was a mistake */
+  const { error } = await db.rpc('delete_entry_kept', { entry_id: e.id as string, by_person: p.id });
   if (error) { console.error('entry delete failed:', error.message); return { ok: false, status: 500, error: 'Your entry could not be deleted. Try again in a minute.' }; }
   forget(e.city as string);
   return { ok: true };
@@ -281,25 +287,4 @@ export async function deleteEntry(p: Person, event: string = EVENT_ID): Promise<
 export async function shareImageUrl(city: string, key: string, demo: string): Promise<string | null> {
   const img = await shareImage(demo);
   return img ? store(city, key, img) : null;
-}
-
-/* Refresh picture: the demo's share image again (the person's own upload is replaced only when they ask) */
-export async function refreshPicture(entryId: string, o: { anyTime?: boolean } = {}): Promise<{ ok: true; picture: string | null } | { ok: false; error: string }> {
-  const db = admin();
-  const { data: e } = await db.from('entries').select('id, city, url, repo').eq('id', entryId).maybeSingle();
-  if (!e) return { ok: false, error: 'That entry is gone.' };
-  if (e.url === e.repo) return { ok: false, error: 'This entry has no demo link to take a picture from.' };
-  /* the builder's own refresh keeps the submit clock (not while paused, not after building closes); a host may any time */
-  if (!o.anyTime) {
-    const { data: c } = await db.from('cities').select('*').eq('id', e.city).single();
-    const clock = c ? clockSays(c, Date.now()) : 'That city is not one of ours.';
-    if (clock) return { ok: false, error: clock };
-  }
-  const s = await shareImage(e.url as string);
-  if (!s) return { ok: false, error: 'The demo page has no share image we could read. Upload a picture instead.' };
-  const u = await store(e.city as string, e.id as string, s);
-  if (!u) return { ok: false, error: 'The picture could not be saved. Try again.' };
-  await db.from('entries').update({ picture: u, picture_from: 'share' }).eq('id', e.id);
-  forget(e.city as string);
-  return { ok: true, picture: u };
 }

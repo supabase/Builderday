@@ -51,7 +51,7 @@ function DryRun({ city, cityId, auto, step, hold }: { city: string; cityId: stri
   return (
     <figure ref={box} className="pf-dry" aria-labelledby="pf-dry-cap">
       <div className="pf-dry-takes" role="group" aria-label="Two ways to submit">
-        {([['browser', 'In the browser'], ['editor', 'From your editor']] as [Take, string][]).map(([t, label]) => (
+        {([['browser', 'In the browser'], ['editor', 'From your agent']] as [Take, string][]).map(([t, label]) => (
           <button key={t} type="button" className="pf-key pf-take" aria-pressed={take === t} onClick={() => pick(t)}>{label}</button>
         ))}
       </div>

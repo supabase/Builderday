@@ -32,7 +32,7 @@ const CRITERIA: Criterion[] = [{ id: 'idea', name: 'Idea' }, { id: 'build', name
 export const BUILDER_DAY: Format = {
   decide: 'both', scouting: 'budget', scoutBudget: 10, criteria: CRITERIA,
   finalOn: true, finalists: 3, finalBy: 'pickers', pickers: 'the Supabase team',
-  buildMin: 90, voteAfter: 0, showAt: 60, publicAt: 0, scoutAt: 60, scoutWeight: 5, voteBudget: 10,
+  buildMin: 90, voteAfter: 0, showAt: 60, publicAt: 0, scoutAt: 0, scoutWeight: 5, voteBudget: 10,
   roomCode: true, repoRequired: true, repoNew: true, demoRequired: true,
   prize: 'A MacBook Pro', placePrize: 'A Meta Quest 3',
 };

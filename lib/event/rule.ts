@@ -16,7 +16,7 @@ export const IN_ROOM_NEXT = 'Checked in: you can submit.';
 export const checkInStep = (city: string) => 'You’re on ' + city + '’s list. A host checks you in at the door, then you can submit.';
 export const NOT_SAVED = 'Not saved yet. Your links stay here until you’re checked in.';
 /* for the editor */
-export const EDITOR_ROOM = 'Your editor can submit once a host has checked you in.';
+export const EDITOR_ROOM = 'Your agent can submit once a host has checked you in.';
 
 /* the email sign-in, when its switch is off */
 export const EMAIL_OFF = 'Sign in with your Supabase account.';

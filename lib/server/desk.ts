@@ -9,7 +9,7 @@ import { checkIn, uncheck } from './room';
 import { send } from './mail';
 import { forget } from './snapshot';
 import { nudgeStage } from './stage-nudge';
-import { refreshPicture } from './entries';
+import { captureEntry, captureOn } from './capture';
 import { publish } from './submit-job';
 import { checkEntry, setHeld } from './checks';
 import { placeStuffing, stuffing, VOTE_COLS, type Stuffed } from './votes-check';
@@ -30,6 +30,7 @@ import { calendarEvents } from './luma';
 import { formatProblem, formatRow, publicVotes, rankValue, ranked, PRESETS, type Format } from '@/lib/event/format';
 import { EVENT, RUN } from '@/lib/day-data';
 import { partnerH, partnersOf } from '@/lib/stage/rows';
+import { MAX_PARTNERS } from '@/lib/stage/types';
 import { stageFiles } from './uploads';
 const EVENT_DAY = EVENT.year + '-12-' + String(EVENT.day).padStart(2, '0');
 
@@ -139,7 +140,8 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
     cur && (host || scout) ? db.from('entries').select(ENTRY_COLS).eq('city', cur).order('created_at', { ascending: false }) : none,
     cur && (host || scout) && slices.indexOf('votes') >= 0 ? paged((a, b) => db.from('votes').select(VOTE_COLS).eq('entries.city', cur).eq('kind', 'public').order('id').range(a, b)) : none,
     cur && scout && ev?.f.scouting === 'scores' ? db.from('scores').select('criterion, score, entries!inner(no, city)').eq('scout', d.person.id).eq('entries.city', cur) : none,
-    cur && scout && ev?.f.scouting !== 'scores' ? asPerson(d.person.id).rpc('my_scouting', { c: cur }) : none,
+    /* where votes and scouts decide together, a scout votes on the city page like anyone: no votes here */
+    cur && scout && ev?.f.scouting !== 'scores' && ev?.f.decide !== 'both' ? asPerson(d.person.id).rpc('my_scouting', { c: cur }) : none,
     cur && host ? db.from('passes').select('id, source, created_at, checked_in_at, checked_in_how, list_email, editor_seen_at, people!passes_person_fkey(id, email, name, signed_in_at, entries!entries_owner_fkey(no, event))').eq('city', cur).order('created_at', { ascending: false }).limit(5000) : none,
     cur && host ? db.from('scenes').select('id, position, kind, title, data, notes, hidden, event').eq('city', cur).order('position') : none,
     d.super && all.length > 1 ? paged((a, b) => db.from('passes').select('event').order('id').range(a, b)) : none,
@@ -214,6 +216,14 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
       const ids = new Map(((placeEntries.data || []) as Row[]).map((e) => [e.no as number, e.id as string]));
       state.entries.forEach((e) => { const x = byEntry.get(ids.get(e.no) || ''); if (x) { const dr = (x.draft || {}) as Row; e.pending = { id: x.id as string, state: x.state as 'checking' | 'held', note: (x.note as string) || null, name: (dr.name as string) || null, url: (dr.url as string) || null }; } });
     }
+    /* entries their builders deleted, kept (2026-12-08): a host can put one back */
+    if (host) {
+      const { data: del } = await db.from('deleted_entries').select('id, no, name, owner, votes_n, deleted_at').eq('city', cur).is('restored_at', null).order('deleted_at', { ascending: false }).limit(100);
+      const owners = [...new Set(((del || []) as Row[]).map((x) => x.owner as string).filter(Boolean))];
+      const { data: ps } = owners.length ? await db.from('people').select('id, name, email').in('id', owners) : { data: [] };
+      const who = new Map(((ps || []) as Row[]).map((p) => [p.id as string, (p.name as string) || (p.email as string)]));
+      state.deleted = ((del || []) as Row[]).map((x) => ({ id: x.id as string, no: (x.no as number) ?? null, name: x.name as string, by: who.get(x.owner as string) || '', votes: (x.votes_n as number) || 0, at: ms(x.deleted_at)! }));
+    }
     /* the place's own scouts, named by its hosts (2026-12-07); the role row's id, to remove one */
     if (host) {
       const { data: jr } = await db.from('roles').select('id, budget, people!roles_person_fkey(email, name, signed_in_at)').eq('role', 'scout').eq('city', cur).order('created_at');
@@ -266,7 +276,7 @@ export type ActResult = { ok: true; [k: string]: unknown } | { ok: false; error:
 const NEEDS: Record<string, Need> = {
   'import.preview': 'host', 'import.commit': 'host', 'guest.add': 'host', 'guest.remove': 'host', 'guest.in': 'host', 'guest.out': 'host',
   'guest.editor': 'host',
-  'entry.hide': 'host', 'entry.show': 'host', 'submission.publish': 'host', 'entry.check': 'host', 'entry.clear': 'host', 'entry.remove': 'host', 'entry.hold': 'host', 'entry.reopen': 'super', 'tie.settle': 'host', 'tie.clear': 'host', 'final.order': 'host', 'final.clear': 'host', 'entry.picture': 'host', 'clock.add': 'host', 'clock.start': 'host',
+  'entry.hide': 'host', 'entry.show': 'host', 'submission.publish': 'host', 'entry.check': 'host', 'entry.clear': 'host', 'entry.remove': 'host', 'entry.hold': 'host', 'entry.reopen': 'host', 'entry.restore': 'host', 'tie.settle': 'host', 'tie.clear': 'host', 'final.order': 'host', 'final.clear': 'host', 'entry.picture': 'host', 'clock.add': 'host', 'clock.start': 'host',
   'scene.add': 'host', 'scene.update': 'host', 'scene.move': 'host', 'scene.remove': 'host',
   'scout.vote': 'scout-or-host', 'scout.score': 'scout-or-host',
   'import.all': 'admin', 'clock.end': 'super', 'city.update': 'admin', 'role.add': 'admin', 'role.remove': 'admin', 'role.again': 'admin', 'scout.add': 'host', 'scout.remove': 'host', 'switch': 'admin',
@@ -426,12 +436,21 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       await log(d, 'show submit', city, sub.entry as string);
       return { ok: true };
     }
+    /* an entry its builder deleted, back with its number, votes, reactions and check (deleted_entries) */
+    case 'entry.restore': {
+      const kid = typeof a.id === 'string' ? a.id : '';
+      const { data: k } = await db.from('deleted_entries').select('id, city, name').eq('id', kid).maybeSingle();
+      if (!k || k.city !== city) return { ok: false, error: 'That deleted entry is not in this city.', status: 404 };
+      const r = await db.rpc('restore_entry', { kept_id: kid, by_person: d.person.id });
+      if (r.error) return { ok: false, error: /builder has an entry/.test(r.error.message) ? 'Its builder has submitted another project since. That one has to be deleted first.' : /already restored/.test(r.error.message) ? 'It is back already.' : 'It could not be restored. Try again.', status: 409 };
+      forget(city!); await log(d, 'restore entry', city, r.data as string, { name: k.name });
+      return { ok: true };
+    }
     case 'entry.hide':
     case 'entry.show': {
       if (a.action === 'entry.show') {
         const { data: k } = await db.from('entries').select('id, entry_checks(review)').eq('city', city!).eq('no', Number(a.no)).maybeSingle();
         const ck = k ? (Array.isArray(k.entry_checks) ? k.entry_checks[0] : k.entry_checks) as Row | null : null;
-        if (ck?.review === 'removed' && !d.super) return { ok: false, error: 'This entry was removed after a check. Only a super admin can bring it back.', status: 409 };
         if (ck?.review === 'removed') await db.from('entry_checks').update({ review: null, review_sig: [], review_note: null, review_by: null, review_at: null }).eq('entry', k!.id as string);
       }
       const { data, error } = await db.from('entries').update({ hidden_at: a.action === 'entry.hide' ? new Date().toISOString() : null }).eq('city', city!).eq('no', Number(a.no)).select('id').maybeSingle();
@@ -440,7 +459,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       return { ok: true };
     }
     /* the checks: read again now; a host's decision (cleared covers the reasons it saw; removed hides the entry and
-       tells the builder why); a super admin takes a decision back */
+       tells the builder why); a host takes a decision back */
     case 'entry.check':
     case 'entry.clear':
     case 'entry.remove':
@@ -467,7 +486,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
         forget(city!); await log(d, 'reopen entry', city, e.id as string);
         return { ok: true };
       }
-      if (ck?.review === 'removed') return { ok: false, error: 'This entry was removed. Only a super admin can take that back.', status: 409 };
+      if (ck?.review === 'removed') return { ok: false, error: 'This entry was removed. Take the decision back first.', status: 409 };
       /* a host holds an entry by hand: off the public list until someone clears it */
       if (a.action === 'entry.hold') {
         await db.from('entry_checks').upsert({ entry: e.id as string, review: 'held', review_sig: [], review_note: note || null, review_by: d.person.id, review_at: at }, { onConflict: 'entry' });
@@ -493,9 +512,11 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
     case 'entry.picture': {
       const { data } = await db.from('entries').select('id').eq('city', city!).eq('no', Number(a.no)).maybeSingle();
       if (!data) return { ok: false, error: 'That entry is not in this city.', status: 404 };
-      const r = await refreshPicture(data.id, { anyTime: true });
-      if (!r.ok) return { ok: false, error: r.error, status: 422 };
-      await log(d, 'refresh picture', city, data.id);
+      /* the page read again, as at the submit: the screenshot, the clip and the icon */
+      if (!captureOn()) return { ok: false, error: 'Screenshots are off on this site.', status: 422 };
+      const r = await captureEntry(data.id, { wait: 30_000 });
+      if (!r.ok) return { ok: false, error: r.why === 'no demo' ? 'This entry has no link to an app to take a screenshot of.' : r.why === 'busy' ? 'No browser is free right now. It is queued, and the screenshot comes within a few minutes.' : 'The page did not load. Check that it is online, then try again.', status: 422 };
+      await log(d, 'take the screenshot again', city, data.id);
       return { ok: true };
     }
     case 'clock.start':
@@ -559,7 +580,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       if (typeof a.editor === 'string') patch.editor_name = a.editor.slice(0, 40) || null;
       if (typeof a.prize === 'string') patch.prize = a.prize.trim().slice(0, 120) || null;
       if (Array.isArray(a.partners)) {
-        const list = (a.partners as unknown[]).slice(0, 4).map((x) => (x && typeof x === 'object' ? x : {}) as { name?: unknown; logo?: unknown; h?: unknown })
+        const list = (a.partners as unknown[]).slice(0, MAX_PARTNERS).map((x) => (x && typeof x === 'object' ? x : {}) as { name?: unknown; logo?: unknown; h?: unknown })
           .map((x) => ({ name: String(x.name || '').trim().slice(0, 60), logo: String(x.logo || '').trim().slice(0, 400), h: partnerH(x.h) }))
           .filter((x) => x.name || x.logo);
         const bad = list.find((x) => !x.logo || !(/^(https:\/\/|\/stage\/partners\/)/.test(x.logo) || x.logo.startsWith(stageFiles())));

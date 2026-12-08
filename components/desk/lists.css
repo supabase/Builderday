@@ -157,18 +157,12 @@
 .dl-ck-steps li { padding-left: 2px; text-wrap: pretty; }
 .dl-ck-steps li::marker { color: var(--c-ink-2); font-variant-numeric: tabular-nums; }
 .dl-ck-quiet { margin: 0; font-size: var(--t-xs); line-height: 1.45; color: var(--c-ink-2); }
-.dl-ck-quote { margin: 0; padding-left: var(--s-3); box-shadow: inset 2px 0 0 var(--dk-edge); font-size: var(--t-sm); line-height: 1.5; color: var(--c-ink); text-wrap: pretty; overflow-wrap: anywhere; }
-.dl-ck-quote::before { content: '“'; } .dl-ck-quote::after { content: '”'; }
 .dk-t.dl-look { flex: none; gap: 4px; min-height: 0; }
 @media (pointer: coarse) { .dk-t.dl-look { position: relative; } .dk-t.dl-look::before { content: ''; position: absolute; inset: -12px -8px; } }
 .dl-ck-done { justify-items: start; font-size: var(--t-sm); }
 .dl-ck-done p { margin: 0; color: var(--c-ink-2); }
 .dl-ck-done b { color: var(--c-ink); font-weight: var(--w-semibold); }
-.dl-ck-decide { padding-top: var(--s-4); box-shadow: inset 0 1px 0 var(--c-line); }
-.dl-ck-decide > h4 label { cursor: pointer; }
-.dl-ck-decide > div { max-width: 40rem; }
 .dl-ck-decide .dk-ck-note { width: 100%; }
-.dl-ck-decide .dk-acts-row { margin-top: var(--s-1); }
 .dk .dl-ck .fm-b.dl-ck-rm { color: #ff8a8d; }
 
 /* the timeline: full width of the band; on a phone the key stacks and the caption keeps to its four slots */
@@ -208,9 +202,30 @@
 }
 }
 /* a quiet key in the decision row lines its word up with the text above it */
-.dk .dl-ck-done .fm-b.dl-quiet, .dk .dl-ck-decide .fm-b.dl-ck-rm { margin-left: calc(var(--s-3) * -1 + var(--s-2)); }
+.dk .dl-ck-done .fm-b.dl-quiet { margin-left: calc(var(--s-3) * -1 + var(--s-2)); }
 /* the head keeps the chevron on the first line: the meta wraps inside itself */
 .dl-ck-t { flex-wrap: nowrap; }
 .dl-ck-tier { flex: none; }
 .dl-ck-at { flex: 0 1 auto; min-width: 0; }
 @media (max-width: 559px) { .dl-ck-t { flex-wrap: wrap; } .dl-ck-at { flex-basis: calc(100% - 40px); order: 3; padding-left: 16px; } .dl-chev { order: 2; } }
+
+/* the builder's word as one line, and the decision with its note only when asked for */
+.dl-ck-said { margin: 0; font-size: var(--t-sm); line-height: 1.45; color: var(--c-ink-2); overflow-wrap: anywhere; }
+.dl-ck-said b { color: var(--c-ink); font-weight: var(--w-medium); }
+.dl-ck-decide { display: grid; gap: var(--s-3); padding-top: var(--s-3); border-top: var(--line-thin, 1px) solid var(--c-line); }
+.dl-ck-field { display: grid; gap: var(--s-1); max-width: 40rem; }
+.dl-ck-lab { font: var(--w-medium) var(--t-xs)/1.5 var(--font-sans); color: var(--c-ink-2); }
+
+/* entries their builders deleted, kept for a host to restore: quiet, under the list */
+.dl-del { margin-top: var(--s-6); padding-top: var(--s-4); box-shadow: inset 0 1px 0 var(--c-line); }
+.dl-del-h { display: flex; align-items: baseline; gap: var(--s-2); margin: 0; font-size: var(--t-base, 16px); font-weight: var(--w-medium); color: var(--c-ink); }
+.dl-del-h small { font-size: 13px; font-weight: 400; color: var(--c-ink-3); font-variant-numeric: tabular-nums; }
+.dl-del .dk-note { margin: var(--s-1) 0 var(--s-3); }
+.dl-del-list { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.dl-del-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s-1) var(--s-3); padding: var(--s-3) var(--s-4); border-radius: var(--dk-r); box-shadow: inset 0 0 0 1px var(--c-line); }
+.dl-del-row > .dk-status { grid-column: 1 / -1; margin: 0; }
+.dl-del-row > .dk-status:empty { display: none; }
+.dl-del-what { display: grid; gap: 2px; min-width: 0; }
+.dl-del-what b { font-weight: var(--w-medium); color: var(--c-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-del-b { min-width: 11ch; justify-content: center; }
+.dl-del-what span { font-size: 13px; color: var(--c-ink-3); overflow-wrap: anywhere; }

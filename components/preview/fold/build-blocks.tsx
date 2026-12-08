@@ -50,7 +50,7 @@ export const BuildBlocks = memo(function BuildBlocks({ p, look, way, setWay, you
             </li>
           ))}
           <li className="bb-row bb-sub" data-on={sent ? '' : undefined} data-now={sent ? '' : undefined}>
-            <span className="rk">{pad(SUBMIT_AT)}</span><i aria-hidden="true" /><span className="nm" key={way}>Submitted <em>{way === 'browser' ? 'in the browser' : 'from your editor'}</em></span><span className="ct">{you ? you.code : ''}</span>
+            <span className="rk">{pad(SUBMIT_AT)}</span><i aria-hidden="true" /><span className="nm" key={way}>Submitted <em>{way === 'browser' ? 'in the browser' : 'from your agent'}</em></span><span className="ct">{you ? you.code : ''}</span>
           </li>
         </ol>
       ) : null}
@@ -58,7 +58,7 @@ export const BuildBlocks = memo(function BuildBlocks({ p, look, way, setWay, you
         <div className="how-ways" role="group" aria-label="Two ways to submit">
           <span className="wk">Submit</span>
           {(['browser', 'editor'] as const).map((w) => (
-            <button key={w} type="button" aria-pressed={way === w} onClick={() => setWay(w)}>{w === 'browser' ? 'In your browser' : 'From your editor'}</button>
+            <button key={w} type="button" aria-pressed={way === w} onClick={() => setWay(w)}>{w === 'browser' ? 'In your browser' : 'From your agent'}</button>
           ))}
         </div>
       ) : null}

@@ -47,7 +47,7 @@ export const SubmitWays = memo(function SubmitWays({ p, look: w, way, setWay, yo
   const state = sent ? 'Submitted' : p > w.lead ? 'Submitting' : 'Building';
   const label = way === 'browser'
     ? `Submitting in the browser: on supabase.com/builderday you paste your GitHub repo and the link to your app, the three checks pass (a public repo, a real project verified behind the scenes, before minute ${END_MIN}), and at minute ${w.at} it is submitted.`
-    : `Submitting from your editor: you ask it to submit, the builder-day server sends your GitHub repo and the link to your app, the same three checks pass, and at minute ${w.at} it is submitted.`;
+    : `Submitting from your agent: you ask it to submit, the builder-day server sends your GitHub repo and the link to your app, the same three checks pass, and at minute ${w.at} it is submitted.`;
   const caret = (on: boolean) => (on ? <i className="sw-cur" aria-hidden="true" /> : null);
   return (
     <div className="sw" data-chrome={w.chrome} style={{ ['--sw-swap' as string]: w.swapMs + 'ms', ['--sw-rise' as string]: w.swapRise + 'px' } as CSSProperties}>
@@ -83,7 +83,7 @@ export const SubmitWays = memo(function SubmitWays({ p, look: w, way, setWay, yo
         <div className="how-ways" role="group" aria-label="Two ways to submit">
           <span className="wk">Submit</span>
           {(['browser', 'editor'] as const).map((x) => (
-            <button key={x} type="button" aria-pressed={way === x} onClick={() => setWay(x)}>{x === 'browser' ? 'In your browser' : 'From your editor'}</button>
+            <button key={x} type="button" aria-pressed={way === x} onClick={() => setWay(x)}>{x === 'browser' ? 'In your browser' : 'From your agent'}</button>
           ))}
         </div>
       ) : null}

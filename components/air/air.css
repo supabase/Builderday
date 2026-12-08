@@ -607,6 +607,8 @@ button.oa-vb:focus-visible { outline: 2px solid var(--pf-ink); outline-offset: 3
 .oa-mix-left { margin: 0; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
 .oa-mix-left-n { font: 500 clamp(36px, 3.6vw, 52px)/1 var(--wh-sans); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--pf-ink); }
 .oa-mix-left-k { font: 500 13px/1.2 var(--oa-mono); color: var(--pf-muted); }
+/* after the close: what happens now (the pitches, the judges), under the Closed line */
+.oa-mix-next { margin: 8px 0 0; max-width: 34ch; font: 400 15px/1.45 var(--wh-sans); color: var(--pf-soft); text-wrap: pretty; }
 
 /* the vote tape: while a city's counts hide, votes land without saying for what. It sits on the chart's frame: the
    canvas draws the ruler, the Live line, the dots; the words are placed on the same cells (vote-tape.tsx) */
@@ -821,12 +823,23 @@ html[data-sk-depth='big'] .oa-mix[data-chart]:not([data-chart='globe']) .oa-mix-
 .oa-ctrl .oa-search-x { position: absolute; right: 0; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--pf-muted); font: 400 18px/1 var(--wh-sans); cursor: pointer; }
 .oa-ctrl .oa-search-x:focus-visible { outline: 2px solid var(--pf-ink); outline-offset: -3px; }
 @media (hover: hover) and (pointer: fine) { .oa-ctrl .oa-search-x:hover { color: var(--pf-ink); } }
-@media (max-width: 600px) {
+/* the order tabs and the search answer to the ranking's width, not the window's: one row while both fit (about 680px
+   with Your votes), else the tabs fill the first row and the search the second, so neither row is left part-empty. A
+   tab never breaks its label; under 420px Your votes says Yours (its aria-label keeps the whole) */
+.oa-tools { container: oa-tools / inline-size; }
+.oa-ctrl .oa-seg [data-slot='segmented-control-item'] { white-space: nowrap; }
+.oa-ctrl .oa-yv-s { display: none; }
+@container oa-tools (max-width: 680px) {
   .oa-ctrl { width: 100%; }
   .oa-ctrl .oa-seg { flex: 1 1 100%; }
-  .oa-ctrl .oa-seg [data-slot='segmented-control-item'] { flex: 1 1 0; padding: 0 8px; }
+  .oa-ctrl .oa-seg [data-slot='segmented-control-item'] { flex: 1 1 auto; padding: 0 12px; }
   .oa-ctrl .oa-search { flex: 1 1 100%; border-left: 0; border-top: 1px solid var(--pf-rule); }
   .oa-ctrl .oa-search [data-slot='input'] { width: 100%; }
+}
+@container oa-tools (max-width: 420px) {
+  .oa-ctrl .oa-seg [data-slot='segmented-control-item'] { padding: 0 8px; }
+  .oa-ctrl .oa-yv-l { display: none; }
+  .oa-ctrl .oa-yv-s { display: inline; }
 }
 @media (prefers-reduced-motion: reduce) { .oa-ctrl .oa-seg [data-slot='segmented-control-item'], .oa-ctrl .oa-seg-i { transition: none; } .oa-ctrl .oa-seg [data-slot='segmented-control-item']:active { scale: 1; } }
 

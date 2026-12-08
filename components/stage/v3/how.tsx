@@ -6,15 +6,15 @@ import type { P } from './scenes';
 
 /* How it works (owner, 2026-12-04): the 90-minute block drawn on the same timeline the room then watches on Live, one
    beat a press: the minutes, building (the whole block), voting (from the start, counts hidden), minute 60 (the counts
-   show, scouts vote), minute 90 (everything closes, the top 3 demo, the hosts decide). Minutes only, never a clock
+   show), minute 90 (everything closes, the top 3 demo, the hosts decide). Minutes only, never a clock
    time: nobody knows when the host will press Start. The last press is the rules. */
 
 const BEATS: { a: string; b: string }[] = [
   { a: '90 minutes', b: 'to build and vote.' },
   { a: 'Build and submit', b: 'the whole 90 minutes.' },
   { a: 'Anyone can vote', b: 'In this room or anywhere, from the start. Counts stay hidden.' },
-  { a: 'Counts show at 60', b: 'Scouts vote too.' },
-  { a: 'All closes at 90', b: 'The top 3 demo. The hosts pick the order.' },
+  { a: 'Counts show at 60', b: 'Everyone sees the ranking.' },
+  { a: 'All closes at 90', b: 'The top 3 demo. The judges pick the winner.' },
 ];
 
 export function How(p: P) {
