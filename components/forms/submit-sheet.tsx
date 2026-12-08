@@ -209,7 +209,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
         {/* delete stands apart, under a rule; once asked, it becomes a framed button with a way back */}
         {live ? (
           <div ref={delRef} className="mt-6 flex scroll-mb-10 flex-wrap items-center gap-x-4 gap-y-1 pt-4 rule-t" data-del={del || undefined}>
-            {del === 'ask' ? <p className={FM_NOTE + ' basis-full pb-2'}>This takes your project off the {cityName || 'city'} ranking. You lose all the votes it has. You can submit a different project until building closes.</p> : null}
+            <p className={FM_NOTE + ' basis-full pb-2'}>{del === 'ask' ? <>This takes your project off the {cityName || 'city'} ranking. You lose all the votes it has. You can submit a different project until building closes.</> : 'Want to submit a different project? Delete this entry, then submit the new one. You lose all the votes this entry has.'}</p>
             <button className={del ? 'fm-b' : FM_T} type="button" disabled={del === 'busy'} aria-live="polite" aria-busy={del === 'busy' || undefined} onClick={async () => {
               if (del !== 'ask') { setDel('ask'); return; }
               setDel('busy'); const r = await store.deleteEntry();
