@@ -537,8 +537,11 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
     case 'scene.move': {
       /* the whole order, as a list of ids; anything missing keeps its place after the listed ones */
       const ids = Array.isArray(a.order) ? (a.order as unknown[]).map(String) : [];
-      const { data: all } = await db.from('scenes').select('id').eq('city', city!).order('position');
-      const rest = (all || []).map((r) => r.id as string).filter((id) => ids.indexOf(id) < 0), order = ids.filter((id) => (all || []).some((r) => r.id === id)).concat(rest);
+      const { data: all } = await db.from('scenes').select('id, kind, event').eq('city', city!).order('position');
+      const rest = (all || []).map((r) => r.id as string).filter((id) => ids.indexOf(id) < 0), asked = ids.filter((id) => (all || []).some((r) => r.id === id)).concat(rest);
+      /* Doors and Welcome open the deck and stay there, whatever order comes in */
+      const fixed = (all || []).filter((r) => r.event && (r.kind === 'doors' || r.kind === 'welcome')).sort((x, y) => (x.kind === 'doors' ? 0 : 1) - (y.kind === 'doors' ? 0 : 1)).map((r) => r.id as string);
+      const order = fixed.concat(asked.filter((id) => fixed.indexOf(id) < 0));
       for (const [k, id] of order.entries()) await db.from('scenes').update({ position: k + 1 }).eq('id', id).eq('city', city!);
       await log(d, 'reorder slides', city);
       return { ok: true };

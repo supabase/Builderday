@@ -1,7 +1,8 @@
 'use client';
-/* Stage: the city's deck as a list. Add a slide (a speaker, words, a link, or a product; folded away at the top), move one
-   up or down or to a position, hide or show it, delete one of your own. The event's own scenes can be hidden, never deleted. */
-import { useState, type FormEvent } from 'react';
+/* Stage: the city's deck as a list. Add a slide (a speaker, words, a link, or a product; folded away at the top), drag one
+   by its grip to its place, move one up or down or to a position (the keys, for the keyboard), hide or show it, delete
+   one of your own. The event's own scenes can be hidden, never deleted. */
+import { useRef, useState, type FormEvent, type PointerEvent as RPointerEvent } from 'react';
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
 import type { DeskAct, DeskCity, DeskScene, DeskState } from '@/lib/event/desk';
 import { IconOut, More, Pick, Seg, Status, usePress, type Ask } from './parts';
@@ -13,6 +14,9 @@ const KIND: Record<string, string> = { speaker: 'Speaker', words: 'Words', link:
   tour: 'Tour', supabase: 'Supabase tour', how: 'Timeline', say: 'Say', line: 'Line', deadline: 'Deadline', rules: 'Rules', prizes: 'Prizes', submit: 'Submit', questions: 'Questions', building: 'Live', voting: 'Voting',
   showcase: 'Showcase', top3: 'Top 3', final: 'Final' };
 type Kind = 'speaker' | 'words' | 'link' | 'product';
+/* the deck opens with these, in this order, and they stay there: nothing moves them or goes before them */
+const PINNED = ['doors', 'welcome'];
+const pinned = (sc: DeskScene) => sc.event && PINNED.includes(sc.kind);
 const KINDS: Kind[] = ['speaker', 'words', 'link', 'product'];
 function sub(sc: DeskScene): string {
   const d = sc.data as Record<string, string | string[]>;
@@ -29,18 +33,46 @@ export function Deck({ s, c, act, ask }: { s: DeskState; c: DeskCity; act: DeskA
   const [f, setF] = useState<Record<string, string>>({});
   const set = (k: string) => (e: { target: { value: string } }) => setF((o) => ({ ...o, [k]: e.target.value }));
   const [moving, setMoving] = useState<string | null>(null);
-  const order = s.scenes.map((x) => x.id);
+  /* the desk shows a new order at once (live.tsx), and puts its own back if saving fails */
+  const scenes = s.scenes, order = scenes.map((x) => x.id);
+  /* the first place a slide can go: after the fixed ones at the top */
+  const first = scenes.findIndex((x) => !pinned(x)) < 0 ? scenes.length : scenes.findIndex((x) => !pinned(x));
+  /* dragging a slide by its grip: where it would go (an index in the list, before that slide; the length: at the end) */
+  const [drag, setDrag] = useState<{ id: string; to: number } | null>(null);
+  const list = useRef<HTMLOListElement>(null);
+  const slotAt = (y: number) => {
+    const rows = Array.from(list.current?.children || []) as HTMLElement[];
+    const k = rows.findIndex((el) => { const r = el.getBoundingClientRect(); return y < r.top + r.height / 2; });
+    return Math.max(first, k < 0 ? rows.length : k);
+  };
+  const grab = (id: string) => (e: RPointerEvent<HTMLSpanElement>) => {
+    if (e.button !== 0 || busy) return;
+    e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);
+    setDrag({ id, to: order.indexOf(id) });
+  };
+  const drift = (e: RPointerEvent<HTMLSpanElement>) => {
+    if (!drag) return;
+    const to = slotAt(e.clientY); if (to !== drag.to) setDrag({ ...drag, to });
+  };
+  const drop = () => {
+    if (!drag) return;
+    const from = order.indexOf(drag.id), to = drag.to > from ? drag.to - 1 : drag.to;
+    setDrag(null);
+    if (from < 0 || to === from) return;
+    const next = order.filter((x) => x !== drag.id); next.splice(to, 0, drag.id);
+    run('s:' + drag.id, 'scene.move', { city: c.id, order: next });
+  };
   /* "Move to…": the slide goes to the picked position and the rest close up behind it; focus returns to its More key */
   const moveTo = (id: string, to: number) => {
     const from = order.indexOf(id); setMoving(null);
-    if (from < 0 || to === from) return;
+    if (from < 0 || to === from || to < first) return;
     const next = order.filter((x) => x !== id); next.splice(to, 0, id);
     run('s:' + id, 'scene.move', { city: c.id, order: next }).then(() => requestAnimationFrame(() => {
       document.querySelector<HTMLElement>('[data-mv="' + id + ':-1"]')?.closest('.dl-sl')?.querySelector<HTMLElement>('.dk-more-t')?.focus();
     }));
   };
   const move = (id: string, by: -1 | 1) => {
-    const i = order.indexOf(id), j = i + by; if (j < 0 || j >= order.length) return;
+    const i = order.indexOf(id), j = i + by; if (j < first || j >= order.length) return;
     const next = order.slice(); next[i] = order[j]; next[j] = id;
     /* focus stays on the slide that moved: on the same key, or the other one once it reaches an end */
     run('s:' + id, 'scene.move', { city: c.id, order: next }).then(() => requestAnimationFrame(() => {
@@ -110,12 +142,19 @@ export function Deck({ s, c, act, ask }: { s: DeskState; c: DeskCity; act: DeskA
         </CollapsiblePanel>
       </Collapsible>
 
-      {s.scenes.length ? (
-        <ol className="dk-list dl-list dl-deck">
-          {s.scenes.map((sc, i) => {
-            const k = 's:' + sc.id, kind = KIND[sc.kind] || sc.kind, line = sub(sc);
+      {scenes.length ? (
+        <ol ref={list} className="dk-list dl-list dl-deck" data-dragging={drag ? '' : undefined}>
+          {scenes.map((sc, i) => {
+            const fixed = pinned(sc), k = 's:' + sc.id, kind = KIND[sc.kind] || sc.kind, line = sub(sc);
             return (
-              <li key={sc.id} className={'dl-sl' + (sc.hidden ? ' is-off' : '')} data-on={s.onStage === sc.id ? '' : undefined} aria-current={s.onStage === sc.id ? 'step' : undefined}>
+              <li key={sc.id} className={'dl-sl' + (sc.hidden ? ' is-off' : '')} data-on={s.onStage === sc.id ? '' : undefined} aria-current={s.onStage === sc.id ? 'step' : undefined}
+                data-drag={drag?.id === sc.id ? '' : undefined} data-drop={drag && drag.to === i ? 'before' : drag && drag.to === scenes.length && i === scenes.length - 1 ? 'after' : undefined}>
+                {/* the grip: for the mouse, a pen or a finger; the keys on the right do the same for the keyboard */}
+                {fixed ? <span className="dl-grip is-fixed" aria-hidden="true" /> : (
+                  <span className="dl-grip" aria-hidden="true" title="Drag to move" onPointerDown={grab(sc.id)} onPointerMove={drift} onPointerUp={drop} onPointerCancel={() => setDrag(null)}>
+                    <svg viewBox="0 0 16 16"><circle cx="6" cy="4" r="1.1" /><circle cx="10" cy="4" r="1.1" /><circle cx="6" cy="8" r="1.1" /><circle cx="10" cy="8" r="1.1" /><circle cx="6" cy="12" r="1.1" /><circle cx="10" cy="12" r="1.1" /></svg>
+                  </span>
+                )}
                 <span className="dl-sl-no" aria-hidden="true">{i + 1}</span>
                 <div className="dl-sl-who">
                   <b><span className="sr-only">{'Slide ' + (i + 1) + ': '}</span>{sc.title}</b>
@@ -128,17 +167,19 @@ export function Deck({ s, c, act, ask }: { s: DeskState; c: DeskCity; act: DeskA
                   {moving === sc.id ? (
                     <div className="dl-move">
                       <span className="dk-l" id={'dl-mv-l-' + sc.id}>Move to position</span>
-                      <Pick id={'dl-mv-' + sc.id} label={'Move ' + sc.title + ' to position'} labelledBy={'dl-mv-l-' + sc.id} value={String(i + 1)} items={s.scenes.map((_, n) => ({ value: String(n + 1), label: (n + 1) + (n === i ? ' (now)' : '') }))} onPick={(v) => moveTo(sc.id, Number(v) - 1)} />
+                      <Pick id={'dl-mv-' + sc.id} label={'Move ' + sc.title + ' to position'} labelledBy={'dl-mv-l-' + sc.id} value={String(i + 1)} items={scenes.map((_, n) => ({ value: String(n + 1), label: (n + 1) + (n === i ? ' (now)' : '') })).slice(first)} onPick={(v) => moveTo(sc.id, Number(v) - 1)} />
                       <button type="button" className="dk-t" onClick={() => setMoving(null)}>Cancel</button>
                     </div>
                   ) : null}
                   <Status said={said} k={k} />
                 </div>
                 <div className="dl-sl-acts">
-                  <button type="button" className="dl-step" disabled={busy === k || i === 0} data-mv={sc.id + ':-1'} onClick={() => move(sc.id, -1)} aria-label={'Move ' + sc.title + ' up'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4" /></svg></button>
-                  <button type="button" className="dl-step" disabled={busy === k || i === s.scenes.length - 1} data-mv={sc.id + ':1'} onClick={() => move(sc.id, 1)} aria-label={'Move ' + sc.title + ' down'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg></button>
+                  {fixed ? <span className="dl-fixed">Fixed</span> : <>
+                  <button type="button" className="dl-step" disabled={busy === k || i <= first} data-mv={sc.id + ':-1'} onClick={() => move(sc.id, -1)} aria-label={'Move ' + sc.title + ' up'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4" /></svg></button>
+                  <button type="button" className="dl-step" disabled={busy === k || i === scenes.length - 1} data-mv={sc.id + ':1'} onClick={() => move(sc.id, 1)} aria-label={'Move ' + sc.title + ' down'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg></button>
+                  </>}
                   <More label={'More for ' + sc.title} items={[
-                    s.scenes.length > 1 ? { label: 'Move to…', off: busy === k, run: () => { setMoving(sc.id); requestAnimationFrame(() => document.getElementById('dl-mv-' + sc.id)?.focus()); } } : null,
+                    !fixed && scenes.length - first > 1 ? { label: 'Move to…', off: busy === k, run: () => { setMoving(sc.id); requestAnimationFrame(() => document.getElementById('dl-mv-' + sc.id)?.focus()); } } : null,
                     { label: sc.hidden ? 'Show on the stage' : 'Hide from the stage', off: busy === k, run: () => run(k, 'scene.update', { city: c.id, id: sc.id, hidden: !sc.hidden }) },
                     !sc.event ? { label: 'Delete slide…', danger: true, off: busy === k, run: () => ask({ title: 'Delete “' + sc.title + '”?', text: 'It comes off the deck for good.', yes: 'Delete', danger: true, run: () => run(k, 'scene.remove', { city: c.id, id: sc.id }) }) } : null,
                   ]} />
