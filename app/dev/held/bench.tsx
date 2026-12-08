@@ -36,8 +36,8 @@ export function Bench() {
         </figure>
       </div>
       <div className="dk mt-16"><div className="grid max-w-[720px] gap-10">
-        <CheckPanel e={entry(['no-supabase', 'old-commits'], 'I started from the Supabase Next.js template, then added the tide data.')} c={CITY} now={NOW} act={act} host sup={false} open />
-        <CheckPanel e={entry(['late-push'], '')} c={CITY} now={NOW} act={act} host sup={false} open />
+        <CheckPanel e={entry(['no-supabase', 'old-commits'], 'I started from the Supabase Next.js template, then added the tide data.')} c={CITY} now={NOW} act={act} host open />
+        <CheckPanel e={entry(['late-push'], '')} c={CITY} now={NOW} act={act} host open />
       </div></div>
     </main>
   );

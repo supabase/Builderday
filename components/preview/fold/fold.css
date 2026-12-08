@@ -869,3 +869,7 @@ button.pf-go { padding: 0; border: 0; background: none; font: inherit; cursor: p
 .sw-arg .k { flex: none; width: 6ch; font-style: normal; color: var(--pf-muted); }
 .sw-tool .sw-checks { margin-top: 6px; padding-top: 8px; border-top: 1px dashed var(--how-line); }
 @media (prefers-reduced-motion: reduce) { .sw-way, .sw-tab, .sw-btn, .sw-btn > span, .sw-checks li, .sw-chat p, .sw-tool, .sw-f .v { transition: none !important; animation: none !important; } }
+/* the way on to every question and the rules, under a Questions section */
+.pf-faq-more { display: flex; flex-wrap: wrap; gap: 0 28px; margin: 20px 0 0; }
+.pf-faq-more a { font: 500 16px/1 var(--wh-sans); color: var(--pf-ink); }
+.pf-faq-more a:focus-visible { outline: 2px solid var(--pf-ink); outline-offset: 3px; }

@@ -186,6 +186,8 @@
 .v2-three { display: grid; grid-template-rows: auto 1fr; gap: calc(48 * var(--px)); }
 .v2-three-h { display: flex; justify-content: space-between; align-items: baseline; gap: calc(40 * var(--px)); }
 .v2-talk { font-size: calc(132 * var(--px)); line-height: 1; }
+/* past the pitch's time: the count goes on, in amber, so the room sees how far over it is */
+.v2-talk[data-over] { color: #f5a524; }
 .v2-three-l { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(48 * var(--px)); align-content: center; }
 .v2-three-l li { display: grid; gap: calc(18 * var(--px)); min-width: 0; }
 .v2-three-l .v2-h { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
