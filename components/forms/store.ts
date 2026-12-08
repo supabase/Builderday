@@ -38,6 +38,8 @@ export type Entry = {
   held?: boolean;
   /* a host is checking it (the live site only) */
   check?: EntryCheck | null;
+  /* what the page read at the press gave (the live site only) */
+  favicon?: string | null; clip?: string | null; products?: string[];
 };
 /* the checks, as the builder reads them (lib/server/me.ts) */
 export type EntryCheck = { standing: 'check' | 'cleared' | 'removed'; reasons: string[]; ready: string; have?: string[]; fix?: string; note: string; removedWhy: string };

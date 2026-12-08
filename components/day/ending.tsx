@@ -125,6 +125,8 @@ export function Ending({ cfg: given, wheel, cities, start, last, date, sound, li
           <a href="https://supabase.com/docs">Docs</a>
           <a href="https://supabase.com/privacy">Privacy</a>
           <a href="https://supabase.com/terms">Terms</a>
+          <a href={at('/rules')}>Rules</a>
+          <a href={at('/faq')}>FAQ</a>
           <a href={at('/code-of-conduct')}>Code of Conduct</a>
         </nav>
         <Switches sound={sound} />

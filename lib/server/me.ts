@@ -16,6 +16,8 @@ export type MyEntry = {
   held: boolean;
   /* a host is checking it (or has): only once the checks put it on the hosts' list, never the score */
   check: EntryCheck | null;
+  /* what the page read at the press gave: its icon, the scroll clip, the Supabase products it called */
+  favicon: string | null; clip: string | null; products: string[];
 };
 type EntryCheck = { standing: 'check' | 'cleared' | 'removed'; reasons: string[]; ready: string; have?: string[]; fix?: string; note: string; removedWhy: string };
 export type Me = {
@@ -37,7 +39,7 @@ export type Me = {
   open: boolean;
 };
 
-export type EntryRow = { id: string; no: number; slug: string; name: string; pitch: string; url: string; repo: string | null; video: string | null; picture: string | null; picture_from: string | null;
+export type EntryRow = { id: string; no: number; slug: string; name: string; pitch: string; url: string; repo: string | null; video: string | null; picture: string | null; picture_from: string | null; favicon?: string | null; clip?: string | null; products?: string[] | null;
   city: string; created_at: string; updated_at: string; hidden_at: string | null; held_at: string | null; with_names: string | null; cities: unknown; people: unknown; entry_checks: unknown };
 const iso = (v: string | null) => (v ? new Date(v).toISOString() : '');
 type Row = Record<string, unknown>;
@@ -49,7 +51,7 @@ export async function entryRowOf(person: string, event: string = EVENT_ID, cols 
 }
 
 export async function entryOf(person: string, event: string = EVENT_ID): Promise<MyEntry | null> {
-  const e = await entryRowOf(person, event, 'id, no, slug, name, pitch, url, repo, video, picture, picture_from, city, created_at, updated_at, hidden_at, held_at, with_names, cities(name, build_end, planned_start, build_min), people!entries_owner_fkey(name), entry_checks(score, signals, review, review_note, builder_note)') as unknown as EntryRow | null;
+  const e = await entryRowOf(person, event, 'id, no, slug, name, pitch, url, repo, video, picture, picture_from, favicon, clip, products, city, created_at, updated_at, hidden_at, held_at, with_names, cities(name, build_end, planned_start, build_min), people!entries_owner_fkey(name), entry_checks(score, signals, review, review_note, builder_note)') as unknown as EntryRow | null;
   return e ? myEntryFrom(e) : null;
 }
 /* the same, from a row already read with those columns (the press gets it back with its write) */
@@ -61,6 +63,7 @@ export function myEntryFrom(e: EntryRow): MyEntry {
     id: e.id, no: e.no, handle: e.with_names || by?.name || '', slug: e.slug, name: e.name, pitch: e.pitch, url: e.url, repo: e.repo || '', demo: e.url, video: e.video || '',
     city: e.city, cityName: c.name, deadline: iso(deadline), picture: e.picture, pictureFrom: e.picture_from, createdAt: iso(e.created_at), updatedAt: iso(e.updated_at), hidden: !!e.hidden_at, held: !!e.held_at,
     check: checkFor(e.entry_checks),
+    favicon: e.favicon || null, clip: e.clip || null, products: e.products || [],
   };
 }
 

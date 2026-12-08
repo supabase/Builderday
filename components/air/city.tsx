@@ -16,8 +16,9 @@ import { DayHow, DayPrizes, DayReady } from './fold-parts';
 import { Ending, type EndCity } from '@/components/day/ending';
 import { clampEnd, type EndCfg } from '@/components/day/ending-config';
 import { lastLine } from '@/components/day/footer';
-import { dayFinalOf } from '@/components/day/home-parts';
-import { Sheet, FM_H, FM_P, useSheetId } from '@/components/forms/sheet';
+import { Sheet, FM_H, FM_P, FM_ACT, FM_DONE, useSheetId } from '@/components/forms/sheet';
+import { CheckBox, DeleteEntry } from '@/components/forms/submit-sheet';
+import { useForms } from '@/components/forms/forms-provider';
 import { fallbackCopy } from '@/components/forms/share-sheet';
 import { useArtLook } from '@/components/forms/sheet-art';
 import type { ArtSubject, ProjectLook } from '@/components/forms/art-config';
@@ -128,8 +129,10 @@ export function AirCity(c: Ctx) {
   /* the one thing to do now (rule 1: always something the visitor can do; a time or a rule is a Notice, never a Key).
      Before the vote gate a visitor not on the list watches the entries; the header's action cell follows the same table. */
   const entered = mine && !!me?.entry;
+  const ownRow = entered ? W.ranked.find((r) => isYours(W, r, me)) ?? null : null;
+  const seeOwn = ownRow ? () => c.show(ownRow) : c.submit;
   const action: Act = W.state === 'next' ? (mine ? { words: 'Your place in ' + W.city.name, short: 'You · ' + code, href: '#ready' } : { words: 'Register on Luma', short: 'Register', href: lumaHref(W.city.id) })
-    : W.state === 'build' && mine && c.submit ? { words: entered ? 'Edit your project' : 'Submit your project', short: entered ? 'Edit' : 'Submit', press: c.submit }
+    : W.state === 'build' && mine && c.submit ? { words: entered ? 'See your project' : 'Submit your project', short: entered ? 'Yours' : 'Submit', press: entered ? seeOwn : c.submit }
     : W.voting ? (gate.can ? { words: 'Vote in ' + W.city.name, short: 'Vote ' + code, href: '#ranking' } : { words: 'See the entries', short: 'Entries', href: '#ranking' })
     : HAS_FINAL ? { words: 'See the final', short: 'Final', href: c.homeHref + '#final' } : { words: 'See the result', short: 'Result', href: '#ranking' };
 
@@ -149,7 +152,7 @@ export function AirCity(c: Ctx) {
       {air.wireAt === 'page' ? <div className="pf-part"><Wire items={c.wire} rate={air.wireRate} hold={air.wireHold} label={wireLabel} empty={wireEmpty} paused={!c.live} /></div> : null}
       <DayHow cities={H.cs} mine={W.i} />
       <DayPrizes cities={H.cs.length} />
-      <DayQuestions finalists={dayFinalOf(H).finalists} />
+      <DayQuestions />
       <ProjectPass {...c} hidden={hidden} />
       {c.children}
     </AirShell>
@@ -521,6 +524,9 @@ export function HomePass({ W, o, close, vote, reacts, cityHref }: { W: CityWorld
 export function PassBody({ o, W, vote, hidden, reacts, more, look = 'poster' }: { o: Row; W: CityWorld; vote: (id: number) => void; hidden: boolean; reacts?: Reacts; more?: { href: string; words: string }; look?: ProjectLook }) {
   const id = useSheetId(), [copied, setCopied] = useState<null | boolean>(null), tm = useRef(0), products = productsOf(o, reacts), me = useMe(), own = isYours(W, o, me);
   useEffect(() => () => window.clearTimeout(tm.current), []);
+  /* once yours, yours while the sheet is open: after a delete it still says so */
+  const [mine, setMine] = useState(false);
+  if (own && !mine && me?.entry) setMine(true);
   const copy = () => {
     const after = (ok: boolean) => { setCopied(ok); window.clearTimeout(tm.current); tm.current = window.setTimeout(() => setCopied(null), 1600); };
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(link).then(() => after(true), () => after(fallbackCopy(link)));
@@ -545,7 +551,35 @@ export function PassBody({ o, W, vote, hidden, reacts, more, look = 'poster' }: 
       </div>
       {reacts ? <div className="oa-pass-rr"><RowReacts o={o} r={reacts} label={o.p.name} own={own} /></div> : null}
       {products.length ? <p className="oa-built">Built with {productNames(products).join(', ')}</p> : null}
+      {mine ? <OwnParts W={W} /> : null}
     </div>
+  );
+}
+/* your own project, opened from the ranking or from See your project: the same sheet as everyone's, then what only you
+   do with it (the same as the Your entry sheet): where it stands with the checks, Share and Done, and Delete while
+   building is open */
+function OwnParts({ W }: { W: CityWorld }) {
+  const me = useMe(), forms = useForms(), [gone, setGone] = useState<string | null>(null), said = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (gone) said.current?.focus({ preventScroll: true }); }, [gone]);
+  /* deleted: the sheet says so in place of its actions, as the Your entry sheet does */
+  if (gone) return (
+    <div className="oa-own-gone">
+      <p ref={said} className={FM_P} tabIndex={-1} role="status"><b>{gone} is deleted.</b> It’s off the {W.city.name} ranking, and its votes are gone too. You can submit a different project while building is open.</p>
+      <div className={FM_DONE}><div className={FM_ACT}><button className="fm-b" type="button" data-close>Done</button></div></div>
+    </div>
+  );
+  const e = me?.entry;
+  if (!e) return null;
+  const share = () => forms?.share({ name: e.name, pitch: e.pitch, handle: e.handle, city: e.city, cityName: e.cityName, slug: e.slug, picture: e.picture });
+  return (
+    <>
+      {e.check ? <CheckBox c={e.check} /> : null}
+      <div className={FM_DONE}><div className={FM_ACT}>
+        {forms ? <button className="fm-b g" type="button" data-share onClick={share}>Share</button> : null}
+        <button className="fm-b" type="button" data-close>Done</button>
+      </div></div>
+      {W.state === 'build' ? <DeleteEntry name={e.name} cityName={W.city.name} onDeleted={() => setGone(e.name)} /> : null}
+    </>
   );
 }
 /* the vote and its count as one key, the place beside it; before voting opens and after it closes, one line instead */

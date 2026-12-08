@@ -64,7 +64,7 @@ export function FormsProvider({ children, live = false, signin = false }: { chil
       if (submitRun.current) return submitRun.current;
       /* Edit entry, from the done view: the sheet closes, then opens again on the entry */
       const again = () => { window.setTimeout(() => { submit(o); }, token('--dur-panel-exit')); };
-      const run = emailStep({ label: 'Submit', title: 'Sign in to submit your project', reason: 'Your entry belongs to your account, so only you can change it.', city: o.city, cityName: o.cityName }).then((who) => (who ? show<Entry | null>((done) => <SubmitSheet o={o} who={who} done={done} again={again} share={(e) => { share(projectOf(e)); }} />) : null))
+      const run = emailStep({ label: 'Submit', title: 'Sign in to submit your project', reason: 'Your entry belongs to your account, so only you can submit it.', city: o.city, cityName: o.cityName }).then((who) => (who ? show<Entry | null>((done) => <SubmitSheet o={o} who={who} done={done} again={again} share={(e) => { share(projectOf(e)); }} />) : null))
         .then((r) => { submitRun.current = null; return r; });
       submitRun.current = run; return run;
     };
