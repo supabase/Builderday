@@ -214,7 +214,7 @@ const SURNAMES = ['Ito', 'Okafor', 'Silva', 'Novak', 'Haddad', 'Kim', 'Moreau', 
 const REACTS = ['fire', 'mind', 'love', 'lol', 'clap', 'ship'];
 
 /* n sample projects from sample builders (checked in), and votes on every project of the place from sample voters,
-   spread over the time so far; scouts' votes too once minute 60 has passed. Starts the clock at minute 40 if it has
+   spread over the time so far, two sample scouts among them. Starts the clock at minute 40 if it has
    not started. */
 export async function fill(m: Me, city: string, n = 8): Promise<{ added: number; votes: number }> {
   placeOK(m, city);
@@ -268,14 +268,22 @@ export async function fill(m: Me, city: string, n = 8): Promise<{ added: number;
         if (Math.random() < 0.5) reacts.push({ entry: pick.id, person: voter.id, kind: REACTS[Math.floor(Math.random() * REACTS.length)], created_at: new Date(t).toISOString() });
       }
     }
-    if (minute > 60) for (let j = 0; j < 2; j++) {
+    /* two sample scouts vote like everyone (Builder Day: the same key, one vote per project, from the start); each of
+       their votes counts as the event's scout weight in the tally */
+    for (let j = 0; j < 2; j++) {
       const scout = await ensurePerson('scout' + (j + 1) + '.' + short + '@' + PERSONA_DOMAIN, 'Sample scout ' + (j + 1));
       const { data: jr } = await db.from('roles').select('id').eq('person', scout.id).eq('event', TEST_EVENT).eq('city', city).eq('role', 'scout').maybeSingle();
       if (!jr) await db.from('roles').insert({ person: scout.id, role: 'scout', event: TEST_EVENT, city, budget: EVENT.scoutVotes, added_by: m.p });
-      const { count } = await db.from('votes').select('id', { count: 'exact', head: true }).eq('person', scout.id).eq('kind', 'scout');
-      if (count) continue;
-      const pool = [...list].sort(() => Math.random() - 0.5).slice(0, 3);
-      [4, 3, 3].slice(0, pool.length).forEach((nv, q) => rows.push({ entry: pool[q].id, person: scout.id, kind: 'scout', n: nv, created_at: new Date(start + (60.5 + Math.random() * Math.max(0.5, minute - 61)) * MIN).toISOString() }));
+      const { data: had } = await db.from('votes').select('entry').eq('person', scout.id);
+      const seen = new Set((had || []).map((x) => x.entry as string));
+      for (let q = 0; q < 3; q++) {
+        const t = start + (5 + Math.random() * Math.max(1, minute - 5)) * MIN;
+        const open = list.filter((x) => x.at < t && !seen.has(x.id));
+        if (!open.length) continue;
+        const pick = open[Math.floor(Math.random() * open.length)];
+        seen.add(pick.id);
+        rows.push({ entry: pick.id, person: scout.id, kind: 'scout', n: 1, created_at: new Date(t).toISOString() });
+      }
     }
     for (let i = 0; i < rows.length; i += 200) { const { error } = await db.from('votes').insert(rows.slice(i, i + 200)); if (error) throw new Error(error.message); }
     if (reacts.length) await db.from('reactions').upsert(reacts, { onConflict: 'entry,person,kind', ignoreDuplicates: true });

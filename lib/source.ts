@@ -188,7 +188,7 @@ export function liveCityWorld(base: CityWorld, snap: CitySnap, H: HomeWorld, now
     /* a press of yours the snapshot does not show yet (adj: +1 or -1 until the next snapshot) */
     const yours = voting && voted[id] ? 1 : 0, pending = voting && !past && !hidden && adj ? adj[id] || 0 : 0, jm = voting && scouted ? scouted[id] || 0 : 0;
     const v = Math.max(0, (votesOn ? c.n : 0) + pending), late = hidden;
-    return { r, p: r.p, k: r.k, a: r.a, arrive: arriveAt(r, x), v, mine: yours + jm, rank: 0, j: c.j, votes: hidden ? null : v, scouts: hidden ? null : c.j, late, tie: null as Row['tie'] };
+    return { r, p: r.p, k: r.k, a: r.a, arrive: arriveAt(r, x), v, mine: yours + jm, own: !!voted[id] || !!scouted?.[id], rank: 0, j: c.j, votes: hidden ? null : v, scouts: hidden ? null : c.j, late, tie: null as Row['tie'] };
   });
   const arrived = st.state === 'next' ? [] : rows;
   const finOf = (o: Row) => past ? null : l.ranked.find((e) => e.no === o.p.id)?.fin ?? null;
