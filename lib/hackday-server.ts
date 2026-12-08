@@ -30,7 +30,6 @@ export const RULES = [
   'Start a new repository once building starts.',
   'Keep it public, so it can be read.',
   'Push as you go, not all at the end.',
-  'Stop pushing once you submit: a push after it removes your entry.',
 ];
 
 /* Every check, named by what it catches, where it reads from, and what it does. A block stops the entry and says how to fix it; a flag goes to

@@ -11,7 +11,7 @@ const DAY = [
   'Who are the scouts?',
   'When can I see who is winning?',
   'What decides the top 3?',
-  'Can I push to my repo after I submit?',
+  'Can I submit again later?',
   'What happens at minute 90?',
   'When are the global winners announced?',
 ];

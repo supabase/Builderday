@@ -97,7 +97,7 @@ export function CheckPanel({ e, c, now, act, host, open: startOpen }: { e: DeskE
             <section className="dl-ck-row">
               <h4>Decision</h4>
               <div className="dl-ck-done">
-                <p><b>{k.review === 'cleared' ? 'Cleared' : 'Removed'}</b>{k.reviewBy ? ' by ' + k.reviewBy : k.review === 'removed' ? ' by itself (pushed to after the submit)' : ''}{k.reviewAt ? ' at ' + clockText(k.reviewAt, c.offset) : ''}</p>
+                <p><b>{k.review === 'cleared' ? 'Cleared' : 'Removed'}</b>{k.reviewBy ? ' by ' + k.reviewBy : ''}{k.reviewAt ? ' at ' + clockText(k.reviewAt, c.offset) : ''}</p>
                 {k.reviewNote ? <p className="dl-ck-said">{k.reviewNote}</p> : null}
                 {host ? <button type="button" className="fm-b is-quiet dl-quiet" disabled={busy === key} onClick={() => run(key, 'entry.reopen', { city: c.id, no: e.no }, () => 'Taken back. The entry is on the list again' + (k.review === 'removed' ? ' and shown.' : '.'))}>Take the decision back</button> : null}
               </div>

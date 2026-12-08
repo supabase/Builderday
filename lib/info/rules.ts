@@ -19,7 +19,7 @@ export const RULES_PAGE: Section[] = [
         ['Minute 60 to 90', 'The leaderboard appears on the big screen. You can still build, still submit and still vote.'],
         ['Minute 90', 'Voting closes. The top 3 are announced and they pitch on stage.'],
       ] } },
-      'You can build until minute 90, and voting stays open for all 90 minutes. Once you submit, your build is done: a push to your repo after your submit removes your entry.',
+      'You build and vote for all 90 minutes. Submitting does not mean you have to stop.',
     ],
   },
   {
@@ -32,7 +32,7 @@ export const RULES_PAGE: Section[] = [
         'You have to build your project during the event. Come with an idea, not with a plan. No code, no screens, no tables, no diagrams, no prompts written before today.',
         'You can use any AI tool you like.',
         'If you do not know how to add a Supabase feature, use [supabase.com/library](https://supabase.com/library). It has ready-made blocks for sign-in, file upload, realtime chat and more, and you add one to your project with a single command. It also has ready-made prompts you can copy and give to your AI agent.',
-        'Build one main feature first, and make it clear what your project is for. Voters decide whether to open your project based on a short preview, so a project that explains itself does better than a bigger one that does not.',
+        'Build one main feature first, and make it clear what your project is for. Then keep adding to it. Voters decide whether to open your project based on a short preview, so a project that explains itself does better than a bigger one that does not.',
       ] },
     ],
   },
@@ -51,9 +51,9 @@ export const RULES_PAGE: Section[] = [
         'When you submit, the platform takes your preview: a video of your site, plus its title, description and icon. The preview never changes after that. It is what every voter sees before they decide whether to open your project and vote.',
         'The title, the description and the icon come from your page. You do not type them anywhere, so set them on your site before you submit.',
         'You cannot upload your own image. People see what you actually built. You do not need to prepare a demo video or slides.',
-        'Submitting ends your build. We keep checking your repo after you submit, and a push after your submit removes your entry.',
+        'You can keep building until minute 90, and anyone who opens your link sees the current version. Only the preview stays the same.',
       ] },
-      'When to submit: when you are done, with one main feature working and a page that explains what the project is for. Do not submit an empty page early, and do not wait until minute 89.',
+      'When to submit: when one main feature works and your page explains what the project is for. Do not submit an empty page early, and do not wait until minute 89. Submit at that point, then keep building for the rest of the 90 minutes.',
     ],
   },
   {
@@ -97,7 +97,6 @@ export const RULES_PAGE: Section[] = [
         'We check every project automatically when you submit it. It takes a few seconds. The check looks at whether you really use Supabase, whether your commits are from today, and whether the project existed before today.',
         'If your project is flagged, it is hidden from the leaderboard until a host approves it, so it gets no votes while it waits. You will see a message on your project telling you to find a host.',
         'A flag does not mean you are disqualified. The check is often wrong. Go and talk to a host: open your Supabase dashboard and show them where your app reads and writes data. They can approve it and put your project back.',
-        'A push to your repo after you submit removes your entry, by itself. If the push changed nothing in your app, a host can bring it back.',
         'The host makes the final decision, and can remove a project.',
         'If what you submit breaks the rules, you are disqualified. You cannot submit something else instead.',
         'Ask your agent to commit every feature or change while you work. If your repo has only two or three commits for 90 minutes of work, it is hard for us to check, and that is the most common reason a project gets flagged.',
@@ -113,11 +112,11 @@ export const RULES_PAGE: Section[] = [
   {
     id: 'links', title: 'Useful links', body: [
       { list: [
-        '[supabase.com/library](https://supabase.com/library): ready-made blocks, starter apps and prompts for your agent',
-        '[supabase.com/docs](https://supabase.com/docs): documentation',
-        '[supabase.com/builderday](/): the platform, and the Get ready section',
+        '[supabase.com/library](https://supabase.com/library) — ready-made blocks, starter apps and prompts for your agent',
+        '[supabase.com/docs](https://supabase.com/docs) — documentation',
+        '[supabase.com/builderday](/) — the platform, and the Get ready section',
       ] },
-      'Questions: see the [Builder Day FAQ](/faq), or ask your host on the day.',
+      'Questions: see the [Supabase Builder Day FAQ](/faq), or ask your host on the day.',
     ],
   },
 ];
