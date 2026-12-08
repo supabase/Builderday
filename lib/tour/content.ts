@@ -37,7 +37,7 @@ export const TOUR_CHAPTERS: TourChapter[] = [
   },
   {
     slug: "auth",
-    title: "Identity is a row away",
+    title: "Each person sees only their rows",
     lede: "Two customers, one policy. Sign in as the other one and watch the rows follow the token.",
     product: "auth",
     proof: "auth-jwt",
@@ -53,7 +53,7 @@ export const TOUR_CHAPTERS: TourChapter[] = [
   },
   {
     slug: "storage",
-    title: "Files under the same rules",
+    title: "Files follow the same rules",
     lede: "Drop a file in and watch two things happen: a signed URL renders it back, and a new row appears in storage.objects.",
     product: "storage",
     proof: "storage",
@@ -61,7 +61,7 @@ export const TOUR_CHAPTERS: TourChapter[] = [
   },
   {
     slug: "functions",
-    title: "Your integration tier, next to the data",
+    title: "Your own code, next to your data",
     lede: "The browser can't hold your API keys or your CRM credentials. This function can: secrets stay server-side, and the result lands in Postgres.",
     product: "edge-functions",
     proof: "functions",
@@ -69,7 +69,7 @@ export const TOUR_CHAPTERS: TourChapter[] = [
   },
   {
     slug: "realtime",
-    title: "Two people, one state",
+    title: "Two people, one live board",
     lede: "Both panes hold a live websocket to the same channel. Drag an order in Dana's pane; it moves in Mira's before your cursor settles.",
     product: "realtime",
     proof: "realtime",
@@ -78,7 +78,7 @@ export const TOUR_CHAPTERS: TourChapter[] = [
   },
   {
     slug: "vector",
-    title: "Search that understands meaning",
+    title: "Search by meaning, not by words",
     lede: "Read the query aloud, then read the winning result. They share no words — that is the whole demonstration.",
     product: "vector",
     proof: "vector",

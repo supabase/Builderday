@@ -27,7 +27,8 @@ export const TO_SUBMIT = 'To submit, sign in with your Supabase account and get 
 export const TO_VOTE = 'Anyone can vote: sign in with a Supabase account.';
 /* Live: building and voting are one 90-minute block, so one scene carries both */
 export const BUILD_NOTES = 'Start the clock here. Counts show at 60: read the top 3 out from then. Pick what the wall shows, or put one project in the spotlight.';
-export const RULES = ['Start a new public repository today.', 'Push as you go, not all at the end.', 'Build anything, as long as it uses Supabase.'];
+/* plain words for a room of mostly non-native speakers: each rule says what to do (Jonny: "Ask your agent to push code regularly") */
+export const RULES = ['Start a new public GitHub repository today.', 'Ask your agent to push your code often.', 'Build anything. It must use Supabase.'];
 
 /* The Supabase tour (owner, 2026-12-04: "not meant to explain what the platform is but what supabase is"): the
    question, one product a press, then the whole project. Each product is shown working on this event's own data (the
@@ -45,7 +46,7 @@ export const SUPA: Supa[] = [
 export const SUPA_PRODUCTS = SUPA.filter((x) => x.key !== 'ask' && x.key !== 'one');
 
 /* How it works: the 90-minute block on its timeline, one beat a press, then the rules */
-export const HOW_STEPS = ['90 minutes', 'Build and submit', 'Anyone can vote', 'Counts show at 60', 'All closes at 90', 'The rules'];
+export const HOW_STEPS = ['90 minutes', 'Build and submit', 'Anyone can vote', 'Counts show at 60 minutes', 'Voting closes at 90 minutes', 'The rules'];
 
 const sc = (city: string, position: number, kind: SceneKind, title: string, notes: string, data: SceneData = {}, hidden = false): SceneRow =>
   ({ id: city + '-' + position, city, position, kind, title, data, notes, hidden });
@@ -103,9 +104,9 @@ export function stepsOf(s: SceneRow): number {
    yet leaves the whole page in view with its caption. */
 export const TOUR_STEPS: { cap: string; sub: string; sel: string; n?: number }[] = [
   { cap: 'Sign in', sub: 'With your Supabase account.', sel: '.pf-acct, .ac-cell' },
-  { cap: 'Submit', sub: 'Up here once building starts.', sel: '.pf-reg[data-action]' },
-  { cap: 'Vote', sub: 'On anything but your own.', sel: '.oa-vote' },
-  { cap: 'Watch it move', sub: 'Every vote, live from minute 60.', sel: '.oa-chart-panel, .oa-tape-slot, .oa-mix-world' },
+  { cap: 'Submit', sub: 'This button works once building starts.', sel: '.pf-reg[data-action]' },
+  { cap: 'Vote', sub: 'Vote for any project but your own.', sel: '.oa-vote' },
+  { cap: 'Watch it move', sub: 'Counts show live from 60 minutes.', sel: '.oa-chart-panel, .oa-tape-slot, .oa-mix-world' },
 ];
 
 /* The end of the night (votes pick the three, the hosts set the places): what each step of the top 3 shows, and how

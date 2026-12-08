@@ -265,7 +265,7 @@ function Top3(p: P) {
   if (p.step === TOP3_PRESENT || p.step === TOP3_DECIDE) return (
     <div className="v3-sc v3-three" data-decide={p.step === TOP3_DECIDE ? '' : undefined}>
       <div className="v3-three-h">
-        <Two a={p.step === TOP3_DECIDE ? 'The judges are choosing' : 'The top 3 by votes.'} b={p.step === TOP3_DECIDE ? 'the winner of this city.' : 'Each one demos.'} size="h" />
+        <Two a={p.step === TOP3_DECIDE ? 'The judges are choosing' : 'The top 3 by votes.'} b={p.step === TOP3_DECIDE ? 'the winner of this city.' : 'Each one shows their project.'} size="h" />
         {talk !== null ? <div className="v3-cells v3-talk" data-over={talk < 0 ? '' : undefined}><span>{talk < 0 ? 'Over' : 'Demo'}</span><span className="v3-num">{talkText(talk)}</span></div> : null}
       </div>
       <ol className="v3-three-l">

@@ -11,10 +11,10 @@ import type { P } from './scenes';
 
 const BEATS: { a: string; b: string }[] = [
   { a: '90 minutes', b: 'to build and vote.' },
-  { a: 'Build and submit', b: 'the whole 90 minutes.' },
-  { a: 'Anyone can vote', b: 'In this room or anywhere, from the start. Counts stay hidden.' },
-  { a: 'Counts show at 60', b: 'Everyone sees the ranking.' },
-  { a: 'All closes at 90', b: 'The top 3 demo. The judges pick the winner.' },
+  { a: 'Build and submit', b: 'You have 90 minutes. Submit before the end.' },
+  { a: 'Anyone can vote', b: 'In this room or online. You cannot see the counts yet.' },
+  { a: 'Counts show at 60 minutes', b: 'Everyone can see the ranking.' },
+  { a: 'Voting closes at 90 minutes', b: 'The top 3 show their project. The judges pick the winner.' },
 ];
 
 export function How(p: P) {
@@ -60,7 +60,7 @@ function Rules() {
       </ol>
       <In i={RULES.length} as="div" className="v3-public">
         <p className="v3-l"><span className="v3-dot v3-dot-on" aria-hidden="true" />Voting is public</p>
-        <p className="v3-b">Anyone with the link can vote, in this room or not. Share your project. Sign in with Supabase to vote.</p>
+        <p className="v3-b">Anyone with the link can vote, in this room or online. Share your project. To vote, sign in with Supabase.</p>
       </In>
     </div>
   );
