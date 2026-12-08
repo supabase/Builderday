@@ -539,8 +539,9 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       const ids = Array.isArray(a.order) ? (a.order as unknown[]).map(String) : [];
       const { data: all } = await db.from('scenes').select('id, kind, event').eq('city', city!).order('position');
       const rest = (all || []).map((r) => r.id as string).filter((id) => ids.indexOf(id) < 0), asked = ids.filter((id) => (all || []).some((r) => r.id === id)).concat(rest);
-      /* Doors and Welcome open the deck and stay there, whatever order comes in */
-      const fixed = (all || []).filter((r) => r.event && (r.kind === 'doors' || r.kind === 'welcome')).sort((x, y) => (x.kind === 'doors' ? 0 : 1) - (y.kind === 'doors' ? 0 : 1)).map((r) => r.id as string);
+      /* Doors, the founders' video and Welcome open the deck and stay there, in that order, whatever order comes in */
+      const FIXED = ['doors', 'video', 'welcome'];
+      const fixed = (all || []).filter((r) => r.event && FIXED.includes(r.kind as string)).sort((x, y) => FIXED.indexOf(x.kind as string) - FIXED.indexOf(y.kind as string)).map((r) => r.id as string);
       const order = fixed.concat(asked.filter((id) => fixed.indexOf(id) < 0));
       for (const [k, id] of order.entries()) await db.from('scenes').update({ position: k + 1 }).eq('id', id).eq('city', city!);
       await log(d, 'reorder slides', city);
@@ -814,6 +815,7 @@ function sceneData(v: unknown): Row {
   (['name', 'role', 'line', 'picture', 'heading', 'url', 'label'] as const).forEach((k) => { if (typeof o[k] === 'string') out[k] = (o[k] as string).slice(0, k === 'url' || k === 'picture' ? 500 : 120); });
   if (Array.isArray(o.lines)) out.lines = (o.lines as unknown[]).filter((x) => typeof x === 'string').slice(0, 3).map((x) => (x as string).slice(0, 120));
   if (typeof out.url === 'string' && out.url && !/^https?:\/\//.test(out.url as string)) delete out.url;
+  if (o.lang === 'en' || o.lang === 'es' || o.lang === 'fr') out.lang = o.lang;
   return out;
 }
 

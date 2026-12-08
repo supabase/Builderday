@@ -9,21 +9,23 @@ import { IconOut, More, Pick, Seg, Status, usePress, type Ask } from './parts';
 import './lists.css';
 import { ImageField } from './image-field';
 import { at } from '@/lib/routes';
+import { VIDEO_LANGS, isVideoLang, langOf } from '@/lib/stage/video';
 
 const KIND: Record<string, string> = { speaker: 'Speaker', words: 'Words', link: 'Link', product: 'Product', doors: 'Doors', welcome: 'Welcome', question: 'Question', needs: 'What you need',
   tour: 'Tour', supabase: 'Supabase tour', how: 'Timeline', say: 'Say', line: 'Line', deadline: 'Deadline', rules: 'Rules', prizes: 'Prizes', submit: 'Submit', questions: 'Questions', building: 'Live', voting: 'Voting',
-  showcase: 'Showcase', top3: 'Top 3', final: 'Final' };
+  showcase: 'Showcase', top3: 'Top 3', final: 'Final', video: 'Video' };
 type Kind = 'speaker' | 'words' | 'link' | 'product';
 /* the deck opens with these, in this order, and they stay there: nothing moves them or goes before them */
-const PINNED = ['doors', 'welcome'];
+const PINNED = ['doors', 'video', 'welcome'];
 const pinned = (sc: DeskScene) => sc.event && PINNED.includes(sc.kind);
 const KINDS: Kind[] = ['speaker', 'words', 'link', 'product'];
-function sub(sc: DeskScene): string {
+function sub(sc: DeskScene, city: string): string {
   const d = sc.data as Record<string, string | string[]>;
   if (sc.kind === 'speaker') return String(d.role || (d.name && d.name !== sc.title ? d.name : ''));
   if (sc.kind === 'words') return (Array.isArray(d.lines) ? d.lines : []).join(' · ') || String(d.heading || '');
   if (sc.kind === 'link') return String(d.url || '');
   if (sc.kind === 'product') return String(d.line || d.url || '');
+  if (sc.kind === 'video') return 'Captions in ' + (VIDEO_LANGS.find(([l]) => l === (isVideoLang(d.lang) ? d.lang : langOf(city)))?.[1] ?? 'English');
   return '';
 }
 
@@ -145,7 +147,7 @@ export function Deck({ s, c, act, ask }: { s: DeskState; c: DeskCity; act: DeskA
       {scenes.length ? (
         <ol ref={list} className="dk-list dl-list dl-deck" data-dragging={drag ? '' : undefined}>
           {scenes.map((sc, i) => {
-            const fixed = pinned(sc), k = 's:' + sc.id, kind = KIND[sc.kind] || sc.kind, line = sub(sc);
+            const fixed = pinned(sc), k = 's:' + sc.id, kind = KIND[sc.kind] || sc.kind, line = sub(sc, c.id);
             return (
               <li key={sc.id} className={'dl-sl' + (sc.hidden ? ' is-off' : '')} data-on={s.onStage === sc.id ? '' : undefined} aria-current={s.onStage === sc.id ? 'step' : undefined}
                 data-drag={drag?.id === sc.id ? '' : undefined} data-drop={drag && drag.to === i ? 'before' : drag && drag.to === scenes.length && i === scenes.length - 1 ? 'after' : undefined}>
@@ -161,7 +163,7 @@ export function Deck({ s, c, act, ask }: { s: DeskState; c: DeskCity; act: DeskA
                   <p className="dl-words">
                     {s.onStage === sc.id ? <span className="dl-onstage">On stage now</span> : null}
                     {sc.event ? (kind.toLowerCase() === sc.title.toLowerCase() ? null : <span>{kind}</span>) : <span>{kind}</span>}
-                    {line && !sc.event ? <span className="dl-sl-sub">{line}</span> : null}
+                    {line && (!sc.event || sc.kind === 'video') ? <span className="dl-sl-sub">{line}</span> : null}
                     {sc.hidden ? <span className="dk-mark-box">Hidden</span> : null}
                   </p>
                   {moving === sc.id ? (
@@ -180,6 +182,7 @@ export function Deck({ s, c, act, ask }: { s: DeskState; c: DeskCity; act: DeskA
                   </>}
                   <More label={'More for ' + sc.title} items={[
                     !fixed && scenes.length - first > 1 ? { label: 'Move to…', off: busy === k, run: () => { setMoving(sc.id); requestAnimationFrame(() => document.getElementById('dl-mv-' + sc.id)?.focus()); } } : null,
+                    ...(sc.kind === 'video' ? VIDEO_LANGS.filter(([l]) => l !== (isVideoLang(sc.data.lang) ? sc.data.lang : langOf(c.id))).map(([l, name]) => ({ label: 'Captions in ' + name, off: busy === k, run: () => run(k, 'scene.update', { city: c.id, id: sc.id, data: { ...sc.data, lang: l } }) })) : []),
                     { label: sc.hidden ? 'Show on the stage' : 'Hide from the stage', off: busy === k, run: () => run(k, 'scene.update', { city: c.id, id: sc.id, hidden: !sc.hidden }) },
                     !sc.event ? { label: 'Delete slide…', danger: true, off: busy === k, run: () => ask({ title: 'Delete “' + sc.title + '”?', text: 'It comes off the deck for good.', yes: 'Delete', danger: true, run: () => run(k, 'scene.remove', { city: c.id, id: sc.id }) }) } : null,
                   ]} />

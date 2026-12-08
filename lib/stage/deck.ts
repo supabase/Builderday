@@ -5,6 +5,7 @@
 
 import { HAS_FINAL } from '@/lib/day-data';
 import type { SceneData, SceneKind, SceneRow } from './types';
+import { langOf } from './video';
 
 /* the seven needs: what an app needs behind it, and what you would otherwise wire yourself */
 export const NEEDS: [string, string][] = [
@@ -49,6 +50,8 @@ export const HOW_STEPS = ['90 minutes', 'Build and submit', 'Anyone can vote', '
 const sc = (city: string, position: number, kind: SceneKind, title: string, notes: string, data: SceneData = {}, hidden = false): SceneRow =>
   ({ id: city + '-' + position, city, position, kind, title, data, notes, hidden });
 
+export const VIDEO_NOTES = 'Paul Copplestone and Ant Wilson, Supabase’s founders, say hello. Two minutes, with sound. It plays on its own when the slide comes up; press Next when it ends.';
+
 /* The default deck (owner, 2026-12-04): the doors, the welcome, the speakers, what Supabase is, how the block works,
    the prizes, the site, submitting, questions, then Live and the end. sample: the lab's speaker slide and hosts
    (made-up, marked as samples in the notes); the real deck starts with none and the host adds their own. */
@@ -56,6 +59,7 @@ export function defaultDeck(city: string, sample = false): SceneRow[] {
   let n = 0; const p = () => ++n;
   const deck: SceneRow[] = [
     sc(city, p(), 'doors', 'Doors', 'On while people arrive. A host checks each builder in at the door; that unlocks Submit. Someone not on the list is added on the desk first.'),
+    sc(city, p(), 'video', 'A message from the founders', VIDEO_NOTES, { lang: langOf(city) }),
     sc(city, p(), 'welcome', 'Welcome', 'Say who you are and who is helping.', sample ? { hosts: ['Ana Costa', 'Femi Adeyemi'] } : {}),
   ];
   if (sample) deck.push(sc(city, p(), 'speaker', 'Speaker: Ana Costa', 'Sample speaker slide. Hosts add their own on the desk.', { name: 'Ana Costa', role: 'Developer advocate, Supabase', line: 'Ship it before lunch.' }));

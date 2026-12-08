@@ -15,7 +15,8 @@ import { In, Pic, mmss } from '../parts';
 import { Hosted, Mark } from '../brand';
 import { useWall } from '../use';
 import { Live } from './live';
-import { Door } from './media';
+import { Door, IntroVideo } from './media';
+import { isVideoLang, langOf } from '@/lib/stage/video';
 import { SupabaseTour } from './supabase';
 import { How } from './how';
 import { Tour } from './tour';
@@ -300,5 +301,6 @@ export const V3: Record<SceneKind, (p: P) => ReactNode> = {
   question: (p) => <OneLine line={p.s.title} />, needs: SupabaseTour, tour: Tour, say: SupabaseTour,
   line: Line, deadline: How, rules: How, prizes: Prizes, submit: Submit, questions: Questions,
   building: Live, voting: Live, showcase: Showcase, top3: Top3, final: Final, supabase: SupabaseTour, how: How,
+  video: (p) => <IntroVideo lang={isVideoLang(p.s.data.lang) ? p.s.data.lang : langOf(p.s.city)} />,
 };
 export { plural };

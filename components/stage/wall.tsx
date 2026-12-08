@@ -102,23 +102,23 @@ export function StageWall({ driver, cfg, name, url, seed, content, first, keys =
     live: snap.row.timer.live ?? null, pick: snap.row.timer.pick ?? null, pickAt: snap.row.timer.pick_at ?? null } : null;
   const cover = isCover(cfg.dir), v2 = isV2(cfg.dir), kind = s?.kind;
   const globe = v2 ? v2GlobeOn(cfg.dir, kind) : cover && (cfg.dir !== 'cover' || (!!kind && GLOBE_ON.includes(kind)));
-  /* Broadcast's frame (the campaign frames' head and foot bands): the head all night; the foot but on the tour, whose
-     window takes the height */
+  /* Broadcast's frame (the campaign frames' head and foot bands): the head all night but on the founders' video, which takes the
+     whole wall; the foot but on the tour, whose window takes the height, and the video */
   const cast = cfg.dir === 'broadcast';
   return (
     <div className={'sw bd' + (className ? ' ' + className : '')} data-dir={cfg.dir} style={style} role="region" aria-roledescription="stage" aria-label={'Stage for ' + name + (s ? ': ' + s.title : '')}>
       <WallCtx.Provider value={ctx}>
         <DeadlineCtx.Provider value={{ deadline: snap.row.timer.deadline ?? null }}>
           {v2 ? <StageGlobe cfg={cfg} kind={kind} city={snap.city.id} reduced={reduced} off={!globe} /> : globe ? <StageGlobe cfg={cfg} kind={kind} city={snap.city.id} reduced={reduced} /> : null}
-          {cover && !v2 && kind !== 'welcome' ? (
+          {cover && !v2 && kind !== 'welcome' && kind !== 'video' ? (
             <div className="stc-rail" aria-hidden="true">
               <Mark size="small" />
               <p className="stc-lab">{s ? s.title + ' · ' + name : name}</p>
             </div>
           ) : null}
-          {cover && !v2 && cfg.hosted && kind && !NO_FOOT.includes(kind) ? <div className="stc-foot"><Hosted partners={snap.city.partners} /></div> : null}
-          {cast && props ? <Head p={props} title={s!.title} /> : null}
-          {cast && props && kind !== 'tour' ? <Foot p={props} /> : null}
+          {cover && !v2 && cfg.hosted && kind && kind !== 'video' && !NO_FOOT.includes(kind) ? <div className="stc-foot"><Hosted partners={snap.city.partners} /></div> : null}
+          {cast && props && kind !== 'video' ? <Head p={props} title={s!.title} /> : null}
+          {cast && props && kind !== 'tour' && kind !== 'video' ? <Foot p={props} /> : null}
           <div className="sw-in" data-kind={s?.kind} data-cover={cover ? '' : undefined}>
             {/* a scene leaves before the next comes in (on the broadcast look; the others cut, as they always have) */}
             {(() => {
