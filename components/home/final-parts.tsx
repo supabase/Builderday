@@ -7,7 +7,7 @@ import { cityHref, localSpan, type HomeCity, type HomeWorld } from '@/lib/home';
 import { PRIZES, globalPrize } from '@/lib/prizes';
 import { LABEL } from '@/components/shared/page-parts';
 import { useDay } from './day-context';
-import { ScoutMark, liveOf } from './sheet-parts';
+import { liveOf } from './sheet-parts';
 
 /* What the final below the Sheet is drawn from: a city's three places in the final and how sure each one is, the
    sentence over the final, the questions in the new format, and the footer with the ten cities. The home's tuning page
@@ -56,7 +56,7 @@ export function PlaceText({ p, cls }: { p: Place; cls?: string }) {
     <span className={clsx('grid min-w-0 grid-cols-[16px_minmax(0,1fr)_auto] items-baseline gap-x-2 tabular-nums', cls)}>
       <span className={clsx('text-xs', p.sure === 'pick' ? 'text-accent' : 'text-ink-2')} data-g={p.sure === 'pick' ? '1' : undefined}>{p.k + 1}</span>
       {t ? <span className={clsx('truncate', p.sure === 'now' ? 'text-ink-2' : 'text-ink', p.k === 0 && p.sure !== 'now' && 'font-medium')}>{t.p.name}</span> : <span className="text-ink-3">—</span>}
-      {t ? <span className="flex items-baseline gap-2 text-xs text-ink-2"><ScoutMark j={t.j} />{fmtN(t.v)}<span className="sr-only"> votes</span></span> : <span />}
+      {t ? <span className="flex items-baseline gap-2 text-xs text-ink-2">{fmtN(t.v)}<span className="sr-only"> votes</span></span> : <span />}
     </span>
   );
 }

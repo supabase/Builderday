@@ -104,7 +104,7 @@ try {
   await clock(65);
   await sleep(2300);
   const s2 = await snap(), b2 = s2.entries.find((x) => x.slug === 'rul-b'), stepsB = s2.steps.filter((x) => x[0] === b2.no);
-  check('the snapshot: B has 5, all from the scout, in one step of 5', b2.votes === 5 && b2.scout === 5 && stepsB.length === 1 && stepsB[0][2] === 5 && stepsB[0][3] === 1, JSON.stringify([b2, stepsB]));
+  check('the public snapshot: B has 5 in one step of 5, with no scouts\' share', b2.votes === 5 && b2.scout === 0 && stepsB.length === 1 && stepsB[0][2] === 5 && stepsB[0][3] === 0, JSON.stringify([b2, stepsB]));
   const t0 = await H.go('/api/desk', { action: 'tie.settle', event: EV, city: CITY, order: [no(A), no(C)] });
   check('a tie is not settled while voting is open', t0.status === 409 && /once voting/i.test(t0.body?.error || ''), JSON.stringify([t0.status, t0.body]));
   /* make A and C tie for second, under B: A has 2; C gets 2 */
