@@ -8,7 +8,7 @@
  * session-scoped (slug from /api/tour/session) so concurrent presenters
  * never collide, and cleanup on reset keeps the tour endlessly re-runnable.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "motion/react";
 import QRCode from "qrcode";
@@ -274,7 +274,19 @@ const EMPTY_RECEIPTS: Receipts = {
  * It now lives in the Realtime chapter, on a permanently published table,
  * behind two sockets that are already open. See RealtimeDuet.
  */
-type TableLog = { n: number; at: Date; method: string; path: string; status: number; ms: number };
+type NoteRow = { id: number; title: string | null; body: string | null; owner?: string | null };
+type TableLog = {
+  n: number;
+  at: Date;
+  who?: string;
+  method: string;
+  path: string;
+  status: number;
+  ms: number;
+  ok: boolean;
+  note?: string;
+};
+type RowFlash = { id: number | "all"; kind: "new" | "edit" | "delete" | "select" | "refused" } | null;
 
 const ROW_CLEAR = "rgba(0, 0, 0, 0)";
 const ROW_GREEN = "rgba(62, 207, 142, 0.28)";
@@ -282,9 +294,10 @@ const ROW_ORANGE = "rgba(245, 158, 11, 0.28)";
 const ROW_RED = "rgba(239, 68, 68, 0.3)";
 const ROW_BLUE = "rgba(59, 130, 246, 0.22)";
 
-/** A row's colour for what just happened to it: green fades out of a new row,
-    orange out of an edited one, and a row being deleted flickers red. */
-function rowLight(kind: "new" | "edit" | "delete" | "select" | null, index = 0) {
+/** A row's colour for what just happened to it: blue for a read, green fades out
+    of a new row, orange out of an edited one, red flickers on a row being deleted
+    and fades out of one the database refused to change. */
+function rowLight(kind: NonNullable<RowFlash>["kind"] | null, index = 0) {
   if (kind === "select") {
     return {
       opacity: 1,
@@ -293,11 +306,11 @@ function rowLight(kind: "new" | "edit" | "delete" | "select" | null, index = 0) 
       transition: { duration: 0.8, ease: "easeOut" as const, delay: index * 0.06 },
     };
   }
-  if (kind === "new" || kind === "edit") {
+  if (kind === "new" || kind === "edit" || kind === "refused") {
     return {
       opacity: 1,
       y: 0,
-      backgroundColor: [kind === "new" ? ROW_GREEN : ROW_ORANGE, ROW_CLEAR],
+      backgroundColor: [kind === "new" ? ROW_GREEN : kind === "edit" ? ROW_ORANGE : ROW_RED, ROW_CLEAR],
       transition: { duration: 1.2, ease: "easeOut" as const, opacity: { duration: 0.25 }, y: { duration: 0.25 } },
     };
   }
@@ -320,217 +333,92 @@ const SAMPLE_NOTES = [
   { title: "Charge the mics", body: "Spare batteries too" },
 ];
 
-export function TableProof({ sessionSlug }: { sessionSlug: string | null }) {
+// the session suffix keeps tables apart in the database; the wall shows the plain name
+const plainTable = (text: string) => text.replace(/notes_[a-z0-9…]+/gi, "notes");
+
+/* The table the Database slide made, kept for the Auth slide: the deck unmounts
+   a slide when it leaves, and the Auth slide carries the same table on. */
+type SharedTable = { result: TableResult; token: string; elapsed: number | null };
+let sharedTable: SharedTable | null = null;
+const sharedTableListeners = new Set<() => void>();
+function setSharedTable(next: SharedTable) {
+  sharedTable = next;
+  sharedTableListeners.forEach((l) => l());
+}
+function useSharedTable() {
+  return useSyncExternalStore(
+    (l) => {
+      sharedTableListeners.add(l);
+      return () => sharedTableListeners.delete(l);
+    },
+    () => sharedTable,
+    () => null
+  );
+}
+
+/**
+ * A live table and the log of its API. Every button is one real request from
+ * this browser to the table's REST endpoint, sent with `token` (or signed out,
+ * with the publishable key alone), then a fresh read, so the rows on the wall
+ * are always the database's answer. Row-level security decides what each
+ * request may do; a write it refuses lights its row red and logs in red.
+ */
+function TableConsole({
+  table,
+  token,
+  who,
+  owners,
+  rowActions = false,
+  before,
+  aside,
+}: {
+  table: string | null;
+  token: string | null;
+  who?: string;
+  owners?: Record<string, string>;
+  rowActions?: boolean;
+  before?: React.ReactNode;
+  aside?: React.ReactNode;
+}) {
   const t = useCopy(PROOF_COPY);
-  const [result, setResult] = useState<TableResult | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [elapsed, setElapsed] = useState<number | null>(null);
-  const [receipts, setReceipts] = useState<Receipts>(EMPTY_RECEIPTS);
-  // the signed-in token the methods run as, and the last call they made
-  const [token, setToken] = useState<string | null>(null);
-  // every request the table's API answered, newest first
-  const [logs, setLogs] = useState<TableLog[]>([]);
-  const logSeq = useRef(0);
-  const addLog = useCallback((method: string, path: string, status: number, ms: number) => {
-    logSeq.current += 1;
-    const entry = { n: logSeq.current, at: new Date(), method, path, status, ms };
-    setLogs((prev) => [entry, ...prev].slice(0, 12));
-  }, []);
-  // which row is lit, and why: green for new, orange for edited, red for deleting
-  const [flash, setFlash] = useState<{ id: number | "all"; kind: "new" | "edit" | "delete" | "select" } | null>(null);
-
-  const patch = useCallback(
-    <K extends keyof Receipts>(key: K, next: Partial<Receipts[K]>) =>
-      setReceipts((r) => ({ ...r, [key]: { ...r[key], ...next } })),
-    []
-  );
-
-  // The receipts below are this browser's own REST calls against the instance
-  // on screen, so they must use the resolved tenant's credentials — not a
-  // build-time constant that would point every address at one project.
   const { supabaseUrl: restUrl, publishableKey: anonKey } = useTenant();
+  const [rows, setRows] = useState<NoteRow[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [logs, setLogs] = useState<TableLog[]>([]);
+  const [flash, setFlash] = useState<RowFlash>(null);
+  const logSeq = useRef(0);
+  const bearer = token ?? anonKey;
 
-  /* Receipt 1 — this browser's own REST read, showing the response line the
-     platform actually returned. */
-  const runRest = useCallback(
-    async (table: string, token: string, quiet = false) => {
-      // a refresh after a method is quiet: the box doesn't re-land
-      if (!quiet) patch("rest", { state: "running" });
-      try {
-        const res = await fetch(`${restUrl}/rest/v1/${table}?select=*&order=id.desc`, {
-          headers: {
-            apikey: anonKey,
-            Authorization: `Bearer ${token}`,
-            // The table lives in `tour`, so PostgREST needs the profile header
-            // to look outside `public`.
-            "Accept-Profile": "tour",
-            Prefer: "count=exact",
-          },
-        });
-        const rows = (await res.json()) as { id: number; title: string | null; body: string | null }[];
-        patch("rest", {
-          state: res.ok ? "done" : "failed",
-          status: res.status,
-          contentRange: res.headers.get("content-range"),
-          titles: Array.isArray(rows) ? rows.map((r) => r.title ?? "") : [],
-          rows: Array.isArray(rows) ? rows : [],
-        });
-        return res.status;
-      } catch (e) {
-        patch("rest", {
-          state: "failed",
-          error: e instanceof Error ? e.message : "read failed",
-        });
-        return 0;
-      }
-    },
-    [anonKey, patch, restUrl]
-  );
+  const addLog = useCallback((entry: Omit<TableLog, "n" | "at">) => {
+    logSeq.current += 1;
+    const next = { ...entry, n: logSeq.current, at: new Date() };
+    setLogs((prev) => [next, ...prev].slice(0, 8));
+  }, []);
 
-  /* Receipt 2 — the generated row type for a table seconds old. */
-  const runTypes = useCallback(
-    async (slug: string) => {
-      patch("types", { state: "running" });
-      try {
-        const res = await tourFetch(`/api/tour/table/types?slug=${slug}`);
-        const json = (await res.json()) as { type?: string; error?: string };
-        patch("types", {
-          state: json.type ? "done" : "failed",
-          type: json.type,
-          error: json.error ?? "type generation unavailable",
-        });
-      } catch {
-        patch("types", { state: "failed", error: "type generation unavailable" });
-      }
-    },
-    [patch]
-  );
-
-  /* Receipt 3 — the identical write as anon. RLS filters SELECT silently, so
-     only a refused write produces the error the room needs to read. */
-  const runDenial = useCallback(
-    async (table: string) => {
-      patch("rls", { state: "running" });
-      try {
-        const res = await fetch(`${restUrl}/rest/v1/${table}`, {
-          method: "POST",
-          headers: {
-            apikey: anonKey,
-            Authorization: `Bearer ${anonKey}`,
-            "Content-Type": "application/json",
-            "Content-Profile": "tour",
-            Prefer: "return=minimal",
-          },
-          body: JSON.stringify({ title: "anon", body: "should never land" }),
-        });
-        const json = (await res.json().catch(() => null)) as {
-          code?: string;
-          message?: string;
-        } | null;
-        patch("rls", {
-          // A refusal is the success case here.
-          state: res.ok ? "failed" : "done",
-          status: res.status,
-          code: json?.code,
-          message: json?.message,
-          error: res.ok ? "the write was accepted, check the policy" : undefined,
-        });
-      } catch (e) {
-        patch("rls", {
-          state: "failed",
-          error: e instanceof Error ? e.message : "request failed",
-        });
-      }
-    },
-    [anonKey, patch, restUrl]
-  );
-
-  async function create(slug: string) {
-    setBusy(true);
-    setError(null);
-    setReceipts(EMPTY_RECEIPTS);
-    setLogs([]);
-    const started = performance.now();
+  const load = useCallback(async () => {
+    if (!table) return 0;
     try {
-      const res = await tourFetch("/api/tour/table", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionSlug: slug }),
+      const res = await fetch(`${restUrl}/rest/v1/${table}?select=*&order=id.desc`, {
+        headers: {
+          apikey: anonKey,
+          Authorization: `Bearer ${bearer}`,
+          // The table lives in `tour`, so PostgREST needs the profile header to look outside `public`.
+          "Accept-Profile": "tour",
+        },
       });
-      if (!res.ok) throw new Error(await res.text());
-      const created = (await res.json()) as TableResult;
-      setResult(created);
-      setElapsed(Math.round(performance.now() - started));
-
-      const {
-        data: { session },
-      } = await createClient().auth.getSession();
-      const token = session?.access_token ?? created.readToken ?? anonKey;
-      setToken(token);
-
-      await runRest(created.table, token);
-      await runTypes(slug);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "table creation failed");
-    } finally {
-      setBusy(false);
+      const json = await res.json().catch(() => null);
+      setRows(Array.isArray(json) ? (json as NoteRow[]) : []);
+      return res.status;
+    } catch {
+      setRows([]);
+      return 0;
     }
-  }
+  }, [anonKey, bearer, restUrl, table]);
 
-  /* The methods above the table: each is one real request against the new
-     table's API, then a fresh read so the rows on the wall are the database's. */
-  async function run(method: "GET" | "POST" | "PATCH" | "DELETE") {
-    if (!result || !token) return;
-    const tbl = result.table;
-    const rows = receipts.rest.rows ?? [];
-    const last = rows[0];
-    if ((method === "PATCH" || method === "DELETE") && !last) return;
-    setBusy(true);
-    try {
-      if (method !== "GET") {
-        const filter = method === "POST" ? "" : `?id=eq.${last!.id}`;
-        const pick = SAMPLE_NOTES[Math.floor(Math.random() * SAMPLE_NOTES.length)];
-        const body =
-          method === "POST" ? pick : method === "PATCH" ? { title: `${last!.title ?? ""} (edited)` } : undefined;
-        // a row on its way out flickers red before the request goes
-        if (method === "DELETE") {
-          setFlash({ id: last!.id, kind: "delete" });
-          await new Promise((r) => setTimeout(r, 650));
-        }
-        const t0 = performance.now();
-        const res = await fetch(`${restUrl}/rest/v1/${tbl}${filter}`, {
-          method,
-          headers: {
-            apikey: anonKey,
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-            "Content-Profile": "tour",
-            Prefer: method === "POST" ? "return=representation" : "return=minimal",
-          },
-          body: body ? JSON.stringify(body) : undefined,
-        });
-        addLog(method, `/rest/v1/${tbl}${filter}`, res.status, Math.round(performance.now() - t0));
-        await runRest(tbl, token, true);
-        if (method === "POST") {
-          const [made] = ((await res.json().catch(() => [])) as { id: number }[]) ?? [];
-          if (made) setFlash({ id: made.id, kind: "new" });
-        } else if (method === "PATCH") {
-          setFlash({ id: last!.id, kind: "edit" });
-        } else {
-          setFlash(null);
-        }
-        return;
-      }
-      const t0 = performance.now();
-      const status = await runRest(tbl, token, true);
-      addLog("GET", `/rest/v1/${tbl}`, status, Math.round(performance.now() - t0));
-      // a read touches every row, so every row lights in turn, top to bottom
-      setFlash({ id: "all", kind: "select" });
-    } finally {
-      setBusy(false);
-    }
-  }
+  // reads again whenever the table or the person changes: signed out, the rows go
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   useEffect(() => {
     if (!flash || flash.kind === "delete") return;
@@ -538,76 +426,103 @@ export function TableProof({ sessionSlug }: { sessionSlug: string | null }) {
     return () => clearTimeout(id);
   }, [flash]);
 
-  // Checkpoint 2 reveals the table prepared earlier. It is a key rather than a
-  // control on the slide: the fallback is the presenter's, not the room's.
-  const createRef = useRef(create);
-  useEffect(() => {
-    createRef.current = create;
-  });
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "2" || e.metaKey || e.ctrlKey || e.altKey) return;
-      const t = e.target as HTMLElement;
-      if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable) return;
-      if (busy || result) return;
-      void createRef.current("fallback");
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, result]);
+  async function select() {
+    if (!table) return;
+    setBusy(true);
+    try {
+      const t0 = performance.now();
+      const status = await load();
+      addLog({ who, method: "GET", path: `/rest/v1/${table}`, status, ms: Math.round(performance.now() - t0), ok: status > 0 && status < 300 });
+      // a read touches every row, so every row lights in turn, top to bottom
+      setFlash({ id: "all", kind: "select" });
+    } finally {
+      setBusy(false);
+    }
+  }
 
-  // The grid renders from the start as four dimmed panels naming the calls they
-  // are about to make, so pulling the lever changes their contents and never
-  // the layout. Reserving it also makes the lede's "count what exists" literal:
-  // the audience sees four slots before anything fills them.
-  const table = result?.table ?? "notes_\u2026";
-  // the session suffix keeps tables apart in the database; the wall shows the plain name
-  const plain = (text: string) => text.replace(/notes_[a-z0-9\u2026]+/gi, "notes");
+  async function write(method: "POST" | "PATCH" | "DELETE", target?: NoteRow) {
+    if (!table) return;
+    if (method !== "POST" && !target) return;
+    setBusy(true);
+    try {
+      const filter = target ? `?id=eq.${target.id}` : "";
+      const pick = SAMPLE_NOTES[Math.floor(Math.random() * SAMPLE_NOTES.length)];
+      const body =
+        method === "POST" ? pick : method === "PATCH" ? { title: `${target!.title ?? ""} (edited)` } : undefined;
+      // a row on its way out flickers red before the request goes
+      if (method === "DELETE") {
+        setFlash({ id: target!.id, kind: "delete" });
+        await new Promise((r) => setTimeout(r, 650));
+      }
+      const t0 = performance.now();
+      const res = await fetch(`${restUrl}/rest/v1/${table}${filter}`, {
+        method,
+        headers: {
+          apikey: anonKey,
+          Authorization: `Bearer ${bearer}`,
+          "Content-Type": "application/json",
+          "Content-Profile": "tour",
+          // the changed rows come back, so a write row-level security filtered to nothing reads as refused
+          Prefer: "return=representation",
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const ms = Math.round(performance.now() - t0);
+      const json = await res.json().catch(() => null);
+      const changed = Array.isArray(json) ? (json as NoteRow[]) : [];
+      const refused = !res.ok || changed.length === 0;
+      addLog({
+        who,
+        method,
+        path: `/rest/v1/${table}${filter}`,
+        status: res.status,
+        ms,
+        ok: !refused,
+        note: res.ok && refused ? t.noRows : undefined,
+      });
+      await load();
+      if (refused) setFlash(target ? { id: target.id, kind: "refused" } : null);
+      else if (method === "POST") setFlash({ id: changed[0].id, kind: "new" });
+      else if (method === "PATCH") setFlash({ id: target!.id, kind: "edit" });
+      else setFlash(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const top = rows?.[0];
+  const label = plainTable(table ?? "notes_…");
+  const showOwner = !!owners;
 
   return (
-    <div className="space-y-4" data-testid={result ? "tour-table-result" : undefined}>
-      {/* One fixed-height row holds either the lever or the created line, so
-          the swap between them costs no vertical movement. */}
-      <div className={cn("h-9 items-center gap-3", result ? "grid sm:grid-cols-2" : "flex")}>
-        {result ? (
+    <div className="space-y-4" data-testid={table ? "tour-table-result" : undefined}>
+      {/* One fixed-height row holds either what comes before the table or its
+          methods, so the swap costs no vertical movement. */}
+      <div className={cn("h-9 items-center gap-3", table ? "grid sm:grid-cols-2" : "flex")}>
+        {table ? (
           <>
-          <div className="flex items-center gap-2" data-testid="tour-table-methods">
-            {(
-              [
-                ["GET", t.methodSelect],
-                ["POST", t.methodInsert],
-                ["PATCH", t.methodUpdate],
-                ["DELETE", t.methodDelete],
-              ] as const
-            ).map(([m, label]) => (
-              <Button key={m} disabled={busy} onClick={() => void run(m)}>
-                {label}
+            <div className="flex items-center gap-2" data-testid="tour-table-methods">
+              <Button disabled={busy} onClick={() => void select()}>
+                {t.methodSelect}
               </Button>
-            ))}
-          </div>
-          <p className="flex items-baseline gap-4 font-mono text-sm">
-            <span>
-              <span className="text-muted-foreground">{t.created}</span> tour.
-              {plain(result.table)}
-            </span>
-            {elapsed !== null ? (
-              <span className="text-muted-foreground">
-                {t.liveApi((elapsed / 1000).toFixed(1))}
-              </span>
-            ) : null}
-          </p>
+              <Button disabled={busy} onClick={() => void write("POST")}>
+                {t.methodInsert}
+              </Button>
+              {rowActions ? null : (
+                <>
+                  <Button disabled={busy || !top} onClick={() => void write("PATCH", top)}>
+                    {t.methodUpdate}
+                  </Button>
+                  <Button disabled={busy || !top} onClick={() => void write("DELETE", top)}>
+                    {t.methodDelete}
+                  </Button>
+                </>
+              )}
+            </div>
+            {aside}
           </>
         ) : (
-          <>
-            <Button
-              onClick={() => sessionSlug && create(sessionSlug)}
-              disabled={busy || !sessionSlug}
-              data-testid="tour-create-table"
-            >
-              {busy ? t.creating : t.createTable}
-            </Button>
-            {error ? <p className="text-sm text-destructive">{t.err(error)}</p> : null}
-          </>
+          before
         )}
       </div>
 
@@ -619,13 +534,13 @@ export function TableProof({ sessionSlug }: { sessionSlug: string | null }) {
               <span className="grid size-7 place-items-center rounded-md bg-muted">
                 <Table2 className="size-4 text-foreground" strokeWidth={1.75} />
               </span>
-              {plain(table)}
+              {label}
             </span>
           }
-          state={receipts.rest.state}
-          call={plain(`${restUrl}/rest/v1/${table}`)}
+          state={table ? (rows ? "done" : "running") : "waiting"}
+          call={plainTable(`${restUrl}/rest/v1/${table ?? "notes_…"}`)}
         >
-          {receipts.rest.status ? (
+          {rows ? (
             // the table itself, as the API returned it, edge to edge in the box
             <table className="-mx-4 mt-3 w-[calc(100%+var(--spacing)*8)] table-fixed border-collapse text-left">
               <thead>
@@ -633,37 +548,59 @@ export function TableProof({ sessionSlug }: { sessionSlug: string | null }) {
                   <th className="w-[calc(var(--px)*72)] py-2 pl-4 font-medium">id</th>
                   <th className="py-2 pr-3 font-medium">title</th>
                   <th className="py-2 pr-4 font-medium">body</th>
+                  {showOwner ? <th className="w-[calc(var(--px)*96)] py-2 pr-4 font-medium">{t.owner}</th> : null}
+                  {rowActions ? <th className="w-[calc(var(--px)*150)] py-2 pr-4" /> : null}
                 </tr>
               </thead>
               <tbody>
                 <AnimatePresence initial={false}>
-                {(receipts.rest.rows ?? []).map((r, i) => (
-                  <motion.tr
-                    key={r.id}
-                    // position only: a scaled layout animation squashes the row
-                    layout="position"
-                    initial={{ opacity: 0, y: -8 }}
-                    animate={rowLight(flash && (flash.id === r.id || flash.id === "all") ? flash.kind : null, i)}
-                    exit={{ opacity: 0, backgroundColor: ROW_RED, transition: { duration: 0.2 } }}
-                    className="border-b last:border-0"
-                  >
-                    <td className="py-2 pl-4 text-muted-foreground">{r.id}</td>
-                    <td className="truncate py-2 pr-3">{r.title}</td>
-                    <td className="truncate py-2 pr-4 text-muted-foreground">{r.body}</td>
-                  </motion.tr>
-                ))}
+                  {rows.map((r, i) => (
+                    <motion.tr
+                      key={r.id}
+                      // position only: a scaled layout animation squashes the row
+                      layout="position"
+                      initial={{ opacity: 0, y: -8 }}
+                      animate={rowLight(flash && (flash.id === r.id || flash.id === "all") ? flash.kind : null, i)}
+                      exit={{ opacity: 0, transition: { duration: 0.2 } }}
+                      className="border-b last:border-0"
+                    >
+                      <td className="py-2 pl-4 text-muted-foreground">{r.id}</td>
+                      <td className="truncate py-2 pr-3">{r.title}</td>
+                      <td className="truncate py-2 pr-4 text-muted-foreground">{r.body}</td>
+                      {showOwner ? (
+                        <td className="truncate py-2 pr-4">{(r.owner && owners![r.owner]) ?? "—"}</td>
+                      ) : null}
+                      {rowActions ? (
+                        <td className="py-1 pr-4 text-right">
+                          <span className="inline-flex gap-3">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void write("PATCH", r)}
+                              className="text-muted-foreground hover:text-foreground disabled:opacity-50"
+                            >
+                              {t.methodEdit}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void write("DELETE", r)}
+                              className="text-muted-foreground hover:text-foreground disabled:opacity-50"
+                            >
+                              {t.methodDelete}
+                            </button>
+                          </span>
+                        </td>
+                      ) : null}
+                    </motion.tr>
+                  ))}
                 </AnimatePresence>
               </tbody>
             </table>
           ) : null}
         </Receipt>
 
-        {/* the TypeScript types panel is hidden on the wall */}
-
-        <Receipt
-          testId="tour-table-logs"
-          state={logs.length ? "done" : result ? "running" : "waiting"}
-        >
+        <Receipt testId="tour-table-logs" state={logs.length ? "done" : table ? "running" : "waiting"}>
           <ul className="-mx-4 -mt-2">
             <AnimatePresence initial={false}>
               {logs.map((l) => (
@@ -673,18 +610,350 @@ export function TableProof({ sessionSlug }: { sessionSlug: string | null }) {
                   initial={{ opacity: 0, y: -6 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.25, ease: "easeOut" }}
-                  className="grid grid-cols-[calc(var(--px)*120)_calc(var(--px)*92)_1fr_calc(var(--px)*56)_calc(var(--px)*72)] gap-3 border-b px-4 py-2 last:border-0"
+                  className={cn(
+                    "grid gap-3 border-b px-4 py-2 last:border-0",
+                    showOwner
+                      ? "grid-cols-[calc(var(--px)*112)_calc(var(--px)*72)_calc(var(--px)*80)_1fr_calc(var(--px)*48)_calc(var(--px)*72)]"
+                      : "grid-cols-[calc(var(--px)*120)_calc(var(--px)*92)_1fr_calc(var(--px)*56)_calc(var(--px)*72)]"
+                  )}
                 >
                   <span className="text-muted-foreground">{l.at.toLocaleTimeString([], { hour12: false })}</span>
+                  {showOwner ? <span className="truncate">{l.who}</span> : null}
                   <span>{l.method}</span>
-                  <span className="truncate text-muted-foreground">{plain(l.path)}</span>
-                  <span className={l.status < 300 ? "text-brand" : "text-destructive"}>{l.status}</span>
-                  <span className="text-right text-muted-foreground">{l.ms}ms</span>
+                  <span className="truncate text-muted-foreground">{plainTable(l.path)}</span>
+                  <span className={l.ok ? "text-brand" : "text-destructive"}>{l.status}</span>
+                  <span className={cn("text-right", l.note ? "text-destructive" : "text-muted-foreground")}>
+                    {l.note ?? `${l.ms}ms`}
+                  </span>
                 </motion.li>
               ))}
             </AnimatePresence>
           </ul>
         </Receipt>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Chapter 2: a table created live, then edited from the wall through its API.
+ * The browser's requests run as the first tour customer, who owns the rows the
+ * table starts with. The table is kept for the Auth slide, which carries it on.
+ */
+export function TableProof({ sessionSlug }: { sessionSlug: string | null }) {
+  const t = useCopy(PROOF_COPY);
+  const kept = useSharedTable();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { publishableKey: anonKey } = useTenant();
+  const result = kept?.result ?? null;
+
+  async function create(slug: string) {
+    setBusy(true);
+    setError(null);
+    const started = performance.now();
+    try {
+      const res = await tourFetch("/api/tour/table", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionSlug: slug }),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const created = (await res.json()) as TableResult;
+      const {
+        data: { session },
+      } = await createClient().auth.getSession();
+      setSharedTable({
+        result: created,
+        token: session?.access_token ?? created.readToken ?? anonKey,
+        elapsed: Math.round(performance.now() - started),
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "table creation failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Checkpoint 2 reveals the table prepared earlier. It is a key rather than a
+  // control on the slide: the fallback is the presenter's, not the room's.
+  const createRef = useRef(create);
+  useEffect(() => {
+    createRef.current = create;
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "2" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = e.target as HTMLElement;
+      if (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable) return;
+      if (busy || result) return;
+      void createRef.current("fallback");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, result]);
+
+  return (
+    <TableConsole
+      table={result?.table ?? null}
+      token={kept?.token ?? null}
+      before={
+        <>
+          <Button
+            onClick={() => sessionSlug && create(sessionSlug)}
+            disabled={busy || !sessionSlug}
+            data-testid="tour-create-table"
+          >
+            {busy ? t.creating : t.createTable}
+          </Button>
+          {error ? <p className="text-sm text-destructive">{t.err(error)}</p> : null}
+        </>
+      }
+      aside={
+        result ? (
+          <p className="flex items-baseline gap-4 font-mono text-sm">
+            <span>
+              <span className="text-muted-foreground">{t.created}</span> tour.{plainTable(result.table)}
+            </span>
+            {kept?.elapsed != null ? (
+              <span className="text-muted-foreground">{t.liveApi((kept.elapsed / 1000).toFixed(1))}</span>
+            ) : null}
+          </p>
+        ) : null
+      }
+    />
+  );
+}
+
+type TablePerson = { key: string; name: string; sub: string; token: string };
+
+/**
+ * The Auth chapter: the Database slide's table, carried on, with a person to
+ * sign in as. Signed out, row-level security hides every row. Signed in, anyone
+ * reads every row, adds rows as themselves, and changes or deletes only their
+ * own: an edit or delete on someone else's row comes back with no rows changed.
+ */
+export function AuthTableProof() {
+  const t = useCopy(PROOF_COPY);
+  const kept = useSharedTable();
+  const [people, setPeople] = useState<TablePerson[] | null>(null);
+  const [who, setWho] = useState<string>(WORLD_CAST[0].key);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      try {
+        const res = await tourFetch("/api/tour/table/people", { method: "POST" });
+        const json = (await res.json()) as { people?: TablePerson[]; error?: string };
+        if (!res.ok || !json.people) throw new Error(json.error ?? "sign-in failed");
+        if (live) setPeople(json.people);
+      } catch (e) {
+        if (live) setError(e instanceof Error ? e.message : "sign-in failed");
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const person = people?.find((p) => p.key === who) ?? null;
+  const signedOut = who === "out";
+  const owners = Object.fromEntries((people ?? []).map((p) => [p.sub, p.name]));
+  const ready = signedOut || !!person;
+  const choices = [{ key: "out", name: t.signedOut }, ...(people ?? [])];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex h-9 items-center gap-2" data-testid="tour-auth-who">
+        <span className="mr-2 text-sm text-muted-foreground">{t.whoLabel}</span>
+        {choices.map((c) => (
+          <Button
+            key={c.key}
+            variant={who === c.key ? "default" : "secondary"}
+            onClick={() => setWho(c.key)}
+          >
+            {c.name}
+          </Button>
+        ))}
+        {error ? <p className="ml-2 text-sm text-destructive">{t.err(error)}</p> : null}
+      </div>
+      <TableConsole
+        table={kept && ready ? kept.result.table : null}
+        token={signedOut ? null : person?.token ?? null}
+        who={signedOut ? t.signedOut : person?.name}
+        owners={owners}
+        rowActions
+        before={
+          <p className="text-sm text-muted-foreground">{kept ? t.signingIn : t.createFirst}</p>
+        }
+      />
+    </div>
+  );
+}
+
+type TeamNote = { id: number; title: string; owner: string; ownerName: string };
+type TeamAsk = { rows: number[] | null; status: number; ms: number };
+
+const TEAM_NOTES_POLICY = `create policy "notes are their owner's"
+  on tour.team_notes for select to authenticated
+  using (owner = auth.uid());`;
+
+/**
+ * The second Auth slide: the people on the left each select from the same
+ * notes table, and the table on the right lights the rows each one got back.
+ * Every Select is this browser's own request to the table's API, sent with
+ * that person's token (or signed out, with none), so the rows lit are the ones
+ * row-level security returned, judged by the policy above the table.
+ */
+export function TeamNotesProof() {
+  const t = useCopy(PROOF_COPY);
+  const { supabaseUrl: restUrl, publishableKey: anonKey } = useTenant();
+  const [notes, setNotes] = useState<TeamNote[] | null>(null);
+  const [people, setPeople] = useState<TablePerson[] | null>(null);
+  const [asks, setAsks] = useState<Record<string, TeamAsk>>({});
+  const [active, setActive] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      try {
+        const [n, p] = await Promise.all([
+          tourFetch("/api/tour/notes", { method: "POST" }).then((r) => r.json()),
+          tourFetch("/api/tour/table/people", { method: "POST" }).then((r) => r.json()),
+        ]);
+        if (!live) return;
+        if (!n.rows || !p.people) throw new Error(n.error ?? p.error ?? "load failed");
+        setNotes(n.rows as TeamNote[]);
+        setPeople(p.people as TablePerson[]);
+      } catch (e) {
+        if (live) setError(e instanceof Error ? e.message : "load failed");
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const choices = [{ key: "out", name: t.signedOut, token: null as string | null }, ...(people ?? [])];
+
+  async function ask(key: string, token: string | null) {
+    setBusy(key);
+    setActive(key);
+    try {
+      const t0 = performance.now();
+      const res = await fetch(`${restUrl}/rest/v1/team_notes?select=id`, {
+        headers: { apikey: anonKey, Authorization: `Bearer ${token ?? anonKey}`, "Accept-Profile": "tour" },
+      });
+      const json = await res.json().catch(() => null);
+      setAsks((a) => ({
+        ...a,
+        [key]: {
+          rows: Array.isArray(json) ? (json as { id: number }[]).map((r) => r.id) : null,
+          status: res.status,
+          ms: Math.round(performance.now() - t0),
+        },
+      }));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const lit = active ? asks[active]?.rows ?? null : null;
+  const total = notes?.length ?? 0;
+
+  return (
+    <div className="grid grid-cols-[calc(var(--px)*520)_1fr] gap-6" data-testid="tour-team-notes">
+      {/* the people, each asking the table for its rows */}
+      <ul className="space-y-3">
+        {choices.map((c) => {
+          const a = asks[c.key];
+          const on = active === c.key;
+          return (
+            <li
+              key={c.key}
+              className={cn(
+                "flex items-center gap-4 rounded-md border bg-card/40 px-4 py-3 transition-colors duration-300",
+                on && "border-foreground/30"
+              )}
+            >
+              <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-sm font-medium">
+                {c.key === "out" ? "—" : c.name[0]}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium">{c.name}</span>
+                <span className="block truncate font-mono text-xs text-muted-foreground">
+                  {a ? (
+                    <>
+                      <span className={a.status < 300 ? "text-brand" : "text-destructive"}>{a.status}</span>
+                      {" · "}
+                      <span className={a.rows?.length ? "text-foreground" : "text-destructive"}>
+                        {t.rowsOf(a.rows?.length ?? 0, total)}
+                      </span>
+                      {" · "}
+                      {a.ms}ms
+                    </>
+                  ) : c.key === "out" ? (
+                    t.noToken
+                  ) : (
+                    t.withToken
+                  )}
+                </span>
+              </span>
+              <Button disabled={!!busy || !notes} onClick={() => void ask(c.key, c.token)}>
+                {t.methodSelect}
+              </Button>
+            </li>
+          );
+        })}
+        {error ? <li className="text-sm text-destructive">{t.err(error)}</li> : null}
+      </ul>
+
+      {/* the policy, then the whole table with the asker's rows lit */}
+      <div className="overflow-hidden rounded-md border bg-card/40">
+        <Sql code={TEAM_NOTES_POLICY} className="border-b px-4 py-3" />
+        <div className="flex items-center gap-2.5 px-4 py-3">
+          <span className="grid size-7 place-items-center rounded-md bg-muted">
+            <Table2 className="size-4 text-foreground" strokeWidth={1.75} />
+          </span>
+          <span className="text-sm font-medium">team_notes</span>
+          <span className="ml-auto font-mono text-xs text-muted-foreground">
+            {active && asks[active]
+              ? `GET /rest/v1/team_notes · ${choices.find((c) => c.key === active)?.name}`
+              : t.allRows(total)}
+          </span>
+        </div>
+        <table className="w-full table-fixed border-collapse text-left font-mono text-xs">
+          <thead>
+            <tr className="border-y bg-foreground/[0.04] text-[calc(var(--px)*13)] uppercase tracking-[0.08em] text-muted-foreground">
+              <th className="w-[calc(var(--px)*72)] py-2 pl-4 font-medium">id</th>
+              <th className="py-2 pr-3 font-medium">title</th>
+              <th className="w-[calc(var(--px)*120)] py-2 pr-4 font-medium">{t.owner}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(notes ?? []).map((r, i) => {
+              const got = lit?.includes(r.id) ?? false;
+              return (
+                <motion.tr
+                  key={r.id}
+                  animate={{
+                    opacity: lit && !got ? 0.3 : 1,
+                    backgroundColor: got ? ROW_GREEN : ROW_CLEAR,
+                  }}
+                  transition={{ duration: 0.35, ease: "easeOut", delay: got ? i * 0.05 : 0 }}
+                  className="border-b last:border-0"
+                >
+                  <td className="py-2 pl-4 text-muted-foreground">{r.id}</td>
+                  <td className="truncate py-2 pr-3">{r.title}</td>
+                  <td className="truncate py-2 pr-4">{r.ownerName}</td>
+                </motion.tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
     </div>
   );

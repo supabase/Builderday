@@ -44,6 +44,14 @@ export const TOUR_CHAPTERS: TourChapter[] = [
     explainId: "tour-jwt",
   },
   {
+    slug: "auth-rows",
+    title: "Same table, different rows",
+    lede: "Three people select from one notes table. The policy decides what each gets back.",
+    product: "auth",
+    proof: "auth-select",
+    explainId: "tour-jwt",
+  },
+  {
     slug: "storage",
     title: "Files under the same rules",
     lede: "Drop a file in and watch two things happen: a signed URL renders it back, and a new row appears in storage.objects.",

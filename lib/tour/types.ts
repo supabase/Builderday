@@ -12,6 +12,7 @@ export type TourProof =
   | "customers" // the logo wall: static marks from public/tour-logos
   | "table" // create session table -> REST, types, change feed, access check
   | "auth-jwt" // decode the current session's JWT claims
+  | "auth-select" // people select from one notes table; the rows each gets back light up
   | "storage" // upload -> signed URL renders
   | "functions" // invoke enrich-note, show model result + secret + rail
   | "realtime" // presence + broadcast trail on a session channel

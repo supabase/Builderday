@@ -10,7 +10,7 @@ import { PLACE, ZONE, localTime } from '@/lib/places';
 import type { DuetPlace } from './proofs';
 import { prefetchStats } from './proofs';
 import { CustomerWall } from './proofs';
-import { AuthProviders, EnrichProof, IdentityProof, RealtimeDuet, StatsProof, StorageProof, StudioProof, TableProof, VectorProof, ComputeProof, MultigresProof } from './proofs';
+import { AuthProviders, AuthTableProof, TeamNotesProof, EnrichProof, IdentityProof, RealtimeDuet, StatsProof, StorageProof, StudioProof, TableProof, VectorProof, ComputeProof, MultigresProof } from './proofs';
 import { loadFlowDiagram } from './flow-diagram-loader';
 import { TourProvider } from './tenant';
 import { useTour } from './session';
@@ -90,10 +90,11 @@ function Proof({ chapter, step, session, city }: { chapter: TourChapter; step: n
     case 'auth-jwt':
       return (
         <div className="space-y-6">
-          <IdentityProof />
+          <AuthTableProof />
           <div className="pt-5"><AuthProviders /></div>
         </div>
       );
+    case 'auth-select': return <TeamNotesProof />;
     case 'storage': return <StorageProof sessionSlug={session} />;
     case 'functions': return <EnrichProof sessionSlug={session} />;
     case 'realtime': return <RealtimeDuet sessionSlug={session} step={step} places={duetPlaces(city)} />;
