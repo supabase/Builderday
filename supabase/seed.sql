@@ -17,7 +17,7 @@ begin
     for s in select * from (values
       ('doors', 'Doors', 'On while people arrive. Builders sign in with their Supabase account and a host checks them in at the door; that unlocks Submit. Someone not on the list is added on the desk first. Anyone signed in can vote.', false),
       ('welcome', 'Welcome', 'Say who you are and who is helping tonight.', false),
-      ('question', 'What is a backend?', 'Most of the room may never have coded. Ask, then let it sit.', false),
+      ('question', 'What is Supabase?', 'Most of the room may never have coded. Ask, then let it sit.', false),
       ('needs', 'A handful of things', 'One press per need. The last press folds them into one project.', false),
       ('tour', 'Platform tour', 'Optional. Open the tour in the next tab; come back here and press Next.', false),
       ('say', 'Say what you want', 'Nobody needs to know how it works.', false),

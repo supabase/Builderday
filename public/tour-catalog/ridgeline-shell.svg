@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Ridgeline Shell">
+  <rect width="320" height="200" fill="#eceae5"/>
+  <ellipse cx="160" cy="178" rx="66" ry="7" fill="#000" opacity="0.09"/>
+  <!-- sleeves -->
+  <path d="M104 56 L74 92 l4 58 26 6 10 -60z" fill="#b5522a"/>
+  <path d="M216 56 L246 92 l-4 58 -26 6 -10 -60z" fill="#b5522a"/>
+  <!-- body -->
+  <path d="M104 56 q56 -22 112 0 l-8 116 h-96z" fill="#d1663a"/>
+  <path d="M160 42 q34 2 56 14 l-8 116 h-48z" fill="#000" opacity="0.09"/>
+  <!-- hood -->
+  <path d="M126 58 q34 -34 68 0 q-34 -14 -68 0z" fill="#8f3f20"/>
+  <!-- zip -->
+  <rect x="157" y="52" width="6" height="120" fill="#f2ebe0"/>
+  <rect x="157" y="52" width="6" height="120" fill="#000" opacity="0.06"/>
+  <!-- pockets -->
+  <rect x="118" y="118" width="30" height="7" rx="3" fill="#8f3f20"/>
+  <rect x="172" y="118" width="30" height="7" rx="3" fill="#8f3f20"/>
+</svg>

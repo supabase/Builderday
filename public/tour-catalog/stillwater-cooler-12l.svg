@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Stillwater Cooler 12L">
+  <rect width="320" height="200" fill="#eceae5"/>
+  <ellipse cx="160" cy="176" rx="76" ry="7" fill="#000" opacity="0.09"/>
+  <!-- shoulder strap -->
+  <path d="M104 74 q56 -46 112 0" stroke="#26506b" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <!-- body -->
+  <path d="M86 78 h148 a12 12 0 0 1 12 12 v62 a18 18 0 0 1 -18 18 h-136 a18 18 0 0 1 -18 -18 v-62 a12 12 0 0 1 12 -12z" fill="#3a7fa8"/>
+  <path d="M160 78 h74 a12 12 0 0 1 12 12 v62 a18 18 0 0 1 -18 18 h-68z" fill="#000" opacity="0.1"/>
+  <!-- lid seam + zip pull -->
+  <rect x="74" y="92" width="172" height="7" fill="#e8dcc2" opacity="0.85"/>
+  <circle cx="232" cy="95" r="7" fill="#26506b"/>
+  <!-- front panel -->
+  <rect x="112" y="112" width="96" height="38" rx="7" fill="#4d95bd"/>
+  <rect x="130" y="126" width="60" height="6" rx="3" fill="#e8dcc2" opacity="0.9"/>
+  <!-- base feet -->
+  <rect x="92" y="166" width="26" height="7" rx="3" fill="#26506b"/>
+  <rect x="202" y="166" width="26" height="7" rx="3" fill="#26506b"/>
+</svg>

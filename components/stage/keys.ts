@@ -1,10 +1,12 @@
 'use client';
 import { useEffect, useRef } from 'react';
 import type { SceneRow, StageAction } from '@/lib/stage/types';
+import { toggleTone } from './tone';
 
 /* The keys a laptop drives the wall with, the ones people already know from slides:
    Right, Space, Page Down or N for next (so a clicker works); Left, Page Up or P for back; a number then Enter to jump;
-   B to blank; Q for the QR; ? for the list; F for full screen (anyone may press F, even on a wall that is not driven).
+   B to blank; Q for the QR; ? for the list; F for full screen and L for light or dark (anyone may press F or L, even on
+   a wall that is not driven: both belong to the screen, not the day).
    A press that asks first (Start building, Close voting) waits for Enter, and Esc cancels it. Keys are never animated:
    each one is a cut or a step. In a framed wall (the lab) the keys are taken only while nothing else has focus. */
 
@@ -29,6 +31,7 @@ export function useStageKeys(o: {
         if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => {});
         return;
       }
+      if ((e.key === 'l' || e.key === 'L') && !e.repeat) { e.preventDefault(); toggleTone(); return; }
       if (!c.on) return;
       if (c.ask) {
         if (e.key === 'Enter') { e.preventDefault(); c.onConfirm(); }

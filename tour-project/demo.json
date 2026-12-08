@@ -1,0 +1,8 @@
+{
+  "pack": null,
+  "seed": "seed:tour-content",
+  "functionSecrets": [
+    "AI_GATEWAY_API_KEY"
+  ],
+  "note": "Pack-independent (packAware: false). The retail world lives in lib/tour/world.ts and is seeded by seed:tour-content, which also uploads catalog artwork and re-embeds the corpus."
+}

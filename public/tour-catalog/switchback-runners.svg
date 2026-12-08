@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Switchback Runners">
+  <rect width="320" height="200" fill="#eceae5"/>
+  <ellipse cx="160" cy="170" rx="76" ry="7" fill="#000" opacity="0.09"/>
+  <!-- upper -->
+  <path d="M74 138 q2 -34 26 -44 q22 -9 38 -26 q10 -11 22 -4 q10 6 8 20 q24 6 52 16 q28 10 32 30 l-2 12 h-176z" fill="#33373d"/>
+  <!-- collar + tongue -->
+  <path d="M138 68 q12 -8 22 -2 q9 6 7 18 l-26 8z" fill="#4a5058"/>
+  <!-- laces -->
+  <g stroke="#c9d64a" stroke-width="4" stroke-linecap="round">
+    <path d="M112 106 l22 -8"/><path d="M118 118 l24 -9"/><path d="M126 130 l26 -10"/>
+  </g>
+  <!-- midsole -->
+  <path d="M72 138 h176 l-4 14 q-84 8 -168 0z" fill="#e8e3d8"/>
+  <!-- outsole lugs -->
+  <path d="M72 152 q84 8 172 0 l-4 12 q-84 8 -164 0z" fill="#c9d64a"/>
+  <g fill="#33373d" opacity="0.55">
+    <rect x="90" y="154" width="10" height="8" rx="2"/><rect x="116" y="156" width="10" height="8" rx="2"/>
+    <rect x="142" y="157" width="10" height="8" rx="2"/><rect x="168" y="157" width="10" height="8" rx="2"/>
+    <rect x="194" y="156" width="10" height="8" rx="2"/><rect x="218" y="154" width="10" height="8" rx="2"/>
+  </g>
+</svg>

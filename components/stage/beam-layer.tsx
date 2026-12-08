@@ -1,10 +1,8 @@
 'use client';
 import { useEffect, useRef } from 'react';
-import { BeamPen, CanvasPen, type Pen } from '@/components/day/pen';
-import { beamReady, drawBeam } from '@/components/day/beam';
-import { clampScope, type ScopeCfg } from '@/components/day/scope';
-import savedScope from '@/saved/explain.config.json';
+import { CanvasPen, type Pen } from '@/components/day/pen';
 import { useWall } from './use';
+import { useTone } from './tone';
 
 /* The beam on the wall: lines drawn the way the How it works tubes draw them (beam.ts works out the light along each
    line in the page's one WebGL context), in the wall's own space, 1920 by 1080, so a line meets the words it joins.
@@ -13,14 +11,12 @@ import { useWall } from './use';
    Without WebGL2 the canvas pen draws the same lines. Decoration: what it shows is also words on the wall. */
 
 export const SW = 1920;
-const SH = 1080;
-const SCOPE: ScopeCfg = clampScope(savedScope as Partial<ScopeCfg>);
 
 /* draw(pen, now): draw the frame at performance time `now`; return true while anything still moves */
 export type Draw = (pen: Pen, now: number) => boolean;
 
 export function BeamLayer({ draw, k }: { draw: Draw; k: string }) {
-  const ref = useRef<HTMLCanvasElement>(null), fn = useRef(draw), { cfg } = useWall();
+  const ref = useRef<HTMLCanvasElement>(null), fn = useRef(draw), { cfg } = useWall(), light = useTone() === 'light';
   useEffect(() => { fn.current = draw; }, [draw]);
   useEffect(() => {
     const cv = ref.current, c = cv?.getContext('2d'); if (!cv || !c) return;
@@ -29,14 +25,8 @@ export function BeamLayer({ draw, k }: { draw: Draw; k: string }) {
     const fonts = () => { const cs = getComputedStyle(document.documentElement); return { mono: cs.getPropertyValue('--font-geist-mono').trim() || 'monospace', sans: cs.getPropertyValue('--font-geist').trim() || 'sans-serif' }; };
     const frame = (now: number) => {
       raf = 0;
-      let moving: boolean;
-      if (beamReady()) {
-        const pen = new BeamPen({ dwell: SCOPE.dwell, speed: SCOPE.speed, gain: cfg.bright, view: [SW, SH] });
-        moving = fn.current(pen, now);
-        if (!drawBeam(c, new Float32Array(pen.segs), new Float32Array(pen.tris), { sigma: cfg.beam, halo: SCOPE.halo, haloW: SCOPE.haloW, expo: SCOPE.expo, hot: SCOPE.hot }, SW, SH)) {
-          moving = fn.current(new CanvasPen(c, cv.width / SW, cfg.beam * 1.4, SCOPE.glow * 2.5, fonts()), now);
-        }
-      } else moving = fn.current(new CanvasPen(c, cv.width / SW, cfg.beam * 1.4, SCOPE.glow * 2.5, fonts()), now);
+      /* plain lines, no glow: the canvas pen with its blur off, in either tone */
+      const moving = fn.current(new CanvasPen(c, cv.width / SW, cfg.beam * 1.4, 0, fonts()), now);
       if (moving && !document.hidden) raf = requestAnimationFrame(frame);
     };
     const run = () => { if (!raf) raf = requestAnimationFrame(frame); };
@@ -45,7 +35,7 @@ export function BeamLayer({ draw, k }: { draw: Draw; k: string }) {
     const vis = () => { if (!document.hidden) run(); };
     document.addEventListener('visibilitychange', vis);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('visibilitychange', vis); };
-  }, [k, cfg.beam, cfg.bright]);
+  }, [k, cfg.beam, cfg.bright, light]);
   return <canvas ref={ref} className="st-beam" aria-hidden="true" />;
 }
 

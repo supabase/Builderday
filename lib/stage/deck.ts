@@ -4,6 +4,7 @@
    editor"; a city may set the tool's name in its deck data (`editor`). Pure. */
 
 import type { SceneData, SceneKind, SceneRow } from './types';
+import { TOUR_SLIDES, stepsOfChapter } from '@/lib/tour/slides';
 
 /* the seven needs: what an app needs behind it, and what you would otherwise wire yourself */
 export const NEEDS: [string, string][] = [
@@ -41,9 +42,13 @@ export function defaultDeck(city: string, sample = false): SceneRow[] {
     deck.push(sc(city, p(), 'words', 'Tonight', 'Sample words slide: a heading and up to three lines.', { heading: 'Tonight', lines: ['A short talk', 'Time to build', 'Votes, then the top 3'] }));
   }
   deck.push(
-    sc(city, p(), 'question', 'What is a backend?', 'Most of the room may never have coded. Ask, then let it sit.'),
-    sc(city, p(), 'needs', 'A handful of things', 'One press per need. The last press folds them into one project.'),
-    sc(city, p(), 'tour', 'Platform tour', 'Optional. Open the tour in the next tab; come back here and press Next.'),
+    sc(city, p(), 'question', 'What is Supabase?', 'Most of the room may never have coded. Ask, then let it sit.'),
+    /* hidden: the tour's opening slide says the same thing */
+    sc(city, p(), 'needs', 'A handful of things', 'One press per need. The last press folds them into one project.', {}, true),
+    // hidden: the tour now runs as slides right here, so there is no next tab to send the room to
+    sc(city, p(), 'tour', 'Platform tour', 'Optional. Open the tour in the next tab; come back here and press Next.', {}, true),
+    /* the platform tour's chapters as slides (lib/tour/slides.ts) */
+    ...TOUR_SLIDES.map((t) => sc(city, p(), 'chapter', t.title, t.notes, { chapter: t.chapter })),
     sc(city, p(), 'say', 'Say what you want', 'Nobody needs to know how it works.'),
     sc(city, p(), 'line', 'Prototype to Petabyte', 'Tonight is the prototype. The same backend goes all the way.'),
     sc(city, p(), 'deadline', 'The deadline', 'The second press turns the wall to the deadline. Nobody has been told yet.'),
@@ -73,6 +78,7 @@ export function stepsOf(s: SceneRow): number {
     case 'top3': return 4;                 /* three closed places, then third, second, first */
     case 'tombola': return 2;              /* ready, then the spin */
     case 'words': return 1;
+    case 'chapter': return stepsOfChapter(s.data.chapter);
     default: return 1;
   }
 }
