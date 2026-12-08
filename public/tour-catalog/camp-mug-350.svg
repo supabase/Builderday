@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Camp Mug 350ml">
+  <rect width="320" height="200" fill="#eceae5"/>
+  <ellipse cx="158" cy="172" rx="48" ry="7" fill="#000" opacity="0.09"/>
+  <!-- handle -->
+  <path d="M206 96 q40 4 40 32 q0 28 -40 30" stroke="#2b6f63" stroke-width="13" fill="none" stroke-linecap="round"/>
+  <!-- body, slight taper -->
+  <path d="M112 72 h96 l-10 88 a10 10 0 0 1 -10 9 h-56 a10 10 0 0 1 -10 -9z" fill="#2f7d6f"/>
+  <path d="M160 72 h48 l-10 88 a10 10 0 0 1 -10 9 h-28z" fill="#000" opacity="0.12"/>
+  <!-- rim + lid -->
+  <ellipse cx="160" cy="72" rx="48" ry="10" fill="#3f9c8b"/>
+  <ellipse cx="160" cy="70" rx="48" ry="10" fill="#2b3a38"/>
+  <ellipse cx="160" cy="70" rx="30" ry="6" fill="#1d2a28"/>
+  <rect x="186" y="58" width="20" height="8" rx="4" fill="#4b5a57"/>
+  <!-- band -->
+  <rect x="118" y="112" width="84" height="14" fill="#e8dcc2"/>
+  <text x="160" y="123" font-family="ui-sans-serif,system-ui,sans-serif" font-size="9" font-weight="700" fill="#2f7d6f" text-anchor="middle" letter-spacing="1.4">350 ML</text>
+</svg>

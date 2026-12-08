@@ -46,13 +46,13 @@ export function direct(o: DirectIn): Shot {
   if (o.set && o.set !== 'auto') {
     if (o.set !== 'spot') return { view: o.set, p: null, why: '', auto: false };
     const p = leader ?? w.arrivals[0]?.p ?? null;
-    return { view: p ? 'spot' : 'overview', p, why: leader ? 'Leading' : 'Just in', auto: false };
+    return { view: p ? 'spot' : 'overview', p, why: leader ? 'Leading' : 'New project', auto: false };
   }
   if (!live || w.left < 300) return { view: 'overview', p: null, why: '', auto: true };
   /* a new entry, if none had the spotlight in the thirty seconds before it */
   let last = -Infinity, just: number | null = null;
   for (const t of w.times) if (t - last >= JUST_GAP) { last = t; if (now - t >= 0 && now - t < JUST_IN) just = t; }
-  if (just !== null) { const p = w.all[w.times.indexOf(just)]; if (p) return { view: 'spot', p, why: 'Just in · ' + o.time(just), auto: true }; }
+  if (just !== null) { const p = w.all[w.times.indexOf(just)]; if (p) return { view: 'spot', p, why: 'New project · ' + o.time(just), auto: true }; }
   const m = (now - start!) / 60000, show = EVENT.showAt ?? 60;
   if (!w.hidden && m >= show && m < show + 0.5) return { view: 'chart', p: null, why: '', auto: true };
   /* a new leader: the last minute the lead changed hands, read from the chart's own lines */
@@ -94,7 +94,7 @@ export function Live(p: P) {
 
 function Clock({ p }: { p: P }) {
   const w = p.world, c = p.city, started = !!c.build_start, done = w.phase === 'done';
-  const head = !started ? 'Starts when the host says go' : done ? 'Voting has closed' : 'Building and voting';
+  const head = !started ? 'Waiting for the host to start' : done ? 'Voting has closed' : 'Building and voting';
   return (
     <>
       <p className="v3-l"><span className={'v3-dot' + (started && !done ? ' v3-dot-on' : '')} aria-hidden="true" />{head}</p>
@@ -111,8 +111,8 @@ function Facts({ p }: { p: P }) {
   const showsAt = show != null ? placeTime(c, c.build_start + show * 60000) : null, end = c.build_end ?? c.build_start + c.build_min * 60000;
   return (
     <div className="v3-cells">
-      <span><b className="v3-ink">{w.total}</b> {w.total === 1 ? 'entry' : 'entries'}</span>
-      {hasVote(ev) ? <span>{done ? 'Final counts' : w.hidden ? 'Counts show ' + (showsAt ? 'at ' + showsAt : 'at minute ' + show) : 'Counts are live'}</span> : null}
+      <span><b className="v3-ink">{w.total}</b> {w.total === 1 ? 'project' : 'projects'}</span>
+      {hasVote(ev) ? <span>{done ? 'Final votes' : w.hidden ? 'Votes show at ' + (showsAt ?? 'minute ' + show) : 'Votes are live'}</span> : null}
       <span>{done ? 'Closed ' : 'Closes '}{placeTime(c, end)}</span>
     </div>
   );
@@ -165,7 +165,7 @@ function RankingView({ p }: { p: P }) {
     : p.ranked.ranking.slice(0, 6).map((r) => ({ p: r.p, v: r.v as number | null, at: null as number | null, tie: r.tie }));
   return (
     <div className="v3-sc v3-rv">
-      <div className="v3-cv-h"><p className="v3-l">{hidden ? 'Latest in' : 'Standings'}<span className="v3-dim">{' · ' + (hidden ? 'order at minute ' + EVENT.showAt : 'top ' + fin + ' demo at the close')}</span></p></div>
+      <div className="v3-cv-h"><p className="v3-l">{hidden ? 'Newest projects' : 'Ranking'}<span className="v3-dim">{' · ' + (hidden ? 'vote numbers at minute ' + EVENT.showAt : 'the top ' + fin + ' show their project at the end')}</span></p></div>
       <ol className="v3-rv-l" data-hidden={hidden ? '' : undefined}>
         <AnimatePresence initial={false} mode="popLayout">
         {rows.map((r, i) => (
@@ -235,7 +235,7 @@ function Chart({ p, wide = false }: { p: P; wide?: boolean }) {
         {show != null && show < M ? (
           <g>
             <line x1={x(show)} x2={x(show)} y1={Y0 - 10} y2={Y1} className="v3-c-show" />
-            <text x={x(show) - 14} y={Y0 + 18} className="v3-c-t" textAnchor="end">{hidden ? 'Counts show at ' + show : 'Counts live from ' + show}</text>
+            <text x={x(show) - 14} y={Y0 + 18} className="v3-c-t" textAnchor="end">{hidden ? 'Vote numbers show at ' + show : 'Vote numbers live from ' + show}</text>
           </g>
         ) : null}
         {hidden ? dots.map((d, i) => <rect key={i} x={d.x - 5} y={d.y} width={10} height={10} className="v3-c-dot" />) : null}
@@ -276,19 +276,21 @@ function Standings({ p }: { p: P }) {
     const rows = p.world.arrivals.slice(0, 9);
     return (
       <aside className="v3-stand" aria-label="Latest entries">
-        <p className="v3-l">Latest in</p>
+        <p className="v3-l">Newest projects</p>
         <ol className="v3-stand-pics"><AnimatePresence initial={false} mode="popLayout">{rows.map((a) => <m.li key={a.p.id} {...moving(wallTimes(), rows.map((x) => x.p.id).join(','))} data-plain=""><Clip p={a.p} /><span className="v3-stand-n"><Fav p={a.p} /><span className="v3-trunc">{a.p.name}</span></span><span className="v3-stand-v v3-num">{placeTime(p.city, a.at)}</span></m.li>)}</AnimatePresence></ol>
         {!rows.length ? <p className="v3-b v3-dim">No entries yet.</p> : null}
       </aside>
     );
   }
+  /* nine rows; eight when a tie note sits under them, so the note stays above the foot band */
+  const shown = r.tieNote ? 8 : 9;
   return (
-    <aside className="v3-stand" aria-label="Standings">
-      <p className="v3-l">Standings</p>
+    <aside className="v3-stand" aria-label="Ranking">
+      <p className="v3-l">Ranking</p>
       <ol>
         <AnimatePresence initial={false} mode="popLayout">
-        {r.ranking.slice(0, 9).map((x, i) => (
-          <m.li key={x.p.id} {...moving(wallTimes(), r.ranking.slice(0, 9).map((y) => y.p.id).join(','))} data-lead={i === 0 ? '' : undefined} data-cut={i === fin - 1 ? '' : undefined} data-out={i >= fin ? '' : undefined}>
+        {r.ranking.slice(0, shown).map((x, i) => (
+          <m.li key={x.p.id} {...moving(wallTimes(), r.ranking.slice(0, shown).map((y) => y.p.id).join(','))} data-lead={i === 0 ? '' : undefined} data-cut={i === fin - 1 ? '' : undefined} data-out={i >= fin ? '' : undefined}>
             <span className="v3-stand-p v3-num" style={{ color: i < fin ? lane(i + 1) : undefined }}>{x.tie ? '=' : i + 1}</span>
             <span className="v3-stand-n"><Fav p={x.p} /><span className="v3-trunc">{x.p.name}</span></span>
             <span className="v3-stand-v v3-num">{x.v}</span>

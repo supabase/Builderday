@@ -19,13 +19,15 @@ import { hasFinal } from '@/lib/stage/event';
 import { BeamLayer, SW, eio, eo } from './beam-layer';
 import { Door, In, Num, Others, Words } from './parts';
 import { useWall } from './use';
+import { useTone, type Tone } from './tone';
 
 /* The intro, scenes 1 to 13, and a host's own slides. White on black, at most twelve words a scene, every size in
    the wall's pixels (stage.css). Each scene reads its step; a step a press added lands (In), a step the wall arrived
    at is simply there. */
 
 export type SceneProps = { s: SceneRow; step: number; city: CityLive; world: World; now: number; url: string };
-const INK = '#f4f4f2';
+/* the beam's ink follows the wall's tone (components/stage/tone.ts) */
+const inkFor = (t: Tone) => (t === 'light' ? '#0c0d0d' : '#f4f4f2');
 const cap = (s: string) => s.replace(/^an? /, '').replace(/^./, (c) => c.toUpperCase());
 
 /* 1. Doors: the city, its time, when it starts, the door, and the other nine */
@@ -123,9 +125,9 @@ export function ProductSlide({ s }: SceneProps) {
   );
 }
 
-/* 4. What is a backend? */
+/* 4. What is Supabase? */
 export function Question({ s }: SceneProps) {
-  return <div className="st-sc st-mid"><h1 className="st-d2"><Words v={s.title} /></h1></div>;
+  return <div className="st-sc st-mid" style={{ alignItems: 'center', textAlign: 'center' }}><h1 className="st-d3"><Words v={s.title} /></h1></div>;
 }
 
 /* 5. A handful of things: the seven needs, one per press, each wired to what you would otherwise set up yourself; the
@@ -134,7 +136,7 @@ export function Question({ s }: SceneProps) {
 const ROW_Y = [372, 500, 586, 672, 758, 844, 930], WIRE: [number, number] = [790, 980], BOX = { x0: 1000, x1: 1824, y0: 444, y1: 998 };
 export function Needs({ s, step }: SceneProps) {
   const { cfg, reduced, fresh } = useWall(), folded = step > NEEDS.length, shown = Math.min(step, NEEDS.length);
-  const editor = editorOf(s), times = useRef<Map<number, number>>(new Map());
+  const editor = editorOf(s), times = useRef<Map<number, number>>(new Map()), INK = inkFor(useTone());
   /* when each wire appeared, and the fold: stamped as they mount, so a press draws only its own line */
   useEffect(() => {
     const now = performance.now(), m = times.current;
@@ -166,7 +168,7 @@ export function Needs({ s, step }: SceneProps) {
       pen.stroke([out], INK, 0.95, 1.2, 1.2);
     }
     return moving;
-  }, [shown, folded, reduced, cfg.drawMs, cfg.foldMs]);
+  }, [shown, folded, reduced, cfg.drawMs, cfg.foldMs, INK]);
   return (
     <div className="st-sc st-needs" data-folded={folded ? '' : undefined}>
       <h1 className="st-d3 st-needs-h"><Words v="Every app needs a handful of things behind it" /></h1>
@@ -211,7 +213,7 @@ export function Say() {
 
 /* 8. Prototype to Petabyte: the line draws from one to the other, then the captions, then the heading */
 export function Line({ step }: SceneProps) {
-  const { cfg, reduced, fresh } = useWall(), a = useRef<HTMLSpanElement>(null), b = useRef<HTMLSpanElement>(null), t0 = useRef(-Infinity);
+  const { cfg, reduced, fresh } = useWall(), a = useRef<HTMLSpanElement>(null), b = useRef<HTMLSpanElement>(null), t0 = useRef(-Infinity), INK = inkFor(useTone());
   useEffect(() => { if (step >= 1 && t0.current === -Infinity) t0.current = fresh(1) ? performance.now() : -1; if (step < 1) t0.current = -Infinity; }, [step, fresh]);
   const draw = useCallback((pen: Pen, now: number) => {
     if (step < 1 || !a.current || !b.current) return false;
@@ -223,7 +225,7 @@ export function Line({ step }: SceneProps) {
     /* the beam's head is hot while it travels */
     if (u < 1) pen.dot([x0 + (x1 - x0) * e, y], 3, INK, 1, 1.6);
     return u < 1;
-  }, [step, reduced, cfg.lineMs]);
+  }, [step, reduced, cfg.lineMs, INK]);
   return (
     <div className="st-sc st-line">
       {/* every part is laid out from the first step and hidden until its press, so nothing moves when one arrives */}

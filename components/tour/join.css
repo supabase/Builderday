@@ -1,0 +1,15 @@
+/* /join/<session> on a phone: the wall's look (near-black ground, Geist, mono capitals, one green, square corners).
+   Prefix tj-. */
+.tj { min-height: 100svh; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; padding: 28px 20px max(28px, env(safe-area-inset-bottom)); background: #0c0d0d; color: #fafafa; font-family: var(--font-geist), system-ui, sans-serif; }
+.tj-l { margin: 0; font: 400 13px/1.2 var(--font-geist-mono), ui-monospace, monospace; letter-spacing: 0.04em; text-transform: uppercase; color: #a3a3a3; }
+.tj-h { margin: 0; font: 500 34px/1.05 var(--font-manrope), var(--font-geist), sans-serif; letter-spacing: -0.02em; }
+.tj-b { margin: 0; font-size: 17px; line-height: 1.4; color: #cccccc; }
+.tj-b b { color: #fafafa; font-weight: 500; }
+.tj-bad { color: #f2555a; }
+.tj-form { display: flex; flex-direction: column; gap: 12px; }
+.tj-in { height: 48px; padding: 0 14px; border: 2px solid #4a4a4a; border-radius: 0; background: transparent; color: #fafafa; font: inherit; font-size: 17px; }
+.tj-in:focus-visible { outline: 3px solid #fafafa; outline-offset: 3px; }
+.tj-key { height: 52px; border: 2px solid #fafafa; border-radius: 0; background: transparent; color: #fafafa; font: 400 15px/1 var(--font-geist-mono), ui-monospace, monospace; letter-spacing: 0.04em; text-transform: uppercase; }
+.tj-key:active:not(:disabled) { background: #3ecf8e; border-color: #3ecf8e; color: #0e1a12; }
+.tj-key:disabled { opacity: 0.45; }
+.tj-pad { flex: 1; min-height: 50svh; border: 2px dashed #4a4a4a; touch-action: none; user-select: none; -webkit-user-select: none; }

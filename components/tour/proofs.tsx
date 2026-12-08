@@ -1,0 +1,2529 @@
+"use client";
+/* The console's proofs, kept as they were there (supabase/explain-demo-console app/demos/platform-tour/proofs.tsx).
+   Three effects reset state as the console wrote them; Builder Day's stricter React rules flag them. */
+/* eslint-disable react-hooks/set-state-in-effect */
+
+/**
+ * Live proof panels for the platform tour. Every artifact they create is
+ * session-scoped (slug from /api/tour/session) so concurrent presenters
+ * never collide, and cleanup on reset keeps the tour endlessly re-runnable.
+ */
+import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Wall as WallCtx } from "@/components/stage/use";
+import { AnimatePresence, m } from "motion/react";
+import QRCode from "qrcode";
+import { ImageUp } from "lucide-react";
+import { createClient, createRealtimePeer, tourFetch } from "@/components/tour/client";
+import { record, wireFetchAs } from "@/components/tour/wire";
+import { at } from "@/lib/routes";
+import { Button } from "@/components/tour/button";
+import { useTenant } from "@/components/tour/tenant";
+import { cn } from "@/lib/tour/utils";
+import { BrandChip } from "@/components/tour/brand-chip";
+import { ProductGlyph } from "@/components/tour/product-glyph";
+import type { SupabaseProduct } from "@/lib/tour/demo-types";
+import {
+  WORLD_BOARD_TILES,
+  WORLD_CAST,
+  WORLD_DESKTOP_FILES,
+  WORLD_SPACE_DIR,
+  WORLD_OPS_NOTES,
+  WORLD_VECTOR_QUERY,
+  worldFor,
+} from "@/lib/tour/world";
+import type { OpenerData, TourFacts } from "@/lib/tour/types";
+import { useCopy } from "@/lib/tour/i18n/locale-context";
+import { PROOF_COPY } from "./proofs.copy";
+
+/* ── opener ─────────────────────────────────────────────────────────── */
+
+/* The opener's facts and logos: fetched once per page and kept (in memory and in localStorage), so the chapter paints
+   at once on any visit after the first. prefetchStats() starts it early: the tour calls it when any chapter shows. */
+const STATS_KEY = "tour-stats-v1";
+let statsMemo: OpenerData | null = null;
+let statsFlight: Promise<OpenerData | null> | null = null;
+function cachedStats(): OpenerData | null {
+  if (statsMemo) return statsMemo;
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(STATS_KEY) : null;
+    if (raw) statsMemo = JSON.parse(raw) as OpenerData;
+  } catch { /* private mode or bad JSON: fetch */ }
+  return statsMemo;
+}
+export function prefetchStats(): Promise<OpenerData | null> {
+  if (statsFlight) return statsFlight;
+  statsFlight = tourFetch("/api/tour/stats")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d: { facts?: TourFacts | null; logos?: Record<string, string> } | null) => {
+      if (!d?.facts) return cachedStats();
+      statsMemo = { facts: d.facts, logos: d.logos ?? {} };
+      try { localStorage.setItem(STATS_KEY, JSON.stringify(statsMemo)); } catch { /* full or blocked */ }
+      return statsMemo;
+    })
+    .catch(() => cachedStats());
+  return statsFlight;
+}
+
+export function StatsProof({ initial }: { initial?: OpenerData | null }) {
+  const t = useCopy(PROOF_COPY);
+  const [data, setData] = useState<OpenerData | null>(() => (initial?.facts ? initial : cachedStats()));
+
+  useEffect(() => {
+    if (initial?.facts) return;
+    let live = true;
+    // a cached copy paints now; the fetch (shared, once per page) refreshes it
+    void prefetchStats().then((d) => { if (live && d) setData(d); });
+    return () => { live = false; };
+  }, [initial]);
+
+  const facts = data?.facts;
+  const [devValue] = (facts?.developers ?? "").split(" ");
+  const [starValue, ...starRest] = (facts?.stars ?? "").split(" ");
+  const face = "[font-family:var(--bd-face)]";
+  const kicker = cn("text-[calc(var(--px)*40)] uppercase leading-[1.2] tracking-[0.02em] text-muted-foreground", face);
+
+  return (
+    <div className="grid grid-cols-[calc(var(--px)*700)_1fr] items-end gap-[calc(var(--px)*96)]">
+      <div className="flex flex-col">
+        {devValue ? (
+          <p className={cn("float-in -ml-[0.06em] text-[calc(var(--px)*280)] font-medium leading-[0.85] tracking-[-0.03em]", face)}>{devValue}</p>
+        ) : (
+          <span className="block h-[calc(var(--px)*238)] w-[calc(var(--px)*560)] animate-pulse bg-muted" aria-hidden />
+        )}
+        <p className={cn(kicker, "mt-6")}>Developers on Supabase</p>
+        <p className={cn("mt-2 text-[calc(var(--px)*48)] text-brand", face)}>+10M since March</p>
+        <p className={cn(kicker, "mt-24")}>
+          {starValue ? <><span className="text-foreground">{starValue}</span> {t.factLabel(starRest.join(" "))}</> : "\u00A0"}
+        </p>
+      </div>
+      <AreaGrowth />
+    </div>
+  );
+}
+
+/* The logo wall: supabase.com's own customer marks (apps/www/public/images/logos/publicity), shipped with the site in
+   public/tour-logos/customers so it paints at once. Every mark shares one 114x60 box, so one size fits them all;
+   each is drawn in the theme's ink so the wall reads as one set. */
+const CUSTOMERS: [name: string, file: string][] = [
+  ["GitHub", "github"],
+  ["Mozilla", "mozilla"],
+  ["1Password", "1password"],
+  ["PwC", "pwc"],
+  ["Figma", "figma"],
+  ["Lovable", "lovable"],
+  ["Bolt", "bolt"],
+  ["v0", "v0"],
+  ["Udio", "udio"],
+  ["Pika", "pika"],
+  ["Gopuff", "gopuff"],
+  ["LangChain", "langchain"],
+  ["Resend", "resend"],
+  ["Chatbase", "chatbase"],
+  ["Mobbin", "mobbin"],
+  ["Submagic", "submagic"],
+  ["Gumloop", "gumloop"],
+  ["Humata", "humata"],
+];
+/* marks that read heavier than the rest at the same box size */
+const SHRINK: Record<string, number> = { bolt: 0.7, v0: 0.7 };
+export function CustomerWall() {
+  return (
+    <ul className="grid grid-cols-6 border-l-[calc(var(--px)*2)] border-t-[calc(var(--px)*2)] border-border">
+      {CUSTOMERS.map(([name, file]) => (
+        <li key={file} className="flex h-[calc(var(--px)*176)] items-center justify-center border-b-[calc(var(--px)*2)] border-r-[calc(var(--px)*2)] border-border px-[calc(var(--px)*44)] py-[calc(var(--px)*44)]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={at(`/tour-logos/customers/${file}.svg`)}
+            alt={name}
+            style={SHRINK[file] ? { transform: `scale(${SHRINK[file]})` } : undefined}
+            className="h-full w-full object-contain opacity-90 [filter:brightness(0)_invert(1)] projector:[filter:brightness(0)]"
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/* Developers on Supabase, in millions, one bar a quarter from Q2 2020 to Q4 2026. Read off the company's public growth
+   chart (17M by late 2026); the shape is the point, so the values are rounded. */
+const GROWTH: number[] = [
+  0, 0.01, 0.02, 0.03, 0.05, 0.07, 0.09, 0.11, 0.14, 0.17, 0.2, 0.25, 0.32, 0.4, 0.5, 0.62, 0.75, 0.85, 1.0, 1.4,
+  2.3, 4.0, 5.5, 7.0, 10.8, 13.9, 17.0,
+];
+/* The growth as a plain line-and-area chart: one green line, a soft fill under it, the last point marked. SVG in a
+   1000x400 box stretched to its frame; the line keeps its width (non-scaling stroke). */
+function AreaGrowth() {
+  const W = 1000, H = 400, max = 20;
+  const x = (i: number) => (i / (GROWTH.length - 1)) * 100;
+  const y = (v: number) => 100 - (v / max) * 100;
+  const pts = GROWTH.map((v, i) => [(x(i) / 100) * W, (y(v) / 100) * H] as const);
+  // a smooth curve through the points (Catmull-Rom as cubic Béziers), never dipping below the baseline
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] ?? pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] ?? p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, Math.min(p1[1] + (p2[1] - p0[1]) / 6, H)];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, Math.min(p2[1] - (p3[1] - p1[1]) / 6, H)];
+    d += ` C${c1[0]},${c1[1]} ${c2[0]},${c2[1]} ${p2[0]},${p2[1]}`;
+  }
+  const face = "[font-family:var(--bd-face)]";
+  // March 2026 (7M, the tweet before this one) and now (17M): the two points the "+10M since March" line is about
+  const marks = [
+    { i: 23, label: "7M", sub: "March", tone: "text-foreground" },
+    { i: GROWTH.length - 1, label: "17M", sub: "Now", tone: "text-brand" },
+  ];
+  const years = [2021, 2022, 2023, 2024, 2025, 2026];
+  return (
+    <figure aria-label="Developers on Supabase, 2020 to 2026: 7 million in March 2026, 17 million now" className="flex flex-col">
+      <div className="relative mr-[calc(var(--px)*110)] h-[calc(var(--px)*480)]">
+        {[5, 10, 15].map((m) => (
+          <span key={m} className="absolute inset-x-0 border-t border-foreground/10" style={{ top: `${y(m)}%` }} aria-hidden>
+            <span className={cn("absolute left-full -translate-y-1/2 pl-[calc(var(--px)*20)] text-[calc(var(--px)*30)] text-muted-foreground", face)}>{m}M</span>
+          </span>
+        ))}
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden>
+          <defs>
+            <linearGradient id="growth-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--brand)" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="var(--brand)" stopOpacity="0.02" />
+            </linearGradient>
+          </defs>
+          <path d={`${d} L${W},${H} L0,${H} Z`} fill="url(#growth-fill)" />
+          <path d={d} fill="none" stroke="var(--brand)" strokeWidth={5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+          <line x1="0" y1={H} x2={W} y2={H} stroke="var(--foreground)" strokeOpacity="0.3" vectorEffect="non-scaling-stroke" />
+        </svg>
+        {marks.map((m) => (
+          <span key={m.label} className="absolute" style={{ left: `${x(m.i)}%`, top: `${y(GROWTH[m.i])}%` }}>
+            <span className="absolute size-[calc(var(--px)*22)] -translate-x-1/2 -translate-y-1/2 rounded-full border-[calc(var(--px)*5)] border-brand bg-background" />
+            <span className={cn("absolute bottom-[calc(var(--px)*24)] right-[calc(var(--px)*20)] whitespace-nowrap text-right leading-[1.1]", face)}>
+              <span className={cn("block text-[calc(var(--px)*48)]", m.tone)}>{m.label}</span>
+              <span className="block text-[calc(var(--px)*28)] uppercase text-muted-foreground">{m.sub}</span>
+            </span>
+          </span>
+        ))}
+      </div>
+      <div className={cn("relative mr-[calc(var(--px)*110)] mt-4 h-[calc(var(--px)*40)] text-[calc(var(--px)*30)] text-muted-foreground", face)} aria-hidden>
+        {years.map((yr) => (
+          <span key={yr} className="absolute -translate-x-1/2" style={{ left: `${x(4 * (yr - 2020) - 2)}%` }}>{yr}</span>
+        ))}
+      </div>
+    </figure>
+  );
+}
+
+
+/* ── database: create table → instant API, plus the RLS flash ───────── */
+
+interface TableResult {
+  table: string;
+  restPath: string;
+  rows: { id: number; title: string; body: string }[];
+  readToken?: string | null;
+}
+
+/** One derived artifact's state. Panels are pre-sized, so the frame never
+ *  collapses and re-expands as each receipt lands. */
+
+
+
+/**
+ * Chapter 2: one line of SQL, three derived artifacts.
+ *
+ * The single lever creates a session-namespaced table. Every panel after it
+ * fills when its own real call returns, so the cascade's timing belongs to the
+ * platform rather than to a setTimeout. The REST read and the anon denial are
+ * this browser's own HTTPS requests (visible in devtools), and the row type
+ * comes from the Management API's generator.
+ *
+ * There was a fourth panel here: a postgres_changes subscription to the table
+ * that had just been created. It was the wrong room for it. The subscription
+ * had to boot a cold Realtime tenant AND wait for a publication member added
+ * seconds earlier, so the tour's slowest, least reliable moment sat in its
+ * densest chapter — and the proof it produced was a Realtime proof anyway.
+ * It now lives in the Realtime chapter, on a permanently published table,
+ * behind two sockets that are already open. See RealtimeDuet.
+ */
+type NoteRow = { id: number; title: string | null; body: string | null; owner?: string | null };
+type TableLog = {
+  n: number;
+  at: Date;
+  who?: string;
+  method: string;
+  path: string;
+  status: number;
+  ms: number;
+  ok: boolean;
+  note?: string;
+  /* rows the answer carried (a refused write carries 0) */
+  rows?: number;
+};
+type RowFlash = { id: number | "all"; kind: "new" | "edit" | "delete" | "select" | "refused" } | null;
+
+/* a row's state, as a wash (deck plan, section 5): added green, edited amber, refused or deleted red, a read in ink.
+   The wash holds for three seconds, then fades over one: long enough to be seen from the back of a room, and a hold
+   then a fade reads cleanly on a 30 fps projector where a blink does not. */
+const ROW_CLEAR = "rgba(0, 0, 0, 0)";
+const ROW_GREEN = "var(--row-new)";
+const ROW_ORANGE = "var(--row-edit)";
+const ROW_RED = "var(--row-bad)";
+const ROW_READ = "var(--row-read)";
+/* the hold is still (linear between two equal colours), the fade eases in and out so it reads as one second, not a cut */
+const HOLD = { duration: 4, times: [0, 0.75, 1], ease: ["linear", "easeInOut"] as ("linear" | "easeInOut")[] };
+
+function rowLight(kind: NonNullable<RowFlash>["kind"] | null, index = 0) {
+  if (kind === "select") {
+    /* a read touches every row: each lights in ink, top to bottom, a beat apart, then settles */
+    return {
+      opacity: 1,
+      y: 0,
+      backgroundColor: [ROW_READ, ROW_READ, ROW_CLEAR],
+      transition: { backgroundColor: { duration: 1.6, times: [0, 0.5, 1], ease: "easeOut" as const, delay: index * 0.08 } },
+    };
+  }
+  if (kind === "new" || kind === "edit" || kind === "refused") {
+    const c = kind === "new" ? ROW_GREEN : kind === "edit" ? ROW_ORANGE : ROW_RED;
+    return {
+      opacity: 1,
+      y: 0,
+      backgroundColor: [c, c, ROW_CLEAR],
+      transition: { backgroundColor: HOLD, opacity: { duration: 0.45, ease: [0.32, 0.72, 0, 1] as const }, y: { duration: 0.45, ease: [0.32, 0.72, 0, 1] as const } },
+    };
+  }
+  if (kind === "delete") {
+    /* steady red while the delete goes; the row then fades and the rows close up (its exit) */
+    return { opacity: 1, y: 0, backgroundColor: ROW_RED, transition: { duration: 0.2, ease: "easeOut" as const } };
+  }
+  return { opacity: 1, y: 0, backgroundColor: ROW_CLEAR, transition: { duration: 0.25, ease: "easeOut" as const } };
+}
+
+const SAMPLE_NOTES = [
+  { title: "Book the venue", body: "Ask about the projector" },
+  { title: "Order coffee", body: "Oat milk for forty" },
+  { title: "Print badges", body: "Names and handles" },
+  { title: "Test the wifi", body: "Every floor" },
+  { title: "Charge the mics", body: "Spare batteries too" },
+];
+
+// the session suffix keeps tables apart in the database; the wall shows the plain name
+const plainTable = (text: string) => text.replace(/notes_[a-z0-9…]+/gi, "notes");
+
+/* The table the Database slide made, kept for the Auth slide: the deck unmounts
+   a slide when it leaves, and the Auth slide carries the same table on. */
+type SharedTable = { result: TableResult; token: string; elapsed: number | null };
+let sharedTable: SharedTable | null = null;
+const sharedTableListeners = new Set<() => void>();
+function setSharedTable(next: SharedTable) {
+  sharedTable = next;
+  sharedTableListeners.forEach((l) => l());
+}
+function useSharedTable() {
+  return useSyncExternalStore(
+    (l) => {
+      sharedTableListeners.add(l);
+      return () => sharedTableListeners.delete(l);
+    },
+    () => sharedTable,
+    () => null
+  );
+}
+
+/**
+ * A live table and the log of its API. Every button is one real request from
+ * this browser to the table's REST endpoint, sent with `token` (or signed out,
+ * with the publishable key alone), then a fresh read, so the rows on the wall
+ * are always the database's answer. Row-level security decides what each
+ * request may do; a write it refuses lights its row red and logs in red.
+ */
+function TableConsole({
+  table,
+  token,
+  who,
+  owners,
+  rowActions = false,
+  before,
+}: {
+  table: string | null;
+  token: string | null;
+  who?: string;
+  owners?: Record<string, string>;
+  rowActions?: boolean;
+  before?: React.ReactNode;
+}) {
+  const t = useCopy(PROOF_COPY);
+  const { supabaseUrl: restUrl, publishableKey: anonKey } = useTenant();
+  const [rows, setRows] = useState<NoteRow[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  /* which key the host pressed, lit green while its request runs */
+  const [pressed, setPressed] = useState<string | null>(null);
+  const [, setLogs] = useState<TableLog[]>([]);
+  const [flash, setFlash] = useState<RowFlash>(null);
+  const logSeq = useRef(0), count = useRef(0);
+  const bearer = token ?? anonKey;
+
+  const addLog = useCallback((entry: Omit<TableLog, "n" | "at">) => {
+    logSeq.current += 1;
+    const next = { ...entry, n: logSeq.current, at: new Date() };
+    setLogs((prev) => [next, ...prev].slice(0, 8));
+    /* on the wire too, with who asked (the Auth slide's point) */
+    record({ method: entry.method, path: entry.path, status: entry.status, rows: entry.rows ?? null, ms: entry.ms, who: entry.who });
+  }, []);
+
+  const load = useCallback(async () => {
+    if (!table) return 0;
+    try {
+      const res = await fetch(`${restUrl}/rest/v1/${table}?select=*&order=id.desc`, {
+        headers: {
+          apikey: anonKey,
+          Authorization: `Bearer ${bearer}`,
+          // The table lives in `tour`, so PostgREST needs the profile header to look outside `public`.
+          "Accept-Profile": "tour",
+        },
+      });
+      const json = await res.json().catch(() => null);
+      const got = Array.isArray(json) ? (json as NoteRow[]) : [];
+      count.current = got.length;
+      setRows(got);
+      return res.status;
+    } catch {
+      setRows([]);
+      return 0;
+    }
+  }, [anonKey, bearer, restUrl, table]);
+
+  // reads again whenever the table or the person changes: signed out, the rows go
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    if (!flash || flash.kind === "delete") return;
+    /* clear once the wash has held and faded (rowLight: 4 s), never sooner, so the hold is not cut short */
+    const id = setTimeout(() => setFlash(null), 4200);
+    return () => clearTimeout(id);
+  }, [flash]);
+
+  async function select() {
+    if (!table) return;
+    setBusy(true);
+    try {
+      const t0 = performance.now();
+      const status = await load();
+      addLog({ who, method: "GET", path: `/rest/v1/${table}`, status, ms: Math.round(performance.now() - t0), ok: status > 0 && status < 300, rows: count.current });
+      // a read touches every row, so every row lights in turn, top to bottom
+      setFlash({ id: "all", kind: "select" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function write(method: "POST" | "PATCH" | "DELETE", target?: NoteRow) {
+    if (!table) return;
+    if (method !== "POST" && !target) return;
+    setBusy(true);
+    try {
+      const filter = target ? `?id=eq.${target.id}` : "";
+      const pick = SAMPLE_NOTES[Math.floor(Math.random() * SAMPLE_NOTES.length)];
+      const body =
+        method === "POST" ? pick : method === "PATCH" ? { title: `${target!.title ?? ""} (edited)` } : undefined;
+      // a row on its way out flickers red before the request goes
+      if (method === "DELETE") {
+        setFlash({ id: target!.id, kind: "delete" });
+        await new Promise((r) => setTimeout(r, 650));
+      }
+      const t0 = performance.now();
+      const res = await fetch(`${restUrl}/rest/v1/${table}${filter}`, {
+        method,
+        headers: {
+          apikey: anonKey,
+          Authorization: `Bearer ${bearer}`,
+          "Content-Type": "application/json",
+          "Content-Profile": "tour",
+          // the changed rows come back, so a write row-level security filtered to nothing reads as refused
+          Prefer: "return=representation",
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const ms = Math.round(performance.now() - t0);
+      const json = await res.json().catch(() => null);
+      const changed = Array.isArray(json) ? (json as NoteRow[]) : [];
+      const refused = !res.ok || changed.length === 0;
+      addLog({
+        who,
+        method,
+        path: `/rest/v1/${table}${filter}`,
+        status: res.status,
+        ms,
+        ok: !refused,
+        note: res.ok && refused ? t.noRows : undefined,
+        rows: changed.length,
+      });
+      await load();
+      if (refused) setFlash(target ? { id: target.id, kind: "refused" } : null);
+      else if (method === "POST") setFlash({ id: changed[0].id, kind: "new" });
+      else if (method === "PATCH") setFlash({ id: target!.id, kind: "edit" });
+      else setFlash(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const top = rows?.[0];
+  const label = plainTable(table ?? "notes_…");
+  const showOwner = !!owners;
+
+  return (
+    <div className="flex flex-col gap-5" data-testid={table ? "tour-table-result" : undefined}>
+      {/* the keys on their own row, what is said about them under it: one fixed height, so the swap from "Create the
+          table" to the methods costs no movement */}
+      <div className={cn("flex min-h-8 flex-wrap items-center gap-4", rowActions && "justify-end")} data-testid="tour-table-methods">
+        {table ? (
+          <>
+            {/* on the Auth slide the table reads again by itself when the person changes, so it has no Select */}
+            {rowActions ? null : (
+              <Button disabled={busy} aria-busy={busy && pressed === "GET"} onClick={() => { setPressed("GET"); void select(); }}>
+                {t.methodSelect}
+              </Button>
+            )}
+            <Button disabled={busy} aria-busy={busy && pressed === "POST"} onClick={() => { setPressed("POST"); void write("POST"); }}>
+              {t.methodInsert}
+            </Button>
+            {/* Update and Delete act on the top row, on the Auth slide too, so its point (a refused edit) is a key press */}
+            {(
+              <>
+                <Button disabled={busy || !top} aria-busy={busy && pressed === "PATCH"} onClick={() => { setPressed("PATCH"); void write("PATCH", top); }}>
+                  {t.methodUpdate}
+                </Button>
+                <Button disabled={busy || !top} aria-busy={busy && pressed === "DELETE"} onClick={() => { setPressed("DELETE"); void write("DELETE", top); }}>
+                  {t.methodDelete}
+                </Button>
+              </>
+            )}
+          </>
+        ) : (
+          before
+        )}
+      </div>
+
+      {/* the table as the API returned it: the newest three rows, full width, read from the back of the room */}
+      <div className={cn("border-[calc(var(--px)*2)] border-border", !table && "opacity-45")}>
+        <div className="flex items-baseline justify-between gap-6 border-b-[calc(var(--px)*2)] border-border px-5 py-2 font-mono text-xs">
+          <span className="uppercase tracking-[0.04em] text-foreground">{label}</span>
+          <span className="truncate text-muted-foreground">{plainTable(`${restUrl}/rest/v1/${table ?? "notes_…"}`)}</span>
+        </div>
+        {rows ? (
+          <table className="w-full table-fixed border-collapse text-left text-sm leading-[1.3]">
+            <thead>
+              <tr className="border-b-[calc(var(--px)*2)] border-border font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
+                {/* id, title and (on the Auth slide) the owner: the body is not the point of either slide and its long
+                    sentences would only be cut short on the wall */}
+                <th className="w-[calc(var(--px)*110)] py-1.5 pl-5 font-normal">id</th>
+                <th className="py-1.5 pr-5 font-normal">title</th>
+                {showOwner ? <th className="w-[calc(var(--px)*200)] py-1.5 pr-5 font-normal">{t.owner}</th> : null}
+                {rowActions ? <th className="w-[calc(var(--px)*300)] py-1.5 pr-5" /> : null}
+              </tr>
+            </thead>
+            <tbody>
+              <AnimatePresence initial={false} mode="popLayout">
+                {rows.slice(0, 3).map((r, i) => (
+                  <m.tr
+                    key={r.id}
+                    // position only: a scaled layout animation squashes the row
+                    layout="position"
+                    initial={{ opacity: 0, y: -8 }}
+                    animate={rowLight(flash && (flash.id === r.id || flash.id === "all") ? flash.kind : null, i)}
+                    exit={{ opacity: 0, transition: { duration: 0.25, ease: "easeIn" } }}
+                    className="border-b border-[var(--row-line)] last:border-0"
+                  >
+                    <td className="py-1.5 pl-5 font-mono text-muted-foreground">{r.id}</td>
+                    <td className="truncate py-1.5 pr-5">{r.title}</td>
+                    {showOwner ? (
+                      <td className="truncate py-1.5 pr-5">{(r.owner && owners![r.owner]) ?? "—"}</td>
+                    ) : null}
+                    {rowActions ? (
+                      <td className="py-2 pr-5 text-right">
+                        <span className="inline-flex gap-3">
+                          <Button size="xs" variant="outline" disabled={busy} onClick={() => void write("PATCH", r)}>
+                            {t.methodEdit}
+                          </Button>
+                          <Button size="xs" variant="outline" disabled={busy} onClick={() => void write("DELETE", r)}>
+                            {t.methodDelete}
+                          </Button>
+                        </span>
+                      </td>
+                    ) : null}
+                  </m.tr>
+                ))}
+              </AnimatePresence>
+            </tbody>
+          </table>
+        ) : (
+          <div className="h-[calc(var(--px)*242)]" />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Chapter 2: a table created live, then edited from the wall through its API.
+ * The browser's requests run as the first tour customer, who owns the rows the
+ * table starts with. The table is kept for the Auth slide, which carries it on.
+ */
+export function TableProof({ sessionSlug }: { sessionSlug: string | null }) {
+  const t = useCopy(PROOF_COPY);
+  const kept = useSharedTable();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { publishableKey: anonKey } = useTenant();
+  const result = kept?.result ?? null;
+
+  async function create(slug: string) {
+    setBusy(true);
+    setError(null);
+    const started = performance.now();
+    try {
+      const res = await tourFetch("/api/tour/table", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionSlug: slug }),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const created = (await res.json()) as TableResult;
+      const {
+        data: { session },
+      } = await createClient().auth.getSession();
+      setSharedTable({
+        result: created,
+        token: session?.access_token ?? created.readToken ?? anonKey,
+        elapsed: Math.round(performance.now() - started),
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "table creation failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Checkpoint 2 reveals the table prepared earlier. It is a key rather than a
+  // control on the slide: the fallback is the presenter's, not the room's.
+  const createRef = useRef(create);
+  useEffect(() => {
+    createRef.current = create;
+  });
+  /* only a lone 2: it waits as the wall's own keys do (components/stage/keys.ts), so typing 12 then Enter to jump
+     never fires it on the way; and never on the remote's copy of the wall */
+  const mirror = useContext(WallCtx)?.mirror ?? false;
+  useEffect(() => {
+    if (mirror) return;
+    let wait = 0;
+    const onKey = (e: KeyboardEvent) => {
+      window.clearTimeout(wait);
+      if (e.key !== "2" || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const el = e.target as HTMLElement;
+      if (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable) return;
+      if (busy || result) return;
+      wait = window.setTimeout(() => void createRef.current("fallback"), 600);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => { window.removeEventListener("keydown", onKey); window.clearTimeout(wait); };
+  }, [busy, result, mirror]);
+
+  return (
+    <TableConsole
+      table={result?.table ?? null}
+      token={kept?.token ?? null}
+      before={
+        <>
+          <Button
+            onClick={() => sessionSlug && create(sessionSlug)}
+            disabled={busy || !sessionSlug}
+            aria-busy={busy}
+            data-testid="tour-create-table"
+          >
+            {busy ? t.creating : t.createTable}
+          </Button>
+          {error ? <p className="text-sm text-destructive">{t.err(error)}</p> : null}
+        </>
+      }
+    />
+  );
+}
+
+type TablePerson = { key: string; name: string; sub: string; token: string };
+
+/**
+ * The Auth chapter: the Database slide's table, carried on, with a person to
+ * sign in as. Signed out, row-level security hides every row. Signed in, anyone
+ * reads every row, adds rows as themselves, and changes or deletes only their
+ * own: an edit or delete on someone else's row comes back with no rows changed.
+ */
+export function AuthTableProof() {
+  const t = useCopy(PROOF_COPY);
+  const kept = useSharedTable();
+  const [people, setPeople] = useState<TablePerson[] | null>(null);
+  const [who, setWho] = useState<string>(WORLD_CAST[0].key);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      try {
+        const res = await tourFetch("/api/tour/table/people", { method: "POST" });
+        const json = (await res.json()) as { people?: TablePerson[]; error?: string };
+        if (!res.ok || !json.people) throw new Error(json.error ?? "sign-in failed");
+        if (live) setPeople(json.people);
+      } catch (e) {
+        if (live) setError(e instanceof Error ? e.message : "sign-in failed");
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const person = people?.find((p) => p.key === who) ?? null;
+  const signedOut = who === "out";
+  const owners = Object.fromEntries((people ?? []).map((p) => [p.sub, p.name]));
+  const ready = signedOut || !!person;
+  const choices = [{ key: "out", name: t.signedOut }, ...(people ?? [])];
+
+  return (
+    <div className="relative">
+      {/* who is signed in, on the same row as the table's keys (they sit on the right), so the slide keeps room for its
+          rows and the wire, and the keys read 1 to 5 from left to right */}
+      {/* no "Signed in as" label: the filled key says who is signed in, and the row needs the room */}
+      <div className="absolute left-0 top-0 z-10 flex h-8 items-center gap-3" data-testid="tour-auth-who" role="group" aria-label={t.whoLabel}>
+        {choices.map((c) => (
+          <Button
+            key={c.key}
+            variant="default"
+            aria-pressed={who === c.key}
+            onClick={() => setWho(c.key)}
+          >
+            {c.name}
+          </Button>
+        ))}
+        {error ? <p className="ml-2 text-sm text-destructive">{t.err(error)}</p> : null}
+      </div>
+      <TableConsole
+        table={kept && ready ? kept.result.table : null}
+        token={signedOut ? null : person?.token ?? null}
+        who={signedOut ? t.signedOut : person?.name}
+        owners={owners}
+        rowActions
+        before={
+          <p className="text-sm text-muted-foreground">{kept ? t.signingIn : t.createFirst}</p>
+        }
+      />
+    </div>
+  );
+}
+
+type TeamNote = { id: number; title: string; owner: string; ownerName: string };
+type TeamAsk = { rows: number[] | null; status: number; ms: number };
+
+const TEAM_NOTES_POLICY = `create policy "notes are their owner's"
+  on tour.team_notes
+  for select to authenticated
+  using (owner = auth.uid());`;
+
+/**
+ * The second Auth slide: the people on the left each select from the same
+ * notes table, and the table on the right lights the rows each one got back.
+ * Every Select is this browser's own request to the table's API, sent with
+ * that person's token (or signed out, with none), so the rows lit are the ones
+ * row-level security returned, judged by the policy above the table.
+ */
+export function TeamNotesProof() {
+  const t = useCopy(PROOF_COPY);
+  const { supabaseUrl: restUrl, publishableKey: anonKey } = useTenant();
+  const [notes, setNotes] = useState<TeamNote[] | null>(null);
+  const [people, setPeople] = useState<TablePerson[] | null>(null);
+  const [asks, setAsks] = useState<Record<string, TeamAsk>>({});
+  const [active, setActive] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      try {
+        const [n, p] = await Promise.all([
+          tourFetch("/api/tour/notes", { method: "POST" }).then((r) => r.json()),
+          tourFetch("/api/tour/table/people", { method: "POST" }).then((r) => r.json()),
+        ]);
+        if (!live) return;
+        if (!n.rows || !p.people) throw new Error(n.error ?? p.error ?? "load failed");
+        setNotes(n.rows as TeamNote[]);
+        setPeople(p.people as TablePerson[]);
+      } catch (e) {
+        if (live) setError(e instanceof Error ? e.message : "load failed");
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const choices = [{ key: "out", name: t.signedOut, token: null as string | null }, ...(people ?? [])];
+
+  async function ask(key: string, token: string | null) {
+    setBusy(key);
+    setActive(key);
+    try {
+      const t0 = performance.now();
+      const res = await wireFetchAs(choices.find((c) => c.key === key)?.name)(`${restUrl}/rest/v1/team_notes?select=id`, {
+        headers: { apikey: anonKey, Authorization: `Bearer ${token ?? anonKey}`, "Accept-Profile": "tour" },
+      });
+      const json = await res.json().catch(() => null);
+      setAsks((a) => ({
+        ...a,
+        [key]: {
+          rows: Array.isArray(json) ? (json as { id: number }[]).map((r) => r.id) : null,
+          status: res.status,
+          ms: Math.round(performance.now() - t0),
+        },
+      }));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const lit = active ? asks[active]?.rows ?? null : null;
+  const total = notes?.length ?? 0;
+
+  return (
+    <div className="grid grid-cols-[calc(var(--px)*760)_1fr] gap-8" data-testid="tour-team-notes">
+      {/* left: the three people, each with its key and what it got back; under them, the policy that decides */}
+      <div className="flex flex-col gap-4">
+        <ul className="flex flex-col gap-2">
+          {choices.map((c) => {
+            const a = asks[c.key];
+            const on = active === c.key;
+            return (
+              <li
+                key={c.key}
+                className={cn(
+                  "flex items-center gap-4 border-[calc(var(--px)*2)] px-3 py-1",
+                  on ? "border-foreground" : "border-border"
+                )}
+              >
+                <Button disabled={!!busy || !notes} aria-busy={busy === c.key} onClick={() => void ask(c.key, c.token)}>
+                  {t.methodSelect}
+                </Button>
+                <span className="min-w-0 flex-1 truncate text-sm">{c.name}</span>
+                <span className={cn("shrink-0 font-mono text-sm tabular-nums", a ? (a.rows?.length ? "text-foreground" : "text-destructive") : "text-muted-foreground")}>
+                  {a ? t.rowsOf(a.rows?.length ?? 0, total) : c.key === "out" ? t.noToken : ""}
+                </span>
+              </li>
+            );
+          })}
+          {error ? <li className="text-sm text-destructive">{t.err(error)}</li> : null}
+        </ul>
+        <Sql code={TEAM_NOTES_POLICY} className="border-[calc(var(--px)*2)] border-border px-5 py-2.5" />
+      </div>
+
+      {/* right: the whole table, the asker's rows lit and the rest dimmed */}
+      <div className="border-[calc(var(--px)*2)] border-border">
+        <div className="flex items-baseline justify-between gap-6 border-b-[calc(var(--px)*2)] border-border px-5 py-2 font-mono text-xs">
+          <span className="uppercase tracking-[0.04em]">team_notes</span>
+          <span className="text-muted-foreground">{t.allRows(total)}</span>
+        </div>
+        <table className="w-full table-fixed border-collapse text-left text-xs leading-[1.3]">
+          <tbody>
+            {(notes ?? []).map((r, i) => {
+              const got = lit?.includes(r.id) ?? false;
+              return (
+                <m.tr
+                  key={r.id}
+                  animate={{
+                    opacity: lit && !got ? 0.3 : 1,
+                    backgroundColor: got ? ROW_GREEN : ROW_CLEAR,
+                  }}
+                  transition={{ duration: 0.45, ease: [0.32, 0.72, 0, 1], delay: got ? i * 0.05 : 0 }}
+                  className="border-b border-[var(--row-line)] last:border-0"
+                >
+                  <td className="w-[calc(var(--px)*80)] py-1.5 pl-5 font-mono text-muted-foreground">{r.id}</td>
+                  <td className="truncate py-1.5 pr-4">{r.title}</td>
+                  <td className="w-[calc(var(--px)*150)] truncate py-1.5 pr-5 text-right">{r.ownerName}</td>
+                </m.tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+
+/* ── auth: provider showcase ────────────────────────────────────────── */
+
+const SSO_PROVIDERS = [
+  "Okta",
+  "Microsoft Entra ID",
+  "Google Workspace",
+  "PingIdentity",
+  "OneLogin",
+];
+
+const SOCIAL_PROVIDERS = [
+  "Google",
+  "GitHub",
+  "Apple",
+  "Azure",
+  "GitLab",
+  "Bitbucket",
+  "Discord",
+  "Facebook",
+  "Figma",
+  "Kakao",
+  "LinkedIn",
+  "Notion",
+  "Slack",
+  "Spotify",
+  "Twitch",
+  "X",
+  "Zoom",
+  "WorkOS",
+];
+
+/**
+ * Provider chips: an overlapping avatar stack when five or fewer, a compact
+ * grid when more. Brand marks from /public/logos, monogram fallback.
+ */
+function ProviderSet({ label, providers }: { label: string; providers: string[] }) {
+  const stacked = providers.length <= 5;
+  return (
+    <div>
+      <p className="text-sm font-medium">{label}</p>
+      <div
+        className={
+          stacked
+            ? "mt-3 flex items-center"
+            : "mt-3 grid max-w-md grid-cols-9 gap-2"
+        }
+      >
+        {providers.map((name, i) => (
+          <BrandChip
+            key={name}
+            name={name}
+            className={
+              stacked
+                ? "size-9 border-2 border-background text-xs shadow-sm"
+                : "size-8 border text-xs"
+            }
+            style={stacked && i > 0 ? { marginLeft: "-0.5rem" } : undefined}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function AuthProviders() {
+  const t = useCopy(PROOF_COPY);
+  return (
+    <div className="max-w-2xl space-y-5">
+      <ProviderSet label={t.ssoLabel} providers={SSO_PROVIDERS} />
+      <ProviderSet label={t.socialLabel} providers={SOCIAL_PROVIDERS} />
+      <p className="text-sm text-muted-foreground">
+        {t.authPlus}
+      </p>
+    </div>
+  );
+}
+
+/* ── storage: drag a file into the bucket, watch storage.objects grow ── */
+
+interface BucketObject {
+  name: string;
+  sizeBytes: number | null;
+  mimeType: string | null;
+  createdAt: string;
+  thumbUrl?: string | null;
+}
+
+/** An uploaded file's name is "<epoch ms>-<file>": the stamp is what keeps re-uploads apart, the file is what the
+ *  room reads, so the stamp is dimmed rather than hidden. */
+function splitStamp(name: string): [string, string] {
+  const m = /^(\d{10,})-(.+)$/.exec(name);
+  return m ? [m[1] + "-", m[2]] : ["", name];
+}
+
+function formatTime(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+}
+
+/* SQL on the wall, coloured the way an editor would: keywords in the brand green, strings amber, functions bright,
+   comments dim. A tokenizer, not a parser: enough for the handful of statements the chapters show. */
+const SQL_KEYWORDS = new Set(
+  ("select from where and or not in is null as on for to using with check create alter table policy enable row level " +
+    "security insert into values update set delete returning order by limit group having join left right inner " +
+    "authenticated anon public grant revoke function returns language begin end if then else case when distinct " +
+    "true false primary key references default unique index view schema exists all any").split(" ")
+);
+const SQL_TOKEN = /(--[^\n]*)|('(?:[^']|'')*')|("(?:[^"])*")|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z0-9_.]*)(?=\s*\()|([A-Za-z_][A-Za-z0-9_]*)/g;
+
+export function Sql({ code, className }: { code: string; className?: string }) {
+  const out: React.ReactNode[] = [];
+  let last = 0, k = 0;
+  for (const m of code.matchAll(SQL_TOKEN)) {
+    const i = m.index ?? 0;
+    if (i > last) out.push(code.slice(last, i));
+    const [tok, comment, str, quoted, num, fn, word] = m;
+    /* code in the wall's two inks, never colour: green and amber on the wall mean a row added or edited, so the
+       syntax uses ink for what the code names and grey for the keywords around it */
+    const cls = comment
+      ? "text-muted-foreground"
+      : str || quoted || num || fn
+        ? "text-foreground"
+        : word && SQL_KEYWORDS.has(word.toLowerCase())
+          ? "text-muted-foreground"
+          : "text-foreground";
+    out.push(<span key={k++} className={cls}>{tok}</span>);
+    last = i + tok.length;
+  }
+  if (last < code.length) out.push(code.slice(last));
+  return <pre className={cn("overflow-hidden whitespace-pre-wrap font-mono text-xs leading-[1.4]", className)}>{out}</pre>;
+}
+
+/** Reserved rows, so the panel never changes height as objects land. */
+/* three rows, the newest first, so an upload lands at the top and the panel never grows */
+const OBJECT_SLOTS = 3;
+
+function formatSize(bytes: number | null): string {
+  if (bytes === null) return "—";
+  if (bytes < 1024) return `${bytes} B`;
+  return `${Math.round(bytes / 1024)} kB`;
+}
+
+interface FilePos {
+  x: number; // percent of surface width
+  y: number; // percent of surface height
+}
+
+/**
+ * The storage beat is a gesture. Files sit on a desktop surface and move
+ * with the pointer (they stay wherever you leave them); carry one over the
+ * bucket and the real upload runs: POST, signed URL, and a fixed-size
+ * preview inside the bucket tile, so the slide never changes shape.
+ * Native OS file drops on the surface upload too. Click sends a file to
+ * the bucket without the drag (the accessible twin; also the e2e path).
+ *
+ * Upload choreography, all state-conveying: a ghost of the file flies into
+ * the bucket while the POST runs, the rim carries the request-trace pulse
+ * until the platform answers, and the signed URL landing sharpens the
+ * preview and fires one green receive ring.
+ */
+export function StorageProof({ sessionSlug }: { sessionSlug: string | null }) {
+  const t = useCopy(PROOF_COPY);
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const bucketRef = useRef<HTMLDivElement>(null);
+  const [positions, setPositions] = useState<Record<string, FilePos>>(() =>
+    Object.fromEntries(WORLD_DESKTOP_FILES.map((f) => [f.name, { x: f.x, y: f.y }]))
+  );
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [overBucket, setOverBucket] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [flying, setFlying] = useState(false);
+  const [hiddenFile, setHiddenFile] = useState<string | null>(null);
+  const [received, setReceived] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [result, setResult] = useState<{ signedUrl: string; path: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const grabOffset = useRef({ dx: 0, dy: 0 });
+  const previewUrlRef = useRef<string | null>(null);
+  const [objects, setObjects] = useState<BucketObject[] | null>(null);
+  const [objectsError, setObjectsError] = useState<string | null>(null);
+  // Distinguish a click from a drag: any real movement suppresses the
+  // click-to-upload fallback so repositioning a file never uploads it.
+  const movedRef = useRef(false);
+  const downAt = useRef({ x: 0, y: 0 });
+
+  // The receive ring fires once the signed URL is back and the flight has
+  // landed, whichever happens last.
+  const flyingRef = useRef(false);
+  const pulsePendingRef = useRef(false);
+
+  /* The objects panel. Refetched after every upload so the new row lands as
+     a query result rather than as something the UI decided to draw. */
+  const loadObjects = useCallback(async () => {
+    if (!sessionSlug) return;
+    try {
+      const res = await tourFetch(`/api/tour/objects?slug=${sessionSlug}`);
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        setObjectsError(body?.error ?? `listing failed (${res.status})`);
+        return;
+      }
+      const json = (await res.json()) as { objects: BucketObject[] };
+      setObjects(json.objects);
+      setObjectsError(null);
+    } catch {
+      setObjectsError("the listing never reached the platform");
+    }
+  }, [sessionSlug]);
+
+  useEffect(() => {
+    void loadObjects();
+  }, [loadObjects]);
+
+  // A ghost of the file flies from where it was let go into the bucket,
+  // shrinking as it goes. The network request runs in parallel; the ghost
+  // only narrates it. `hide` keeps the real icon invisible until it fades
+  // back in at its seeded spot, so the file never appears twice.
+  function flyToBucket(src: string, from: DOMRect | null, hide?: string) {
+    const surface = surfaceRef.current;
+    const bucket = bucketRef.current?.getBoundingClientRect();
+    if (!surface || !bucket || !from) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const s = surface.getBoundingClientRect();
+    const ghost = document.createElement("img");
+    ghost.src = src;
+    ghost.alt = "";
+    ghost.className = "pointer-events-none absolute z-20 rounded-md border";
+    ghost.style.left = `${from.left - s.left}px`;
+    ghost.style.top = `${from.top - s.top}px`;
+    ghost.style.width = `${from.width}px`;
+    ghost.style.height = `${from.height}px`;
+    ghost.style.objectFit = "cover";
+    surface.appendChild(ghost);
+    const dx = bucket.left + bucket.width / 2 - (from.left + from.width / 2);
+    const dy = bucket.top + bucket.height / 2 - (from.top + from.height / 2);
+    setFlying(true);
+    flyingRef.current = true;
+    if (hide) setHiddenFile(hide);
+    ghost
+      .animate(
+        [
+          { transform: "translate(0, 0) scale(1)", opacity: 1 },
+          { transform: `translate(${dx}px, ${dy}px) scale(0.22)`, opacity: 0.15 },
+        ],
+        // --ease-out-expo; WAAPI can't read CSS custom properties.
+        { duration: 420, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
+      )
+      .finished.catch(() => null)
+      .finally(() => {
+        ghost.remove();
+        if (src.startsWith("blob:")) URL.revokeObjectURL(src);
+        setFlying(false);
+        flyingRef.current = false;
+        setHiddenFile(null);
+        if (pulsePendingRef.current) {
+          pulsePendingRef.current = false;
+          setReceived(true);
+        }
+      });
+  }
+
+  async function upload(file: File) {
+    if (!sessionSlug || busy) return;
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    // Optimistic: the preview comes from the local bytes (revealed when the
+    // flight lands) while the real upload + signed URL run behind it.
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    previewUrlRef.current = URL.createObjectURL(file);
+    setPreview(previewUrlRef.current);
+    const form = new FormData();
+    form.set("file", file);
+    form.set("sessionSlug", sessionSlug);
+    const res = await tourFetch("/api/tour/storage", { method: "POST", body: form });
+    if (!res.ok) {
+      setError(await res.text());
+    } else {
+      setResult(await res.json());
+      if (flyingRef.current) pulsePendingRef.current = true;
+      else setReceived(true);
+      await loadObjects();
+    }
+    setBusy(false);
+  }
+
+  // A desktop file is real bytes served from /public; upload it the same
+  // way an OS drop would.
+  async function uploadDesktopFile(name: string) {
+    const blob = await fetch(at(`${WORLD_SPACE_DIR}/${name}`)).then((r) => r.blob());
+    await upload(new File([blob], name, { type: blob.type || "image/jpeg" }));
+  }
+
+  // Free-form dragging: the icon follows the pointer and stays where it is
+  // released. Released over the bucket, it uploads.
+  function onFilePointerDown(e: React.PointerEvent, name: string) {
+    if (busy || !sessionSlug) return;
+    const surface = surfaceRef.current?.getBoundingClientRect();
+    if (!surface) return;
+    const pos = positions[name];
+    grabOffset.current = {
+      dx: e.clientX - (surface.left + (pos.x / 100) * surface.width),
+      dy: e.clientY - (surface.top + (pos.y / 100) * surface.height),
+    };
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    movedRef.current = false;
+    downAt.current = { x: e.clientX, y: e.clientY };
+    setDragging(name);
+  }
+
+  function onFilePointerMove(e: React.PointerEvent, name: string) {
+    if (dragging !== name) return;
+    const surface = surfaceRef.current?.getBoundingClientRect();
+    if (!surface) return;
+    if (
+      Math.abs(e.clientX - downAt.current.x) + Math.abs(e.clientY - downAt.current.y) >
+      4
+    ) {
+      movedRef.current = true;
+    }
+    const x = ((e.clientX - grabOffset.current.dx - surface.left) / surface.width) * 100;
+    const y = ((e.clientY - grabOffset.current.dy - surface.top) / surface.height) * 100;
+    setPositions((prev) => ({
+      ...prev,
+      [name]: { x: Math.max(0, Math.min(88, x)), y: Math.max(2, Math.min(72, y)) },
+    }));
+    setOverBucket(isOverBucket(e.clientX, e.clientY));
+  }
+
+  function onFilePointerUp(e: React.PointerEvent, name: string) {
+    if (dragging !== name) return;
+    setDragging(null);
+    setOverBucket(false);
+    if (isOverBucket(e.clientX, e.clientY)) {
+      const icon = (e.currentTarget as HTMLElement).querySelector("img");
+      flyToBucket(at(`${WORLD_SPACE_DIR}/${name}`), icon?.getBoundingClientRect() ?? null, name);
+      void uploadDesktopFile(name);
+      // The file returns to its seeded spot; the copy now lives in the bucket.
+      const seed = WORLD_DESKTOP_FILES.find((f) => f.name === name);
+      if (seed) {
+        setPositions((prev) => ({ ...prev, [name]: { x: seed.x, y: seed.y } }));
+      }
+    }
+  }
+
+  function isOverBucket(clientX: number, clientY: number) {
+    const b = bucketRef.current?.getBoundingClientRect();
+    if (!b) return false;
+    return (
+      clientX >= b.left && clientX <= b.right && clientY >= b.top && clientY <= b.bottom
+    );
+  }
+
+  // Native OS drops anywhere on the surface upload too.
+  function onSurfaceDrop(e: React.DragEvent) {
+    e.preventDefault();
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    flyToBucket(
+      URL.createObjectURL(file),
+      new DOMRect(e.clientX - 56, e.clientY - 35, 112, 70)
+    );
+    void upload(file);
+  }
+
+  const newestFirst = objects ? [...objects].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')) : null;
+  return (
+    <div className="grid w-full gap-3 grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <div>
+      {/* the drag surface spans the desktop and the bucket panel, so a file can be carried across into the bucket */}
+      <div
+        ref={surfaceRef}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={onSurfaceDrop}
+        className="relative flex select-none gap-3"
+      >
+      {/* the desktop: where the files sit */}
+      <div
+        className="relative h-48 min-w-0 flex-1 select-none overflow-hidden border-[calc(var(--px)*2)] border-border"
+      >
+
+      </div>
+      {/* the bucket: its own panel beside the desktop, a drop target for the files on it */}
+      <div className="flex w-56 shrink-0 flex-col border-[calc(var(--px)*2)] border-border">
+        <p className="flex items-center justify-between border-b-[calc(var(--px)*2)] border-border px-3 py-2 font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
+          <span>{t.privateBucket}</span>
+          <span className="font-mono">ingest</span>
+        </p>
+        <div className="flex flex-1 flex-col p-3">
+            <div
+              ref={bucketRef}
+              data-testid="tour-storage-dropzone"
+              onAnimationEnd={(e) => {
+                if (e.animationName === "receive-ring") setReceived(false);
+              }}
+              className={cn(
+                "relative flex flex-1 flex-col items-center justify-center gap-2 border-[calc(var(--px)*2)] border-dashed p-3 transition-colors",
+                overBucket
+                  ? "border-brand bg-brand/10"
+                  : busy || flying
+                    ? "border-transparent"
+                    : "border-border",
+                received && "receive-ring"
+              )}
+            >
+              {busy || flying ? (
+                // While the POST is in flight the rim carries the same
+                // request-trace pulse the architecture diagram uses.
+                <svg
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                  aria-hidden
+                >
+                  <rect
+                    className="trace-edge"
+                    style={{ x: 1, y: 1, width: "calc(100% - 2px)", height: "calc(100% - 2px)" }}
+                    rx={11}
+                    fill="none"
+                    stroke="var(--brand)"
+                    strokeWidth={1.5}
+                  />
+                </svg>
+              ) : null}
+              {preview || result ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={result?.signedUrl ?? preview ?? undefined}
+                  alt={t.uploadedAlt}
+                  className={cn(
+                    "h-28 w-full border object-cover transition-[transform,opacity,border-color] duration-300",
+                    flying
+                      ? "scale-90 opacity-0"
+                      : busy
+                        ? "scale-95 opacity-70 blur-sm"
+                        : "scale-100 opacity-100 blur-0"
+                  )}
+                />
+              ) : (
+                <ImageUp className="size-6 text-muted-foreground/60" aria-hidden />
+              )}
+              <span className="text-xs text-muted-foreground">
+                {busy || flying ? t.uploading : "\u00A0"}
+              </span>
+            </div>
+        </div>
+      </div>
+        {WORLD_DESKTOP_FILES.map((f) => (
+          <button
+            key={f.name}
+            type="button"
+            disabled={busy || !sessionSlug}
+            onPointerDown={(e) => onFilePointerDown(e, f.name)}
+            onPointerMove={(e) => onFilePointerMove(e, f.name)}
+            onPointerUp={(e) => onFilePointerUp(e, f.name)}
+            onClick={(e) => {
+              // A click (no meaningful drag) sends a copy to the bucket.
+              if (movedRef.current) return;
+              const icon = (e.currentTarget as HTMLElement).querySelector("img");
+              flyToBucket(at(`${WORLD_SPACE_DIR}/${f.name}`), icon?.getBoundingClientRect() ?? null);
+              void uploadDesktopFile(f.name);
+            }}
+            data-testid={`tour-desktop-${f.label}`}
+            title={t.desktopHint(f.label)}
+            style={{
+              left: `${positions[f.name].x}%`,
+              top: `${positions[f.name].y}%`,
+              touchAction: "none",
+            }}
+            className={cn(
+              "absolute z-10 w-24 cursor-grab p-1.5 text-center",
+              dragging === f.name
+                ? "z-20 cursor-grabbing outline-[calc(var(--px)*2)] outline-foreground"
+                : "",
+              // While its ghost flies, the real icon hides instantly, then
+              // fades back in at the seeded spot once the flight lands.
+              hiddenFile === f.name
+                ? "opacity-0 transition-none"
+                : "transition-opacity duration-200",
+              "disabled:opacity-50"
+            )}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={at(`${WORLD_SPACE_DIR}/${f.name}`)}
+              alt=""
+              aria-hidden
+              draggable={false}
+              className="pointer-events-none aspect-[8/5] w-full border"
+            />
+            <span className="pointer-events-none mt-1 block truncate font-mono text-[calc(var(--px)*24)] text-muted-foreground">
+              {f.label}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {/* receipt strip: fixed height so the slide never reflows */}
+      <p
+        data-testid="tour-storage-receipt"
+        className="mt-3 truncate text-xs text-muted-foreground"
+      >
+        {/* the request itself is on the wire (wire.tsx); here only what to do, or what went wrong */}
+        {error ? <span className="text-destructive">{t.err(error)}</span> : <>{t.dropPrompt}</>}
+      </p>
+      </div>
+
+      {/* storage.objects — the bucket listing, as what it actually is.
+          The chapter has always claimed file metadata lives in Postgres and
+          that storage policies are therefore RLS; this is that claim as a
+          query result, with the sizes and MIME types the platform recorded
+          when it took the bytes. Rows are reserved, so the drop adds content
+          without moving the frame. */}
+      <div className="flex flex-col border-[calc(var(--px)*2)] border-border">
+        {/* the query says where the rows live (from storage.objects), so no label above it */}
+        <Sql
+          className="border-b-[calc(var(--px)*2)] border-border px-4 py-2"
+          code={`select name, size, created_at
+from storage.objects
+where bucket_id = 'ingest'`}
+        />
+        {/* the result's columns, as the query names them */}
+        {/* no picture column: the pictures are on the desktop beside it, and the names need the room */}
+        <div className="grid grid-cols-[minmax(0,1fr)_calc(var(--px)*110)_calc(var(--px)*184)] items-center gap-3 border-b border-[var(--row-line)] px-3 py-1.5 font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
+          <span>name</span>
+          <span className="text-right">size</span>
+          <span className="text-right">created_at</span>
+        </div>
+        <ul
+          className={cn(
+            "transition-opacity duration-200",
+            busy && "opacity-60"
+          )}
+          data-testid="tour-storage-objects"
+        >
+          {Array.from({ length: OBJECT_SLOTS }).map((_, i) => {
+            const object = newestFirst?.[i];
+            // "new" marks the latest upload (an uploaded name carries its stamp), never the seeded pictures
+            const uploads = (objects ?? []).filter((o) => splitStamp(o.name)[0]);
+            const newest =
+              !!object && !!splitStamp(object.name)[0] &&
+              object.createdAt === uploads.reduce((a, o) => (o.createdAt > a ? o.createdAt : a), "");
+            const file = object ? splitStamp(object.name)[1] : "";
+            return (
+              <li
+                key={i}
+                className={cn(
+                  "grid h-9 grid-cols-[minmax(0,1fr)_calc(var(--px)*110)_calc(var(--px)*184)] items-center gap-3 px-3 font-mono text-xs transition-colors duration-500",
+                  newest && "bg-[var(--row-new)]"
+                )}
+              >
+                {object ? (
+                  <>
+                    <span key={object.name} className="float-in flex min-w-0 items-center gap-2">
+                      <span className="truncate">
+                        <span className="text-foreground">{file}</span>
+                      </span>
+                      {newest ? (
+                        <span className="shrink-0 bg-brand px-2 py-0.5 text-xs uppercase tracking-[0.04em] text-brand-foreground">new</span>
+                      ) : null}
+                    </span>
+                    <span className="text-right text-muted-foreground">{formatSize(object.sizeBytes)}</span>
+                    <span className="text-right text-muted-foreground">{formatTime(object.createdAt)}</span>
+                  </>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+        {objectsError ? <p className="mt-auto px-4 py-2 font-mono text-xs text-destructive">{t.err(objectsError)}</p> : null}
+      </div>
+    </div>
+  );
+}
+
+/* ── edge functions: the integration tier, one live request ────────── */
+
+// Color-mixed order so no two neighbors read as one brand family.
+const CHORUS = [
+  "Salesforce", "GitHub", "SAP", "Slack", "Stripe", "ServiceNow",
+  "Twilio", "Notion", "AWS", "Okta", "GCP", "Zoom",
+  "Azure", "HubSpot", "Google Workspace", "Figma",
+];
+
+type EnrichPhase = "idle" | "sent" | "model" | "landing" | "landed" | "failed";
+
+interface EnrichResponse {
+  enrichment: {
+    category: string;
+    priority: string;
+    entities: string[];
+    sync_to: string;
+  };
+  id: string;
+  model: string;
+  region: string;
+  executionMs: number;
+  secretName: string;
+}
+
+/**
+ * One lever fires the real invoke. The rail narrates the request's path
+ * with the trace vocabulary; the thesis line surfaces during the model
+ * dwell (min 1.2s so it can be read) and stays; the chorus fades in after
+ * the first landing as the closing beat. A failure stops the trace where it
+ * actually failed: after the function for rejected input, at the provider
+ * for upstream errors, and puts the real error where the thesis goes.
+ */
+export function EnrichProof({ sessionSlug }: { sessionSlug: string | null }) {
+  const t = useCopy(PROOF_COPY);
+  const [phase, setPhase] = useState<EnrichPhase>("idle");
+  const [noteIndex, setNoteIndex] = useState(0);
+  const [result, setResult] = useState<EnrichResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [failStatus, setFailStatus] = useState<number | null>(null);
+  const [chorusOn, setChorusOn] = useState(false);
+  const [received, setReceived] = useState(false);
+  const busy = phase === "sent" || phase === "model" || phase === "landing";
+  // Synchronous re-entry guard: two native event dispatches in the same
+  // task (button onClick + window keydown) can both see the same stale
+  // `busy` state, so `busy` alone can't prevent a double-fire.
+  const busyRef = useRef(false);
+  // Timers below outlive the component when a chapter change unmounts it
+  // mid-run; disposedRef stops their setState calls from landing on a dead
+  // instance (same pattern as RealtimeDuet's `disposed` flag).
+  const disposedRef = useRef(false);
+
+  useEffect(() => {
+    disposedRef.current = false;
+    return () => {
+      disposedRef.current = true;
+    };
+  }, []);
+
+  const run = useCallback(async () => {
+    if (busyRef.current || !sessionSlug) return;
+    busyRef.current = true;
+    const note = WORLD_OPS_NOTES[noteIndex].slice(1, -1); // strip display quotes
+    setPhase("sent");
+    setError(null);
+    setFailStatus(null);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const modelAt = performance.now();
+    // Stage 1 is sub-frame in reality; hold it one beat so the path reads.
+    setTimeout(() => {
+      if (disposedRef.current) return;
+      setPhase((p) => (p === "sent" ? "model" : p));
+    }, reduced ? 0 : 260);
+
+    const supabase = createClient();
+    // <explain:enrich-note-invoke>
+    // The browser sends a note and a JWT. Nothing else: no model key, no
+    // database credentials. Those live server-side with the function.
+    const { data, error: invokeError } = await supabase.functions.invoke(
+      "enrich-note",
+      { body: { note, sessionSlug } }
+    );
+    // </explain:enrich-note-invoke>
+
+    // The dwell is the real call; hold it to at least 1.2s so the thesis
+    // line is readable from the back of the room.
+    const elapsed = performance.now() - modelAt;
+    const floor = reduced ? 0 : Math.max(0, 1200 - elapsed);
+    setTimeout(async () => {
+      if (disposedRef.current) return;
+      if (invokeError || !data?.enrichment) {
+        let message = "model reply was not the expected shape";
+        let status: number | null = null;
+        const ctx = (invokeError as { context?: Response } | null)?.context;
+        if (ctx instanceof Response) {
+          status = ctx.status;
+          const payload = await ctx.json().catch(() => null);
+          if (payload?.error) message = payload.error;
+          else if (invokeError) message = invokeError.message;
+        } else if (invokeError) {
+          message = invokeError.message; // network-level failure, no response
+        }
+        if (disposedRef.current) return;
+        setError(message);
+        setFailStatus(status);
+        setPhase("failed");
+        busyRef.current = false;
+        return;
+      }
+      setPhase("landing");
+      setTimeout(() => {
+        if (disposedRef.current) return;
+        setResult(data as EnrichResponse);
+        setReceived(true);
+        setPhase("landed");
+        setNoteIndex((i) => (i + 1) % WORLD_OPS_NOTES.length);
+        busyRef.current = false;
+        setTimeout(() => {
+          if (disposedRef.current) return;
+          setChorusOn(true);
+        }, reduced ? 0 : 700);
+      }, reduced ? 0 : 320);
+    }, floor);
+  }, [sessionSlug, noteIndex]);
+
+  // Enter fires the lever (keyboard-first). Ignore repeats while busy, and
+  // ignore the event entirely when it targets an interactive element — a
+  // focused Run button already handles Enter natively via onClick, and
+  // without this guard both dispatches call run() in the same task.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.metaKey || e.ctrlKey) return;
+      const t = e.target as HTMLElement;
+      if (t.tagName === "BUTTON" || t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable) return;
+      run();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [run]);
+
+  const seg = (n: 1 | 2 | 3): "idle" | "active" | "done" => {
+    if (phase === "sent") return n === 1 ? "active" : "idle";
+    if (phase === "model") return n === 1 ? "done" : n === 2 ? "active" : "idle";
+    if (phase === "landing") return n === 3 ? "active" : "done";
+    if (phase === "landed") return "done";
+    if (phase === "failed")
+      return n === 1
+        ? "done"
+        : n === 2 && failStatus !== null && failStatus >= 500
+          ? "done"
+          : "idle";
+    return "idle";
+  };
+
+  return (
+    <div className="flex w-full flex-col gap-3">
+      <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-5">
+        {/* request pane: the real call is the lever */}
+        <div className="flex min-w-0 flex-col gap-3 border-[calc(var(--px)*2)] border-border px-5 py-3">
+          <pre className="overflow-hidden font-mono text-xs leading-[1.4]">
+            <span className="text-muted-foreground">await</span> supabase.functions.invoke(<span>&quot;enrich-note&quot;</span>, {"{"}
+            <span className="block whitespace-pre-wrap pl-[2ch]">
+              {"body: { note: "}
+              <span className="text-muted-foreground">{WORLD_OPS_NOTES[noteIndex]}</span>
+              {" }"}
+            </span>
+            {"})"}
+          </pre>
+          <div className="mt-auto flex items-center gap-3">
+            <Button onClick={run} disabled={busy || !sessionSlug} aria-busy={busy} data-testid="tour-enrich-run">
+              {busy ? t.running : t.runRequest}
+            </Button>
+          </div>
+        </div>
+
+        {/* result pane */}
+        <div
+          className="flex min-w-0 flex-col gap-3 border-[calc(var(--px)*2)] border-border px-5 py-3"
+          data-testid="tour-enrich-result"
+        >
+          <p className="flex items-baseline justify-between font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
+            <span>{t.structuredResult}</span>
+            {phase === "failed" ? (
+              <span className="font-mono text-destructive" data-testid="tour-enrich-status">{failStatus ?? "error"}</span>
+            ) : null}
+          </p>
+          {result ? (
+            <div className="flex flex-1 flex-col gap-2 text-sm">
+              <ResultField k="category">
+                <span className="border-[calc(var(--px)*2)] border-border px-2 py-0.5 font-mono text-xs">
+                  {result.enrichment.category}
+                </span>
+              </ResultField>
+              <ResultField k="priority">{result.enrichment.priority}</ResultField>
+              <ResultField k="entities">
+                <span className="flex flex-wrap gap-2">
+                  {result.enrichment.entities.map((e) => (
+                    <span key={e} className="border-[calc(var(--px)*2)] border-border px-2 py-0.5 font-mono text-xs">
+                      {e}
+                    </span>
+                  ))}
+                </span>
+              </ResultField>
+              <ResultField k="sync_to">{result.enrichment.sync_to}</ResultField>
+              <p
+                className="mt-auto flex gap-4 pt-3 font-mono text-xs text-muted-foreground"
+                data-testid="tour-enrich-receipt"
+              >
+                <span>
+                  <span className="text-brand">INSERT</span> tour.enrichments
+                </span>
+                <span>id {result.id.slice(0, 8)}</span>
+              </p>
+            </div>
+          ) : (
+            <div
+              className={cn(
+                "grid flex-1 place-items-center border-[calc(var(--px)*2)] border-dashed text-xs",
+                phase === "failed"
+                  ? "border-destructive/40 text-destructive"
+                  : "text-muted-foreground"
+              )}
+            >
+              {phase === "failed" ? t.noResult(String(failStatus ?? "error")) : t.answerLandsHere}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* flow rail: the request's path, traced live */}
+      <div className="flex items-center border-[calc(var(--px)*2)] border-border px-5 py-1.5">
+        <RailNode brand="Chrome" label={t.browser} sub="supabase-js" />
+        <RailSeg state={seg(1)} />
+        <RailNode product="edge-functions" label="enrich-note" sub="Edge Function" />
+        <RailSeg state={seg(2)} />
+        <RailNode brand="OpenAI" label="OpenAI" sub={t.calledServerSide} />
+        <RailSeg state={seg(3)} />
+        <span
+          onAnimationEnd={(e) => {
+            if (e.animationName === "receive-ring") setReceived(false);
+          }}
+          className={cn(received && "receive-ring", "rounded-full")}
+        >
+          <RailNode brand="Postgres" label="Postgres" sub="tour.enrichments" />
+        </span>
+      </div>
+
+      {/* thesis line: surfaces at the dwell, stays; carries errors too */}
+      <p
+        data-testid="tour-enrich-thesis"
+        className={cn(
+          "flex items-center gap-3 text-sm transition-[transform,opacity] duration-[450ms] ease-[cubic-bezier(0.32,0.72,0,1)]",
+          phase === "idle" || phase === "sent"
+            ? "translate-y-1 opacity-0"
+            : "translate-y-0 opacity-100"
+        )}
+      >
+        {phase === "failed" ? (
+          <>
+            <span className="font-mono text-sm text-destructive">error</span>
+            <span>{t.retryTail(error ? t.err(error) : "")}</span>
+          </>
+        ) : (
+          <>
+            <span className="border-[calc(var(--px)*2)] border-border px-2 py-0.5 font-mono text-xs">
+              {result?.secretName ?? "AI_GATEWAY_API_KEY"}
+            </span>
+            <span className="shrink-0">{t.secretTail}</span>
+            {/* the closing beat: the same pattern for any API, as names on the same line (a still line, not a marquee) */}
+            <span className={cn("min-w-0 truncate text-muted-foreground transition-opacity duration-[450ms]", chorusOn ? "opacity-100" : "opacity-0")}>
+              {t.samePattern} {CHORUS.slice(0, 6).join(" · ")}
+            </span>
+          </>
+        )}
+      </p>
+
+    </div>
+  );
+}
+
+function ResultField({ k, children }: { k: string; children: React.ReactNode }) {
+  return (
+    <span className="flex items-baseline gap-3">
+      <span className="w-16 shrink-0 font-mono text-xs text-muted-foreground">{k}</span>
+      <span>{children}</span>
+    </span>
+  );
+}
+
+function RailNode({
+  brand,
+  product,
+  label,
+  sub,
+}: {
+  brand?: string;
+  product?: SupabaseProduct;
+  label: string;
+  sub: string;
+}) {
+  return (
+    <span className="flex shrink-0 items-center gap-3">
+      {brand ? (
+        <BrandChip name={brand} className="size-8 text-xs" />
+      ) : product ? (
+        <span className="grid size-8 place-items-center rounded-full border bg-secondary">
+          <ProductGlyph product={product} size={16} />
+        </span>
+      ) : null}
+      <span className="leading-tight">
+        <span className="block text-[calc(var(--px)*30.3*var(--ts))] font-medium">{label}</span>
+        <span className="block text-xs text-muted-foreground">{sub}</span>
+      </span>
+    </span>
+  );
+}
+
+function RailSeg({ state }: { state: "idle" | "active" | "done" }) {
+  return (
+    <svg className="h-6 min-w-8 flex-1" aria-hidden>
+      <line
+        x1="0" y1="12" x2="100%" y2="12"
+        className={cn(
+          state === "active" && "trace-edge",
+        )}
+        stroke={
+          state === "idle" ? "var(--border)" : "var(--brand)"
+        }
+        strokeOpacity={state === "done" ? 0.45 : 1}
+        strokeWidth="1.5"
+      />
+    </svg>
+  );
+}
+
+/* ── realtime: two clients, one state ───────────────────────────────── */
+
+interface DuetGuest {
+  name: string;
+  x: number;
+  y: number;
+  at: number;
+}
+
+type ConnState = "connecting" | "live" | "reconnecting";
+
+/**
+ * Sub-step 1 adds the tour's only Postgres Changes proof: an order is placed
+ * server-side and both panes learn about it off the write-ahead log. That
+ * beat used to sit in the Database chapter, subscribed to a table created
+ * seconds earlier — which meant the first Realtime subscribe of the day paid
+ * for a cold tenant AND a just-added publication member, in the densest
+ * chapter on the tour. Here tour.orders is published at migration time and
+ * both sockets are already open, so the event is the only new thing on the
+ * wire. It fires from the presenter's arrow rather than a button: the chapter
+ * already owns one gesture, and a second control would make it a game show.
+ *
+ * Two REAL Supabase clients (own websockets) on one session channel:
+ * Dana's pane is interactive, Mira's mirrors it over the wire, and the
+ * lag you can feel IS the proof. Guests from the /join QR appear in both
+ * panes as named cursors. Survival fallback: after 3 failed subscribes
+ * the tiles mirror locally and the receipts honestly say reconnecting —
+ * the motion is mocked, the receipts never are.
+ */
+export function RealtimeDuet({
+  sessionSlug,
+  step,
+  places,
+}: {
+  sessionSlug: string | null;
+  step: number;
+  /* where each browser is: this city's, then the farthest one's (name and local time) */
+  places?: [DuetPlace, DuetPlace];
+}) {
+  const t = useCopy(PROOF_COPY);
+  const world = worldFor();
+  const [positions, setPositions] = useState<Record<string, { x: number; y: number }>>(
+    () => Object.fromEntries(WORLD_BOARD_TILES.map((t) => [t.id, { x: t.x, y: t.y }]))
+  );
+  const [mirrored, setMirrored] = useState(positions);
+  const [heldTile, setHeldTile] = useState<string | null>(null);
+  const [remoteHeld, setRemoteHeld] = useState<string | null>(null);
+  const [connA, setConnA] = useState<ConnState>("connecting");
+  const [connB, setConnB] = useState<ConnState>("connecting");
+  const [presence, setPresence] = useState(0);
+  const [lastRtt, setLastRtt] = useState<number | null>(null);
+  const [degraded, setDegraded] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [guests, setGuests] = useState<Record<string, DuetGuest>>({});
+  const [epoch, setEpoch] = useState(0);
+  /* The order that arrives off the write-ahead log — held per pane, because
+     each pane learns about it from its own socket. Keeping them separate is
+     not bookkeeping: it is the proof. If one shared piece of state drove both
+     panes, the second pane would be showing the first pane's news. */
+  const [walTileA, setWalTileA] = useState<BoardTile | null>(null);
+  const [walTileB, setWalTileB] = useState<BoardTile | null>(null);
+  /** What the last event on the wire actually was. The pane footer used to
+   *  hardcode the broadcast event, which stopped being true the moment the
+   *  chapter grew a change feed. */
+  const [lastEvent, setLastEvent] = useState<string | null>(null);
+  const [walFiring, setWalFiring] = useState(false);
+  const [walError, setWalError] = useState<string | null>(null);
+  /** One fire per visit to the sub-step; stepping back re-arms it. */
+  const walFiredRef = useRef(false);
+  const failures = useRef(0);
+  const senderRef = useRef<ReturnType<ReturnType<typeof createRealtimePeer>["channel"]> | null>(null);
+  const sceneARef = useRef<HTMLDivElement>(null);
+  const lastSent = useRef(0);
+
+  useEffect(() => {
+    if (!sessionSlug) return;
+    const supabaseA = createRealtimePeer();
+    const supabaseB = createRealtimePeer();
+    let disposed = false;
+    const name = `tour-duet-${sessionSlug}`;
+
+    // <explain:tour-duet>
+    // Two real websockets to the same channel. Dana's client broadcasts
+    // tile positions; Mira's applies them as they arrive off the wire.
+    // Presence counts every socket here, including phones that scanned in.
+    const sender = supabaseA.channel(name, {
+      config: { presence: { key: `dana-${epoch}` } },
+    });
+    const mirror = supabaseB.channel(name, {
+      config: { presence: { key: `mira-${epoch}` } },
+    });
+    // </explain:tour-duet>
+
+    const watchdog = (which: "a" | "b") => (status: string) => {
+      if (disposed) return;
+      if (status === "SUBSCRIBED") {
+        failures.current = 0;
+        setDegraded(false);
+        (which === "a" ? setConnA : setConnB)("live");
+        return;
+      }
+      if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) {
+        failures.current += 1;
+        setConnA("reconnecting");
+        setConnB("reconnecting");
+        if (failures.current >= 3) setDegraded(true);
+        setTimeout(() => {
+          if (!disposed) setEpoch((n) => n + 1);
+        }, failures.current >= 3 ? 5000 : 800);
+      }
+    };
+
+    mirror
+      .on("broadcast", { event: "tile" }, ({ payload }) => {
+        const p = payload as { id: string; x: number; y: number; held: boolean; at: number };
+        setMirrored((m) => ({ ...m, [p.id]: { x: p.x, y: p.y } }));
+        setRemoteHeld(p.held ? p.id : null);
+        setLastRtt(Math.max(1, Math.round(performance.now() - p.at)));
+        /* on the wire: a tile let go in Dana's pane, arrived in Mira's (a Realtime broadcast, not HTTP) */
+        if (!p.held) record({ method: "BROADCAST", path: `realtime:orders · tile ${p.id}`, status: "sent", rows: null, ms: Math.max(1, Math.round(performance.now() - p.at)), who: "Dana → Mira" });
+        setLastEvent("broadcast");
+      })
+      .on("broadcast", { event: "cursor" }, ({ payload }) => {
+        const p = payload as { key: string; name: string; x: number; y: number };
+        setGuests((g) => ({
+          ...g,
+          [p.key]: { name: p.name, x: p.x, y: p.y, at: performance.now() },
+        }));
+      })
+      .on("presence", { event: "sync" }, () => {
+        const state = mirror.presenceState();
+        setPresence(Object.keys(state).length);
+        // Guest cursors are pruned to whoever is still actually present —
+        // a guest who closed the tab shouldn't leave a stranded cursor.
+        setGuests((g) => {
+          const next: Record<string, DuetGuest> = {};
+          for (const [key, guest] of Object.entries(g)) {
+            if (key in state) next[key] = guest;
+          }
+          return next;
+        });
+        // Self-heal: if `track()` raced or failed, presence would rest at
+        // "1 present" forever. Re-track whenever our own key is missing.
+        if (!disposed && !(`mira-${epoch}` in state)) {
+          void mirror.track({ name: "Mira", kind: "cast" });
+        }
+      })
+      .subscribe(async (status) => {
+        watchdog("b")(status);
+        if (status === "SUBSCRIBED") await mirror.track({ name: "Mira", kind: "cast" });
+      });
+
+    sender
+      .on("presence", { event: "sync" }, () => {
+        // Same self-heal on the sender side: a raced/failed track() here
+        // would otherwise leave Dana permanently missing from presence.
+        if (!disposed && !(`dana-${epoch}` in sender.presenceState())) {
+          void sender.track({ name: "Dana", kind: "cast" });
+        }
+      })
+      .subscribe(async (status) => {
+        watchdog("a")(status);
+        if (status === "SUBSCRIBED") await sender.track({ name: "Dana", kind: "cast" });
+      });
+    senderRef.current = sender;
+
+    /* The change feed. Realtime evaluates the read policy as the SUBSCRIBER,
+       and these peers hold their own sockets without a hydrated session — so
+       without an explicit token they subscribe as anon and the INSERT arrives
+       with its record stripped to {}. The token has to land before the
+       postgres_changes channels are created, which is why these are wired in
+       a `then` rather than beside the broadcast channels above.
+
+       One feed per peer, deliberately: the claim is that BOTH clients were
+       told by the database, and a single shared subscription would only prove
+       that one was. */
+    const feeds: { unsubscribe: () => void }[] = [];
+    void createClient()
+      .auth.getSession()
+      .then(({ data }: { data: { session: { access_token: string } | null } }) => {
+        const token = data.session?.access_token;
+        if (disposed || !token) return;
+        supabaseA.realtime.setAuth(token);
+        supabaseB.realtime.setAuth(token);
+        for (const [peer, which] of [
+          [supabaseA, "a"],
+          [supabaseB, "b"],
+        ] as const) {
+          const feed = peer
+            // <explain:tour-wal-feed>
+            // No trigger, no queue, no publish call anywhere in the app: the
+            // insert goes to Postgres and the write-ahead log becomes the
+            // event. Both panes are subscribed to the same table.
+            .channel(`${name}-orders-${which}`)
+            .on(
+              "postgres_changes",
+              { event: "INSERT", schema: "tour", table: "orders" },
+              ({ new: row }) => {
+                const order = row as { order_ref: string; product: string };
+                const tile = {
+                  id: order.order_ref,
+                  product: order.product,
+                  status: "picking",
+                };
+                // Seeded clear of the three starting tiles. It lands in the
+                // same coordinate space as everything else on the board, so
+                // it can be dragged like everything else on the board.
+                const at = { x: 68, y: 62 };
+                if (which === "a") {
+                  setPositions((prev) => ({ ...prev, [tile.id]: at }));
+                  setWalTileA(tile);
+                } else {
+                  setMirrored((prev) => ({ ...prev, [tile.id]: at }));
+                  setWalTileB(tile);
+                }
+                setLastEvent("postgres_changes");
+              }
+            )
+            // </explain:tour-wal-feed>
+            .subscribe();
+          feeds.push(feed);
+        }
+      });
+
+    // TTL sweep: drop guest cursors that haven't updated in 10s (a guest
+    // whose tab died without a clean presence leave shouldn't linger).
+    const ttlTimer = setInterval(() => {
+      if (disposed) return;
+      const now = performance.now();
+      setGuests((g) => {
+        const next: Record<string, DuetGuest> = {};
+        for (const [key, guest] of Object.entries(g)) {
+          if (now - guest.at < 10_000) next[key] = guest;
+        }
+        return next;
+      });
+    }, 5000);
+
+    return () => {
+      disposed = true;
+      clearInterval(ttlTimer);
+      senderRef.current = null;
+      for (const feed of feeds) feed.unsubscribe();
+      void supabaseA.removeChannel(sender);
+      void supabaseB.removeChannel(mirror);
+    };
+  }, [sessionSlug, epoch]);
+
+  /* Sub-step 1 places the order. The write happens server-side and nothing
+     here waits on its response — the panes find out the same way any other
+     subscriber would, off the WAL. Stepping back to 0 re-arms it so the beat
+     can be rehearsed, or landed twice in a room that missed it. */
+  useEffect(() => {
+    if (step === 0) {
+      walFiredRef.current = false;
+      return;
+    }
+    if (walFiredRef.current || !sessionSlug) return;
+    walFiredRef.current = true;
+    setWalFiring(true);
+    setWalError(null);
+    void tourFetch("/api/tour/order", { method: "POST" })
+      .then(async (res) => {
+        if (!res.ok) {
+          const body = (await res.json().catch(() => null)) as { error?: string } | null;
+          setWalError(body?.error ?? "the write was refused");
+          setWalFiring(false);
+        }
+        // On success the pulse deliberately keeps running. The wait the room
+        // actually experiences is arrow-press to card, not arrow-press to
+        // HTTP 200 — clearing it here would drop the indicator in the middle
+        // of the gap it exists to explain. The tiles clear it.
+      })
+      .catch(() => {
+        setWalError("the write never reached the platform");
+        setWalFiring(false);
+      });
+  }, [step, sessionSlug]);
+
+  /* The card landing is what ends the wait — or a ceiling, so a feed that
+     never delivers stops pulsing and says so instead of spinning forever. */
+  useEffect(() => {
+    if (!walFiring) return;
+    if (walTileA || walTileB) {
+      setWalFiring(false);
+      return;
+    }
+    const ceiling = setTimeout(() => {
+      setWalFiring(false);
+      setWalError("the row was written, but no event arrived");
+    }, 12_000);
+    return () => clearTimeout(ceiling);
+  }, [walFiring, walTileA, walTileB]);
+
+  // QR: generated lazily the first time the invite opens.
+  useEffect(() => {
+    if (!qrOpen || qrDataUrl || !sessionSlug) return;
+    void QRCode.toDataURL(`${window.location.origin}${at(`/join/${sessionSlug}`)}`, {
+      margin: 1,
+      width: 128,
+    }).then(setQrDataUrl);
+  }, [qrOpen, qrDataUrl, sessionSlug]);
+
+  // useCallback (not a plain function decl, matching EnrichProof's `run`
+  // and the prior PresenceProof's `onMove`): react-hooks/purity flags
+  // performance.now() as an impure call "during render" for any nested
+  // function declaration it can't prove is deferred to an event handler.
+  const moveTile = useCallback(
+    (id: string, clientX: number, clientY: number) => {
+      const rect = sceneARef.current?.getBoundingClientRect();
+      if (!rect) return;
+      // Offsets put the pointer near the tile's centre; the ceilings keep a
+      // w-32 tile inside the pane.
+      const x = Math.min(70, Math.max(0, ((clientX - rect.left) / rect.width) * 100 - 14));
+      const y = Math.min(76, Math.max(0, ((clientY - rect.top) / rect.height) * 100 - 10));
+      setPositions((p) => ({ ...p, [id]: { x, y } }));
+      if (degraded) {
+        // Survival mode: mirror locally so the story survives; receipts
+        // elsewhere already say reconnecting. No fake socket evidence.
+        setMirrored((m) => ({ ...m, [id]: { x, y } }));
+        setRemoteHeld(id);
+        return;
+      }
+      const now = performance.now();
+      if (now - lastSent.current < 40) return; // ~25/s: smooth, under limits
+      lastSent.current = now;
+      void senderRef.current?.send({
+        type: "broadcast",
+        event: "tile",
+        payload: { id, x, y, held: true, at: now },
+      });
+    },
+    [degraded]
+  );
+
+  const releaseTile = useCallback(
+    (id: string) => {
+      setHeldTile(null);
+      if (degraded) {
+        setRemoteHeld(null);
+        return;
+      }
+      const pos = positions[id];
+      void senderRef.current?.send({
+        type: "broadcast",
+        event: "tile",
+        payload: { ...pos, id, held: false, at: performance.now() },
+      });
+    },
+    [degraded, positions]
+  );
+
+  /* where the key sends each order, in turn: a few spots in the pane, so the move is plain to see */
+  const moveTurn = useRef(0);
+  const moveByKey = useCallback(() => {
+    const spots = [{ x: 58, y: 60 }, { x: 8, y: 58 }, { x: 40, y: 12 }, { x: 70, y: 36 }];
+    const i = moveTurn.current++;
+    const tile = WORLD_BOARD_TILES[i % WORLD_BOARD_TILES.length], to = spots[i % spots.length];
+    setPositions((m) => ({ ...m, [tile.id]: to }));
+    if (degraded) { setMirrored((m) => ({ ...m, [tile.id]: to })); return; }
+    void senderRef.current?.send({ type: "broadcast", event: "tile", payload: { ...to, id: tile.id, held: false, at: performance.now() } });
+  }, [degraded]);
+
+  const connLabel: Record<ConnState, string> = {
+    connecting: t.joining,
+    live: t.subscribed,
+    reconnecting: t.reconnecting,
+  };
+
+  return (
+    <div className="relative flex w-full flex-col gap-4">
+      <div className="grid grid-cols-2 gap-6">
+        {/* Dana: the interactive client */}
+        <DuetPane
+          testid="duet-pane-a"
+          avatar="D"
+          avatarCls="bg-[oklch(from_var(--product-realtime)_l_c_h/25%)] text-[var(--product-realtime)]"
+          title="Dana"
+          role={t.dragsTiles}
+          place={places?.[0]}
+          conn={connA}
+          connLabel={connLabel[connA]}
+          connTestid="duet-conn-a"
+          pending={walFiring}
+          foot={t.present(presence)}
+          foot2={t.lastEvent(lastEvent ?? "—")}
+        >
+          <div
+            ref={sceneARef}
+            className="relative h-[calc(var(--px)*200)] touch-none select-none"
+          >
+            {[...WORLD_BOARD_TILES, ...(walTileA ? [walTileA] : [])].map((tile) => (
+              <button
+                key={tile.id}
+                type="button"
+                data-testid={`duet-tile-${tile.id}-a`}
+                onPointerDown={(e) => {
+                  setHeldTile(tile.id);
+                  (e.target as HTMLElement).setPointerCapture(e.pointerId);
+                }}
+                onPointerMove={(e) => {
+                  if (heldTile === tile.id) moveTile(tile.id, e.clientX, e.clientY);
+                }}
+                onPointerUp={() => releaseTile(tile.id)}
+                style={{ left: `${positions[tile.id].x}%`, top: `${positions[tile.id].y}%` }}
+                className={cn(
+                  "absolute w-[calc(var(--px)*272)] cursor-grab border-[calc(var(--px)*2)] border-border bg-background px-2 py-1.5 text-left text-xs leading-[1.25]",
+                  heldTile === tile.id && "cursor-grabbing border-foreground",
+                  // The one nobody dragged: it arrived off the WAL, so it
+                  // announces itself rather than blending into the board.
+                  walTileA?.id === tile.id && "float-in border-brand"
+                )}
+              >
+                <TileLabel tile={tile} status={world.orderStatus(tile.status)} />
+              </button>
+            ))}
+            <GuestCursors guests={guests} />
+          </div>
+        </DuetPane>
+
+        {/* Mira: the mirror client */}
+        <DuetPane
+          testid="duet-pane-b"
+          avatar="M"
+          avatarCls="bg-[oklch(from_var(--product-vector)_l_c_h/25%)] text-[var(--product-vector)]"
+          title="Mira"
+          role={t.secondClient}
+          place={places?.[1]}
+          conn={connB}
+          connLabel={connLabel[connB]}
+          connTestid="duet-conn-b"
+          pending={walFiring}
+          foot={t.present(presence)}
+          foot2={
+            !degraded && lastRtt !== null ? t.oneWay(`${lastRtt} ms`) : t.oneWay("—")
+          }
+        >
+          <div className="relative h-[calc(var(--px)*200)] select-none">
+            {[...WORLD_BOARD_TILES, ...(walTileB ? [walTileB] : [])].map((tile) => (
+              <div
+                key={tile.id}
+                data-testid={`duet-tile-${tile.id}-b`}
+                style={{ left: `${mirrored[tile.id].x}%`, top: `${mirrored[tile.id].y}%` }}
+                className={cn(
+                  "absolute w-[calc(var(--px)*272)] border-[calc(var(--px)*2)] border-border bg-background px-2 py-1.5 text-xs leading-[1.25] transition-[left,top] duration-100 motion-reduce:transition-none",
+                  remoteHeld === tile.id && "border-foreground",
+                  walTileB?.id === tile.id && "float-in border-brand"
+                )}
+              >
+                <TileLabel tile={tile} status={world.orderStatus(tile.status)} />
+              </div>
+            ))}
+            <GuestCursors guests={guests} />
+          </div>
+        </DuetPane>
+      </div>
+
+      {/* what used to be the receipt strip (the event and the row) is on the wire now: the broadcast as it lands
+          in Mira's pane, the insert as it reaches tour.orders (wire.tsx) */}
+      {walError ? <p className="font-mono text-xs text-destructive">{t.err(walError)}</p> : null}
+
+      {/* the invite: a key in one short row; its QR opens over the panes' corner, so the slide never grows */}
+      <div className="flex min-h-8 items-center gap-4">
+        {/* the drag, as a key: the next order moves in Dana's pane and goes out on the same broadcast, so the host never
+            has to aim a mouse at the projector */}
+        <Button data-testid="duet-move" onClick={moveByKey} disabled={connA !== "live" && !degraded}>
+          {t.moveOrder}
+        </Button>
+        <Button variant="outline" data-testid="duet-qr-toggle" onClick={() => setQrOpen((o) => !o)}>
+          {qrOpen ? t.hideInvite : t.inviteRoom}
+        </Button>
+        {qrOpen ? <span className="text-xs text-muted-foreground">{t.scanToJoin}</span> : null}
+      </div>
+      {qrOpen ? (
+        <div className="float-in absolute right-0 top-0 z-20 border-[calc(var(--px)*2)] border-foreground bg-background p-3" data-testid="duet-qr">
+          {qrDataUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={qrDataUrl} alt={t.qrAlt} className="size-[calc(var(--px)*260)] bg-white p-2" />
+          ) : (
+            <span className="block size-[calc(var(--px)*260)] border" />
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export type DuetPlace = { name: string; time: string };
+
+type BoardTile = { id: string; product: string; status: string };
+
+function TileLabel({ tile, status }: { tile: BoardTile; status: string }) {
+  return (
+    <>
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="shrink-0 whitespace-nowrap font-mono font-semibold">{tile.id}</span>
+        <span className="whitespace-nowrap text-muted-foreground">{status}</span>
+      </span>
+      <span className="block truncate text-muted-foreground">{tile.product}</span>
+    </>
+  );
+}
+
+function DuetPane({
+  testid,
+  avatar,
+  avatarCls,
+  title,
+  role,
+  conn,
+  connLabel,
+  connTestid,
+  foot,
+  foot2,
+  pending,
+  place,
+  children,
+}: {
+  place?: DuetPlace;
+  testid: string;
+  avatar: string;
+  avatarCls: string;
+  title: string;
+  role: string;
+  conn: ConnState;
+  connLabel: string;
+  connTestid: string;
+  foot: string;
+  foot2: string;
+  pending?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      data-testid={testid}
+      className="relative overflow-hidden border-[calc(var(--px)*2)] border-border"
+    >
+      {/* A server-side write is in flight. The caption line said so in 11px
+          mono, which is unreadable from the back of a room and invisible from
+          the front — so the wait looked like nothing happening, which is the
+          exact failure the change feed was moved out of the database chapter
+          to avoid. The rim carries the same request-trace pulse the storage
+          bucket uses, on the two largest objects on screen. No minimum
+          duration: when the platform is quick there is no dead air to explain,
+          and padding it would undercut a chapter about latency. */}
+      {pending ? (
+        <svg className="pointer-events-none absolute inset-0 z-10 h-full w-full" aria-hidden>
+          <rect
+            className="trace-edge"
+            style={{ x: 1, y: 1, width: "calc(100% - 2px)", height: "calc(100% - 2px)" }}
+            rx={0}
+            fill="none"
+            stroke="var(--brand)"
+            strokeWidth={3}
+          />
+        </svg>
+      ) : null}
+      {/* browser chrome: each pane is its own browser, somewhere else in the world */}
+      <div className="flex items-center gap-3 border-b-[calc(var(--px)*2)] border-border px-3 py-1.5">
+        <span className="flex gap-1.5" aria-hidden>
+          <span className="size-2.5 border-[calc(var(--px)*2)] border-border" />
+          <span className="size-2.5 border-[calc(var(--px)*2)] border-border" />
+          <span className="size-2.5 border-[calc(var(--px)*2)] border-border" />
+        </span>
+        <span className="min-w-0 flex-1 truncate px-1 font-mono text-xs text-muted-foreground">
+          orders.app/board
+        </span>
+        {place ? (
+          <span className="flex shrink-0 items-center gap-3 text-xs text-foreground">
+            <svg viewBox="0 0 24 24" className="size-[1em]" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+              <path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" />
+              <circle cx="12" cy="10" r="2.5" />
+            </svg>
+            {place.name}
+            <span className="font-mono text-muted-foreground">{place.time}</span>
+          </span>
+        ) : null}
+      </div>
+      <div className="flex items-center gap-3 border-b px-3 py-2">
+        <span className={cn("grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold", avatarCls)}>
+          {avatar}
+        </span>
+        <span className="text-[calc(var(--px)*30.3*var(--ts))] font-medium">{title}</span>
+        <span className="text-xs text-muted-foreground">{role}</span>
+        <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+          <span
+            className={cn(
+              "size-1.5 rounded-full",
+              conn === "live" ? "bg-brand" : conn === "reconnecting" ? "animate-pulse bg-destructive" : "bg-muted-foreground"
+            )}
+          />
+          <span data-testid={connTestid}>{connLabel}</span>
+        </span>
+      </div>
+      {children}
+      <div className="flex gap-4 px-3 py-2 font-mono text-xs text-muted-foreground">
+        <span className="flex items-center gap-2">
+          <span className="size-1.5 rounded-full bg-brand" />
+          {foot}
+        </span>
+        <span className="text-foreground">{foot2}</span>
+      </div>
+    </div>
+  );
+}
+
+function GuestCursors({ guests }: { guests: Record<string, DuetGuest> }) {
+  return (
+    <>
+      {Object.entries(guests).map(([key, g]) => (
+        <span
+          key={key}
+          className="pointer-events-none absolute z-10 transition-[left,top] duration-100 motion-reduce:transition-none"
+          style={{
+            left: `${Math.min(90, Math.max(2, g.x * 100))}%`,
+            top: `${Math.min(88, Math.max(2, g.y * 100))}%`,
+          }}
+        >
+          <svg width="11" height="15" viewBox="0 0 12 16" aria-hidden>
+            <path d="M0 0 L11 9 L6 9.5 L8.5 15 L6.5 15.8 L4 10.5 L0 13 Z" fill="var(--product-realtime)" />
+          </svg>
+          <span className="ml-2 rounded bg-[oklch(from_var(--product-realtime)_l_c_h/30%)] px-2 py-px text-xs">
+            {g.name}
+          </span>
+        </span>
+      ))}
+    </>
+  );
+}
+
+/* ── vector: one live semantic query ────────────────────────────────── */
+
+/**
+ * The Vector chapter.
+ *
+ * The default query is tuned so it shares no keyword with the document that
+ * should win — the corpus says "double-wall vacuum" and "thermal retention",
+ * the query says "keep drinks cold on a hike". A correct answer therefore
+ * cannot be explained away as keyword matching, and the room does not have to
+ * take the presenter's word for it.
+ *
+ * Results carry the catalog image of whatever product the matched chunk names,
+ * which is the same artwork the storage chapter put in the bucket a few
+ * minutes earlier. The callback is the point: one world, one set of products,
+ * six ways of reaching them.
+ */
+export function VectorProof() {
+  const t = useCopy(PROOF_COPY);
+  const world = worldFor();
+  const [query, setQuery] = useState(WORLD_VECTOR_QUERY);
+  const [results, setResults] = useState<
+    {
+      doc: string;
+      similarity: number | null;
+      preview: string;
+      product: { sku: string; name: string; image: string } | null;
+    }[] | null
+  >(null);
+  const [latency, setLatency] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+
+  async function search() {
+    setBusy(true);
+    setFailed(null);
+    const res = await tourFetch("/api/tour/vector", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setResults(data.results);
+      setLatency(data.latencyMs);
+    } else {
+      const data = await res.json().catch(() => null);
+      setResults(null);
+      setFailed(data?.error ?? `${res.status} ${res.statusText}`);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="max-w-3xl space-y-3">
+      <div className="flex gap-2">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && search()}
+          className="h-8 flex-1 border-[calc(var(--px)*2)] border-border bg-background px-4 font-mono text-sm"
+          data-testid="tour-vector-query"
+        />
+        <Button onClick={search} disabled={busy} aria-busy={busy} data-testid="tour-vector-search">
+          {t.search}
+        </Button>
+      </div>
+      {failed ? (
+        <p className="font-mono text-xs text-destructive" data-testid="tour-vector-error">
+          {failed}
+        </p>
+      ) : null}
+      {results ? (
+        <div className="space-y-1.5">
+          <p className="text-xs text-muted-foreground">
+            {t.hybridLine(<span className="font-mono">{latency} ms</span>)}
+          </p>
+          {results.map((r, i) => (
+            <div
+              key={i}
+              data-testid="tour-vector-result"
+              className="flex items-center gap-3 rounded-lg border p-2"
+            >
+              {r.product ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={at(`/tour-catalog/${r.product.image}`)}
+                  alt=""
+                  aria-hidden
+                  className="h-12 w-20 shrink-0 rounded-md border object-cover"
+                />
+              ) : (
+                <span className="h-12 w-20 shrink-0 rounded-md border bg-secondary/40" />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="flex min-w-0 items-baseline gap-3">
+                    <span className="truncate font-medium">
+                      {r.product ? r.product.name : r.doc}
+                    </span>
+                    {r.product ? (
+                      <span className="truncate font-mono text-xs text-muted-foreground">
+                        {r.doc}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span
+                    className={cn(
+                      "shrink-0 font-mono text-xs",
+                      // The top match should look like the top match. A row of
+                      // near-identical numbers reads as "the search cannot
+                      // tell these apart", which is the doubt this chapter
+                      // exists to remove.
+                      i === 0 ? "text-brand" : "text-muted-foreground"
+                    )}
+                  >
+                    {r.similarity === null ? "—" : t.match(r.similarity)}
+                  </span>
+                </p>
+                <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                  {/* a product's own blurb, so the room can read the top
+                      result against the query; other documents show their passage */}
+                  {(r.product && world.productBlurb(r.product.sku)) ??
+                    `${r.preview.replace(/^#+\s*/, "")}…`}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}

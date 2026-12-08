@@ -47,6 +47,12 @@ function merge(old: DeskState | null, s: DeskState): DeskState {
 /* what a press changes on the screen before the server answers; the next read puts the truth back either way */
 const NOW: Partial<Record<string, (s: DeskState, p: Record<string, unknown>) => DeskState>> = {
   'guest.in': (s, p) => ({ ...s, guests: s.guests.map((g) => (g.person === p.person ? { ...g, inRoom: Date.now() } : g)), counts: s.counts && { ...s.counts, inRoom: s.counts.inRoom + 1 } }),
+  /* a slide moved (by its keys or dragged): the deck takes the new order at once; the read after the answer puts the
+     desk's own order back if saving failed */
+  'scene.move': (s, p) => {
+    const ids = Array.isArray(p.order) ? (p.order as unknown[]).map(String) : [], at = new Map(ids.map((id, k) => [id, k]));
+    return { ...s, scenes: s.scenes.slice().sort((a, b) => (at.get(a.id) ?? ids.length) - (at.get(b.id) ?? ids.length)) };
+  },
   'guest.out': (s, p) => ({ ...s, guests: s.guests.map((g) => (g.person === p.person ? { ...g, inRoom: null } : g)), counts: s.counts && { ...s.counts, inRoom: Math.max(0, s.counts.inRoom - 1) } }),
 };
 

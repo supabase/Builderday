@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Trailhead Sleeve">
+  <rect width="320" height="200" fill="#eceae5"/>
+  <ellipse cx="160" cy="174" rx="44" ry="7" fill="#000" opacity="0.09"/>
+  <!-- carry strap -->
+  <path d="M126 66 q34 -30 68 0" stroke="#8a5a2b" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <!-- sleeve body -->
+  <path d="M122 68 h76 a10 10 0 0 1 10 10 v78 a12 12 0 0 1 -12 12 h-72 a12 12 0 0 1 -12 -12 v-78 a10 10 0 0 1 10 -10z" fill="#b8813f"/>
+  <path d="M160 68 h38 a10 10 0 0 1 10 10 v78 a12 12 0 0 1 -12 12 h-36z" fill="#000" opacity="0.11"/>
+  <!-- flask peeking out of the top -->
+  <rect x="142" y="44" width="36" height="26" rx="6" fill="#1f6f6b"/>
+  <rect x="152" y="34" width="16" height="12" rx="4" fill="#2f3a3a"/>
+  <!-- insulation quilting -->
+  <g stroke="#d8a05e" stroke-width="4" stroke-linecap="round" opacity="0.9">
+    <path d="M134 88 v58"/><path d="M152 88 v58"/><path d="M170 88 v58"/><path d="M188 88 v58"/>
+  </g>
+  <rect x="112" y="150" width="96" height="8" fill="#8a5a2b" opacity="0.8"/>
+</svg>

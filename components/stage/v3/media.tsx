@@ -1,5 +1,6 @@
 'use client';
-import { useMemo, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { introUrl, type VideoLang } from '@/lib/stage/video';
 import qrcode from 'qrcode-generator';
 import type { Project } from '@/lib/data';
 import { bare, Pic } from '../parts';
@@ -81,6 +82,28 @@ export function Door({ url, label, addr = true, className }: { url: string; labe
         <p className="v3-piece-a" data-lines={ls.length}>{ls.map((l, i) => <span key={i}>{l}</span>)}</p>
       </div>
       {label ? <p className="v3-l">{label}</p> : null}
+    </div>
+  );
+}
+
+/* The founders' intro message (lib/stage/video.ts): it plays on its own when the slide comes up (a moment after, once the slide
+   is in), with sound, to its end, where it holds the last frame; Next moves on whenever the host presses it. A browser that will not play sound before anyone has clicked
+   the wall plays it muted and says so: one click on the wall turns the sound on. */
+export function IntroVideo({ lang }: { lang: VideoLang }) {
+  const v = useRef<HTMLVideoElement>(null), [muted, setMuted] = useState(false);
+  useEffect(() => {
+    const el = v.current; if (!el) return;
+    const t = window.setTimeout(() => {
+      el.muted = false;
+      el.play().catch(() => { el.muted = true; setMuted(true); el.play().catch(() => {}); });
+    }, 500);
+    return () => { window.clearTimeout(t); el.pause(); };
+  }, [lang]);
+  const sound = () => { const el = v.current; if (el && el.muted) { el.muted = false; setMuted(false); } };
+  return (
+    <div className="v3-sc v3-video" onClick={sound}>
+      <video ref={v} src={introUrl(lang)} preload="auto" playsInline disablePictureInPicture controls={false} />
+      {muted ? <p className="v3-video-note">Click the screen to turn the sound on</p> : null}
     </div>
   );
 }
