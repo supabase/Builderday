@@ -299,7 +299,8 @@ const ROW_GREEN = "rgba(62, 207, 142, 0.24)";
 const ROW_ORANGE = "rgba(245, 181, 68, 0.24)";
 const ROW_RED = "rgba(242, 85, 90, 0.26)";
 const ROW_READ = "rgba(250, 250, 250, 0.10)";
-const HOLD = { duration: 4, times: [0, 0.75, 1], ease: [0.32, 0.72, 0, 1] as const };
+/* the hold is still (linear between two equal colours), the fade eases in and out so it reads as one second, not a cut */
+const HOLD = { duration: 4, times: [0, 0.75, 1], ease: ["linear", "easeInOut"] as ("linear" | "easeInOut")[] };
 
 function rowLight(kind: NonNullable<RowFlash>["kind"] | null, index = 0) {
   if (kind === "select") {

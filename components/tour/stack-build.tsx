@@ -428,7 +428,7 @@ function ConsoleStack({
         data-testid="stack-supabase-console"
         data-state={done ? "revealed" : "pending"}
         className={cn(
-          "absolute left-0 top-[calc(var(--px)*4)] z-20 flex min-h-32 w-[calc(var(--px)*504)] flex-col overflow-hidden rounded-none border border-brand bg-card transition-[opacity,transform] delay-150 duration-500",
+          "absolute left-0 top-[calc(var(--px)*4)] z-20 flex min-h-32 w-[calc(var(--px)*560)] flex-col overflow-hidden rounded-none border border-brand bg-card transition-[opacity,transform] delay-150 duration-500",
           done ? "scale-100 opacity-100" : "scale-90 opacity-0"
         )}
         style={{

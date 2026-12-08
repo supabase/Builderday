@@ -346,3 +346,7 @@
    so the deck doesn't change colour when it reaches the tour. Tripled class so it wins over every look's ground. */
 .sw.sw.sw { --ground: oklch(0.145 0.004 165); }
 .sw.sw.sw[data-tone="light"] { --ground: oklch(0.99 0 0); }
+
+/* light: Supabase's wordmark is white on the dark wall; on a light wall its letters go dark and its symbol stays green
+   (an inverted image turned back round the colour wheel). Partners keep their own colours, as on the dark wall. */
+.sw[data-tone="light"] .stc-sb { filter: invert(1) hue-rotate(180deg); }
