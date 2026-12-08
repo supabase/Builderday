@@ -18,7 +18,7 @@ import { localizeChapters } from "./localize";
 export const TOUR_CHAPTERS: TourChapter[] = [
   {
     slug: "whats-supabase",
-    title: "Every app needs a handful of things behind it",
+    title: "Every app needs a few services behind it",
     // Counts services to wire rather than vendors, and names no product to
     // buy, so the argument survives "we're all-in on AWS".
     lede: "Six services to wire up, each with its own console and someone who has to know it.",
@@ -38,7 +38,7 @@ export const TOUR_CHAPTERS: TourChapter[] = [
   {
     slug: "auth",
     title: "Each person sees only their rows",
-    lede: "Two customers, one policy. Sign in as the other one and watch the rows follow the token.",
+    lede: "Two customers, one policy. Sign in as the other one and the rows change with them. Say it too: people sign in with Google, GitHub, Apple, or company SSO, under the same rules.",
     product: "auth",
     proof: "auth-jwt",
     explainId: "tour-jwt",
@@ -70,7 +70,7 @@ export const TOUR_CHAPTERS: TourChapter[] = [
   {
     slug: "realtime",
     title: "Two people, one live board",
-    lede: "Both panes hold a live websocket to the same channel. Drag an order in Dana's pane; it moves in Mira's before your cursor settles.",
+    lede: "Both panes hold a live websocket to the same channel. Drag an order in Dana's pane; it moves in Mira's at almost the same moment.",
     product: "realtime",
     proof: "realtime",
     steps: 2,
@@ -79,7 +79,7 @@ export const TOUR_CHAPTERS: TourChapter[] = [
   {
     slug: "vector",
     title: "Search by meaning, not by words",
-    lede: "Read the query aloud, then read the winning result. They share no words — that is the whole demonstration.",
+    lede: "Read the query aloud, then read the winning result. They share no words. That is the point.",
     product: "vector",
     proof: "vector",
     explainId: "tour-vector",
@@ -136,7 +136,7 @@ const VERCEL_COMPOSITION: Partial<TourChapter> = {
  */
 const AWS_OPENER: TourChapter = {
   slug: "whats-supabase",
-  title: "Every app needs a handful of things behind it",
+  title: "Every app needs a few services behind it",
   lede: "Seven services to wire up, each with its own console and someone who has to know it.",
   proof: "stack-build",
   stack: "aws",

@@ -10,7 +10,7 @@ import { PLACE, ZONE, localTime } from '@/lib/places';
 import type { DuetPlace } from './proofs';
 import { prefetchStats } from './proofs';
 import { CustomerWall } from './proofs';
-import { AuthProviders, AuthTableProof, TeamNotesProof, EnrichProof, IdentityProof, RealtimeDuet, StatsProof, StorageProof, StudioProof, TableProof, VectorProof, ComputeProof, MultigresProof } from './proofs';
+import { AuthTableProof, TeamNotesProof, EnrichProof, IdentityProof, RealtimeDuet, StatsProof, StorageProof, StudioProof, TableProof, VectorProof, ComputeProof, MultigresProof } from './proofs';
 import { loadFlowDiagram } from './flow-diagram-loader';
 import { TourProvider } from './tenant';
 import { useTour } from './session';
@@ -97,10 +97,8 @@ function Proof({ chapter, step, session, city }: { chapter: TourChapter; step: n
     case 'table': return <TableProof sessionSlug={session} />;
     case 'auth-jwt':
       return (
-        <div className="space-y-6">
-          <AuthTableProof />
-          <div className="pt-5"><AuthProviders /></div>
-        </div>
+        /* the sign-in providers are in the host's note (lib/tour/content.ts): one idea on the wall, each person's rows */
+        <AuthTableProof />
       );
     case 'auth-select': return <TeamNotesProof />;
     case 'storage': return <StorageProof sessionSlug={session} />;

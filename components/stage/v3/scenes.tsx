@@ -159,7 +159,7 @@ function OneLine({ top, line }: { top?: string; line: string }) {
 function Line({ step }: P) {
   return (
     <div className="v3-sc v3-line" data-up={step >= 2 ? '' : undefined}>
-      <p className={'v3-h v3-g v3-w' + (step >= 3 ? ' v3-on' : '')}>Same experience, every stage</p>
+      <p className={'v3-h v3-g v3-w' + (step >= 3 ? ' v3-on' : '')}>The same backend at every size</p>
       <div className="v3-line-row">
         <span className="v3-d">Prototype</span>
         <span className={'v3-line-rule' + (step >= 1 ? ' v3-drawn' : '')} aria-hidden="true" />
@@ -212,15 +212,15 @@ function Submit({ s, step, url }: P) {
         <div>
           <Label>You need</Label>
           <p className="v3-b">Your GitHub repo and the link to your app.</p>
-          <p className="v3-b v3-dim">It works once a host has checked you in.</p>
+          <p className="v3-b v3-dim">You can submit after a host checks you in.</p>
         </div>
       </div>
     ) :
     <div className="v3-sc v3-split">
       <div>
-        <Label>From {editorOf(s)}, say</Label>
+        <Label>Type this to {editorOf(s)}</Label>
         <p className="v3-h">“{sayIt(name)}”</p>
-        <p className="v3-b v3-dim">It works once a host has checked you in.</p>
+        <p className="v3-b v3-dim">You can submit after a host checks you in.</p>
       </div>
       <div className={step >= 1 ? '' : 'v3-hide'} aria-hidden={step < 1}>
         <Label>Or on the web</Label>
@@ -266,7 +266,7 @@ function Top3(p: P) {
     <div className="v3-sc v3-three" data-decide={p.step === TOP3_DECIDE ? '' : undefined}>
       <div className="v3-three-h">
         <Two a={p.step === TOP3_DECIDE ? 'The judges are choosing' : 'The top 3 by votes.'} b={p.step === TOP3_DECIDE ? 'the winner of this city.' : 'Each one shows their project.'} size="h" />
-        {talk !== null ? <div className="v3-cells v3-talk" data-over={talk < 0 ? '' : undefined}><span>{talk < 0 ? 'Over' : 'Demo'}</span><span className="v3-num">{talkText(talk)}</span></div> : null}
+        {talk !== null ? <div className="v3-cells v3-talk" data-over={talk < 0 ? '' : undefined}><span>{talk < 0 ? 'Time is up' : 'Demo'}</span><span className="v3-num">{talkText(talk)}</span></div> : null}
       </div>
       <ol className="v3-three-l">
         {byArrival.map((r) => <In key={r.p.id} i={TOP3_PRESENT} as="li"><Pic p={r.p} className="v3-pic" /><span className="v3-b v3-ink">{r.p.name}</span><span className="v3-handle">@{r.p.handle}</span></In>)}

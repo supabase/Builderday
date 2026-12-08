@@ -30,6 +30,7 @@
 .v3-head-s { color: var(--ink-2); }
 /* the part of the talk: its name cross-fades in when the part changes (the one move the frame makes) */
 .v3-part { color: var(--ink-2); animation: v3-part var(--st-enter) var(--ease) both; }
+@media (prefers-reduced-motion: reduce) { .v3-part { animation: none; } }
 @keyframes v3-part { from { opacity: 0; } to { opacity: 1; } }
 /* how far through the deck: a 4 px line along the band's foot, from the left; it steps, never glides */
 .v3-progress { position: absolute; left: 0; right: 0; bottom: calc(-1.5 * var(--px)); height: calc(4 * var(--px)); background: var(--ink-2); transform-origin: left; }

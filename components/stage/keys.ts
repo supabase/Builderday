@@ -10,10 +10,17 @@ import { toggleTone } from './tone';
    A press that asks first (Start building, Close voting) waits for Enter, and Esc cancels it. Keys are never animated:
    each one is a cut or a step. In a framed wall (the lab) the keys are taken only while nothing else has focus. */
 
-/* a tour slide's numbered key for a digit (1 to 9), pressed; true when the slide has one, so the caller stops there */
+/* a tour slide's main keys, numbered 1 to 9 on the wall (tour.css): not a row's own small keys, not the invite; on the
+   first wall only (the bench draws two) */
+const TOUR_KEY = '.tour-key:not([data-size="xs"]):not([data-variant="outline"])';
+export function tourKey(n: number): HTMLButtonElement | null {
+  const wall = document.querySelector('.sw .tour-keys');
+  return wall ? (wall.querySelectorAll<HTMLButtonElement>(TOUR_KEY)[n - 1] ?? null) : null;
+}
+/* the slide's key for a digit, pressed now; true when there is one (the bench, which has no jumps) */
 export function pressTourKey(e: KeyboardEvent): boolean {
   if (!/^[1-9]$/.test(e.key)) return false;
-  const k = document.querySelectorAll<HTMLButtonElement>('.sw .tour-keys .tour-key')[Number(e.key) - 1];
+  const k = tourKey(Number(e.key));
   if (!k) return false;
   e.preventDefault();
   if (!k.disabled && !e.repeat) k.click();
@@ -27,7 +34,7 @@ export function useStageKeys(o: {
   /* the number typed so far ('' when none), for the wall to show */
   onNum?: (n: string) => void;
 }) {
-  const ref = useRef(o), num = useRef(''), drop = useRef(0);
+  const ref = useRef(o), num = useRef(''), drop = useRef(0), press = useRef(0);
   useEffect(() => { ref.current = o; });
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -53,7 +60,16 @@ export function useStageKeys(o: {
       /* a tour slide's keys: 1 to 9 press the slide's own numbered keys (components/tour/button.tsx), so a host runs
          the live demo from the laptop without aiming a mouse at the projector. Only when no jump number is being
          typed and the slide has a key with that number; otherwise digits build a jump as before. */
-      if (!num.current && pressTourKey(e)) return;
+      /* on a tour slide a lone digit presses that key, but only once nothing follows it for a moment: a second digit or
+         Enter makes it a jump, so typing 12 Enter still jumps and never fires a live request on the way */
+      window.clearTimeout(press.current);
+      if (/^[1-9]$/.test(e.key) && !num.current && tourKey(Number(e.key))) {
+        const n = Number(e.key);
+        setNum(e.key);
+        press.current = window.setTimeout(() => { if (num.current === String(n)) { setNum(''); const k = tourKey(n); if (k && !k.disabled) k.click(); } }, 600);
+        e.preventDefault();
+        return;
+      }
       if (/^[0-9]$/.test(e.key)) { setNum((num.current + e.key).slice(-2)); return; }
       if (e.key === 'Enter' && num.current) { e.preventDefault(); c.onAction({ t: 'jump', i: Number(num.current) - 1 }); setNum(''); return; }
       if (num.current) setNum('');
@@ -68,6 +84,6 @@ export function useStageKeys(o: {
       }
     };
     window.addEventListener('keydown', key);
-    return () => { window.removeEventListener('keydown', key); window.clearTimeout(drop.current); };
+    return () => { window.removeEventListener('keydown', key); window.clearTimeout(drop.current); window.clearTimeout(press.current); };
   }, []);
 }

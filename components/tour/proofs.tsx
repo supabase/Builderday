@@ -12,9 +12,9 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import dynamic from "next/dynamic";
 import { AnimatePresence, m } from "motion/react";
 import QRCode from "qrcode";
-import { ImageUp, Table2 } from "lucide-react";
+import { ImageUp } from "lucide-react";
 import { createClient, createRealtimePeer, tourFetch } from "@/components/tour/client";
-import { record, wireFetch, wireFetchAs } from "@/components/tour/wire";
+import { record, wireFetchAs } from "@/components/tour/wire";
 import { at } from "@/lib/routes";
 import { Button } from "@/components/tour/button";
 import { studioFor } from "@/lib/tour/config";
@@ -231,32 +231,8 @@ interface TableResult {
 
 /** One derived artifact's state. Panels are pre-sized, so the frame never
  *  collapses and re-expands as each receipt lands. */
-type ReceiptState = "waiting" | "running" | "done" | "failed";
 
-interface Receipts {
-  rest: {
-    state: ReceiptState;
-    status?: number;
-    contentRange?: string | null;
-    titles?: string[];
-    rows?: { id: number; title: string | null; body: string | null }[];
-    error?: string;
-  };
-  types: { state: ReceiptState; type?: string; error?: string };
-  rls: {
-    state: ReceiptState;
-    status?: number;
-    code?: string;
-    message?: string;
-    error?: string;
-  };
-}
 
-const EMPTY_RECEIPTS: Receipts = {
-  rest: { state: "waiting" },
-  types: { state: "waiting" },
-  rls: { state: "waiting" },
-};
 
 /**
  * Chapter 2: one line of SQL, three derived artifacts.
@@ -295,10 +271,10 @@ type RowFlash = { id: number | "all"; kind: "new" | "edit" | "delete" | "select"
    The wash holds for three seconds, then fades over one: long enough to be seen from the back of a room, and a hold
    then a fade reads cleanly on a 30 fps projector where a blink does not. */
 const ROW_CLEAR = "rgba(0, 0, 0, 0)";
-const ROW_GREEN = "rgba(62, 207, 142, 0.24)";
-const ROW_ORANGE = "rgba(245, 181, 68, 0.24)";
-const ROW_RED = "rgba(242, 85, 90, 0.26)";
-const ROW_READ = "rgba(250, 250, 250, 0.10)";
+const ROW_GREEN = "var(--row-new)";
+const ROW_ORANGE = "var(--row-edit)";
+const ROW_RED = "var(--row-bad)";
+const ROW_READ = "var(--row-read)";
 /* the hold is still (linear between two equal colours), the fade eases in and out so it reads as one second, not a cut */
 const HOLD = { duration: 4, times: [0, 0.75, 1], ease: ["linear", "easeInOut"] as ("linear" | "easeInOut")[] };
 
@@ -373,7 +349,6 @@ function TableConsole({
   owners,
   rowActions = false,
   before,
-  aside,
 }: {
   table: string | null;
   token: string | null;
@@ -381,7 +356,6 @@ function TableConsole({
   owners?: Record<string, string>;
   rowActions?: boolean;
   before?: React.ReactNode;
-  aside?: React.ReactNode;
 }) {
   const t = useCopy(PROOF_COPY);
   const { supabaseUrl: restUrl, publishableKey: anonKey } = useTenant();
@@ -509,7 +483,7 @@ function TableConsole({
     <div className="flex flex-col gap-5" data-testid={table ? "tour-table-result" : undefined}>
       {/* the keys on their own row, what is said about them under it: one fixed height, so the swap from "Create the
           table" to the methods costs no movement */}
-      <div className="flex min-h-8 flex-wrap items-center gap-4" data-testid="tour-table-methods">
+      <div className={cn("flex min-h-8 flex-wrap items-center gap-4", rowActions && "justify-end")} data-testid="tour-table-methods">
         {table ? (
           <>
             <Button disabled={busy} aria-busy={busy && pressed === "GET"} onClick={() => { setPressed("GET"); void select(); }}>
@@ -528,8 +502,6 @@ function TableConsole({
                 </Button>
               </>
             )}
-            {/* what the creation took is on the wire now (wire.tsx), so the aside is not drawn here */}
-            {aside ? null : null}
           </>
         ) : (
           before
@@ -563,7 +535,7 @@ function TableConsole({
                     initial={{ opacity: 0, y: -8 }}
                     animate={rowLight(flash && (flash.id === r.id || flash.id === "all") ? flash.kind : null, i)}
                     exit={{ opacity: 0, transition: { duration: 0.25, ease: "easeIn" } }}
-                    className="border-b border-[#2b2b2b] last:border-0"
+                    className="border-b border-[var(--row-line)] last:border-0"
                   >
                     <td className="py-1.5 pl-5 font-mono text-muted-foreground">{r.id}</td>
                     <td className="truncate py-1.5 pr-4">{r.title}</td>
@@ -670,18 +642,6 @@ export function TableProof({ sessionSlug }: { sessionSlug: string | null }) {
           {error ? <p className="text-sm text-destructive">{t.err(error)}</p> : null}
         </>
       }
-      aside={
-        result ? (
-          <p className="flex items-baseline gap-4 font-mono text-sm">
-            <span>
-              <span className="text-muted-foreground">{t.created}</span> tour.{plainTable(result.table)}
-            </span>
-            {kept?.elapsed != null ? (
-              <span className="text-muted-foreground">{t.liveApi((kept.elapsed / 1000).toFixed(1))}</span>
-            ) : null}
-          </p>
-        ) : null
-      }
     />
   );
 }
@@ -725,8 +685,10 @@ export function AuthTableProof() {
   const choices = [{ key: "out", name: t.signedOut }, ...(people ?? [])];
 
   return (
-    <div className="space-y-4">
-      <div className="flex h-9 items-center gap-2" data-testid="tour-auth-who">
+    <div className="relative">
+      {/* who is signed in, on the same row as the table's keys (they sit on the right), so the slide keeps room for its
+          rows and the wire, and the keys read 1 to 5 from left to right */}
+      <div className="absolute left-0 top-0 z-10 flex h-8 items-center gap-3" data-testid="tour-auth-who">
         <span className="mr-2 text-sm text-muted-foreground">{t.whoLabel}</span>
         {choices.map((c) => (
           <Button
@@ -875,7 +837,7 @@ export function TeamNotesProof() {
                     backgroundColor: got ? ROW_GREEN : ROW_CLEAR,
                   }}
                   transition={{ duration: 0.45, ease: [0.32, 0.72, 0, 1], delay: got ? i * 0.05 : 0 }}
-                  className="border-b border-[#2b2b2b] last:border-0"
+                  className="border-b border-[var(--row-line)] last:border-0"
                 >
                   <td className="w-[calc(var(--px)*80)] py-1.5 pl-5 font-mono text-muted-foreground">{r.id}</td>
                   <td className="truncate py-1.5 pr-4">{r.title}</td>
@@ -890,90 +852,12 @@ export function TeamNotesProof() {
   );
 }
 
-function Receipt({
-  testId,
-  label,
-  call,
-  state,
-  children,
-}: {
-  testId: string;
-  label?: React.ReactNode;
-  call?: string;
-  state: ReceiptState;
-  children: React.ReactNode;
-}) {
-  // Fires once on the transition into "done", so the outline marks the moment a
-  // receipt lands rather than tracking the resting state.
-  const [landed, setLanded] = useState(false);
-  const prevState = useRef(state);
-  useEffect(() => {
-    if (prevState.current !== "done" && state === "done") setLanded(true);
-    prevState.current = state;
-  }, [state]);
-
-  return (
-    <div
-      data-testid={testId}
-      data-state={state}
-      onAnimationEnd={(e) => {
-        if (e.animationName === "receipt-land") setLanded(false);
-      }}
-      className={cn(
-        // Reserved height so the grid never collapses and re-expands as each
-        // receipt lands. Panels stay neutral: DESIGN.md reserves the brand
-        // green for live status, and four green cards would spend it on
-        // decoration.
-        "min-h-[calc(var(--px)*336)] rounded-xl border bg-card/40 px-4 py-3 transition-colors duration-300",
-        state === "done" && "border-foreground/15",
-        state === "waiting" && "opacity-45",
-        landed && "receipt-land"
-      )}
-    >
-{label || call ? (
-        <>
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-sm font-medium">{label}</span>
-        {state === "running" ? (
-          <span className="font-mono text-xs text-muted-foreground">…</span>
-        ) : null}
-      </div>
-      {/* 12px is the floor in DESIGN.md's scale, and this surface is projected:
-          anything smaller is unreadable past the second row of chairs. */}
-      <p className="mt-1 truncate font-mono text-xs text-muted-foreground">
-        {call}
-      </p>
-        </>
-      ) : null}
-      <div className="mt-2 font-mono text-xs leading-relaxed">{children}</div>
-    </div>
-  );
-}
 
 /**
  * The one line per panel carrying the platform's own response. `brand` marks a
  * live status line, which is what DESIGN.md reserves it for; `denied` is a real
  * HTTP error code, so it reads as one.
  */
-function ReceiptLine({
-  children,
-  tone = "brand",
-}: {
-  children: React.ReactNode;
-  tone?: "brand" | "denied" | "muted";
-}) {
-  return (
-    <span
-      className={cn(
-        tone === "brand" && "text-brand",
-        tone === "denied" && "text-destructive",
-        tone === "muted" && "text-muted-foreground"
-      )}
-    >
-      {children}
-    </span>
-  );
-}
 
 /* ── auth: one token, one policy, the rows it allows ────────────────── */
 
@@ -1215,6 +1099,19 @@ function ProviderSet({ label, providers }: { label: string; providers: string[] 
         ))}
       </div>
     </div>
+  );
+}
+
+/* the same providers as one still line for the wall, under the Auth slide's table (the full set of logos does not fit
+   between the wall's bands): the first social providers, then the enterprise sign-in and the rest, in plain words */
+export function AuthProvidersLine() {
+  const t = useCopy(PROOF_COPY);
+  return (
+    <p className="truncate text-sm text-muted-foreground">
+      <span className="text-foreground">{t.socialLabel}:</span> {SOCIAL_PROVIDERS.slice(0, 6).join(" · ")}
+      <span className="px-3">/</span>
+      <span className="text-foreground">{SSO_PROVIDERS.slice(0, 3).join(" · ")}</span>
+    </p>
   );
 }
 
@@ -1695,7 +1592,7 @@ from storage.objects
 where bucket_id = 'ingest'`}
         />
         {/* the result's columns, as the query names them */}
-        <div className="grid grid-cols-[calc(var(--px)*72)_1fr_calc(var(--px)*150)_calc(var(--px)*150)] items-center gap-4 border-b border-[#2b2b2b] px-4 py-1.5 font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
+        <div className="grid grid-cols-[calc(var(--px)*72)_1fr_calc(var(--px)*150)_calc(var(--px)*150)] items-center gap-4 border-b border-[var(--row-line)] px-4 py-1.5 font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
           <span />
           <span>name</span>
           <span className="text-right">size</span>

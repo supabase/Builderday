@@ -102,9 +102,12 @@
   --warning-strong: #f5b544;
   --shadow-float: none;
   /* a row's state on the wall: added (green), edited (amber), refused or deleted (red), as washes */
-  --row-new: rgb(62 207 142 / 0.22);
-  --row-edit: rgb(245 181 68 / 0.22);
-  --row-bad: rgb(242 85 90 / 0.24);
+  --row-new: rgba(62, 207, 142, 0.24);
+  --row-edit: rgba(245, 181, 68, 0.24);
+  --row-bad: rgba(242, 85, 90, 0.26);
+  --row-read: rgba(250, 250, 250, 0.10);
+  /* the line between a table's rows: quieter than --border */
+  --row-line: #2b2b2b;
   /* products are told apart by name and glyph, never by colour */
   --product-database: #fafafa;
   --product-auth: #fafafa;
@@ -163,6 +166,12 @@
   --product-edge-functions: oklch(0.5 0.13 80);
   --product-storage: oklch(0.5 0.14 50);
   --product-vector: oklch(0.48 0.11 195);
+  /* row states and lines on the light wall */
+  --row-new: rgba(21, 122, 78, 0.20);
+  --row-edit: rgba(196, 128, 16, 0.22);
+  --row-bad: rgba(200, 40, 50, 0.18);
+  --row-read: rgba(0, 0, 0, 0.07);
+  --row-line: rgba(0, 0, 0, 0.10);
 }
 
 * {
@@ -218,8 +227,8 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 
 /* the keys' numbers: every key on a slide, in order, 1 to 9; that number on the laptop presses it (scene.tsx) */
 .tour-keys { counter-reset: tour-key; }
-.tour-keys .tour-key { counter-increment: tour-key; }
-.tour-keys .tour-key::before { content: counter(tour-key); color: var(--muted-foreground); padding-right: calc(var(--px) * 14); margin-right: calc(var(--px) * 2); border-right: calc(var(--px) * 2) solid var(--border); align-self: stretch; display: inline-flex; align-items: center; }
+.tour-keys .tour-key:not([data-size="xs"]):not([data-variant="outline"]) { counter-increment: tour-key; }
+.tour-keys .tour-key:not([data-size="xs"]):not([data-variant="outline"])::before { content: counter(tour-key); color: var(--muted-foreground); padding-right: calc(var(--px) * 14); margin-right: calc(var(--px) * 2); border-right: calc(var(--px) * 2) solid var(--border); align-self: stretch; display: inline-flex; align-items: center; }
 .tour-keys .tour-key[aria-busy="true"]::before { color: inherit; border-color: currentColor; }
 
 /* the wire (wire.tsx): a band at the foot of a live slide, above the wall's foot band. Mono, 30 px, five columns: the

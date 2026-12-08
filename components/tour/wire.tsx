@@ -81,7 +81,6 @@ export function Wire({ since }: { since: number }) {
   }, [last]);
   return (
     <div className="tour-wire" aria-live="polite" aria-label="Requests to the database">
-      {shown.length === 0 ? <p className="tour-wire-idle">Waiting for the first request</p> : null}
       <ol>
         <AnimatePresence initial={false}>
           {shown.map((l) => {

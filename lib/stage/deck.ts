@@ -23,7 +23,7 @@ export const ONE: string[] = ['Postgres', 'Storage', 'Edge Functions', 'Auth', '
 /* the site's own rules (the entry checks hold them), and Supabase */
 /* who may submit and who may vote, said the same way on every scene that says it, and never
    the same way as each other */
-export const TO_SUBMIT = 'To submit, sign in with your Supabase account and get checked in by a host at the door. Then the Submit button works.';
+export const TO_SUBMIT = 'To submit, sign in with Supabase. A host checks you in at the door.';
 export const TO_VOTE = 'Anyone can vote: sign in with a Supabase account.';
 /* Live: building and voting are one 90-minute block, so one scene carries both */
 export const BUILD_NOTES = 'Start the clock here. Counts show at 60: read the top 3 out from then. Pick what the wall shows, or put one project in the spotlight.';
@@ -46,7 +46,7 @@ export const SUPA: Supa[] = [
 export const SUPA_PRODUCTS = SUPA.filter((x) => x.key !== 'ask' && x.key !== 'one');
 
 /* How it works: the 90-minute block on its timeline, one beat a press, then the rules */
-export const HOW_STEPS = ['90 minutes', 'Build and submit', 'Anyone can vote', 'Counts show at 60 minutes', 'Voting closes at 90 minutes', 'The rules'];
+export const HOW_STEPS = ['90 minutes', 'Build and submit', 'Anyone can vote', 'Vote numbers show at minute 60', 'Voting closes at minute 90', 'The rules'];
 
 const sc = (city: string, position: number, kind: SceneKind, title: string, notes: string, data: SceneData = {}, hidden = false): SceneRow =>
   ({ id: city + '-' + position, city, position, kind, title, data, notes, hidden });
@@ -106,7 +106,7 @@ export const TOUR_STEPS: { cap: string; sub: string; sel: string; n?: number }[]
   { cap: 'Sign in', sub: 'With your Supabase account.', sel: '.pf-acct, .ac-cell' },
   { cap: 'Submit', sub: 'This button works once building starts.', sel: '.pf-reg[data-action]' },
   { cap: 'Vote', sub: 'Vote for any project but your own.', sel: '.oa-vote' },
-  { cap: 'Watch it move', sub: 'Counts show live from 60 minutes.', sel: '.oa-chart-panel, .oa-tape-slot, .oa-mix-world' },
+  { cap: 'Watch it move', sub: 'Vote numbers show at minute 60.', sel: '.oa-chart-panel, .oa-tape-slot, .oa-mix-world' },
 ];
 
 /* The end of the night (votes pick the three, the hosts set the places): what each step of the top 3 shows, and how

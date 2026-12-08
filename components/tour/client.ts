@@ -26,7 +26,7 @@ export function createRealtimePeer() {
 export function tourFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const h = new Headers(init.headers);
   try { h.set('x-tour-city', activeTour().city); } catch { /* no tour configured: the route says so */ }
-  const t0 = performance.now(), method = (init.method ?? 'GET').toUpperCase();
+  const t0 = performance.now();
   return fetch(at(path), { ...init, headers: h }).then((res) => {
     /* on the wire: the call the route made on the tour project (its x-tour-call header, "POST /rest/v1/rpc/…"),
        or the route itself when it does not say; routes that only read for the slide's own drawing say nothing */

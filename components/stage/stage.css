@@ -347,6 +347,8 @@
 .sw.sw.sw { --ground: oklch(0.145 0.004 165); }
 .sw.sw.sw[data-tone="light"] { --ground: oklch(0.99 0 0); }
 
-/* light: Supabase's wordmark is white on the dark wall; on a light wall its letters go dark and its symbol stays green
-   (an inverted image turned back round the colour wheel). Partners keep their own colours, as on the dark wall. */
-.sw[data-tone="light"] .stc-sb { filter: invert(1) hue-rotate(180deg); }
+/* light: Supabase's wordmark is white on the dark wall; a light wall shows its light file (public/stage/supabase-light.svg:
+   near-black letters, the symbol's own green). Partners keep their own colours, as on the dark wall. */
+.stc-sb.stc-sb-light { display: none; }
+.sw[data-tone="light"] .stc-sb.stc-sb-dark { display: none; }
+.sw[data-tone="light"] .stc-sb.stc-sb-light { display: block; }
