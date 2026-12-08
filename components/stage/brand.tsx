@@ -37,6 +37,9 @@ export function Hosted({ partners = [] }: { partners?: Partner[] }) {
       <span>Hosted by</span>
       {/* eslint-disable-next-line @next/next/no-img-element -- a fixed brand lockup, drawn at the wall's size */}
       <img className="stc-sb" src={at('/stage/supabase.svg')} alt="Supabase" />
+      {/* the light wall's copy: the same lockup with dark letters (stage-cover.css shows one per tone) */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- a fixed brand lockup, drawn at the wall's size */}
+      <img className="stc-sb stc-sb-ink" src={at('/stage/supabase-ink.svg')} alt="" aria-hidden="true" />
       {partners.map((pt) => (
         <Fragment key={pt.logo}>
           <span className="stc-x" aria-hidden="true">×</span>
