@@ -1223,7 +1223,7 @@ export function StorageProof({ sessionSlug }: { sessionSlug: string | null }) {
 
   const newestFirst = objects ? [...objects].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')) : null;
   return (
-    <div className="grid w-full gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+    <div className="grid w-full gap-3 grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <div>
       {/* the drag surface spans the desktop and the bucket panel, so a file can be carried across into the bucket */}
       <div
