@@ -146,6 +146,8 @@
 .v3-three-h { display: flex; justify-content: space-between; align-items: flex-start; gap: calc(48 * var(--px)); }
 .v3-talk { align-items: center; }
 .v3-talk > span:last-child { color: var(--g); font-size: calc(56 * var(--px)); }
+/* past the pitch's time: the count goes on, in amber, so the room sees how far over it is */
+.v3-talk[data-over] > span:last-child { color: #f5a524; }
 .v3-three-l { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(40 * var(--px)); }
 .v3-three-l li { display: flex; flex-direction: column; gap: calc(16 * var(--px)); min-width: 0; }
 .v3-three-l .v3-b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -11,7 +11,7 @@ import type { Other, Ranked } from '@/lib/stage/world';
 import type { LiveView, SceneKind } from '@/lib/stage/types';
 import type { SceneProps } from '../intro';
 import type { LiveProps } from '../live';
-import { In, Pic, mmss } from '../parts';
+import { In, Pic, talkLeft, talkText } from '../parts';
 import { Hosted, Mark } from '../brand';
 import { useWall } from '../use';
 import { Live } from './live';
@@ -241,7 +241,7 @@ function Showcase(p: P) {
    deciding, then third, second, first, each the place first and the project after a held beat */
 function Top3(p: P) {
   const top = p.world.ranking.slice(0, EVENT.finalists), shown = placesShown(p.step);
-  const talk = p.talkEnds && p.talkEnds > p.now ? (p.talkEnds - p.now) / 1000 : null;
+  const talk = talkLeft(p.talkEnds, p.now);
   if (!top.length) return <OneLine top="The top 3" line="No entries in this city yet." />;
   if (p.step < TOP3_PRESENT) return <OneLine top={p.world.phase === 'done' ? 'Voting has closed.' : 'Voting closes soon.'} line="The top 3." />;
   const came = (o: (typeof top)[number]) => o.at ?? o.r?.a ?? 0, byArrival = top.slice().sort((a, b) => came(a) - came(b));
@@ -249,7 +249,7 @@ function Top3(p: P) {
     <div className="v3-sc v3-three" data-decide={p.step === TOP3_DECIDE ? '' : undefined}>
       <div className="v3-three-h">
         <Two a={p.step === TOP3_DECIDE ? 'The judges are choosing' : 'The top 3 by votes.'} b={p.step === TOP3_DECIDE ? 'the winner of this city.' : 'Each one demos.'} size="h" />
-        {talk !== null ? <div className="v3-cells v3-talk"><span>Demo</span><span className="v3-num">{mmss(talk)}</span></div> : null}
+        {talk !== null ? <div className="v3-cells v3-talk" data-over={talk < 0 ? '' : undefined}><span>{talk < 0 ? 'Over' : 'Demo'}</span><span className="v3-num">{talkText(talk)}</span></div> : null}
       </div>
       <ol className="v3-three-l">
         {byArrival.map((r) => <In key={r.p.id} i={TOP3_PRESENT} as="li"><Pic p={r.p} className="v3-pic" /><span className="v3-b v3-ink">{r.p.name}</span><span className="v3-handle">@{r.p.handle}</span></In>)}

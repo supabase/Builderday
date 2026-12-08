@@ -9,7 +9,7 @@ import { clampStage, isCover, type StageCfg } from '@/lib/stage/config';
 import savedStage from '@/saved/stage.config.json';
 import { placeTime } from '@/lib/stage/rows';
 import { BD_WALL, hasVote, type WallEvent } from '@/lib/stage/event';
-import { mmss } from './parts';
+import { mmss, talkLeft, talkText } from './parts';
 import { at } from '@/lib/routes';
 import { useAwake, useSecond, useSnap } from './use';
 import './remote.css';
@@ -72,7 +72,7 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
   const [lw, lt] = !started(c) ? ['Doors', placeTime(c, c.planned_start)]
     : c.build_end && now < c.build_end ? ['Building ends in', mmss((c.build_end - now) / 1000)]
     : c.vote_end && now < c.vote_end ? ['Voting closes in', mmss((c.vote_end - now) / 1000)] : ['Voting has closed', ''];
-  const talk = snap.row.timer.ends_at && snap.row.timer.ends_at > now ? snap.row.timer.ends_at - now : 0;
+  const talk = talkLeft(snap.row.timer.ends_at, now);
 
   /* the scene's own keys. They keep their places while the scene is on: a key that cannot be pressed now is off,
      never taken away, so a thumb that comes back to the same spot never finds another key there. */
@@ -100,7 +100,7 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
   const found = (entries ?? []).filter((e) => !q.trim() || (e.name + ' ' + e.by).toLowerCase().includes(q.trim().toLowerCase()));
   if (s?.kind === 'top3') {
     ctl.push({ label: step + 1 < TOP3_STEPS.length ? TOP3_STEPS[step + 1] : 'All three revealed', a: { t: 'next' }, off: step + 1 >= TOP3_STEPS.length });
-    ctl.push({ label: talk ? 'Talk timer' : 'Start talk timer', a: { t: 'talk' }, on: !!talk, time: talk ? mmss(talk / 1000) : undefined });
+    ctl.push({ label: talk === null ? 'Start talk timer' : talk < 0 ? 'Over time · stop' : 'Stop talk timer', a: { t: 'talk' }, on: talk !== null, time: talk === null ? undefined : talkText(talk) });
   }
   if (s?.kind === 'showcase') {
     const held = snap.row.timer.show !== null && snap.row.timer.show !== undefined;
