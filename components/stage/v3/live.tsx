@@ -111,8 +111,8 @@ function Facts({ p }: { p: P }) {
   const showsAt = show != null ? placeTime(c, c.build_start + show * 60000) : null, end = c.build_end ?? c.build_start + c.build_min * 60000;
   return (
     <div className="v3-cells">
-      <span><b className="v3-ink">{w.total}</b> {w.total === 1 ? 'entry' : 'entries'}</span>
-      {hasVote(ev) ? <span>{done ? 'Final votes' : w.hidden ? 'Vote numbers show ' + (showsAt ? 'at ' + showsAt : 'at minute ' + show) : 'Vote numbers are live'}</span> : null}
+      <span><b className="v3-ink">{w.total}</b> {w.total === 1 ? 'project' : 'projects'}</span>
+      {hasVote(ev) ? <span>{done ? 'Final votes' : w.hidden ? 'Votes show at ' + (showsAt ?? 'minute ' + show) : 'Votes are live'}</span> : null}
       <span>{done ? 'Closed ' : 'Closes '}{placeTime(c, end)}</span>
     </div>
   );
@@ -165,7 +165,7 @@ function RankingView({ p }: { p: P }) {
     : p.ranked.ranking.slice(0, 6).map((r) => ({ p: r.p, v: r.v as number | null, at: null as number | null, tie: r.tie }));
   return (
     <div className="v3-sc v3-rv">
-      <div className="v3-cv-h"><p className="v3-l">{hidden ? 'Newest projects' : 'Ranking'}<span className="v3-dim">{' · ' + (hidden ? 'order at minute ' + EVENT.showAt : 'top ' + fin + ' demo at the close')}</span></p></div>
+      <div className="v3-cv-h"><p className="v3-l">{hidden ? 'Newest projects' : 'Ranking'}<span className="v3-dim">{' · ' + (hidden ? 'vote numbers at minute ' + EVENT.showAt : 'the top ' + fin + ' show their project at the end')}</span></p></div>
       <ol className="v3-rv-l" data-hidden={hidden ? '' : undefined}>
         <AnimatePresence initial={false} mode="popLayout">
         {rows.map((r, i) => (
@@ -282,13 +282,15 @@ function Standings({ p }: { p: P }) {
       </aside>
     );
   }
+  /* nine rows; eight when a tie note sits under them, so the note stays above the foot band */
+  const shown = r.tieNote ? 8 : 9;
   return (
     <aside className="v3-stand" aria-label="Ranking">
       <p className="v3-l">Ranking</p>
       <ol>
         <AnimatePresence initial={false} mode="popLayout">
-        {r.ranking.slice(0, 9).map((x, i) => (
-          <m.li key={x.p.id} {...moving(wallTimes(), r.ranking.slice(0, 9).map((y) => y.p.id).join(','))} data-lead={i === 0 ? '' : undefined} data-cut={i === fin - 1 ? '' : undefined} data-out={i >= fin ? '' : undefined}>
+        {r.ranking.slice(0, shown).map((x, i) => (
+          <m.li key={x.p.id} {...moving(wallTimes(), r.ranking.slice(0, shown).map((y) => y.p.id).join(','))} data-lead={i === 0 ? '' : undefined} data-cut={i === fin - 1 ? '' : undefined} data-out={i >= fin ? '' : undefined}>
             <span className="v3-stand-p v3-num" style={{ color: i < fin ? lane(i + 1) : undefined }}>{x.tie ? '=' : i + 1}</span>
             <span className="v3-stand-n"><Fav p={x.p} /><span className="v3-trunc">{x.p.name}</span></span>
             <span className="v3-stand-v v3-num">{x.v}</span>

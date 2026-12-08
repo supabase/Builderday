@@ -84,7 +84,7 @@ function Capabilities({
   const t = useCopy(STACK_COPY);
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <div className="grid grid-cols-[calc(var(--px)*336)_1fr] gap-3 border-b pb-1.5">
+      <div className="grid grid-cols-[calc(var(--px)*400)_1fr] gap-6 border-b pb-2">
         <Label>{t.needs}</Label>
         <Label>
           {done ? v.doneLabel : v.wiringLabel}
@@ -151,13 +151,13 @@ function CapabilityRow({
       data-testid={`stack-row-${row.id}`}
       data-state={shown ? "revealed" : "pending"}
       className={cn(
-        "flex items-center gap-3 transition-[opacity,transform] duration-[450ms]",
-        "py-[calc(var(--px)*14)]",
+        "flex items-center gap-6 transition-[opacity,transform] duration-[450ms]",
+        "py-[calc(var(--px)*18)]",
         shown ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
       )}
       style={{ transitionTimingFunction: "var(--ease-out-expo)" }}
     >
-      <div className="flex w-[calc(var(--px)*336)] shrink-0 items-center gap-2.5">
+      <div className="flex w-[calc(var(--px)*400)] shrink-0 items-center gap-3">
         {/* On the turn the marker becomes the Supabase mark: every row is now
             the same project. The mark overflows its 8px slot rightward only,
             into the gap: centred, it hung past the frame's left edge and the
@@ -269,8 +269,8 @@ function Row({
   children: React.ReactNode;
 }) {
   return (
-    <div className={"flex items-center gap-3 py-[calc(var(--px)*14)]"}>
-      <div className="flex w-[calc(var(--px)*336)] shrink-0 items-center gap-2.5">
+    <div className={"flex items-center gap-6 py-[calc(var(--px)*18)]"}>
+      <div className="flex w-[calc(var(--px)*400)] shrink-0 items-center gap-3">
         {/* every row's marker sits in the same slot, so the labels line up */}
         <span className="grid size-5 shrink-0 place-items-center">{marker}</span>
         <span className={cn("shrink-0 whitespace-nowrap text-sm", needClass)}>
@@ -286,11 +286,11 @@ function Row({
 
 function Stacked({ top, bottom }: { top: string; bottom: string }) {
   return (
-    <div className="flex flex-col gap-px">
-      <span className="whitespace-nowrap text-[calc(var(--px)*30.3*var(--ts))] text-muted-foreground">
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <span className="truncate text-xs text-foreground/85">
         {top}
       </span>
-      <span className="whitespace-nowrap text-xs text-muted-foreground/80">
+      <span className="truncate text-[calc(var(--px)*24)] text-muted-foreground">
         {bottom}
       </span>
     </div>
@@ -322,7 +322,7 @@ function Rail({
     <div
       data-testid="stack-rail"
       className={cn(
-        "flex w-[calc(var(--px)*608)] min-h-0 shrink-0 flex-col pl-6",
+        "flex w-[calc(var(--px)*620)] min-h-0 shrink-0 flex-col pl-8",
         dense ? "gap-1.5" : "gap-2.5"
       )}
     >
@@ -357,11 +357,12 @@ function ConsoleStack({
   // the seven names below still fit at 720p, and steps so the last console
   // ends inside the pile, never over "Who has to know it".
   const dense = isDense(v);
-  const pileRem = dense ? 11.5 : 12.5;
+  /* the pile is tall enough that each card's title strip shows whole above the next card (step at least 1.75) */
+  const pileRem = dense ? 13.5 : 14.75;
   // 5.5rem consoles at a 1.25rem step: each buried header keeps its full
   // line (descenders too) and the seven still end inside the 13rem pile.
   const cardRem = dense ? 5 : 6;
-  const step = Math.min(1.5, (pileRem - cardRem) / Math.max(v.rows.length - 1, 1));
+  const step = Math.min(1.75, (pileRem - cardRem) / Math.max(v.rows.length - 1, 1));
   // On the turn the pile closes up to the one project console (8rem, or
   // 9.75rem with a linked-to footer), so the team and agents below get the
   // room the stack no longer needs.
@@ -386,7 +387,7 @@ function ConsoleStack({
             data-testid={`stack-console-${row.id}`}
             data-state={shown ? "revealed" : "pending"}
             className={cn(
-              "absolute w-[calc(var(--px)*472)] overflow-hidden rounded-none border bg-card transition-[opacity,transform,top,left] duration-500",
+              "absolute w-[calc(var(--px)*440)] overflow-hidden rounded-none border bg-card transition-[opacity,transform,top,left] duration-500",
               shown && !done ? "opacity-100" : "opacity-0"
             )}
             style={{
@@ -428,7 +429,7 @@ function ConsoleStack({
         data-testid="stack-supabase-console"
         data-state={done ? "revealed" : "pending"}
         className={cn(
-          "absolute left-0 top-[calc(var(--px)*4)] z-20 flex min-h-32 w-[calc(var(--px)*560)] flex-col overflow-hidden rounded-none border border-brand bg-card transition-[opacity,transform] delay-150 duration-500",
+          "absolute left-0 top-[calc(var(--px)*4)] z-20 flex min-h-32 w-full flex-col overflow-hidden rounded-none border border-brand bg-card transition-[opacity,transform] delay-150 duration-500",
           done ? "scale-100 opacity-100" : "scale-90 opacity-0"
         )}
         style={{
@@ -445,7 +446,7 @@ function ConsoleStack({
             {v.projectLabel}
           </span>
         </div>
-        <div className="grid grid-cols-2 gap-x-2 gap-y-[calc(var(--px)*10)] px-[calc(var(--px)*22)] py-[calc(var(--px)*18)]">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-[calc(var(--px)*10)] px-[calc(var(--px)*20)] py-[calc(var(--px)*18)]">
           {v.rows.map((r) => (
             <span key={r.id} className="flex items-center gap-1.5">
               <ProductSquare product={r.product} className="size-5 rounded" />

@@ -88,5 +88,6 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json({ signedUrl: signed.signedUrl, path }, { headers: { "x-tour-call": `POST /storage/v1/object/ingest/…/${path.split("/").pop()?.replace(/^\d+-/, "")}` } });
+  /* the wire shows the file by its plain name (HTTP headers are ASCII only) */
+  return NextResponse.json({ signedUrl: signed.signedUrl, path }, { headers: { "x-tour-call": `POST /storage/v1/object/ingest/${path.split("/").pop()?.replace(/^\d+-/, "") ?? ""}` } });
 }

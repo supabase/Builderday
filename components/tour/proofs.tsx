@@ -522,10 +522,11 @@ function TableConsole({
           <table className="w-full table-fixed border-collapse text-left text-sm leading-[1.3]">
             <thead>
               <tr className="border-b-[calc(var(--px)*2)] border-border font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
-                <th className="w-[calc(var(--px)*90)] py-1.5 pl-5 font-normal">id</th>
-                <th className="py-1.5 pr-4 font-normal">title</th>
-                <th className="py-1.5 pr-5 font-normal">body</th>
-                {showOwner ? <th className="w-[calc(var(--px)*160)] py-1.5 pr-5 font-normal">{t.owner}</th> : null}
+                {/* id, title and (on the Auth slide) the owner: the body is not the point of either slide and its long
+                    sentences would only be cut short on the wall */}
+                <th className="w-[calc(var(--px)*110)] py-1.5 pl-5 font-normal">id</th>
+                <th className="py-1.5 pr-5 font-normal">title</th>
+                {showOwner ? <th className="w-[calc(var(--px)*200)] py-1.5 pr-5 font-normal">{t.owner}</th> : null}
                 {rowActions ? <th className="w-[calc(var(--px)*300)] py-1.5 pr-5" /> : null}
               </tr>
             </thead>
@@ -542,8 +543,7 @@ function TableConsole({
                     className="border-b border-[var(--row-line)] last:border-0"
                   >
                     <td className="py-1.5 pl-5 font-mono text-muted-foreground">{r.id}</td>
-                    <td className="truncate py-1.5 pr-4">{r.title}</td>
-                    <td className="truncate py-1.5 pr-5 text-muted-foreground">{r.body}</td>
+                    <td className="truncate py-1.5 pr-5">{r.title}</td>
                     {showOwner ? (
                       <td className="truncate py-1.5 pr-5">{(r.owner && owners![r.owner]) ?? "—"}</td>
                     ) : null}
@@ -1566,7 +1566,7 @@ export function StorageProof({ sessionSlug }: { sessionSlug: string | null }) {
               draggable={false}
               className="pointer-events-none aspect-[8/5] w-full border"
             />
-            <span className="pointer-events-none mt-1 block truncate font-mono text-xs text-muted-foreground">
+            <span className="pointer-events-none mt-1 block truncate font-mono text-[calc(var(--px)*24)] text-muted-foreground">
               {f.label}
             </span>
           </button>
@@ -1598,8 +1598,8 @@ from storage.objects
 where bucket_id = 'ingest'`}
         />
         {/* the result's columns, as the query names them */}
-        <div className="grid grid-cols-[calc(var(--px)*72)_1fr_calc(var(--px)*150)_calc(var(--px)*150)] items-center gap-4 border-b border-[var(--row-line)] px-4 py-1.5 font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
-          <span />
+        {/* no picture column: the pictures are on the desktop beside it, and the names need the room */}
+        <div className="grid grid-cols-[minmax(0,1fr)_calc(var(--px)*110)_calc(var(--px)*184)] items-center gap-3 border-b border-[var(--row-line)] px-3 py-1.5 font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
           <span>name</span>
           <span className="text-right">size</span>
           <span className="text-right">created_at</span>
@@ -1623,18 +1623,12 @@ where bucket_id = 'ingest'`}
               <li
                 key={i}
                 className={cn(
-                  "grid h-9 grid-cols-[calc(var(--px)*72)_1fr_calc(var(--px)*150)_calc(var(--px)*150)] items-center gap-4 px-4 font-mono text-xs transition-colors duration-500",
+                  "grid h-9 grid-cols-[minmax(0,1fr)_calc(var(--px)*110)_calc(var(--px)*184)] items-center gap-3 px-3 font-mono text-xs transition-colors duration-500",
                   newest && "bg-[var(--row-new)]"
                 )}
               >
                 {object ? (
                   <>
-                    <span key={object.name + ":t"} className="float-in block h-8 w-[calc(var(--px)*64)] overflow-hidden border bg-secondary">
-                      {object.thumbUrl ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img src={object.thumbUrl} alt="" aria-hidden className="h-full w-full object-cover" />
-                      ) : null}
-                    </span>
                     <span key={object.name} className="float-in flex min-w-0 items-center gap-2">
                       <span className="truncate">
                         <span className="text-foreground">{file}</span>
@@ -1817,12 +1811,9 @@ export function EnrichProof({ sessionSlug }: { sessionSlug: string | null }) {
       <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-5">
         {/* request pane: the real call is the lever */}
         <div className="flex min-w-0 flex-col gap-3 border-[calc(var(--px)*2)] border-border px-5 py-3">
-          <p className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
-            {t.requestTitle}
-          </p>
           <pre className="overflow-hidden font-mono text-xs leading-[1.4]">
             <span className="text-muted-foreground">await</span> supabase.functions.invoke(<span>&quot;enrich-note&quot;</span>, {"{"}
-            <span className="block truncate pl-[2ch]">
+            <span className="block whitespace-pre-wrap pl-[2ch]">
               {"body: { note: "}
               <span className="text-muted-foreground">{WORLD_OPS_NOTES[noteIndex]}</span>
               {" }"}
@@ -2409,7 +2400,7 @@ export function RealtimeDuet({
                 onPointerUp={() => releaseTile(tile.id)}
                 style={{ left: `${positions[tile.id].x}%`, top: `${positions[tile.id].y}%` }}
                 className={cn(
-                  "absolute w-32 cursor-grab border-[calc(var(--px)*2)] border-border bg-background px-2 py-1.5 text-left text-xs leading-[1.25]",
+                  "absolute w-[calc(var(--px)*272)] cursor-grab border-[calc(var(--px)*2)] border-border bg-background px-2 py-1.5 text-left text-xs leading-[1.25]",
                   heldTile === tile.id && "cursor-grabbing border-foreground",
                   // The one nobody dragged: it arrived off the WAL, so it
                   // announces itself rather than blending into the board.
@@ -2447,7 +2438,7 @@ export function RealtimeDuet({
                 data-testid={`duet-tile-${tile.id}-b`}
                 style={{ left: `${mirrored[tile.id].x}%`, top: `${mirrored[tile.id].y}%` }}
                 className={cn(
-                  "absolute w-32 border-[calc(var(--px)*2)] border-border bg-background px-2 py-1.5 text-xs leading-[1.25] transition-[left,top] duration-100 motion-reduce:transition-none",
+                  "absolute w-[calc(var(--px)*272)] border-[calc(var(--px)*2)] border-border bg-background px-2 py-1.5 text-xs leading-[1.25] transition-[left,top] duration-100 motion-reduce:transition-none",
                   remoteHeld === tile.id && "border-foreground",
                   walTileB?.id === tile.id && "float-in border-brand"
                 )}
@@ -2497,7 +2488,7 @@ type BoardTile = { id: string; product: string; status: string };
 function TileLabel({ tile, status }: { tile: BoardTile; status: string }) {
   return (
     <>
-      <span className="flex items-baseline justify-between gap-2">
+      <span className="flex items-baseline justify-between gap-3">
         <span className="shrink-0 whitespace-nowrap font-mono font-semibold">{tile.id}</span>
         <span className="whitespace-nowrap text-muted-foreground">{status}</span>
       </span>
@@ -2571,7 +2562,7 @@ function DuetPane({
           orders.app/board
         </span>
         {place ? (
-          <span className="flex shrink-0 items-center gap-1.5 text-xs text-foreground">
+          <span className="flex shrink-0 items-center gap-3 text-xs text-foreground">
             <svg viewBox="0 0 24 24" className="size-[1em]" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
               <path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" />
               <circle cx="12" cy="10" r="2.5" />
@@ -2581,7 +2572,7 @@ function DuetPane({
           </span>
         ) : null}
       </div>
-      <div className="flex items-center gap-2 border-b px-3 py-2">
+      <div className="flex items-center gap-3 border-b px-3 py-2">
         <span className={cn("grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold", avatarCls)}>
           {avatar}
         </span>

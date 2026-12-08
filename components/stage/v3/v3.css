@@ -162,7 +162,8 @@
 .v3-talk[data-over] > span:last-child { color: #f5a524; }
 .v3-three-l { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(40 * var(--px)); }
 .v3-three-l li { display: flex; flex-direction: column; gap: calc(16 * var(--px)); min-width: 0; }
-.v3-three-l .v3-b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a name takes two lines rather than being cut; the three cards keep one height */
+.v3-three-l .v3-b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: calc(2 * 1.35em); line-height: 1.35; }
 .v3-three[data-decide] .v3-three-l { opacity: 0.45; transition: opacity calc(var(--st-enter) * 1.4) var(--ease); }
 .v3-reveal { display: flex; flex-direction: column; justify-content: space-between; }
 .v3-rev { display: flex; flex-direction: column; gap: calc(28 * var(--px)); }
@@ -201,7 +202,7 @@
 .v3-stand ol { position: relative; list-style: none; margin: 0; padding: 0; border-top: calc(1.5 * var(--px)) solid var(--line); }
 .v3-stand li { display: grid; grid-template-columns: calc(52 * var(--px)) 1fr auto; align-items: baseline; gap: calc(16 * var(--px)); padding: calc(15 * var(--px)) 0; border-bottom: calc(1.5 * var(--px)) solid var(--line); }
 .v3-stand li[data-plain] { grid-template-columns: 1fr auto; }
-.v3-stand-pics li[data-plain] { grid-template-columns: calc(150 * var(--px)) minmax(0, 1fr) auto; align-items: center; padding: calc(14 * var(--px)) 0; }
+.v3-stand-pics li[data-plain] { grid-template-columns: calc(120 * var(--px)) minmax(0, 1fr) auto; align-items: center; padding: calc(14 * var(--px)) 0; }
 .v3-stand-pics .v3-clip { border-width: calc(1.5 * var(--px)); }
 .v3-stand li[data-cut] { border-bottom: calc(4 * var(--px)) solid var(--g); }
 .v3-stand li[data-out] .v3-stand-n, .v3-stand li[data-out] .v3-stand-v { color: var(--ink-2); }
@@ -343,7 +344,7 @@
 .v3-cv-b { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr calc(600 * var(--px)); gap: calc(56 * var(--px)); align-items: center; }
 .v3-cv-b .v3-chart { margin: 0; }
 .v3-cv-legend { position: relative; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(26 * var(--px)); }
-.v3-cv-legend li { display: grid; grid-template-columns: calc(260 * var(--px)) minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; column-gap: calc(22 * var(--px)); row-gap: calc(10 * var(--px)); padding-left: calc(20 * var(--px)); border-left: calc(6 * var(--px)) solid var(--lane, var(--line-2)); }
+.v3-cv-legend li { display: grid; grid-template-columns: calc(200 * var(--px)) minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; column-gap: calc(22 * var(--px)); row-gap: calc(10 * var(--px)); padding-left: calc(20 * var(--px)); border-left: calc(6 * var(--px)) solid var(--lane, var(--line-2)); }
 .v3-cv-legend .v3-clip { grid-row: span 2; width: 100%; }
 .v3-cv-legend .v3-cv-n, .v3-cv-legend .v3-cv-v { align-self: end; }
 .v3-cv-legend .v3-cv-v { align-self: start; }
@@ -368,13 +369,15 @@
 .v3-rv-v { font: 400 calc(48 * var(--px))/1 var(--font-geist-mono), monospace; color: var(--ink); }
 .v3-rv-l[data-hidden] .v3-rv-v { font-size: calc(34 * var(--px)); color: var(--ink-2); }
 .v3-rv-l .v3-rv-0 { display: block; border: 0; padding-top: calc(40 * var(--px)); }
-.v3-spot-v { display: grid; grid-template-columns: calc(1080 * var(--px)) 1fr; gap: calc(64 * var(--px)); align-items: center; }
+.v3-spot-v { display: grid; grid-template-columns: calc(880 * var(--px)) minmax(0, 1fr); gap: calc(64 * var(--px)); align-items: center; }
 .v3-spot-clip { width: 100%; animation: v3-in var(--st-enter) var(--ease) both; }
 .v3-spot-t { display: flex; flex-direction: column; align-items: flex-start; gap: calc(22 * var(--px)); min-width: 0; }
 .v3-spot-t .v3-d { font-size: calc(120 * var(--px)); }
 .v3-spot-t .v3-h { font-size: calc(80 * var(--px)); }
 .v3-spot-t h1, .v3-spot-t .v3-b { max-width: 100%; overflow-wrap: anywhere; }
-.v3-spot-t > .v3-b { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.v3-spot-t > .v3-b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* a name takes two lines at most, so the votes below it always stay above the foot band */
+.v3-spot-t h1 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .v3-spot-pr { flex-wrap: wrap; gap: calc(12 * var(--px)); }
 .v3-spot-pr > span { margin-left: 0; }
 .v3-spot-pr > span { font-size: calc(30 * var(--px)); padding: calc(14 * var(--px)) calc(20 * var(--px)); }
@@ -386,7 +389,7 @@
 .v3-fav { display: inline-block; flex: none; width: 0.8em; height: 0.8em; margin-right: 0.35em; vertical-align: -0.06em; object-fit: contain; border-radius: 0.12em; }
 .v3-trunc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v3-ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: calc(96 * var(--px)); }
-.v3-ask .v3-x { font-size: calc(220 * var(--px)); }
+.v3-ask .v3-x { font-size: calc(180 * var(--px)); }
 .v3-public { display: flex; flex-direction: column; gap: calc(14 * var(--px)); max-width: calc(1400 * var(--px)); }
 
 /* ---------- motion: a step lands, the lines print, the progress grows ---------- */
@@ -400,3 +403,8 @@
   .v3-rev-k, .v3-live-v, .v3-feed li[data-new], .v3-how h1, .v3-c-l, .v3-tl-bar i, .v3-spot, .v3-panel, .v3-tbl tbody tr, .v3-lane-b, .v3-rv-l > li, .v3-spot-clip, .v3-steps-s, .sw[data-dir="broadcast"] .st-in { animation: none; }
   .v3-cam, .v3-lane, .v3-lane-tk > span, .v3-line, .v3-line-rule, .v3-w, .v3-rev-b, .v3-steps li, .v3-three[data-decide] .v3-three-l { transition: none; }
 }
+/* in the chart's legend a name may take two lines rather than be cut: the rank and the icon share its row */
+/* names in the legend and the lists with pictures take up to two lines rather than being cut on one; past two, the
+   second line ends short. The ranking list (nine rows, no pictures) keeps one line a name, so its last row never
+   reaches the foot band. */
+.v3-cv-legend .v3-cv-n > span:not([class]), .v3-stand-pics .v3-stand-n .v3-trunc { min-width: 0; white-space: normal; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.12; }
