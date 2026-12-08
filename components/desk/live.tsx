@@ -16,6 +16,7 @@ import { Claim } from '@/components/account/account';
 import './desk.css';
 import '@/components/forms/forms.css';
 import { at as withBase } from '@/lib/routes';
+import * as supa from '@/components/forms/supabase';
 
 const stateUrl = (event: string | null, city: string | null, tab: string | null) => {
   const q = new URLSearchParams();
@@ -51,7 +52,7 @@ const NOW: Partial<Record<string, (s: DeskState, p: Record<string, unknown>) => 
 
 /* at: the server's clock when it drew the page, so the first render here says the same "20 min ago" as its HTML (the
    browser's own clock takes over right after) */
-export function DeskLive({ event: event0, city: city0, mail, tab, initial, drawnAt }: { event: string | null; city: string | null; mail: 'resend' | 'outbox'; tab?: string; initial?: Load; drawnAt?: number }) {
+export function DeskLive({ event: event0, city: city0, mail, tab, initial, drawnAt, db }: { event: string | null; city: string | null; mail: 'resend' | 'outbox'; tab?: string; initial?: Load; drawnAt?: number; db?: { url: string; anon: string } }) {
   const [load, setLoad] = useState<Load>(initial || { kind: 'loading' });
   const [now, setNow] = useState(() => drawnAt ?? Date.now());
   const at0 = initial?.kind === 'ok' ? { event: initial.s.event, city: initial.s.city } : { event: event0, city: city0 };
@@ -123,8 +124,10 @@ export function DeskLive({ event: event0, city: city0, mail, tab, initial, drawn
   const [live, setLive] = useState({ on: false, blip: 0 });
   const liveOn = useRef(false);
   const places = load.kind === 'ok' ? (load.s.city ? [load.s.city] : load.s.event ? load.s.cities.map((x) => x.id) : []).join(',') : '';
+  /* the database the server uses (lib/server/env.ts): on a preview that is the staging branch, not the real one */
+  const dbUrl = db?.url, dbAnon = db?.anon;
   useEffect(() => {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL, anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const url = dbUrl, anon = dbAnon;
     if (!places || !url || !anon) return;
     let gone = false, timer = 0, lastAt = 0;
     let stop = () => {};
@@ -146,7 +149,7 @@ export function DeskLive({ event: event0, city: city0, mail, tab, initial, drawn
       stop = () => { chans.forEach((ch) => void sb.removeChannel(ch)); };
     }).catch(() => {});
     return () => { gone = true; if (timer) clearTimeout(timer); stop(); liveOn.current = false; setLive((l) => ({ ...l, on: false })); };
-  }, [places, read]);
+  }, [places, read, dbUrl, dbAnon]);
 
   useEffect(() => {
     const tick = () => { if (document.visibilityState === 'visible') setNow(Date.now()); };
@@ -190,7 +193,7 @@ export function DeskLive({ event: event0, city: city0, mail, tab, initial, drawn
     tabNow.current = t; etag.current = undefined;
     read({ tab: t });
   }, [read]);
-  const signOut = async () => { await fetch(withBase('/api/auth/out'), { method: 'POST' }).catch(() => null); setLoad({ kind: 'in' }); };
+  const signOut = async () => { await fetch(withBase('/api/auth/out'), { method: 'POST' }).catch(() => null); await supa.signOutShared(); setLoad({ kind: 'in' }); };
 
   if (load.kind === 'loading') return <div className="dk"><main className="dk-in" aria-busy="true"><p className="dk-p">Opening the desk…</p></main></div>;
   if (load.kind === 'in') return <DeskSignIn mail={mail} why={load.why} onIn={() => { setLoad({ kind: 'loading' }); read(); }} />;

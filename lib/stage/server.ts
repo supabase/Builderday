@@ -12,7 +12,8 @@
    screen then reads the city's times again. */
 
 import { cache } from 'react';
-import { admin, asUser } from '@/lib/server/supabase';
+import { admin } from '@/lib/server/supabase';
+import { asPerson } from '@/lib/server/session';
 import { backendOn } from '@/lib/server/env';
 import { deskUser } from '@/lib/server/roles';
 import { forget } from '@/lib/server/snapshot';
@@ -114,7 +115,7 @@ export async function drive(id: string, a: StageAction, talkMin: number, seen?: 
     const t = await topByVotes(id);
     if (r.row.step >= TOP3_REVEAL && t.closed && t.top.length && !t.ordered) return { ok: false, why: 'Set 1st, 2nd and 3rd on the desk’s Entries first. The wall reveals them in that order.' };
   }
-  const me = await asUser();
+  const me = asPerson(who.person!);
   let city = s.city;
   if (r.city) {
     /* the clock, through the database's functions */

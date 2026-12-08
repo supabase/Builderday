@@ -6,7 +6,7 @@ import { isSuperAdmin } from './env';
 import { EVENT } from '@/lib/day-data';
 import { eventOfCity } from './events';
 
-export type Person = { id: string; email: string; name: string | null; auth_user: string | null };
+export type Person = { id: string; email: string; name: string | null; signed_in_at: string | null };
 export type Pass = {
   id: string; person: string; city: string; source: 'luma' | 'host'; key_version: number; editor_version: number;
   sent_at: string | null; opened_at: string | null; checked_in_at: string | null; checked_in_how: 'room' | 'host' | null;
@@ -20,11 +20,17 @@ export const EVENT_ID = EVENT.id;
 export const norm = (email: string) => String(email || '').trim().toLowerCase();
 
 async function personByEmail(email: string): Promise<Person | null> {
-  const { data } = await admin().from('people').select('id, email, name, auth_user').eq('email', norm(email)).maybeSingle();
+  const { data } = await admin().from('people').select('id, email, name, signed_in_at').eq('email', norm(email)).maybeSingle();
   return data as Person | null;
 }
-export async function personByAuth(authId: string): Promise<Person | null> {
-  const { data } = await admin().from('people').select('id, email, name, auth_user').eq('auth_user', authId).maybeSingle();
+/* the person who signed in with this supabase.com account before */
+export async function personBySupabaseId(id: string): Promise<Person | null> {
+  const { data } = await admin().from('people').select('id, email, name, signed_in_at').eq('supabase_id', id).maybeSingle();
+  return data as Person | null;
+}
+/* the person a session names (session.ts); none if they have been removed since */
+export async function personById(id: string): Promise<Person | null> {
+  const { data } = await admin().from('people').select('id, email, name, signed_in_at').eq('id', id).maybeSingle();
   return data as Person | null;
 }
 
@@ -36,7 +42,7 @@ export async function ensurePerson(email: string, name?: string | null, ip?: str
     if (name && !found.name) { await db.from('people').update({ name: name.slice(0, 60) }).eq('id', found.id); found.name = name.slice(0, 60); }
     return found;
   }
-  const { data, error } = await db.from('people').insert({ email: e, name: name ? name.slice(0, 60) : null, first_ip: ip || null }).select('id, email, name, auth_user').single();
+  const { data, error } = await db.from('people').insert({ email: e, name: name ? name.slice(0, 60) : null, first_ip: ip || null }).select('id, email, name, signed_in_at').single();
   if (error) { const again = await personByEmail(e); if (again) return again; throw new Error(error.message); }
   return data as Person;
 }
@@ -138,7 +144,7 @@ async function stillValid(city: string): Promise<boolean> {
 export async function openKey(use: 'in' | 'mcp', key: string): Promise<{ pass: Pass; person: Person } | { error: string }> {
   const k = readKey(use, key);
   if (!k) return { error: 'That link is not one of ours. Check it was copied whole.' };
-  const { data } = await admin().from('passes').select(PASS_COLS + ', people!passes_person_fkey(id, email, name, auth_user)').eq('id', k.pass).maybeSingle();
+  const { data } = await admin().from('passes').select(PASS_COLS + ', people!passes_person_fkey(id, email, name, signed_in_at)').eq('id', k.pass).maybeSingle();
   const row = data as (Pass & { people: Person }) | null;
   if (!row || !k.check(use === 'mcp' ? row.editor_version : row.key_version)) return { error: use === 'mcp' ? 'That editor line no longer works. Copy your line again from your account on the site.' : 'That link no longer works. Sign in on the site with your email for a new one.' };
   if (!(await stillValid(row.city))) return { error: 'That link ended the day after your city closed.' };

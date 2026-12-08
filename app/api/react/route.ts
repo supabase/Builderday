@@ -2,12 +2,12 @@
    POST /api/react { city, entry (its number), kind, on }: press a reaction or take it back. Signed in only. */
 import { limited } from '@/lib/server/limit';
 import { body, no, offline, ok, str } from '@/lib/server/http';
-import { authUserFast } from '@/lib/server/supabase';
-import { personByAuth } from '@/lib/server/people';
+import { signedIn } from '@/lib/server/supabase';
+import { personById } from '@/lib/server/people';
 import { mineIn, react } from '@/lib/server/reactions';
 import { isReact } from '@/lib/reactions';
 
-async function who() { const u = await authUserFast(); return u ? await personByAuth(u.id) : null; }
+async function who() { const u = await signedIn(); return u ? await personById(u.id) : null; }
 
 export async function GET(req: Request) {
   const city = str(new URL(req.url).searchParams.get('city'), 40);

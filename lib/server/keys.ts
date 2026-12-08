@@ -32,12 +32,12 @@ export function readKey(use: KeyUse, key: string): { pass: string; check: (versi
 }
 
 /* the desk's mark: set when a person signs in with their Supabase account (or the six-digit code while that switch is
-   on), bound to their Auth user, so only a session that proved the email opens the desk */
-export const DESK_COOKIE = RUN ? 'hd_desk_' + RUN : 'hd_desk';   /* a run's own, as its session's (supabase.ts) */
-export function deskMark(authUser: string): string { return createHmac('sha256', need('HACKDAY_KEY_SECRET')).update('desk:' + authUser).digest('base64url'); }
-export function deskMarkOk(authUser: string, mark: string | undefined): boolean {
+   on), bound to the person, so only a session that proved the email opens the desk */
+export const DESK_COOKIE = RUN ? 'hd_desk_' + RUN : 'hd_desk';   /* a run's own, as its session's (session-cookie.ts) */
+export function deskMark(person: string): string { return createHmac('sha256', need('HACKDAY_KEY_SECRET')).update('desk:' + person).digest('base64url'); }
+export function deskMarkOk(person: string, mark: string | undefined): boolean {
   if (!mark) return false;
-  const a = Buffer.from(deskMark(authUser)), b = Buffer.from(mark);
+  const a = Buffer.from(deskMark(person)), b = Buffer.from(mark);
   return a.length === b.length && timingSafeEqual(a, b);
 }
 

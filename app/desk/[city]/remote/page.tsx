@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { dbAnonKey, dbUrl } from '@/lib/server/env';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
@@ -46,5 +47,5 @@ export default async function Page({ params }: P) {
   const h = await headers(), host = h.get('x-forwarded-host') || h.get('host') || 'localhost:4320', proto = h.get('x-forwarded-proto') || (host.startsWith('localhost') ? 'http' : 'https');
   const url = !event.bd ? '' : process.env.SITE_URL ? siteUrl() + '/city/' + city : proto + '://' + host + at('/city/' + city);
   const wall = { cfg, url, seed: Number((day as { seed?: number }).seed) || 17 };
-  return <RemoteLive city={city} name={name} first={serverNow()} event={event} wall={wall} live={{ stage, can: { drive: true, super: who.super }, url: process.env.NEXT_PUBLIC_SUPABASE_URL!, anon: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, talkMin: cfg.talkMin }} />;
+  return <RemoteLive city={city} name={name} first={serverNow()} event={event} wall={wall} live={{ stage, can: { drive: true, super: who.super }, url: dbUrl(), anon: dbAnonKey(), talkMin: cfg.talkMin }} />;
 }

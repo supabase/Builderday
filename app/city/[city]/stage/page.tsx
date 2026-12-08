@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { dbAnonKey, dbUrl } from '@/lib/server/env';
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
 import saved from '@/saved/stage.config.json';
@@ -41,7 +42,7 @@ export default async function Page({ params, searchParams }: P) {
   const base = { city, name, url, cfg, first, seed: Number((day as { seed?: number }).seed) || 17, event };
   let start: WallStart;
   if (stage) {
-    start = { ...base, local: null, note: '', live: { stage, can: { drive: who.drive, super: who.super }, url: process.env.NEXT_PUBLIC_SUPABASE_URL!, anon: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, talkMin: cfg.talkMin } };
+    start = { ...base, local: null, note: '', live: { stage, can: { drive: who.drive, super: who.super }, url: dbUrl(), anon: dbAnonKey(), talkMin: cfg.talkMin } };
   } else if (!known) {
     return (
       <main className="sp-rm sp-msg">

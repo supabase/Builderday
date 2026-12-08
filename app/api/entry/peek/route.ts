@@ -4,14 +4,14 @@
    page's own site. A link that fails the submit's checks comes back with the reason. */
 import { crossSite, no, ok } from '@/lib/server/http';
 import { limited } from '@/lib/server/limit';
-import { authUser } from '@/lib/server/supabase';
+import { signedIn } from '@/lib/server/supabase';
 import { checkLink } from '@/lib/server/entries';
 import { pageFacts } from '@/lib/server/page';
 import { urlOK, withScheme } from '@/lib/forms';
 
 export async function POST(req: Request) {
   if (crossSite(req)) return no('Not allowed.', 403);
-  const u = await authUser(); if (!u) return no('Sign in first.', 401);
+  const u = await signedIn(); if (!u) return no('Sign in first.', 401);
   /* each peek is two lookups and a page fetch from our server */
   const lim = await limited(req, 'peek', { email: u.email }, { person: [40, 600], ip: [600, 600] }); if (lim) return lim;
   let url = ''; try { url = withScheme(String(((await req.json()) as { url?: string }).url || '').trim()); } catch { return no('Send the link as JSON.'); }

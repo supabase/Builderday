@@ -4,8 +4,8 @@
 import { at } from '@/lib/routes';
 import { RUN } from '@/lib/day-data';
 import { arrive, readTicket } from '@/lib/server/test-run';
-import { authUser } from '@/lib/server/supabase';
-import { personByAuth } from '@/lib/server/people';
+import { signedIn } from '@/lib/server/supabase';
+import { personById } from '@/lib/server/people';
 import { isStaff } from '@/lib/signin';
 import { offline } from '@/lib/server/http';
 
@@ -26,9 +26,9 @@ export async function GET(req: Request) {
     if (!r.ok) return page(r.error, 403);
     to = r.first;
   } else {
-    const u = await authUser();
+    const u = await signedIn();
     if (!u || !isStaff(u.email)) return go('/team');
-    const p = await personByAuth(u.id);
+    const p = await personById(u.id);
     const r = await arrive({ p: p?.id || '', e: u.email, n: p?.name || null, c: 'all' });
     if (!r.ok) return page(r.error, 403);
     to = r.first;

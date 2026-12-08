@@ -1,6 +1,7 @@
 /* Files the desk uploads for the stage: a speaker's or a product's picture, a partner's logo. One public bucket, `stage`
    (the wall reads them with no sign-in); only this server writes to it, after the desk has checked the person's role. */
 import { admin } from './supabase';
+import { dbUrl } from './env';
 
 export type StageFileKind = 'picture' | 'logo';
 const TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' };
@@ -8,7 +9,7 @@ const MAX = 5 * 1024 * 1024;
 
 /* where the bucket's files are served from; an address starting here is one of ours */
 export function stageFiles(): string {
-  return (process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '') + '/storage/v1/object/public/stage/';
+  return dbUrl().replace(/\/$/, '') + '/storage/v1/object/public/stage/';
 }
 
 /* an SVG is only taken when it is a drawing: no scripts, no event handlers, nothing fetched from elsewhere */

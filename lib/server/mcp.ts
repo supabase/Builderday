@@ -311,7 +311,7 @@ function tooMany(id: string, n = 1): boolean {
 async function openToken(t: string): Promise<Who | null> {
   const k = readEditorToken(t);
   if (!k || Date.now() > k.endsAt) return null;
-  const { data } = await admin().from('people').select('id, email, name, auth_user, editor_version').eq('id', k.person).maybeSingle();
+  const { data } = await admin().from('people').select('id, email, name, signed_in_at, editor_version').eq('id', k.person).maybeSingle();
   if (!data || !k.check(data.editor_version ?? 0)) return null;
   const { editor_version: _v, ...person } = data as Person & { editor_version: number }; void _v;
   return { person, pass: await passOf(person.id, EVENT_ID), account: true };

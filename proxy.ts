@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { createServerClient } from '@supabase/ssr';
 import { backendOn } from '@/lib/server/env';
-import { COOKIE_OPTS, runLets } from '@/lib/server/supabase';
+import { runLets } from '@/lib/server/supabase';
+import { readSession } from '@/lib/server/session';
+import { SESSION_COOKIE } from '@/lib/session-cookie';
 import { dayGate, gateKnown, seesEarly } from '@/lib/server/gate';
 import { CITY_IDS, RUN } from '@/lib/day-data';
 import { DEMO } from '@/lib/demo';
@@ -22,30 +23,12 @@ import { backTo } from '@/lib/signin';
       under the page's own address) until someone with a team email is signed in. The server signs in nobody else. */
 const GATED = /^\/(?:city\/([^/]+)(?:\/p\/[^/]+)?\/?)?$/, PREVIEW = /^\/preview\/?$/;
 
-/* the person signed in, from the session's cookies; refreshed cookies are passed on, as @supabase/ssr asks of a proxy */
+/* the person signed in, from the site's signed session cookie (lib/server/session.ts): checked here, no database read */
 type Read = { user: { id: string; email: string } | null; res: NextResponse };
 async function signedIn(req: NextRequest): Promise<Read> {
   const r: Read = { user: null, res: NextResponse.next({ request: req }) };
-  if (!backendOn() || !req.cookies.getAll().some((c) => c.name.startsWith('sb-'))) return r;
-  try {
-    const sb = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-      cookieOptions: COOKIE_OPTS,
-      cookies: {
-        getAll: () => req.cookies.getAll(),
-        setAll: (list) => {
-          list.forEach(({ name, value }) => req.cookies.set(name, value));
-          r.res = NextResponse.next({ request: req });
-          list.forEach(({ name, value, options }) => r.res.cookies.set(name, value, options));
-        },
-      },
-    });
-    /* the token's signature is checked here against the project's published keys (no trip to the Auth server; a token
-       that cannot be checked that way is asked of it). Only a user this site signed in (lib/server/auth.ts marks them):
-       Auth's own sign-up is open to anyone. */
-    const { data } = await sb.auth.getClaims();
-    const c = data?.claims, hd = (c?.app_metadata as { hd?: boolean } | undefined)?.hd;
-    if (c?.sub && typeof c.email === 'string' && c.email && hd) r.user = { id: c.sub, email: c.email.toLowerCase() };
-  } catch { /* the Auth server does not answer: treat as signed out */ }
+  if (!backendOn()) return r;
+  r.user = readSession(req.cookies.get(SESSION_COOKIE)?.value);
   return r;
 }
 const carry = (from: NextResponse, to: NextResponse) => { from.cookies.getAll().forEach((c) => to.cookies.set(c)); return to; };

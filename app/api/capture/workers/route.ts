@@ -2,8 +2,8 @@
    admin signed in, or with the cron secret. Started before a place's building begins, stopped after its last submit. */
 import { timingSafeEqual } from 'node:crypto';
 import { no, ok } from '@/lib/server/http';
-import { authUser, admin } from '@/lib/server/supabase';
-import { personByAuth, rolesOf } from '@/lib/server/people';
+import { signedIn, admin } from '@/lib/server/supabase';
+import { personById, rolesOf } from '@/lib/server/people';
 import { startWorkers, stopWorkers } from '@/lib/server/capture';
 import { BASE } from '@/lib/routes';
 
@@ -13,7 +13,7 @@ async function allowed(req: Request): Promise<boolean> {
     const got = Buffer.from(req.headers.get('authorization') || ''), want = Buffer.from('Bearer ' + secret);
     if (got.length === want.length && timingSafeEqual(got, want)) return true;
   }
-  const u = await authUser(); const p = u ? await personByAuth(u.id) : null;
+  const u = await signedIn(); const p = u ? await personById(u.id) : null;
   return !!p && (await rolesOf(p.id)).some((r) => r.role === 'super');
 }
 

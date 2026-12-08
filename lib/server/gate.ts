@@ -2,7 +2,7 @@
    kept for a few seconds; a press at the desk forgets it at once on this server. */
 import { admin } from './supabase';
 import { backendOn, isSuperAdmin } from './env';
-import { EVENT_ID, deskRoles, personByAuth, rolesOf } from './people';
+import { EVENT_ID, deskRoles, personById, rolesOf } from './people';
 import { CITY_IDS } from '@/lib/day-data';
 import { defaultOpensAt, gateAt, type Gate, type Override } from '@/lib/gate';
 
@@ -57,16 +57,15 @@ export async function landing(city: string | null, now = Date.now()): Promise<st
 /* may this signed-in person see the day pages before they open? A host, a scout or a super admin may. */
 /* kept a minute per person in this server, so a builder clicking around before the day does not wait on two reads a page */
 const early = new Map<string, { at: number; yes: boolean }>();
-export async function seesEarly(authId: string, email: string): Promise<boolean> {
-  const k = early.get(authId); if (k && Date.now() - k.at < 60_000) return k.yes;
+export async function seesEarly(person: string, email: string): Promise<boolean> {
+  const k = early.get(person); if (k && Date.now() - k.at < 60_000) return k.yes;
   const yes = await (async () => {
-    /* a linked person only: the email alone could be anyone's Auth sign-up */
-    const p = await personByAuth(authId);
+    const p = await personById(person);
     if (!p) return false;
     if (isSuperAdmin(email)) return true;
     return deskRoles(await rolesOf(p.id)).length > 0;
   })();
   if (early.size > 5000) early.clear();
-  early.set(authId, { at: Date.now(), yes });
+  early.set(person, { at: Date.now(), yes });
   return yes;
 }

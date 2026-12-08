@@ -3,9 +3,24 @@
    Server only (nothing under lib/server is imported by a client component): the service key and the key secret
    never reach a browser. */
 import { BASE } from '@/lib/routes';
+import { RUN } from '@/lib/day-data';
+
+/* Which database, decided here at runtime and nowhere else. A variable read by a name made at runtime is never baked into
+   the build, so what the host sets now is what counts. A pull request's preview (a preview that is not a run) with the
+   three STAGING_* settings uses the database's staging branch; everything else, the runs included, the real one. */
+const env = (k: string) => (process.env[k] || '').trim();
+export function onStaging(): boolean {
+  return env('VERCEL' + '_ENV') === 'preview' && !RUN
+    && !!(env('STAGING_SUPABASE_URL') && env('STAGING_SUPABASE_ANON_KEY') && env('STAGING_SUPABASE_SERVICE_ROLE_KEY'));
+}
+export const dbUrl = () => env(onStaging() ? 'STAGING_SUPABASE_URL' : 'NEXT_PUBLIC_' + 'SUPABASE_URL');
+export const dbAnonKey = () => env(onStaging() ? 'STAGING_SUPABASE_ANON_KEY' : 'NEXT_PUBLIC_' + 'SUPABASE_ANON_KEY');
+export const dbServiceKey = () => env(onStaging() ? 'STAGING_SUPABASE_SERVICE_ROLE_KEY' : 'SUPABASE_' + 'SERVICE_ROLE_KEY');
+/* the local stack (a dev server): nothing in it is real */
+export const onLocalDb = () => /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(dbUrl());
 
 export function backendOn(): boolean {
-  return !!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY && process.env.SUPABASE_SERVICE_ROLE_KEY);
+  return !!(dbUrl() && dbAnonKey() && dbServiceKey());
 }
 
 export function need(name: string): string {

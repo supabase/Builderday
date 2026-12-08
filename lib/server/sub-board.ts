@@ -5,8 +5,8 @@
    not on the board yet is read on its own once. */
 import { admin } from './supabase';
 
-export type BoardRow = Record<string, unknown> & { id: string; auth: string | null };
-const COLS = 'id, person, state, steps, error, field, note, pressed_at, done_at, updated_at, lease, cap, cap_lease, cap_after, name:draft->>name, people!inner(auth_user)';
+export type BoardRow = Record<string, unknown> & { id: string; person: string };
+const COLS = 'id, person, state, steps, error, field, note, pressed_at, done_at, updated_at, lease, cap, cap_lease, cap_after, name:draft->>name';
 const EVERY = 1000;
 
 const rows = new Map<string, BoardRow>();
@@ -15,8 +15,8 @@ const asked = new Map<string, number>();
 let readAt = 0, reading: Promise<void> | null = null;
 
 const flat = (r: Record<string, unknown>): BoardRow => {
-  const { people, name, ...rest } = r as Record<string, unknown> & { people?: { auth_user?: string } | null; name?: string | null };
-  return { ...rest, draft: { name: name || undefined }, auth: people?.auth_user || null } as unknown as BoardRow;
+  const { name, ...rest } = r as Record<string, unknown> & { name?: string | null };
+  return { ...rest, draft: { name: name || undefined } } as unknown as BoardRow;
 };
 
 async function pull(): Promise<void> {
@@ -37,8 +37,8 @@ async function fresh(): Promise<void> {
   await reading;
 }
 
-/* the submission with this id, if it belongs to this sign-in */
-export async function boardRow(id: string, auth: string): Promise<BoardRow | null> {
+/* the submission with this id, if it belongs to this person */
+export async function boardRow(id: string, person: string): Promise<BoardRow | null> {
   asked.set(id, Date.now());
   try { await fresh(); } catch { /* read it on its own below */ }
   let r = rows.get(id);
@@ -48,5 +48,5 @@ export async function boardRow(id: string, auth: string): Promise<BoardRow | nul
     r = flat(data as Record<string, unknown>);
     rows.set(id, r);
   }
-  return r.auth === auth ? r : null;
+  return r.person === person ? r : null;
 }

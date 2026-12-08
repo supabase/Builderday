@@ -2,12 +2,14 @@
 /* supabase.ts (browser): the supabase.com login this page shares with supabase.com and its dashboard.
    On supabase.com (lib/signin.ts, SIGNIN_HOSTS) it runs the same auth client as Supabase's own pages: the same auth
    server, storage key and lock, so a token refresh here and one in a dashboard tab never collide. It only reads the
-   session; signing in and out of supabase.com happens on supabase.com. Elsewhere there is no shared login, except the
-   stand-in on a dev server (FAKE_SUPABASE). */
+   session and, at Sign out here, ends it in this browser (signOutShared); signing in happens on supabase.com. Elsewhere
+   there is no shared login: a dev server or a preview with the stand-in (STAND_IN) runs the same client against the
+   stand-in project, signed in on our own page (/dev/sign-in), and Sign out ends that login instead; a dev server with
+   only the typed stand-in (FAKE_SUPABASE) keeps a pretend email. */
 import { useSyncExternalStore } from 'react';
 import { AuthClient, navigatorLock, type AuthChangeEvent } from '@supabase/supabase-js';
 import { RUN } from '@/lib/day-data';
-import { FAKE_PREFIX, FAKE_SUPABASE, PLATFORM, SIGNIN_HOSTS, SIGNIN_RETURN, returnTo } from '@/lib/signin';
+import { FAKE_PREFIX, FAKE_SUPABASE, PLATFORM, SIGNIN_HOSTS, SIGNIN_RETURN, STAND_IN, returnTo } from '@/lib/signin';
 import { BASE, at, unbase } from '@/lib/routes';
 
 export type Account = { email: string; token: string };
@@ -17,8 +19,14 @@ export type Mode = 'shared' | 'fake' | 'away';
 export function mode(): Mode {
   if (typeof window === 'undefined') return 'away';
   if (SIGNIN_HOSTS.indexOf(location.hostname.toLowerCase()) >= 0) return 'shared';
+  /* the stand-in behaves as supabase.com does: the same client, buttons and follow, another auth server */
+  if (STAND_IN) return 'shared';
   return FAKE_SUPABASE ? 'fake' : 'away';
 }
+/* on a stand-in host (not supabase.com): its own auth server, key and sign-in page */
+const standIn = () => !!STAND_IN && typeof window !== 'undefined' && SIGNIN_HOSTS.indexOf(location.hostname.toLowerCase()) < 0;
+const STAND_IN_KEY = 'hackday.stand-in.auth.token';
+const storageKey = () => (standIn() ? STAND_IN_KEY : PLATFORM.key);
 
 type Client = InstanceType<typeof AuthClient>;
 let client: Client | null = null;
@@ -27,12 +35,25 @@ function auth(): Client {
   let storage: Storage | undefined;
   try { storage = window.localStorage; } catch { storage = undefined; }
   client = new AuthClient({
-    url: PLATFORM.auth, storageKey: PLATFORM.key, detectSessionInUrl: false, autoRefreshToken: true, persistSession: true,
-    lock: typeof navigator !== 'undefined' && navigator.locks ? navigatorLock : undefined,
+    url: standIn() ? STAND_IN!.auth : PLATFORM.auth, storageKey: storageKey(), detectSessionInUrl: false, autoRefreshToken: true, persistSession: true,
+    ...(standIn() ? { headers: { apikey: STAND_IN!.key } } : {}),
+    /* the dashboard's lock only on supabase.com, where a dashboard tab may refresh the same login; the stand-in has none */
+    lock: !standIn() && typeof navigator !== 'undefined' && navigator.locks ? navigatorLock : undefined,
     ...(storage ? { storage, userStorage: storage } : {}),
   });
   return client;
 }
+
+/* the stand-in's sign-in page (app/dev/sign-in): sign in or make an account on the stand-in project, with the same
+   client, so the page finds the session where it looks for supabase.com's */
+export async function standInSignIn(kind: 'in' | 'up', email: string, password: string): Promise<string | null> {
+  const a = auth();
+  const r = kind === 'up' ? await a.signUp({ email, password }) : await a.signInWithPassword({ email, password });
+  if (r.error) return r.error.message;
+  if (!r.data.session) return 'Check your inbox to confirm the account, then sign in.';
+  return null;
+}
+export const standInOn = () => standIn();
 
 /* the stand-in keeps its pretend account apart from the real key */
 const FAKE_KEY = 'hackday:v1:fake-supabase';
@@ -52,6 +73,18 @@ export async function current(): Promise<Account | null> {
   } catch { return null; }
 }
 
+/* Sign out here signs this browser out of supabase.com too (owner, 2026-12-07), so the next Sign in can be another
+   account. Only this browser's session ends (scope local): other devices stay signed in. The client drops the stored
+   session before it asks the server, so a failed request still signs out here; the keys are cleared by hand if not. */
+export async function signOutShared(): Promise<void> {
+  const m = mode();
+  if (m === 'fake') { try { localStorage.removeItem(FAKE_KEY); } catch { /* storage blocked */ } window.dispatchEvent(new Event(FAKE_EVENT)); return; }
+  if (m !== 'shared') return;
+  try { await auth().signOut({ scope: 'local' }); } catch { /* checked below */ }
+  /* the keys of whichever login this page follows: supabase.com's, or the stand-in's on a preview */
+  if (await current()) { try { localStorage.removeItem(storageKey()); localStorage.removeItem(storageKey() + '-user'); } catch { /* storage blocked */ } }
+}
+
 /* calls fn when the login changes here or in another tab (a sign-in on supabase.com, a sign-out there) */
 export function watch(fn: () => void): () => void {
   const m = mode();
@@ -66,7 +99,7 @@ export function watch(fn: () => void): () => void {
   /* the auth client hears the dashboard's tabs on its broadcast channel; the storage event catches the rest. The
      callback must not call the client itself (it holds the lock), so it only schedules fn. */
   const { data } = auth().onAuthStateChange((ev: AuthChangeEvent) => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT' || ev === 'TOKEN_REFRESHED' || ev === 'USER_UPDATED') later(); });
-  const onStore = (e: StorageEvent) => { if (e.key === PLATFORM.key || e.key === PLATFORM.key + '-user') later(); };
+  const onStore = (e: StorageEvent) => { if (e.key === storageKey() || e.key === storageKey() + '-user') later(); };
   window.addEventListener('storage', onStore);
   return () => { data.subscription.unsubscribe(); window.removeEventListener('storage', onStore); };
 }
@@ -74,6 +107,12 @@ export function watch(fn: () => void): () => void {
 /* supabase.com's own sign-in or sign-up, in a new tab: it cannot send people back here, so this page waits for the
    login to appear (watch) and carries on by itself */
 export function openSupabase(kind: 'in' | 'up'): 'left' | 'tab' {
+  /* the stand-in's page is ours: same tab, and back to exactly this page */
+  if (standIn()) {
+    try { sessionStorage.setItem(LEFT_KEY, String(Date.now())); } catch { /* storage blocked */ }
+    location.assign(at('/dev/sign-in') + '?kind=' + kind + '&returnTo=' + encodeURIComponent(unbase(location.pathname) + location.search));
+    return 'left';
+  }
   if (SIGNIN_RETURN && (mode() === 'shared' || mode() === 'fake')) {
     /* same tab: supabase.com sends the person back to this page (lib/signin.ts, returnTo); the mark lets the page
        sign in as soon as it loads again */

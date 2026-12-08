@@ -6,8 +6,13 @@
      says so, unless one of the two switches below is on.
    - Email fallback (NEXT_PUBLIC_EMAIL_SIGNIN=on, and EMAIL_SIGNIN=on on the server): the old email and six-digit code,
      only for an emergency, such as the address on supabase.com not being ready on the day.
-   - Stand-in (NEXT_PUBLIC_FAKE_SUPABASE=1, and HACKDAY_FAKE_SUPABASE=1 on the server, never in production): a pretend
-     Supabase account for the dev server, typed as an email. */
+   - Stand-in sign-in (STAND_IN below): on a dev server and a preview, where supabase.com's login cannot reach, the
+     button goes to our own sign-in page (/dev/sign-in), which signs in for real to another Supabase project's Auth;
+     the server then checks that project's token the way it checks supabase.com's. The Launch Week site does the same.
+     Set STAND_IN_AUTH_URL (its /auth/v1) and STAND_IN_AUTH_KEY (its publishable key); next.config.ts passes them on
+     only where they are allowed (never production, never a run).
+   - Typed stand-in (NEXT_PUBLIC_FAKE_SUPABASE=1, and HACKDAY_FAKE_SUPABASE=1 on the server, never in production): a
+     pretend account typed as an email, for the test scripts and a dev server with no stand-in project. */
 
 export const PLATFORM = {
   auth: process.env.NEXT_PUBLIC_SUPABASE_PLATFORM_AUTH || 'https://auth.supabase.io/auth/v1',
@@ -19,6 +24,8 @@ export const PLATFORM = {
 export const SIGNIN_HOSTS = (process.env.NEXT_PUBLIC_SIGNIN_HOSTS || 'supabase.com,www.supabase.com').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 export const EMAIL_FALLBACK = process.env.NEXT_PUBLIC_EMAIL_SIGNIN === 'on';
 export const FAKE_SUPABASE = process.env.NEXT_PUBLIC_FAKE_SUPABASE === '1' && process.env.NODE_ENV !== 'production';
+export const STAND_IN: { auth: string; key: string } | null = process.env.NEXT_PUBLIC_STAND_IN_AUTH && process.env.NEXT_PUBLIC_STAND_IN_KEY
+  ? { auth: process.env.NEXT_PUBLIC_STAND_IN_AUTH.replace(/\/+$/, ''), key: process.env.NEXT_PUBLIC_STAND_IN_KEY } : null;
 
 /* A run-through is for the Supabase team only: every page waits behind a sign-in (proxy.ts, app/team) and the server
    signs in nobody else (lib/server/auth.ts). The team is whoever signs in with an email on these domains. */
