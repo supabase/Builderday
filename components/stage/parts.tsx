@@ -41,6 +41,11 @@ export function Words({ v, className }: { v: string; className?: string }) {
 }
 
 const p2 = (n: number) => String(n).padStart(2, '0');
+/* the pitch timer, in seconds: what is left, and past 0 how far over (negative); null when it is not running. It never
+   moves the wall on: a host does, once the next finalist is ready */
+export const talkLeft = (ends: number | null | undefined, now: number): number | null => (ends ? (ends - now) / 1000 : null);
+/* 02:41, then past the end +00:20 */
+export const talkText = (left: number): string => (left >= 0 ? mmss(left) : '+' + mmss(-left));
 /* 59:59, or 1:29:59 past the hour */
 export function mmss(secs: number): string {
   const s = Math.max(0, Math.ceil(secs)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
