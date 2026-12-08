@@ -129,7 +129,7 @@ export function AirCity(c: Ctx) {
      Before the vote gate a visitor not on the list watches the entries; the header's action cell follows the same table. */
   const entered = mine && !!me?.entry;
   const action: Act = W.state === 'next' ? (mine ? { words: 'Your place in ' + W.city.name, short: 'You · ' + code, href: '#ready' } : { words: 'Register on Luma', short: 'Register', href: lumaHref(W.city.id) })
-    : W.state === 'build' && mine && c.submit ? { words: entered ? 'Edit your project' : 'Submit your project', short: entered ? 'Edit' : 'Submit', press: c.submit }
+    : W.state === 'build' && mine && c.submit ? { words: entered ? 'See your project' : 'Submit your project', short: entered ? 'Yours' : 'Submit', press: c.submit }
     : W.voting ? (gate.can ? { words: 'Vote in ' + W.city.name, short: 'Vote ' + code, href: '#ranking' } : { words: 'See the entries', short: 'Entries', href: '#ranking' })
     : HAS_FINAL ? { words: 'See the final', short: 'Final', href: c.homeHref + '#final' } : { words: 'See the result', short: 'Result', href: '#ranking' };
 
