@@ -11,7 +11,7 @@ const WHO: { as: AsWho; line: string }[] = [
   { as: 'me', line: 'The desk, the stage and the remote: check people in, start the clock, run the deck, set the places.' },
   { as: 'builder', line: 'On the list. Once checked in, submits a project from the city page or the editor.' },
   { as: 'voter', line: 'Anyone with a Supabase account: votes and reacts on the city page.' },
-  { as: 'scout', line: 'A scout for this place: 10 votes worth 5 each, from minute 60.' },
+  { as: 'scout', line: 'A scout for this place: votes like everyone, and each vote counts 5.' },
   { as: 'none', line: 'Signed out, like a visitor from a link: sees the pages, and is asked to sign in to vote.' },
 ];
 
@@ -148,7 +148,7 @@ export function Console({ me, places, city, as, asCity, state: first }: {
           <li>Press Start (here or on the desk) and step the deck from the remote.</li>
           <li>Be the builder and submit a real project from the city page.</li>
           <li>Add sample projects, then be the voter and vote.</li>
-          <li>Jump to 60: counts show. Be the scout and spend the 10 votes.</li>
+          <li>Be the scout and vote: each of your votes counts 5. Jump to 60 and the counts show.</li>
           <li>Close, then as yourself set 1st, 2nd and 3rd on the desk’s Entries and call them up on the stage.</li>
         </ol>
       </section>

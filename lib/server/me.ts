@@ -5,6 +5,7 @@ import { admin } from './supabase';
 import { siteUrl } from './env';
 import { EVENT_ID, deskRoles, editorKeyFor, passOf, rolesOf, type Person, type Role } from './people';
 import { dayGate } from './gate';
+import { eventById } from './events';
 import { latestOf, type SubmissionView } from './submit-job';
 import { builderWords, standingOf, waiting, type Review, type Signal } from '@/lib/event/checks';
 
@@ -28,6 +29,9 @@ export type Me = {
   submission: SubmissionView | null;
   votes: Record<string, number[]>;
   scouting: Record<string, { budget: number; used: number; per: Record<string, number> }>;
+  /* where votes and scouts decide together (Builder Day): the places this person scouts ('*' = every city). They vote
+     with the Vote key like anyone; only the account sheet tells them their votes count more */
+  scoutsIn?: string[];
   editor: { url: string } | null;
   /* the day pages are open (lib/server/gate.ts): before then the account sheet points nowhere but the preview page */
   open: boolean;
@@ -75,7 +79,7 @@ export async function meOf(p: Person, req?: Request): Promise<Me> {
   const db = admin();
   const [pass, roles, entry, votes, gate, submission] = await Promise.all([
     passOf(p.id), rolesOf(p.id), entryOf(p.id),
-    db.from('votes').select('n, kind, entries(no, city)').eq('person', p.id),
+    db.from('votes').select('n, kind, entries(no, city, event)').eq('person', p.id),
     dayGate(), latestOf(p.id, EVENT_ID),
   ]);
   let passOut: Me['pass'] = null;
@@ -87,24 +91,29 @@ export async function meOf(p: Person, req?: Request): Promise<Me> {
   }
   const mine: Record<string, number[]> = {}, scouted: Record<string, Record<string, number>> = {}, used: Record<string, number> = {};
   let usedAll = 0;
+  /* where votes and scouts decide together (Builder Day), a scout votes with the same key as anyone: their votes are
+     their own Vote presses, and they get no scout side on the page (owner, 2026-12-07) */
+  const evIds = [...new Set([...(votes.data || []).map((v) => (v.entries as unknown as { event: string } | null)?.event), ...roles.map((r) => r.event)].filter((x): x is string => !!x))];
+  const together = new Set((await Promise.all(evIds.map((id) => eventById(id)))).filter((e) => e?.f.decide === 'both').map((e) => e!.id));
   (votes.data || []).forEach((v) => {
-    const en = v.entries as unknown as { no: number; city: string } | null; if (!en) return;
-    if (v.kind === 'public') (mine[en.city] = mine[en.city] || []).push(en.no);
+    const en = v.entries as unknown as { no: number; city: string; event: string } | null; if (!en) return;
+    if (v.kind === 'public' || (together.has(en.event) && v.n > 0)) (mine[en.city] = mine[en.city] || []).push(en.no);
     else { const j = (scouted[en.city] = scouted[en.city] || {}); j[en.no] = (j[en.no] || 0) + v.n; used[en.city] = (used[en.city] || 0) + v.n; usedAll += v.n; }
   });
   const scouting: Me['scouting'] = {};
-  roles.filter((r) => r.role === 'scout').forEach((r) => {
+  roles.filter((r) => r.role === 'scout' && !(r.event && together.has(r.event))).forEach((r) => {
     const cities = r.city ? [r.city] : Object.keys(scouted).concat(['*']);
     cities.forEach((c) => {
       const per = Object.fromEntries(Object.entries(scouted[c] || {}).filter(([, n]) => n > 0));
       scouting[c] = { budget: Math.max(scouting[c]?.budget || 0, r.budget), used: r.city ? used[r.city] || 0 : usedAll, per };
     });
   });
+  const scoutsIn = [...new Set(roles.filter((r) => r.role === 'scout' && r.event && together.has(r.event)).map((r) => r.city || '*'))];
   /* the editor server's base: the one set, else the site's own (it answers at /api/mcp wherever the backend is on) */
   const mcp = SERVER.url || siteUrl(req) + '/api/mcp';
   return {
     signedIn: true, email: p.email, name: p.name, pass: passOut, roles: deskRoles(roles), entry, submission,
-    votes: mine, scouting,
+    votes: mine, scouting, scoutsIn,
     editor: pass && mcp ? { url: mcp + '/' + editorKeyFor(pass) } : null,
     open: gate.open,
   };

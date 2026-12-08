@@ -1,13 +1,13 @@
 -- The voting rules, on the server:
 -- one public vote per project per confirmed email; not on your own entry; nothing before building starts, after
--- voting closes or while it is paused; a scout has a budget in total, may put several on one project, and is counted
--- apart; a tie goes to who reached the count first. Also: only a host starts or extends the clock, only for their city.
+-- voting closes or while it is paused; a scout votes with the same key, one vote per project, each worth the scout
+-- weight and counted apart; a tie goes to who reached the count first. Also: only a host starts or extends the clock, only for their city.
 begin;
 select plan(34);
 
 -- the counts show and the scouts vote from the first minute here, so the rules can be read ten minutes in (the event's own
 -- 60-minute hold is covered by supabase/scripts/hidden-test.mjs); rolled back with everything else
-update public.events set show_at = null, scout_at = 0, scout_weight = 1 where id = 'builder-day-2026';
+update public.events set show_at = null, scout_at = 0, scout_weight = 20 where id = 'builder-day-2026';
 
 -- a test city of our own, live: building started ten minutes ago
 insert into public.cities (id, i, name, zone, offset_min, planned_start, build_start, build_end, vote_end, event)
@@ -107,23 +107,26 @@ set local role anon;
 select throws_ok($$ select public.cast_vote('10000000-0000-0000-0000-00000000000a') $$, '42501', null, 'the public cannot vote without an email');
 reset role;
 
--- a scout: 50 in total, several on one project, counted apart
+-- a scout: the same Vote key, one vote per project, each worth the scout weight (20 here), counted apart
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
 set local role authenticated;
-select lives_ok($$ select public.scout_vote('10000000-0000-0000-0000-00000000000a', 30) $$, 'a scout can put several votes on one project');
-select lives_ok($$ select public.scout_vote('10000000-0000-0000-0000-00000000000b', 20) $$, 'and spread the rest');
-select throws_ok($$ select public.scout_vote('10000000-0000-0000-0000-00000000000b', 1) $$, 'P0001', 'You have 0 of your 50 votes left.', 'no more than 50 in total');
-select lives_ok($$ select public.scout_vote('10000000-0000-0000-0000-00000000000a', -10) $$, 'a scout can take some back');
-select throws_ok($$ select public.scout_vote('10000000-0000-0000-0000-00000000000b', -21) $$, 'P0001', 'You have 20 on this project.', 'never below none on a project');
-select is((select used from public.my_scouting('t-live')), 40, 'a scout sees what they used');
+select lives_ok($$ select public.cast_vote('10000000-0000-0000-0000-00000000000a') $$, 'a scout votes with the same key as anyone');
+select lives_ok($$ select public.cast_vote('10000000-0000-0000-0000-00000000000a') $$, 'voting twice does not fail');
+select throws_ok($$ select public.scout_vote('10000000-0000-0000-0000-00000000000a', 3) $$, 'P0001', 'Scouts vote with the Vote key, one vote per project, like everyone.', 'a scout cannot put several votes on one project');
+select lives_ok($$ select public.take_back_vote('10000000-0000-0000-0000-00000000000a') $$, 'a scout can take a vote back');
+select public.cast_vote('10000000-0000-0000-0000-00000000000a');
+select public.cast_vote('10000000-0000-0000-0000-00000000000b');
+select is((select used from public.my_scouting('t-live')), 2, 'a scout sees what they used');
 reset role;
+select is((select array_agg(n order by entry) from public.votes where kind = 'scout' and person = (select id from public.people where email = 'scout.d@t.test')), array[1, 1], 'one scout vote per project');
 select is((select array[votes, scout_votes] from public.tally where entry = '10000000-0000-0000-0000-00000000000a'), array[20, 20], 'scout votes add to the tally and are counted apart');
 
--- a scout for another city
+-- a scout for another city votes there as anyone
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
 set local role authenticated;
-select throws_ok($$ select public.scout_vote('10000000-0000-0000-0000-00000000000a', 1) $$, '42501', 'Only a scout for Testville can do that.', 'a scout votes only in their city');
+select public.cast_vote('10000000-0000-0000-0000-00000000000b');
 reset role;
+select is((select array_agg(kind) from public.votes where person = (select id from public.people where email = 'scout.e@t.test')), array['public'], 'a scout for another city votes there as anyone');
 
 -- a tie goes to who reached the count first: B reached 21 after A reached 20; A then reaches 21 later
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
