@@ -192,7 +192,7 @@ function clockSays(c: Row, now: number): string | null {
    follow. Everything else (the page, GitHub, the editor key, the capture, the fair-play checks) runs after it, in
    submit-job.ts, and the version is shown only once that is done. event: the entry's event (Builder Day unless named;
    the editor server names the one of the person's key). */
-export async function submitEntry(who: Person | { auth: string }, input: SubmitInput, o: { via: 'web' | 'editor'; upload?: Upload | null; keepPicture?: boolean; event?: string; fromPage?: boolean; rate?: [number, number] }): Promise<SubmitResult> {
+export async function submitEntry(who: Person | { auth: string }, input: SubmitInput, o: { via: 'web' | 'editor'; keepPicture?: boolean; event?: string; fromPage?: boolean; rate?: [number, number] }): Promise<SubmitResult> {
   const db = admin(), now = Date.now(), ev = o.event || EVENT_ID;
   /* one call for everything the press decides on: the person, the place on the list, the entry, the city, the event's
      check-in switch, and a hit on the allowance */
@@ -232,14 +232,12 @@ export async function submitEntry(who: Person | { auth: string }, input: SubmitI
   if (demo && !urlOK(demo)) return { ok: false, error: 'Check the demo link. It needs to be a full web address.', field: 'demo' };
   if (video && !urlOK(video)) return { ok: false, error: 'Check the video link. It needs to be a full web address.', field: 'video' };
 
-  /* the picture the person sent, kept now (it travels with this submit); always a first submit now */
+  /* always a first submit now; the picture comes from the page only (the capture's screenshot, else its share image) */
   const first = true;
-  const upload = o.upload ? await store(cityId, 'up-' + p.id, o.upload) : null;
-  if (o.upload && !upload) return { ok: false, error: 'The picture could not be saved. Try again.', field: 'picture' };
 
   /* one call for the write: the entry (held until its checks are done), the submission, and the entry as the person's
      page shows it */
-  const input2: Input = { repo, demo, video, keep: !!o.keepPicture, fromPage: !!o.fromPage, via: o.via, upload };
+  const input2: Input = { repo, demo, video, keep: !!o.keepPicture, fromPage: !!o.fromPage, via: o.via, upload: null };
   /* the page goes to a reader now, beside the other steps, unless no reader is up (the run reads it in a sandbox of its
      own) */
   const queue = captureOn() && !!demo && (await readersUp()) > 0;
@@ -283,25 +281,4 @@ export async function deleteEntry(p: Person, event: string = EVENT_ID): Promise<
 export async function shareImageUrl(city: string, key: string, demo: string): Promise<string | null> {
   const img = await shareImage(demo);
   return img ? store(city, key, img) : null;
-}
-
-/* Refresh picture: the demo's share image again (the person's own upload is replaced only when they ask) */
-export async function refreshPicture(entryId: string, o: { anyTime?: boolean } = {}): Promise<{ ok: true; picture: string | null } | { ok: false; error: string }> {
-  const db = admin();
-  const { data: e } = await db.from('entries').select('id, city, url, repo').eq('id', entryId).maybeSingle();
-  if (!e) return { ok: false, error: 'That entry is gone.' };
-  if (e.url === e.repo) return { ok: false, error: 'This entry has no demo link to take a picture from.' };
-  /* the builder's own refresh keeps the submit clock (not while paused, not after building closes); a host may any time */
-  if (!o.anyTime) {
-    const { data: c } = await db.from('cities').select('*').eq('id', e.city).single();
-    const clock = c ? clockSays(c, Date.now()) : 'That city is not one of ours.';
-    if (clock) return { ok: false, error: clock };
-  }
-  const s = await shareImage(e.url as string);
-  if (!s) return { ok: false, error: 'The demo page has no share image we could read. Upload a picture instead.' };
-  const u = await store(e.city as string, e.id as string, s);
-  if (!u) return { ok: false, error: 'The picture could not be saved. Try again.' };
-  await db.from('entries').update({ picture: u, picture_from: 'share' }).eq('id', e.id);
-  forget(e.city as string);
-  return { ok: true, picture: u };
 }

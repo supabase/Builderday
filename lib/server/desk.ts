@@ -8,7 +8,7 @@ import { checkIn, uncheck } from './room';
 import { send } from './mail';
 import { forget } from './snapshot';
 import { nudgeStage } from './stage-nudge';
-import { refreshPicture } from './entries';
+import { captureEntry, captureOn } from './capture';
 import { publish } from './submit-job';
 import { checkEntry, setHeld } from './checks';
 import { placeStuffing, stuffing, VOTE_COLS, type Stuffed } from './votes-check';
@@ -493,9 +493,11 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
     case 'entry.picture': {
       const { data } = await db.from('entries').select('id').eq('city', city!).eq('no', Number(a.no)).maybeSingle();
       if (!data) return { ok: false, error: 'That entry is not in this city.', status: 404 };
-      const r = await refreshPicture(data.id, { anyTime: true });
-      if (!r.ok) return { ok: false, error: r.error, status: 422 };
-      await log(d, 'refresh picture', city, data.id);
+      /* the page read again, as at the submit: the screenshot, the clip and the icon */
+      if (!captureOn()) return { ok: false, error: 'Screenshots are off on this site.', status: 422 };
+      const r = await captureEntry(data.id, { wait: 30_000 });
+      if (!r.ok) return { ok: false, error: r.why === 'no demo' ? 'This entry has no link to an app to take a screenshot of.' : r.why === 'busy' ? 'No browser is free right now. It is queued, and the screenshot comes within a few minutes.' : 'The page did not load. Check that it is online, then try again.', status: 422 };
+      await log(d, 'take the screenshot again', city, data.id);
       return { ok: true };
     }
     case 'clock.start':

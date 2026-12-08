@@ -226,7 +226,7 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
                     <div className="dl-ent-more">
                       <More label={'More for ' + e.name} items={[
                         !e.check && c.buildStart != null ? { label: 'Run the checks', off: busy === k, run: () => run(k, 'entry.check', { city: c.id, no: e.no }, () => 'Checked.') } : null,
-                        { label: 'Fetch the picture again', off: busy === k, run: () => run(k, 'entry.picture', { city: c.id, no: e.no }, () => 'The picture is fetched again from the project’s page.') },
+                        { label: 'Take the screenshot again', off: busy === k, run: () => run(k, 'entry.picture', { city: c.id, no: e.no }, () => 'A new screenshot and video are taken from the project’s page.') },
                         !e.hidden && !e.held ? { label: 'Hold until a host clears it', off: busy === k, run: () => run(k, 'entry.hold', { city: c.id, no: e.no }, () => e.name + ' is off the public list until someone clears it.') } : null,
                         { label: e.hidden ? 'Show on the city page' : 'Hide from the city page', off: busy === k, run: () => run(k, e.hidden ? 'entry.show' : 'entry.hide', { city: c.id, no: e.no }, () => e.hidden ? 'Shown again on the city page.' : 'Hidden from the city page and the ranking.') },
                       ]} />
