@@ -27,12 +27,18 @@ export function tourFetch(path: string, init: RequestInit = {}): Promise<Respons
   const h = new Headers(init.headers);
   try { h.set('x-tour-city', activeTour().city); } catch { /* no tour configured: the route says so */ }
   const t0 = performance.now();
+  const method = (init.method ?? 'GET').toUpperCase();
   return fetch(at(path), { ...init, headers: h }).then((res) => {
-    /* on the wire: the call the route made on the tour project (its x-tour-call header, "POST /rest/v1/rpc/…"),
-       or the route itself when it does not say; routes that only read for the slide's own drawing say nothing */
+    /* on the wire: the call the route made on the tour project (its x-tour-call header, "POST /rest/v1/rpc/…"); a
+       route that failed shows as itself, so a failure is never silent; a read for the slide's own drawing that went
+       well says nothing */
     const call = res.headers.get('x-tour-call');
     if (call) { const [m, ...rest] = call.split(' '); record({ method: m, path: tidyPath(rest.join(' ')), status: res.status, rows: rowsHeader(res), ms: Math.round(performance.now() - t0) }); }
+    else if (!res.ok) record({ method, path: tidyPath(path), status: res.status, rows: null, ms: Math.round(performance.now() - t0) });
     return res;
+  }, (err: unknown) => {
+    record({ method, path: tidyPath(path), status: 0, rows: null, ms: Math.round(performance.now() - t0) });
+    throw err;
   });
 }
 

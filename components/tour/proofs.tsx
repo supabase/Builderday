@@ -2355,6 +2355,17 @@ export function RealtimeDuet({
     [degraded, positions]
   );
 
+  /* where the key sends each order, in turn: a few spots in the pane, so the move is plain to see */
+  const moveTurn = useRef(0);
+  const moveByKey = useCallback(() => {
+    const spots = [{ x: 58, y: 60 }, { x: 8, y: 58 }, { x: 40, y: 12 }, { x: 70, y: 36 }];
+    const i = moveTurn.current++;
+    const tile = WORLD_BOARD_TILES[i % WORLD_BOARD_TILES.length], to = spots[i % spots.length];
+    setPositions((m) => ({ ...m, [tile.id]: to }));
+    if (degraded) { setMirrored((m) => ({ ...m, [tile.id]: to })); return; }
+    void senderRef.current?.send({ type: "broadcast", event: "tile", payload: { ...to, id: tile.id, held: false, at: performance.now() } });
+  }, [degraded]);
+
   const connLabel: Record<ConnState, string> = {
     connecting: t.joining,
     live: t.subscribed,
@@ -2455,6 +2466,11 @@ export function RealtimeDuet({
 
       {/* the invite: a key in one short row; its QR opens over the panes' corner, so the slide never grows */}
       <div className="flex min-h-8 items-center gap-4">
+        {/* the drag, as a key: the next order moves in Dana's pane and goes out on the same broadcast, so the host never
+            has to aim a mouse at the projector */}
+        <Button data-testid="duet-move" onClick={moveByKey} disabled={connA !== "live" && !degraded}>
+          {t.moveOrder}
+        </Button>
         <Button variant="outline" data-testid="duet-qr-toggle" onClick={() => setQrOpen((o) => !o)}>
           {qrOpen ? t.hideInvite : t.inviteRoom}
         </Button>
@@ -2681,7 +2697,7 @@ export function VectorProof() {
           data-testid="tour-vector-query"
         />
         <Button onClick={search} disabled={busy} aria-busy={busy} data-testid="tour-vector-search">
-          {busy ? t.searching : t.search}
+          {t.search}
         </Button>
       </div>
       {/* Japanese rooms read a translation of the tuned query; the query sent

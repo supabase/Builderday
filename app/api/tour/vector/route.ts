@@ -36,7 +36,7 @@ export async function POST(req: Request) {
   }
   if (!process.env.AI_GATEWAY_API_KEY) {
     return NextResponse.json(
-      { error: "AI_GATEWAY_API_KEY is not set on this server, so the query cannot be embedded." },
+      { error: "Search is not set up on this server yet." },
       { status: 503 }
     );
   }
