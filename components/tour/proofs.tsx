@@ -486,13 +486,17 @@ function TableConsole({
       <div className={cn("flex min-h-8 flex-wrap items-center gap-4", rowActions && "justify-end")} data-testid="tour-table-methods">
         {table ? (
           <>
-            <Button disabled={busy} aria-busy={busy && pressed === "GET"} onClick={() => { setPressed("GET"); void select(); }}>
-              {t.methodSelect}
-            </Button>
+            {/* on the Auth slide the table reads again by itself when the person changes, so it has no Select */}
+            {rowActions ? null : (
+              <Button disabled={busy} aria-busy={busy && pressed === "GET"} onClick={() => { setPressed("GET"); void select(); }}>
+                {t.methodSelect}
+              </Button>
+            )}
             <Button disabled={busy} aria-busy={busy && pressed === "POST"} onClick={() => { setPressed("POST"); void write("POST"); }}>
               {t.methodInsert}
             </Button>
-            {rowActions ? null : (
+            {/* Update and Delete act on the top row, on the Auth slide too, so its point (a refused edit) is a key press */}
+            {(
               <>
                 <Button disabled={busy || !top} aria-busy={busy && pressed === "PATCH"} onClick={() => { setPressed("PATCH"); void write("PATCH", top); }}>
                   {t.methodUpdate}
@@ -635,6 +639,7 @@ export function TableProof({ sessionSlug }: { sessionSlug: string | null }) {
           <Button
             onClick={() => sessionSlug && create(sessionSlug)}
             disabled={busy || !sessionSlug}
+            aria-busy={busy}
             data-testid="tour-create-table"
           >
             {busy ? t.creating : t.createTable}
@@ -688,8 +693,8 @@ export function AuthTableProof() {
     <div className="relative">
       {/* who is signed in, on the same row as the table's keys (they sit on the right), so the slide keeps room for its
           rows and the wire, and the keys read 1 to 5 from left to right */}
-      <div className="absolute left-0 top-0 z-10 flex h-8 items-center gap-3" data-testid="tour-auth-who">
-        <span className="mr-2 text-sm text-muted-foreground">{t.whoLabel}</span>
+      {/* no "Signed in as" label: the filled key says who is signed in, and the row needs the room */}
+      <div className="absolute left-0 top-0 z-10 flex h-8 items-center gap-3" data-testid="tour-auth-who" role="group" aria-label={t.whoLabel}>
         {choices.map((c) => (
           <Button
             key={c.key}
@@ -2672,10 +2677,10 @@ export function VectorProof() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && search()}
-          className="h-11 flex-1 rounded-xl border bg-card px-4 text-sm"
+          className="h-8 flex-1 border-[calc(var(--px)*2)] border-border bg-background px-4 font-mono text-sm"
           data-testid="tour-vector-query"
         />
-        <Button onClick={search} disabled={busy} className="h-11" data-testid="tour-vector-search">
+        <Button onClick={search} disabled={busy} aria-busy={busy} data-testid="tour-vector-search">
           {busy ? t.searching : t.search}
         </Button>
       </div>

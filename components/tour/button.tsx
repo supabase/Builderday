@@ -14,7 +14,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "border-foreground bg-transparent text-foreground",
-        outline: "border-border bg-transparent text-foreground",
+        outline: "border-[color-mix(in_srgb,var(--foreground)_45%,transparent)] bg-transparent text-foreground",
         secondary: "border-border bg-transparent text-foreground",
         ghost: "border-transparent bg-transparent text-foreground",
         destructive: "border-destructive bg-transparent text-destructive",

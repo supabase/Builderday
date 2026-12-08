@@ -183,9 +183,9 @@ export const WORLD_SEEDED_OBJECTS: { image: string }[] = [
  * row the `storage.objects` panel did not already have.
  */
 export const WORLD_DESKTOP_FILES: WorldDesktopFile[] = [
-  { name: "earthrise.jpg", label: "earthrise", x: 6, y: 14 }, // Apollo 8, as08-14-2383
-  { name: "moonwalk.jpg", label: "moonwalk", x: 24, y: 52 }, // Apollo 11, as11-40-5903
-  { name: "crab-nebula.jpg", label: "crab-nebula", x: 40, y: 8 }, // Hubble, PIA03606
+  { name: "earthrise.jpg", label: "earthrise", x: 3, y: 6 }, // Apollo 8, as08-14-2383
+  { name: "moonwalk.jpg", label: "moonwalk", x: 14, y: 52 }, // Apollo 11, as11-40-5903
+  { name: "crab-nebula.jpg", label: "crab-nebula", x: 26, y: 6 }, // Hubble, PIA03606
 ];
 
 /**

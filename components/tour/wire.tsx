@@ -92,7 +92,8 @@ export function Wire({ since }: { since: number }) {
                 key={l.id}
                 layout="position"
                 data-lit={lit ? '' : undefined}
-                data-bad={bad || none ? '' : undefined}
+                data-bad={bad ? '' : undefined}
+                data-none={none ? '' : undefined}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}

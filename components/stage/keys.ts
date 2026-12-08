@@ -66,9 +66,9 @@ export function useStageKeys(o: {
       window.clearTimeout(press.current);
       const armed = document.querySelector('.tour-key[data-armed]');
       armed?.removeAttribute('data-armed');
-      /* the same digit again while it waits: the host means the key, press it now */
-      if (armed && num.current === e.key) { num.current = ''; if (!(armed as HTMLButtonElement).disabled) (armed as HTMLButtonElement).click(); e.preventDefault(); return; }
-      if (/^[1-9]$/.test(e.key) && !num.current && tourKey(Number(e.key))) {
+      /* a second digit (even the same one) makes it a jump, so 11 and 22 still reach their slides; the key the first
+         digit lit goes dark again */
+      if (/^[1-9]$/.test(e.key) && !num.current && tourKey(Number(e.key)) && !tourKey(Number(e.key))!.disabled) {
         const n = Number(e.key), k = tourKey(n)!;
         /* the key lights at once (armed), so the host sees the press land; it fires once nothing follows for a moment,
            and the wall's jump prompt shows only once a second digit or Enter makes it a jump */

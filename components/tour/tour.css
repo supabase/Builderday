@@ -228,7 +228,7 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 /* the keys' numbers: every key on a slide, in order, 1 to 9; that number on the laptop presses it (scene.tsx) */
 .tour-keys { counter-reset: tour-key; }
 .tour-keys .tour-key:not([data-size="xs"]):not([data-variant="outline"]) { counter-increment: tour-key; }
-.tour-keys .tour-key:not([data-size="xs"]):not([data-variant="outline"])::before { content: counter(tour-key); color: var(--muted-foreground); padding-right: calc(var(--px) * 14); margin-right: calc(var(--px) * 2); border-right: calc(var(--px) * 2) solid var(--border); align-self: stretch; display: inline-flex; align-items: center; }
+:where(.tour-keys .tour-key:not([data-size="xs"]):not([data-variant="outline"]))::before { content: counter(tour-key); color: var(--muted-foreground); padding-right: calc(var(--px) * 14); margin-right: calc(var(--px) * 2); border-right: calc(var(--px) * 2) solid var(--border); align-self: stretch; display: inline-flex; align-items: center; }
 .tour-keys .tour-key[aria-busy="true"]::before, .tour-keys .tour-key[aria-pressed="true"]::before { color: inherit; border-color: currentColor; }
 /* a key whose digit was just pressed on the laptop: lit at once, before its request goes */
 .tour-keys .tour-key[data-armed] { border-color: var(--brand); background: var(--brand); color: var(--brand-foreground); }
@@ -248,6 +248,8 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 .tour-wire li[data-lit] { color: var(--foreground); transition: none; }
 .tour-wire li[data-lit] b { color: var(--brand); }
 .tour-wire li[data-bad] > span:nth-child(3), .tour-wire li[data-bad] > span:nth-child(4) { color: var(--destructive); }
+/* a write that changed nothing (refused by a policy): only its "0 rows" is red; its 200 is the truth */
+.tour-wire li[data-none] > span:nth-child(4) { color: var(--destructive); }
 .tour-wire-idle { position: absolute; left: 0; bottom: 0; margin: 0; color: var(--muted-foreground); }
 @media (prefers-reduced-motion: reduce) { .tour-wire li { transition: none; } }
 
