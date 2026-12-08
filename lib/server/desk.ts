@@ -139,7 +139,8 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
     cur && (host || scout) ? db.from('entries').select(ENTRY_COLS).eq('city', cur).order('created_at', { ascending: false }) : none,
     cur && (host || scout) && slices.indexOf('votes') >= 0 ? paged((a, b) => db.from('votes').select(VOTE_COLS).eq('entries.city', cur).eq('kind', 'public').order('id').range(a, b)) : none,
     cur && scout && ev?.f.scouting === 'scores' ? db.from('scores').select('criterion, score, entries!inner(no, city)').eq('scout', d.person.id).eq('entries.city', cur) : none,
-    cur && scout && ev?.f.scouting !== 'scores' ? asUser().then((sb) => sb.rpc('my_scouting', { c: cur })) : none,
+    /* where votes and scouts decide together, a scout votes on the city page like anyone: no votes here */
+    cur && scout && ev?.f.scouting !== 'scores' && ev?.f.decide !== 'both' ? asUser().then((sb) => sb.rpc('my_scouting', { c: cur })) : none,
     cur && host ? db.from('passes').select('id, source, created_at, checked_in_at, checked_in_how, list_email, editor_seen_at, people!passes_person_fkey(id, email, name, auth_user, entries!entries_owner_fkey(no, event))').eq('city', cur).order('created_at', { ascending: false }).limit(5000) : none,
     cur && host ? db.from('scenes').select('id, position, kind, title, data, notes, hidden, event').eq('city', cur).order('position') : none,
     d.super && all.length > 1 ? paged((a, b) => db.from('passes').select('event').order('id').range(a, b)) : none,

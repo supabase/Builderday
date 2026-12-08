@@ -32,7 +32,7 @@ export const JUMPS: { m: number; say: string }[] = [
   { m: 30, say: '30 min' },
   { m: 45, say: '45 min' },
   { m: 59, say: '59 min' },
-  { m: 60, say: '60: counts show, scouts in' },
+  { m: 60, say: '60: counts show' },
   { m: 85, say: '85 min' },
   { m: 90, say: 'Close' },
 ];
