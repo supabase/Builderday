@@ -21,15 +21,6 @@
  * semantic-search query: intent-shaped, one line, zero keyword overlap.
  */
 
-import type { Locale } from "@/lib/tour/i18n/locale";
-import {
-  JA_BRAND_WHAT,
-  JA_CAST_TITLES,
-  JA_OPS_NOTE_GLOSSES,
-  JA_ORDER_STATUS,
-  JA_PRODUCT_BLURBS,
-  JA_VECTOR_QUERY_GLOSS,
-} from "./ja/world";
 
 export interface WorldCastMember {
   key: string;
@@ -257,8 +248,6 @@ export const WORLD_ORDER_PLAN: { email: string; count: number }[] = [
   { email: WORLD_OTHER_CUSTOMERS[3].email, count: 9 },
 ];
 
-export const WORLD_ORDER_TOTAL = WORLD_ORDER_PLAN.reduce((n, p) => n + p.count, 0);
-
 /** Where the catalog masters live in the private bucket before a session copies them. */
 export const WORLD_CATALOG_PREFIX = "tour/catalog";
 
@@ -273,10 +262,6 @@ export interface WorldDisplay {
   castTitle: (key: string, fallback: string) => string;
   productBlurb: (sku: string) => string | undefined;
   orderStatus: (status: string) => string;
-  /** A translation shown beside `WORLD_OPS_NOTES[i]`, which is still what gets sent. */
-  opsNoteGloss: (index: number) => string | null;
-  /** A translation shown beside `WORLD_VECTOR_QUERY`, which is still what gets searched. */
-  vectorQueryGloss: string | null;
 }
 
 const WORLD_DISPLAY_EN: WorldDisplay = {
@@ -284,19 +269,8 @@ const WORLD_DISPLAY_EN: WorldDisplay = {
   castTitle: (_key, fallback) => fallback,
   productBlurb: (sku) => WORLD_CATALOG.find((p) => p.sku === sku)?.blurb,
   orderStatus: (status) => status,
-  opsNoteGloss: () => null,
-  vectorQueryGloss: null,
 };
 
-const WORLD_DISPLAY_JA: WorldDisplay = {
-  brandWhat: JA_BRAND_WHAT,
-  castTitle: (key, fallback) => JA_CAST_TITLES[key] ?? fallback,
-  productBlurb: (sku) => JA_PRODUCT_BLURBS[sku] ?? WORLD_DISPLAY_EN.productBlurb(sku),
-  orderStatus: (status) => JA_ORDER_STATUS[status] ?? status,
-  opsNoteGloss: (index) => JA_OPS_NOTE_GLOSSES[index] ?? null,
-  vectorQueryGloss: JA_VECTOR_QUERY_GLOSS,
-};
-
-export function worldFor(locale: Locale): WorldDisplay {
-  return locale === "ja" ? WORLD_DISPLAY_JA : WORLD_DISPLAY_EN;
+export function worldFor(): WorldDisplay {
+  return WORLD_DISPLAY_EN;
 }

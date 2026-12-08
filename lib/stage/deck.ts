@@ -27,8 +27,7 @@ export const TO_SUBMIT = 'To submit, sign in with Supabase. A host checks you in
 export const TO_VOTE = 'Anyone can vote: sign in with a Supabase account.';
 /* Live: building and voting are one 90-minute block, so one scene carries both */
 export const BUILD_NOTES = 'Start the clock here. Counts show at 60: read the top 3 out from then. Pick what the wall shows, or put one project in the spotlight.';
-/* plain words for a room of mostly non-native speakers: each rule says what to do (Jonny: "Ask your agent to push code regularly") */
-export const RULES = ['Start a new public GitHub repository today.', 'Ask your agent to push your code often.', 'Build anything. It must use Supabase.'];
+export const RULES = ['Start a new public repository today.', 'Ask your agent to push code regularly, not all at the end.', 'Build anything, as long as it uses Supabase.'];
 
 /* The Supabase tour (owner, 2026-12-04: "not meant to explain what the platform is but what supabase is"): the
    question, one product a press, then the whole project. Each product is shown working on this event's own data (the
@@ -46,7 +45,7 @@ export const SUPA: Supa[] = [
 export const SUPA_PRODUCTS = SUPA.filter((x) => x.key !== 'ask' && x.key !== 'one');
 
 /* How it works: the 90-minute block on its timeline, one beat a press, then the rules */
-export const HOW_STEPS = ['90 minutes', 'Build and submit', 'Anyone can vote', 'Vote numbers show at minute 60', 'Voting closes at minute 90', 'The rules'];
+export const HOW_STEPS = ['90 mins', 'Anyone can vote', 'Counts show at 60', 'All closes at 90', 'The rules'];
 
 const sc = (city: string, position: number, kind: SceneKind, title: string, notes: string, data: SceneData = {}, hidden = false): SceneRow =>
   ({ id: city + '-' + position, city, position, kind, title, data, notes, hidden });
@@ -62,16 +61,16 @@ export function defaultDeck(city: string, sample = false): SceneRow[] {
   ];
   if (sample) deck.push(sc(city, p(), 'speaker', 'Speaker: Ana Costa', 'Sample speaker slide. Hosts add their own on the desk.', { name: 'Ana Costa', role: 'Developer advocate, Supabase', line: 'Ship it before lunch.' }));
   deck.push(
-    /* the day: what the room wonders on sitting down (what you can win, how the 90 minutes run) */
-    sc(city, p(), 'prizes', 'The prizes', 'First the city prize, then the global 1st, 2nd and 3rd.', {}, !HAS_FINAL),
-    sc(city, p(), 'how', 'How it works', 'One beat a press: build, vote, the counts at 60, the close at 90. Then the rules.'),
-    /* the toolkit: the platform tour's chapters (lib/tour/slides.ts) in place of our own "What Supabase is", which stays
-       in the deck hidden; it ends on the numbers, who builds on it and Prototype to Petabyte */
+    /* hidden: the platform tour's slides below say what Supabase is */
     sc(city, p(), 'supabase', 'What Supabase is', 'Ask the question, let it sit, then one product a press. Each shows this event’s own data.', {}, true),
+    sc(city, p(), 'question', 'What is Supabase?', 'Most of the room may never have coded. Ask, then let it sit.'),
+    /* the platform tour's chapters as slides (lib/tour/slides.ts) */
     ...TOUR_SLIDES.map((t) => sc(city, p(), 'chapter', t.title, t.notes, { chapter: t.chapter })),
     sc(city, p(), 'line', 'Prototype to Petabyte', 'Today’s project is the prototype. The same backend goes all the way.'),
-    /* build: the site, how to submit, then the clock */
-    sc(city, p(), 'tour', 'The site', 'The city page, live. One part a press.'),
+    sc(city, p(), 'how', 'How it works', 'One beat a press: build, vote, the counts at 60, the close at 90. Then the rules.'),
+    sc(city, p(), 'prizes', 'The prizes', 'First the city prize, then the global 1st, 2nd and 3rd.', {}, !HAS_FINAL),
+    /* hidden: the platform tour's slides take its place */
+    sc(city, p(), 'tour', 'The site', 'The city page, live. One part a press.', {}, true),
     sc(city, p(), 'submit', 'How to submit', 'From your agent, then the web. Both need a check-in at the door. Not on the list: a host adds them on the desk; they can vote meanwhile.'),
     sc(city, p(), 'questions', 'Questions?', 'Then go to Live and start the clock.'),
     sc(city, p(), 'building', 'Live', BUILD_NOTES),
@@ -117,17 +116,19 @@ export const placesShown = (step: number) => Math.max(0, Math.min(3, step - TOP3
 /* a scene of a kind the wall no longer draws is left out wherever it is still stored: the tombola (removed 2026-12-04)
    and voting (folded into Live the same day: building and voting are one block); the old Supabase and rules slides
    (the question, the needs, say, the deadline, the rules), folded into the Supabase tour and How it works */
-export const GONE = new Set(['tombola', 'voting', 'question', 'needs', 'say', 'deadline', 'rules']);
+export const GONE = new Set(['tombola', 'voting', 'needs', 'say', 'deadline', 'rules']);
 /* a tour chapter the tour no longer has (removed from lib/tour/content.ts) is left out the same way */
 const goneChapter = (s: SceneRow) => s.kind === 'chapter' && !chapterOf(s.data.chapter);
 export const visible = (deck: SceneRow[]) => deck.filter((s) => !s.hidden && !GONE.has(s.kind) && !goneChapter(s)).sort((a, b) => a.position - b.position);
-/* the talk's three parts, named in the head band: the day (what the room wonders first), the toolkit (the platform
-   tour), build. A host's own slide (speaker, words, link, product) belongs to the part of the scene before it. */
-export const PARTS = ['The day', 'The toolkit', 'Build'] as const;
+/* the talk's parts, named in the head band, in the deck's order: welcome, the toolkit (what Supabase is, the platform
+   tour, Prototype to Petabyte), the day (how it works, the prizes), build (the site, how to submit, the clock). A host's
+   own slide (speaker, words, link, product) belongs to the part of the scene before it. */
+export const PARTS = ['Welcome', 'The toolkit', 'The day', 'Build'] as const;
 const PART_OF: Partial<Record<SceneKind, number>> = {
-  doors: 0, welcome: 0, prizes: 0, how: 0,
-  supabase: 1, chapter: 1, line: 1,
-  tour: 2, submit: 2, questions: 2, building: 2, showcase: 2, top3: 2, final: 2,
+  doors: 0, welcome: 0,
+  question: 1, supabase: 1, chapter: 1, line: 1,
+  how: 2, prizes: 2,
+  tour: 3, submit: 3, questions: 3, building: 3, showcase: 3, top3: 3, final: 3,
 };
 /* where a scene sits in the shown deck: its part, and how far through the deck it is (0 to 1) */
 export function placeIn(deck: SceneRow[], id: string): { part: number; at: number } {

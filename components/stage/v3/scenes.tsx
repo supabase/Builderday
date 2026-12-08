@@ -1,6 +1,5 @@
 'use client';
 import { useEffect, useState, type ReactNode } from 'react';
-import { withTestIds } from '@/lib/test-run';
 import { CITIES, EVENT, HAS_FINAL, PICK_WHEN } from '@/lib/day-data';
 import { CODE } from '@/lib/places';
 import { PRIZES, PRIZE_SHEET, credits } from '@/lib/prizes';
@@ -32,11 +31,6 @@ export type P = SceneProps & LiveProps & { live?: LiveView | null; pick?: string
 const cap = (s: string) => s.replace(/^an? /, '').replace(/^./, (c) => c.toUpperCase());
 const plural = (n: number, w: string) => n + ' ' + w + (n === 1 ? '' : 's');
 const ORD = ['1st', '2nd', '3rd'];
-const COUNTRY: Record<string, string> = withTestIds({
-  seoul: 'South Korea', singapore: 'Singapore', peshawar: 'Pakistan', nouakchott: 'Mauritania', london: 'United Kingdom', rosario: 'Argentina',
-  santiago: 'Chile', manta: 'Ecuador', 'new-york': 'United States', toronto: 'Canada', 'san-salvador': 'El Salvador', austin: 'United States',
-  'mexico-city': 'Mexico', 'san-francisco': 'United States', internal: 'Supabase',
-});
 /* the frames' date: "Dec 10" (no year) */
 const DAY = EVENT.date.replace(/^(\d+) (\w{3})\w* \d+$/, '$2 $1');
 
@@ -104,7 +98,7 @@ function Doors(p: P) {
   /* no clock time: building starts when the host says go */
   return (
     <div className="v3-sc v3-doors">
-      <Two a={name} b={COUNTRY[c.id] ?? EVENT.name} size={name.length > 10 ? 'd' : 'x'} />
+      <Two a={name} size={name.length > 10 ? 'd' : 'x'} />
       <Cells tag="Scan to sign in" items={[DAY, c.build_min + ' minutes', ...(c.here != null ? [c.here + ' checked in'] : [])]} />
       {p.url ? <div className="v3-doors-qr"><Door url={p.url} /></div> : null}
     </div>
@@ -171,7 +165,7 @@ function Line({ step }: P) {
 }
 
 function Prizes({ step }: P) {
-  const { name } = useWall(), n = CITIES.length * EVENT.finalists;
+  const { name } = useWall();
   if (!HAS_FINAL) return <OneLine line="Bragging rights." top="Today's prize" />;
   return (
     <div className="v3-sc v3-needs">

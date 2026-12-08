@@ -9,7 +9,6 @@
  * never collide, and cleanup on reset keeps the tour endlessly re-runnable.
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import dynamic from "next/dynamic";
 import { AnimatePresence, m } from "motion/react";
 import QRCode from "qrcode";
 import { ImageUp } from "lucide-react";
@@ -17,16 +16,11 @@ import { createClient, createRealtimePeer, tourFetch } from "@/components/tour/c
 import { record, wireFetchAs } from "@/components/tour/wire";
 import { at } from "@/lib/routes";
 import { Button } from "@/components/tour/button";
-import { studioFor } from "@/lib/tour/config";
 import { useTenant } from "@/components/tour/tenant";
 import { cn } from "@/lib/tour/utils";
 import { BrandChip } from "@/components/tour/brand-chip";
-import type { TourOpener } from "@/lib/tour/stack";
 import { ProductGlyph } from "@/components/tour/product-glyph";
 import type { SupabaseProduct } from "@/lib/tour/demo-types";
-import { customerLogoBase } from "@/lib/tour/branding-urls";
-import { brandSlug } from "@/lib/tour/logos";
-import snippets from "@/lib/tour/snippets.generated.json";
 import {
   WORLD_BOARD_TILES,
   WORLD_CAST,
@@ -36,13 +30,9 @@ import {
   WORLD_VECTOR_QUERY,
   worldFor,
 } from "@/lib/tour/world";
-import type { OpenerData, TourFacts, TourStats } from "@/lib/tour/types";
-import { multigresDiagramFor } from "@/lib/tour/multigres";
-import { useCopy, useLocale } from "@/lib/tour/i18n/locale-context";
+import type { OpenerData, TourFacts } from "@/lib/tour/types";
+import { useCopy } from "@/lib/tour/i18n/locale-context";
 import { PROOF_COPY } from "./proofs.copy";
-import { loadFlowDiagram } from "@/components/tour/flow-diagram-loader";
-
-const FlowDiagram = dynamic(loadFlowDiagram, { ssr: false });
 
 /* ── opener ─────────────────────────────────────────────────────────── */
 
@@ -859,191 +849,6 @@ export function TeamNotesProof() {
 }
 
 
-/**
- * The one line per panel carrying the platform's own response. `brand` marks a
- * live status line, which is what DESIGN.md reserves it for; `denied` is a real
- * HTTP error code, so it reads as one.
- */
-
-/* ── auth: one token, one policy, the rows it allows ────────────────── */
-
-interface IdentityResult {
-  cast: string;
-  displayName: string;
-  title: string;
-  claims: Record<string, string>;
-  orders: { order_ref: string; product: string; status: string; total_cents: number }[];
-  visible: number;
-  total: number;
-}
-
-/** Reserved row slots, so flipping identities never changes the frame's height. */
-const ORDER_SLOTS = 3;
-
-/**
- * The Auth chapter.
- *
- * This used to decode the current session's JWT on mount and print the claims.
- * Everything about that was true and none of it looked live — a printed token
- * is indistinguishable from a screenshot of one, and the chapter's own line
- * ("every claim you just watched the database enforce came from this token")
- * had nothing on screen backing it. The explain card even cited a persona
- * swap the surface never performed.
- *
- * So the token now does something. One lever signs in as the other customer,
- * and the claims and the row set change in the same frame: `sub` moves, and
- * the orders under it move with it, against a policy printed beside them
- * straight out of the migration. The denominator is the whole point — "4 of
- * 61" shows the filtering happening, where "4 orders" would ask the room to
- * remember a number from the previous screen.
- *
- * Panels revalidate stale-while-showing: the previous identity stays up,
- * dimmed, until the new one lands. Nothing collapses under the viewer.
- */
-export function IdentityProof() {
-  const t = useCopy(PROOF_COPY);
-  const world = worldFor(useLocale());
-  const [castKey, setCastKey] = useState(WORLD_CAST[0].key);
-  const [data, setData] = useState<IdentityResult | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async (key: string) => {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await tourFetch("/api/tour/identity", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cast: key }),
-      });
-      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "sign-in failed");
-      setData((await res.json()) as IdentityResult);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "sign-in failed");
-    } finally {
-      setBusy(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load(castKey);
-  }, [castKey, load]);
-
-  const other = WORLD_CAST.find((c) => c.key !== castKey) ?? WORLD_CAST[1];
-  const policy = (snippets as Record<string, { code?: string }>)["tour-orders-policy"]?.code ?? "";
-
-  return (
-    <div className="w-full max-w-5xl space-y-4">
-      <div className="grid gap-3 md:grid-cols-[minmax(0,calc(var(--px)*640))_1fr]">
-        {/* claims — the token, decoded */}
-        <div className="rounded-xl border bg-card">
-          <p className="border-b px-3 py-2 text-xs font-medium text-muted-foreground">
-            {t.claimsTitle}
-          </p>
-          <dl
-            className={cn(
-              "transition-opacity duration-200",
-              busy && "opacity-50"
-            )}
-            data-testid="tour-identity-claims"
-          >
-            {["sub", "email", "role", "exp"].map((k) => (
-              <div key={k} className="flex gap-3 px-3 py-2">
-                <dt className="w-14 shrink-0 font-mono text-xs text-muted-foreground">
-                  {k}
-                </dt>
-                <dd
-                  key={`${k}-${data?.claims?.[k] ?? ""}`}
-                  className={cn(
-                    "truncate font-mono text-xs",
-                    k === "sub" && "float-in text-brand"
-                  )}
-                >
-                  {data?.claims?.[k] ?? "\u00A0"}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-
-        {/* the policy that token is judged by, and what it returned */}
-        <div className="flex flex-col rounded-xl border bg-card">
-          <p className="border-b px-3 py-2 text-xs font-medium text-muted-foreground">
-            {t.policyBefore}<span className="font-mono">tour.orders</span>{t.policyAfter}
-          </p>
-          <Sql code={policy} className="px-3 py-2" />
-          <p
-            className="px-3 py-2 text-sm"
-            data-testid="tour-identity-count"
-          >
-            {data ? (
-              t.visibleOf(<span className="text-brand">{data.visible}</span>, data.total)
-            ) : (
-              <span className="text-muted-foreground">{t.readingLower}</span>
-            )}
-          </p>
-          <ul
-            className={cn(
-              "transition-opacity duration-200",
-              busy && "opacity-50"
-            )}
-            data-testid="tour-identity-orders"
-          >
-            {Array.from({ length: ORDER_SLOTS }).map((_, i) => {
-              const order = data?.orders?.[i];
-              return (
-                <li
-                  key={i}
-                  className="flex h-8 items-center gap-3 px-3 font-mono text-xs"
-                >
-                  {order ? (
-                    <span
-                      key={order.order_ref}
-                      className="float-in flex w-full items-center gap-3"
-                    >
-                      <span className="w-16 shrink-0 text-muted-foreground">
-                        {order.order_ref}
-                      </span>
-                      <span className="truncate">{order.product}</span>
-                      <span className="ml-auto shrink-0 text-muted-foreground">
-                        {world.orderStatus(order.status)}
-                      </span>
-                    </span>
-                  ) : (
-                    <span className="text-muted-foreground/40">—</span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </div>
-
-      {/* the single lever */}
-      <div className="flex h-9 items-center gap-3">
-        <Button
-          onClick={() => setCastKey(other.key)}
-          disabled={busy}
-          data-testid="tour-identity-switch"
-        >
-          {busy ? t.signingIn : t.signInAs(other.displayName.split(" ")[0])}
-        </Button>
-        <span className="truncate text-sm text-muted-foreground">
-          {error ? (
-            <span className="text-destructive">{t.err(error)}</span>
-          ) : data ? (
-            t.signedInAs(data.displayName, world.castTitle(data.cast, data.title))
-          ) : (
-            "\u00A0"
-          )}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-
 /* ── auth: provider showcase ────────────────────────────────────────── */
 
 const SSO_PROVIDERS = [
@@ -1108,44 +913,10 @@ function ProviderSet({ label, providers }: { label: string; providers: string[] 
   );
 }
 
-/* the same providers as one still line for the wall, under the Auth slide's table (the full set of logos does not fit
-   between the wall's bands): the first social providers, then the enterprise sign-in and the rest, in plain words */
-export function AuthProvidersLine() {
-  const t = useCopy(PROOF_COPY);
-  return (
-    <p className="truncate text-sm text-muted-foreground">
-      <span className="text-foreground">{t.socialLabel}:</span> {SOCIAL_PROVIDERS.slice(0, 6).join(" · ")}
-      <span className="px-3">/</span>
-      <span className="text-foreground">{SSO_PROVIDERS.slice(0, 3).join(" · ")}</span>
-    </p>
-  );
-}
-
-export function AuthProviders({ opener }: { opener?: TourOpener }) {
+export function AuthProviders() {
   const t = useCopy(PROOF_COPY);
   return (
     <div className="max-w-2xl space-y-5">
-      {/* The AWS room's one on-screen AWS name in a live chapter: a provider
-          Supabase documents, not a claim that this chapter calls it. First,
-          so it stays above the fold at 1280×720. */}
-      {opener === "aws" ? (
-        <div data-testid="auth-third-party-cognito">
-          <p className="text-sm font-medium">{t.byoAuth}</p>
-          <div className="mt-3 flex items-center gap-2.5 text-sm">
-            <BrandChip
-              name="AWS"
-              exactSrc="/tour-logos/aws.png"
-              className="size-9 border-2 border-background shadow-sm"
-            />
-            <span>
-              <span className="font-medium">Amazon Cognito</span>{" "}
-              <span className="text-muted-foreground">
-                {t.cognitoTail}
-              </span>
-            </span>
-          </div>
-        </div>
-      ) : null}
       <ProviderSet label={t.ssoLabel} providers={SSO_PROVIDERS} />
       <ProviderSet label={t.socialLabel} providers={SOCIAL_PROVIDERS} />
       <p className="text-sm text-muted-foreground">
@@ -1694,7 +1465,6 @@ export function EnrichProof({ sessionSlug }: { sessionSlug: string | null }) {
   const [chorusOn, setChorusOn] = useState(false);
   const [received, setReceived] = useState(false);
   const busy = phase === "sent" || phase === "model" || phase === "landing";
-  const noteGloss = worldFor(useLocale()).opsNoteGloss(noteIndex);
   // Synchronous re-entry guard: two native event dispatches in the same
   // task (button onClick + window keydown) can both see the same stale
   // `busy` state, so `busy` alone can't prevent a double-fire.
@@ -1820,12 +1590,6 @@ export function EnrichProof({ sessionSlug }: { sessionSlug: string | null }) {
             </span>
             {"})"}
           </pre>
-          {noteGloss ? (
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {t.noteGlossPrefix}
-              {noteGloss}
-            </p>
-          ) : null}
           <div className="mt-auto flex items-center gap-3">
             <Button onClick={run} disabled={busy || !sessionSlug} aria-busy={busy} data-testid="tour-enrich-run">
               {busy ? t.running : t.runRequest}
@@ -2033,7 +1797,7 @@ export function RealtimeDuet({
   places?: [DuetPlace, DuetPlace];
 }) {
   const t = useCopy(PROOF_COPY);
-  const world = worldFor(useLocale());
+  const world = worldFor();
   const [positions, setPositions] = useState<Record<string, { x: number; y: number }>>(
     () => Object.fromEntries(WORLD_BOARD_TILES.map((t) => [t.id, { x: t.x, y: t.y }]))
   );
@@ -2642,8 +2406,7 @@ function GuestCursors({ guests }: { guests: Record<string, DuetGuest> }) {
  */
 export function VectorProof() {
   const t = useCopy(PROOF_COPY);
-  const world = worldFor(useLocale());
-  const queryGloss = world.vectorQueryGloss;
+  const world = worldFor();
   const [query, setQuery] = useState(WORLD_VECTOR_QUERY);
   const [results, setResults] = useState<
     {
@@ -2691,15 +2454,6 @@ export function VectorProof() {
           {t.search}
         </Button>
       </div>
-      {/* Japanese rooms read a translation of the tuned query; the query sent
-          and shown stays English, because the corpus, the keyword half of the
-          search and booth offline mode's recordings are all English. The line
-          holds its height while the presenter edits, so nothing below moves. */}
-      {queryGloss ? (
-        <p className="h-4 text-xs text-muted-foreground" data-testid="tour-vector-gloss">
-          {query === WORLD_VECTOR_QUERY ? t.queryGloss(queryGloss) : "\u00A0"}
-        </p>
-      ) : null}
       {failed ? (
         <p className="font-mono text-xs text-destructive" data-testid="tour-vector-error">
           {failed}
@@ -2753,9 +2507,8 @@ export function VectorProof() {
                   </span>
                 </p>
                 <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-                  {/* In Japanese, a product's own blurb, so the room can read
-                      the top result against the query. Documents without a
-                      product keep their English passage. */}
+                  {/* a product's own blurb, so the room can read the top
+                      result against the query; other documents show their passage */}
                   {(r.product && world.productBlurb(r.product.sku)) ??
                     `${r.preview.replace(/^#+\s*/, "")}…`}
                 </p>
@@ -2764,124 +2517,6 @@ export function VectorProof() {
           ))}
         </div>
       ) : null}
-    </div>
-  );
-}
-
-/* ── platform: this deck is a Supabase app ──────────────────────────── */
-
-export function StudioProof() {
-  const { supabaseUrl, projectRef } = useTenant();
-  const studio = studioFor(supabaseUrl, projectRef);
-  const t = useCopy(PROOF_COPY);
-  const [stats, setStats] = useState<TourStats | null>(null);
-  useEffect(() => {
-    tourFetch("/api/tour/stats")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setStats(d?.stats ?? null))
-      .catch(() => null);
-  }, []);
-
-  // The counts are the proof, so they get the opener's scale rather than a
-  // table row each. What every number means is the presenter's line.
-  return (
-    <div className="space-y-8">
-      <dl className="grid max-w-4xl grid-cols-5 gap-6">
-        <StatTile k={t.statUsers} v={stats?.users} />
-        <StatTile k={t.statSessions} v={stats?.sessions} />
-        <StatTile k={t.statEnrichments} v={stats?.enrichments} />
-        <StatTile k={t.statNotes} v={stats?.notes} />
-        <StatTile k={t.statObjects} v={stats?.storageObjects} />
-      </dl>
-      {studio ? (
-        <Button asChild variant="outline">
-          <a href={`${studio}/editor?schema=tour`} target="_blank" rel="noreferrer">
-            {t.openStudio}
-          </a>
-        </Button>
-      ) : null}
-    </div>
-  );
-}
-
-function StatTile({ k, v }: { k: string; v?: number }) {
-  return (
-    // dt leads in the markup for a valid list; the number reads first on screen.
-    <div className="flex flex-col-reverse pt-3">
-      <dt className="mt-1 text-sm text-muted-foreground">{k}</dt>
-      <dd className="text-4xl font-medium tabular-nums tracking-tight">
-        {v ?? "\u00A0"}
-      </dd>
-    </div>
-  );
-}
-
-/**
- * Supabase Compute (private alpha, https://supabase.com/compute). Nothing to
- * call yet, so the proof is what it runs, in the room's words: the two
- * workload shapes and the one deploy command. The chapter badge carries the
- * status; nothing here claims it is generally available.
- */
-export function ComputeProof() {
-  const t = useCopy(PROOF_COPY);
-  return (
-    <div className="max-w-4xl space-y-4" data-testid="tour-compute">
-      <div className="grid grid-cols-2 gap-4">
-        <ComputeShape
-          kind={t.sandboxKind}
-          what={t.sandboxWhat}
-          detail={t.sandboxDetail}
-        />
-        <ComputeShape
-          kind={t.serviceKind}
-          what={t.serviceWhat}
-          detail={t.serviceDetail}
-        />
-      </div>
-      <div className="inline-flex w-fit items-center rounded-xl border px-4 py-3">
-        <code className="font-mono text-sm">
-          <span className="text-muted-foreground">$ </span>supabase compute deploy
-        </code>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Multigres (private alpha, supabase.com/blog/multigres-private-alpha). A
- * scripted failover on the shared diagram renderer, one step per arrow press:
- * three zones, zone a goes down, a replica is promoted. The line underneath
- * names both stages in Supabase's own words; sharding is not drawn.
- */
-export function MultigresProof({ step }: { step: number }) {
-  const t = useCopy(PROOF_COPY);
-  const diagram = multigresDiagramFor(useLocale());
-  const s = diagram.steps[Math.min(step, diagram.steps.length - 1)];
-  return (
-    <div className="max-w-5xl space-y-3" data-testid="tour-multigres">
-      <div className="aspect-[1100/540] h-[clamp(340px,56vh,560px)] max-w-full">
-        <FlowDiagram diagram={diagram} step={s} stepIndex={Math.min(step, diagram.steps.length - 1)} />
-      </div>
-      <p className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-foreground" data-testid="multigres-status">
-        <span className="flex items-center gap-2">
-          {t.highAvailability}
-          <span className="rounded-full border px-2.5 py-0.5 font-mono text-xs">{t.privateAlpha}</span>
-        </span>
-        <span className="flex items-center gap-2">
-          {t.sharding}
-          <span className="rounded-full border px-2.5 py-0.5 font-mono text-xs">{t.inDevelopment}</span>
-        </span>
-      </p>
-    </div>
-  );
-}
-
-function ComputeShape({ kind, what, detail }: { kind: string; what: string; detail: string }) {
-  return (
-    <div className="flex flex-col gap-2 rounded-xl border bg-card p-5">
-      <span className="text-xs font-medium text-muted-foreground">{kind}</span>
-      <span className="text-xl font-medium tracking-tight [text-wrap:balance]">{what}</span>
-      <span className="text-sm text-muted-foreground">{detail}</span>
     </div>
   );
 }

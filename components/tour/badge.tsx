@@ -34,10 +34,6 @@ const PRODUCT_STYLES: Record<SupabaseProduct, { label: string; cls: string }> =
     },
   };
 
-export function productLabel(product: SupabaseProduct): string {
-  return PRODUCT_STYLES[product].label;
-}
-
 /** The chapter's product, at the head of a slide: its glyph drawn in ink and its name in the wall's mono capitals
  *  (Broadcast's label), never a coloured square: products are told apart by name and glyph (deck plan, Q15). */
 export function ProductBadge({

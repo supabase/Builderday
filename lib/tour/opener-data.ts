@@ -1,8 +1,5 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { OpenerData, TourFacts } from "@/lib/tour/types";
-
-export type { OpenerData };
 
 /** Reference customers' marks, keyed by brand slug, at their ACTUAL extension. */
 export async function listCustomerLogos(
@@ -28,19 +25,4 @@ export async function listCustomerLogos(
   } catch {
     return {};
   }
-}
-
-export async function loadTourFacts(admin: SupabaseClient): Promise<TourFacts | null> {
-  const { data } = await admin
-    .schema("tour")
-    .from("content")
-    .select("facts")
-    .eq("id", "default")
-    .maybeSingle();
-  return (data?.facts as TourFacts | undefined) ?? null;
-}
-
-export async function loadOpenerData(admin: SupabaseClient): Promise<OpenerData> {
-  const [facts, logos] = await Promise.all([loadTourFacts(admin), listCustomerLogos(admin)]);
-  return { facts, logos };
 }

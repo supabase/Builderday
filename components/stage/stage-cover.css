@@ -50,6 +50,8 @@
 
 .stc-hosted { display: inline-flex; white-space: nowrap; align-items: center; gap: calc(14 * var(--px)); font: 400 calc(30 * var(--px))/1.4 var(--font-geist), sans-serif; color: var(--ink-2); }
 .stc-sb { height: calc(40 * var(--px)); width: auto; display: block; }
+.stc-sb-ink, .sw[data-tone="light"] .stc-sb:not(.stc-sb-ink) { display: none; }
+.sw[data-tone="light"] .stc-sb-ink { display: block; }
 .stc-x { font-size: calc(32 * var(--px)); }
 .stc-pt { height: calc(var(--h, 32) * var(--px)); width: auto; display: block; }
 

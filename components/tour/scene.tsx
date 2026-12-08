@@ -1,8 +1,6 @@
 'use client';
 import { type CSSProperties, useEffect, useState } from 'react';
-import dynamic from 'next/dynamic';
 import { chapterOf } from '@/lib/tour/slides';
-import { TOUR_DIAGRAM } from '@/lib/tour/diagram';
 import type { TourChapter } from '@/lib/tour/types';
 import { ProductBadge } from './badge';
 import { StackBuild } from './stack-build';
@@ -10,8 +8,7 @@ import { PLACE, ZONE, localTime } from '@/lib/places';
 import type { DuetPlace } from './proofs';
 import { prefetchStats } from './proofs';
 import { CustomerWall } from './proofs';
-import { AuthTableProof, TeamNotesProof, EnrichProof, IdentityProof, RealtimeDuet, StatsProof, StorageProof, StudioProof, TableProof, VectorProof, ComputeProof, MultigresProof } from './proofs';
-import { loadFlowDiagram } from './flow-diagram-loader';
+import { AuthTableProof, TeamNotesProof, EnrichProof, RealtimeDuet, StatsProof, StorageProof, TableProof, VectorProof } from './proofs';
 import { TourProvider } from './tenant';
 import { useTour } from './session';
 import { useTone } from '@/components/stage/tone';
@@ -28,18 +25,16 @@ import './tour.css';
 
 /* the wall's own frame: the same margins as the wall's scenes, under the logo bar (components/stage/stage.css) */
 const FRAME: CSSProperties = { position: 'absolute', inset: 0 };
-/* between Broadcast's head and foot bands (115 px each), with the same gaps as its own scenes (v3.css .sw-in) */
 /* Broadcast draws a 115 px head and foot band, so its padding is 163 / 155 (v3.css .sw-in); the looks without bands
    keep the wall's own margins */
 const PAD_CAST: CSSProperties = { padding: 'calc(163 * var(--px)) var(--sx) calc(155 * var(--px))' };
 const PAD: CSSProperties = { padding: 'calc(var(--sy) + 102 * var(--px)) var(--sx) var(--sy)' };
-const FlowDiagram = dynamic(loadFlowDiagram, { ssr: false });
 
 /* the wall's scene props this needs (components/stage/intro.tsx SceneProps) */
-/* the chapters that read the tour project live; the rest (the opening build, the diagram) draw without it */
+/* the chapters that read the tour project live; the opening build and the customers draw without it */
 /* the live slides that talk to the database get the wire along their foot (wire.tsx) */
 const WIRED = ['table', 'auth-jwt', 'auth-select', 'storage', 'functions', 'realtime', 'vector'];
-const LIVE = ['stats', 'table', 'auth-jwt', 'auth-select', 'storage', 'functions', 'realtime', 'vector', 'studio'];
+const LIVE = ['stats', 'table', 'auth-jwt', 'auth-select', 'storage', 'functions', 'realtime', 'vector'];
 
 type Props = { s: { data: { chapter?: string }; title: string }; step: number; city: { id: string } };
 
@@ -109,18 +104,6 @@ function Proof({ chapter, step, session, city }: { chapter: TourChapter; step: n
     case 'functions': return <EnrichProof sessionSlug={session} />;
     case 'realtime': return <RealtimeDuet sessionSlug={session} step={step} places={duetPlaces(city)} />;
     case 'vector': return <VectorProof />;
-    case 'studio': return <StudioProof />;
-    case 'compute': return <ComputeProof />;
-    case 'multigres': return <MultigresProof step={step} />;
-    case 'diagram': {
-      const i = Math.min(step, TOUR_DIAGRAM.steps.length - 1), cur = TOUR_DIAGRAM.steps[i];
-      return (
-        <div className="flex flex-col gap-4">
-          <div className="h-[calc(var(--px)*560)] overflow-hidden rounded-xl border"><FlowDiagram diagram={TOUR_DIAGRAM} step={cur} stepIndex={i} /></div>
-          <p className="max-w-4xl text-lg leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">{cur.title}. </span>{cur.narration}</p>
-        </div>
-      );
-    }
     default: return null;
   }
 }

@@ -35,11 +35,11 @@ export function Hosted({ partners = [] }: { partners?: Partner[] }) {
   return (
     <p className="stc-hosted">
       <span>Hosted by</span>
-      {/* the wordmark in white on the dark wall, in near-black on the light one; the symbol keeps its own green */}
       {/* eslint-disable-next-line @next/next/no-img-element -- a fixed brand lockup, drawn at the wall's size */}
-      <img className="stc-sb stc-sb-dark" src={at('/stage/supabase.svg')} alt="Supabase" />
-      {/* eslint-disable-next-line @next/next/no-img-element -- the same lockup for the light wall */}
-      <img className="stc-sb stc-sb-light" src={at('/stage/supabase-light.svg')} alt="Supabase" />
+      <img className="stc-sb" src={at('/stage/supabase.svg')} alt="Supabase" />
+      {/* the light wall's copy: the same lockup with dark letters (stage-cover.css shows one per tone) */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- a fixed brand lockup, drawn at the wall's size */}
+      <img className="stc-sb stc-sb-ink" src={at('/stage/supabase-ink.svg')} alt="" aria-hidden="true" />
       {partners.map((pt) => (
         <Fragment key={pt.logo}>
           <span className="stc-x" aria-hidden="true">×</span>
