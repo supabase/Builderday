@@ -17,6 +17,7 @@ import { useTour } from './session';
 import { useTone } from '@/components/stage/tone';
 import { Moves } from '@/components/shared/moves';
 import { Wire } from './wire';
+import { useWall } from '@/components/stage/use';
 import './tour.css';
 
 /* A platform-tour chapter as a slide on the wall: the console's chapter frame (badge, headline, the live proof),
@@ -28,7 +29,10 @@ import './tour.css';
 /* the wall's own frame: the same margins as the wall's scenes, under the logo bar (components/stage/stage.css) */
 const FRAME: CSSProperties = { position: 'absolute', inset: 0 };
 /* between Broadcast's head and foot bands (115 px each), with the same gaps as its own scenes (v3.css .sw-in) */
-const PAD: CSSProperties = { padding: 'calc(163 * var(--px)) var(--sx) calc(155 * var(--px))' };
+/* Broadcast draws a 115 px head and foot band, so its padding is 163 / 155 (v3.css .sw-in); the looks without bands
+   keep the wall's own margins */
+const PAD_CAST: CSSProperties = { padding: 'calc(163 * var(--px)) var(--sx) calc(155 * var(--px))' };
+const PAD: CSSProperties = { padding: 'calc(var(--sy) + 102 * var(--px)) var(--sx) var(--sy)' };
 const FlowDiagram = dynamic(loadFlowDiagram, { ssr: false });
 
 /* the wall's scene props this needs (components/stage/intro.tsx SceneProps) */
@@ -41,7 +45,7 @@ type Props = { s: { data: { chapter?: string }; title: string }; step: number; c
 
 export function TourChapterScene({ s, step, city }: Props) {
   /* the wall's tone: dark, or the console's light projector theme */
-  const tone = useTone();
+  const tone = useTone(), cast = useWall().cfg.dir === 'broadcast';
   const chapter = chapterOf(s.data.chapter);
   const { tour, ready, session } = useTour(city.id);
   /* the wire shows only this slide's requests: from the moment the slide arrived */
@@ -57,7 +61,7 @@ export function TourChapterScene({ s, step, city }: Props) {
           <Note text="The platform tour’s Supabase project is not set up on this server." />
         ) : (
           <Moves><TourProvider tour={tour}>
-            <main className="tour-keys flex h-full flex-col" style={PAD}>
+            <main className="tour-keys flex h-full flex-col" style={cast ? PAD_CAST : PAD}>
               {/* every chapter's title sits in the same spot: content runs from the top, and the badge row is kept
                   even when a chapter has no badge */}
               <div key={chapter.slug} className={'float-in' + (chapter.proof === 'stack-build' || chapter.proof === 'stats' ? ' my-auto' : '') + (WIRED.includes(chapter.proof ?? '') ? ' mb-6' : '')}>

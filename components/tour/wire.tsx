@@ -80,9 +80,9 @@ export function Wire({ since }: { since: number }) {
     return () => window.clearTimeout(t);
   }, [last]);
   return (
-    <div className="tour-wire" aria-live="polite" aria-label="Requests to the database">
+    <div className="tour-wire" aria-hidden="true">
       <ol>
-        <AnimatePresence initial={false}>
+        <AnimatePresence initial={false} mode="popLayout">
           {shown.map((l) => {
             const lit = l === last && now - l.at < LIT, bad = typeof l.status === 'number' && (l.status === 0 || l.status >= 400), none = l.rows === 0 && l.method !== 'GET';
             return (

@@ -102,14 +102,13 @@ export function StageWall({ driver, cfg, name, url, seed, content, first, keys =
   const ctx = useMemo(() => ({ cfg, name, ev: event, fresh: (i: number) => i > base, reduced, now: driver.now }), [cfg, name, event, base, reduced, driver]);
   const props = s ? { s, step, city: snap.city, world, now, url, ranked, chart: snap.row.chart_on, talkEnds: snap.row.timer.ends_at ?? null, view: snap.row.timer.view ?? null, show: snap.row.timer.show ?? null,
     live: snap.row.timer.live ?? null, pick: snap.row.timer.pick ?? null, pickAt: snap.row.timer.pick_at ?? null } : null;
-  /* a tour chapter keeps the look's head band (the city, the time, the title) but no foot band and no globe: its own
-     frame takes the rest of the wall */
+  /* a tour chapter keeps the look's head and foot bands but no globe: its slide sits between the bands */
   const tour = s?.kind === 'chapter';
   const dir = cfg.dir;
   const cover = isCover(dir), v2 = isV2(dir), kind = s?.kind;
   const globe = !tour && (v2 ? v2GlobeOn(dir, kind) : cover && (dir !== 'cover' || (!!kind && GLOBE_ON.includes(kind))));
-  /* Broadcast's frame (the campaign frames' head and foot bands): the head all night; the foot but on the tour, whose
-     window takes the height */
+  /* Broadcast's frame (the campaign frames' head and foot bands): both all night, but the foot is off on The site,
+     whose window takes the height */
   const cast = dir === 'broadcast';
   /* the logo top left and the city top right, on every scene but the two that already say both (the cover looks have
      their own rail, and Broadcast its head band) */

@@ -693,7 +693,8 @@ export function AuthTableProof() {
         {choices.map((c) => (
           <Button
             key={c.key}
-            variant={who === c.key ? "default" : "secondary"}
+            variant="default"
+            aria-pressed={who === c.key}
             onClick={() => setWho(c.key)}
           >
             {c.name}

@@ -15,7 +15,8 @@ import { toggleTone } from './tone';
 const TOUR_KEY = '.tour-key:not([data-size="xs"]):not([data-variant="outline"])';
 export function tourKey(n: number): HTMLButtonElement | null {
   const wall = document.querySelector('.sw .tour-keys');
-  return wall ? (wall.querySelectorAll<HTMLButtonElement>(TOUR_KEY)[n - 1] ?? null) : null;
+  /* only keys on screen, as the wall's numbers count them (a hidden key gets no number) */
+  return wall ? ([...wall.querySelectorAll<HTMLButtonElement>(TOUR_KEY)].filter((k) => k.offsetParent !== null)[n - 1] ?? null) : null;
 }
 /* the slide's key for a digit, pressed now; true when there is one (the bench, which has no jumps) */
 export function pressTourKey(e: KeyboardEvent): boolean {
@@ -65,8 +66,9 @@ export function useStageKeys(o: {
       window.clearTimeout(press.current);
       if (/^[1-9]$/.test(e.key) && !num.current && tourKey(Number(e.key))) {
         const n = Number(e.key);
-        setNum(e.key);
-        press.current = window.setTimeout(() => { if (num.current === String(n)) { setNum(''); const k = tourKey(n); if (k && !k.disabled) k.click(); } }, 600);
+        /* held quietly: the wall's jump prompt shows only once a second digit or Enter makes it a jump */
+        num.current = e.key;
+        press.current = window.setTimeout(() => { if (num.current === String(n)) { num.current = ''; const k = tourKey(n); if (k && !k.disabled) k.click(); } }, 600);
         e.preventDefault();
         return;
       }

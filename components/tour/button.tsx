@@ -9,7 +9,7 @@ import { cn } from "@/lib/tour/utils"
    (components/tour/scene.tsx). A key whose request is running is lit green (aria-busy, or the proofs' disabled state
    while busy). No hover lift, no press scale: the cause does not move, the change it makes does. */
 const buttonVariants = cva(
-  "tour-key group/button inline-flex shrink-0 items-center justify-center rounded-none border-[calc(var(--px)*2)] font-mono uppercase tracking-[0.04em] whitespace-nowrap outline-none select-none focus-visible:border-ring disabled:pointer-events-none disabled:opacity-45 aria-busy:opacity-100 aria-busy:border-brand aria-busy:bg-brand aria-busy:text-brand-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
+  "tour-key group/button inline-flex shrink-0 items-center justify-center rounded-none border-[calc(var(--px)*2)] font-mono uppercase tracking-[0.04em] whitespace-nowrap outline-none select-none focus-visible:outline-[calc(var(--px)*3)] focus-visible:outline-offset-[calc(var(--px)*6)] focus-visible:outline-foreground aria-pressed:bg-foreground aria-pressed:text-background disabled:pointer-events-none disabled:opacity-45 aria-busy:opacity-100 aria-busy:border-brand aria-busy:bg-brand aria-busy:text-brand-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
   {
     variants: {
       variant: {
