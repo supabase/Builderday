@@ -18,7 +18,7 @@ import { Grow, Moves, moving, rootTimes } from '@/components/shared/moves';
 /* Submit: one entry per person, submitted once (owner, 2026-12-07). A new entry gets two parts under one sentence
    about the rules: from your editor first (the sentence to say), then in the browser (this form). Both run the same
    checks. Once in, the sheet shows the entry as it was taken, with no way to change it: to send a different project,
-   the person deletes it (its votes go with it) and submits again while building is open.
+   the person deletes it (and loses its votes) and submits again while building is open.
    On a site with the backend, a person on a list whom no host has checked in yet sees that step first (rule 7c): it
    looks again by itself and opens the form the moment the host has done it; a refusal for the same reason later
    brings the step back with everything typed kept. */
@@ -209,7 +209,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
         {/* delete stands apart, under a rule; once asked, it becomes a framed button with a way back */}
         {live ? (
           <div ref={delRef} className="mt-6 flex scroll-mb-10 flex-wrap items-center gap-x-4 gap-y-1 pt-4 rule-t" data-del={del || undefined}>
-            {del === 'ask' ? <p className={FM_NOTE + ' basis-full pb-2'}>This takes your project off the {cityName || 'city'} ranking, and its votes go with it. You can submit a different project until building closes.</p> : null}
+            {del === 'ask' ? <p className={FM_NOTE + ' basis-full pb-2'}>This takes your project off the {cityName || 'city'} ranking. You lose all the votes it has. You can submit a different project until building closes.</p> : null}
             <button className={del ? 'fm-b' : FM_T} type="button" disabled={del === 'busy'} aria-live="polite" aria-busy={del === 'busy' || undefined} onClick={async () => {
               if (del !== 'ask') { setDel('ask'); return; }
               setDel('busy'); const r = await store.deleteEntry();
@@ -321,7 +321,7 @@ export function GoneView({ cityName }: { cityName: string }) {
   return (
     <>
       <h2 ref={h} className={FM_H} id={id + '-h'} tabIndex={-1}>Entry deleted</h2>
-      <p className={FM_P}>It’s gone from {cityName || 'the city'}’s ranking, with its votes. You can submit a different project while building is open.</p>
+      <p className={FM_P}>It’s gone from {cityName || 'the city'}’s ranking, and its votes are gone too. You can submit a different project while building is open.</p>
       <div className={FM_DONE}><div className={FM_ACT}><button className="fm-b" type="button" data-close>Done</button></div></div>
     </>
   );

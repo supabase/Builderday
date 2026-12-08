@@ -42,7 +42,7 @@ export const CHECKS: Check[] = [
   { id: 'closed', what: 'Sent after building closed in that city', from: 'Our clock', does: 'block',
     say: (v) => 'Building closed in ' + (v.city || 'your city') + ' at ' + (v.time || 'the end of the session') + '. Entries can’t be sent or changed after that.' },
   { id: 'one', what: 'A second entry from the same person', from: 'Our records', does: 'block',
-    say: () => 'You already submitted, and an entry can’t be changed. To send a different project, delete your entry first. Its votes go with it.' },
+    say: () => 'You already submitted, and an entry can’t be changed. To send a different project, delete your entry first. You lose all the votes it has.' },
   { id: 'age', what: 'The repository was made before building started', from: 'GitHub (when it was created)', does: 'block',
     say: (v) => 'This repository was made ' + (v.made || 'earlier') + ', before building started' + (v.start ? ' at ' + v.start : '') + '. Make a new repository, push your work there, then send it again.' },
   { id: 'fork', what: 'A fork of an older repository', from: 'GitHub', does: 'flag' },

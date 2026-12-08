@@ -65,7 +65,7 @@ const TOOLS = [
   },
   {
     name: 'submit', title: 'Submit the project',
-    description: 'Enters the project. One entry per person, submitted once: at the press the site records the page (a video, the title, the description and the icon), and that never changes. A second submit is refused; to send a different project, delete the entry on the site first, and its votes go with it. Answers with the project’s link, or says in words what was refused.',
+    description: 'Enters the project. One entry per person, submitted once: at the press the site records the page (a video, the title, the description and the icon), and that never changes. A second submit is refused; to send a different project, delete the entry on the site first. The deleted entry loses all its votes. Answers with the project’s link, or says in words what was refused.',
     inputSchema: {
       type: 'object',
       properties: {

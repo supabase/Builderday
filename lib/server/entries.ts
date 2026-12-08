@@ -216,7 +216,7 @@ export async function submitEntry(who: Person | { auth: string }, input: SubmitI
   if (!gate.ok) return { ok: false, status: gate.status, error: gate.error, field: 'room' };
   /* one submit per person (owner, 2026-12-07): what was captured at the press is what voters see, so an entry is never
      edited. A refused first submit leaves no entry, so it can be sent again; to send a different project, the person
-     deletes the entry, and its votes go with it */
+     deletes the entry and loses its votes */
   if (old) return { ok: false, status: 409, error: CHECKS.find((x) => x.id === 'one')!.say!({}), field: 'one' };
 
   /* the public name: Luma's, or what the person types the first time; never from the email */
