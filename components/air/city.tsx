@@ -407,7 +407,7 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
     <section id="ranking" className="pf-part oa-part" data-part="ranking" data-pylon={pylon ? '' : undefined} aria-labelledby="ranking-h">
       <div className="oa-rank-main">
         <h2 id="ranking-h" className="pf-h">{W.state === 'done' ? 'The results' : 'The ranking'}</h2>
-        <p className="pf-lede">{W.state === 'next' ? (W.publicAt <= W.x.start ? `Entries and votes open at ${hhmm(W.x.start + W.off)} local.` : `Entries show up here from ${hhmm(W.x.start + W.off)} local. Voting opens at ${hhmm(W.publicAt + W.off)}.`) : W.state === 'done' ? (W.unplaced ? `The top ${EVENT.finalists} by votes pitch to the judges, who pick ${W.city.name}’s winner.` : `The judges picked ${W.city.name}’s winner. ${HAS_FINAL ? `All ${EVENT.finalists} go on to the global final.` : ''}`.trim())
+        <p className="pf-lede">{W.state === 'next' ? (W.publicAt <= W.x.start ? `Entries and votes open at ${hhmm(W.x.start + W.off)} local.` : `Entries show up here from ${hhmm(W.x.start + W.off)} local. Voting opens at ${hhmm(W.publicAt + W.off)}.`) : W.state === 'done' ? (W.unplaced ? `By votes. The top ${EVENT.finalists} pitch, and the judges set 1st, 2nd and 3rd.` : `1st, 2nd and 3rd as the judges set them, then the rest by votes.`)
           : `The top ${EVENT.finalists} by votes ${toFinal()}. Scouts vote too, and each of their votes counts ${W.scoutWeight}. Voting closes at ${hhmm(W.x.end + W.off)} local.`}</p>
         {rank}
       </div>

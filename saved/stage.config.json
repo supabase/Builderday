@@ -15,7 +15,7 @@
   "glideMs": 700,
   "spinMs": 15000,
   "tick": 10,
-  "talkMin": 2,
+  "talkMin": 3,
   "arrivals": 5,
   "rows": 10,
   "sound": 0,
