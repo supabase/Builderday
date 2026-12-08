@@ -70,51 +70,59 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* the console's dark theme (its default), on the tour's box, with the contrast raised for a wall across a room:
-   the console's was made for a laptop (secondary text 0.68, borders 8%), which washes out on a projector */
+/* the tour in Broadcast's own tokens (components/stage/v3/v3.css: ground #151515, lines #2b2b2b and #4a4a4a, ink
+   #fafafa, greys #8f8f8f and #ccc, green #3ecf8e), so a chapter reads as one more slide of the deck, not as a console:
+   square corners, one green, no product colours, no floating shadows (deck plan, sections 3 and 4) */
 :root {
   color-scheme: dark;
-  --radius: calc(var(--px) * 6);
-  --background: oklch(0.145 0.004 165);
-  --foreground: oklch(0.98 0.002 165);
-  --card: oklch(0.2 0.004 165);
-  --card-foreground: oklch(0.95 0.002 165);
-  --popover: oklch(0.19 0.005 165);
-  --popover-foreground: oklch(0.95 0.002 165);
-  --primary: oklch(0.95 0.002 165);
-  --primary-foreground: oklch(0.17 0.004 165);
-  --secondary: oklch(1 0 0 / 12%);
-  --secondary-foreground: oklch(0.95 0.002 165);
-  --muted: oklch(1 0 0 / 10%);
-  --muted-foreground: oklch(0.84 0.004 165);
-  --accent: oklch(1 0 0 / 12%);
-  --accent-foreground: oklch(0.95 0.002 165);
-  --destructive: oklch(0.7 0.19 22);
-  --border: oklch(1 0 0 / 20%);
-  --input: oklch(1 0 0 / 26%);
-  --ring: oklch(0.79 0.15 160 / 50%);
-  --brand: oklch(0.79 0.15 160);
-  --brand-foreground: oklch(0.2 0.03 160);
-  --warning: oklch(0.85 0.12 85);
-  --warning-strong: oklch(0.77 0.16 70);
-  --shadow-float: 0 8px 24px oklch(0 0 0 / 0.35), 0 2px 8px oklch(0 0 0 / 0.25);
-  --product-database: oklch(0.77 0.15 160);
-  --product-auth: oklch(0.74 0.13 245);
-  --product-realtime: oklch(0.72 0.15 300);
-  --product-edge-functions: oklch(0.8 0.14 85);
-  --product-storage: oklch(0.75 0.15 55);
-  --product-vector: oklch(0.76 0.12 195);
+  --radius: 0px;
+  /* the wall's own ground (components/stage/stage.css sets one --ground for every slide), never a colour of the
+     tour's own, so a tour slide is the same black as the slide before it */
+  --background: var(--ground, #0c0d0d);
+  --foreground: #fafafa;
+  --card: var(--ground, #0c0d0d);
+  --card-foreground: #fafafa;
+  --popover: var(--ground, #0c0d0d);
+  --popover-foreground: #fafafa;
+  --primary: #fafafa;
+  --primary-foreground: #151515;
+  --secondary: var(--ground, #0c0d0d);
+  --secondary-foreground: #fafafa;
+  --muted: var(--ground, #0c0d0d);
+  --muted-foreground: #a3a3a3;
+  --accent: var(--ground, #0c0d0d);
+  --accent-foreground: #fafafa;
+  --destructive: #f2555a;
+  --border: #4a4a4a;
+  --input: #4a4a4a;
+  --ring: #3ecf8e;
+  --brand: #3ecf8e;
+  --brand-foreground: #0e1a12;
+  --warning: #f5b544;
+  --warning-strong: #f5b544;
+  --shadow-float: none;
+  /* a row's state on the wall: added (green), edited (amber), refused or deleted (red), as washes */
+  --row-new: rgb(62 207 142 / 0.22);
+  --row-edit: rgb(245 181 68 / 0.22);
+  --row-bad: rgb(242 85 90 / 0.24);
+  /* products are told apart by name and glyph, never by colour */
+  --product-database: #fafafa;
+  --product-auth: #fafafa;
+  --product-realtime: #fafafa;
+  --product-edge-functions: #fafafa;
+  --product-storage: #fafafa;
+  --product-vector: #fafafa;
   --z-bar: 40;
   --z-overlay: 45;
   --z-modal: 50;
   --z-toast: 60;
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  /* the wall's own look stays off the tour: no fringe, its own face and colours */
+  --ease-out-expo: cubic-bezier(0.32, 0.72, 0, 1);
+  /* the wall's own look stays off the tour: no fringe */
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
   text-shadow: none;
-  line-height: 1.5;
+  line-height: 1.4;
   letter-spacing: normal;
   -webkit-font-smoothing: antialiased;
 }
@@ -122,7 +130,7 @@
 /* light: the console's projector theme (its high-contrast light theme for washed-out rooms), when the wall is light.
    The components carry its projector: variants already. */
 /* One knob for every tour text size. */
-.tour-root { --ts: 0.75; }
+.tour-root { --ts: 1; }
 
 .tour-root.projector {
   color-scheme: light;
@@ -207,3 +215,29 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 @media (prefers-reduced-motion: reduce) {
   .trace-edge, .receive-ring, .receipt-land, .marquee-track, .float-in { animation: none; }
 }
+
+/* the keys' numbers: every key on a slide, in order, 1 to 9; that number on the laptop presses it (scene.tsx) */
+.tour-keys { counter-reset: tour-key; }
+.tour-keys .tour-key { counter-increment: tour-key; }
+.tour-keys .tour-key::before { content: counter(tour-key); color: var(--muted-foreground); padding-right: calc(var(--px) * 14); margin-right: calc(var(--px) * 2); border-right: calc(var(--px) * 2) solid var(--border); align-self: stretch; display: inline-flex; align-items: center; }
+.tour-keys .tour-key[aria-busy="true"]::before { color: inherit; border-color: currentColor; }
+
+/* the wire (wire.tsx): a band at the foot of a live slide, above the wall's foot band. Mono, 30 px, five columns: the
+   method, the path, the status, the rows, the time. The newest line is lit (ink, its method in green) for three
+   seconds, then settles to grey; a refused or failed call reads red. */
+.tour-wire { margin-top: auto; border-top: calc(var(--px) * 2) solid var(--border); padding-top: calc(var(--px) * 18); font-family: var(--font-mono); font-size: calc(var(--px) * 30); line-height: 1; min-height: calc(var(--px) * (18 + 2 * 46)); position: relative; }
+.tour-wire ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: calc(var(--px) * 16); min-height: calc(var(--px) * (2 * 46 - 16)); }
+.tour-wire li { display: grid; grid-template-columns: calc(var(--px) * 130) minmax(0, 1fr) calc(var(--px) * 110) calc(var(--px) * 170) calc(var(--px) * 140); gap: calc(var(--px) * 24); align-items: baseline; color: var(--muted-foreground); transition: color 1s ease-out; }
+.tour-wire li > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tour-wire li > span:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; }
+.tour-wire li b { font-weight: 400; }
+.tour-wire li[data-lit] { color: var(--foreground); transition: none; }
+.tour-wire li[data-lit] b { color: var(--brand); }
+.tour-wire li[data-bad] > span:nth-child(3), .tour-wire li[data-bad] > span:nth-child(4) { color: var(--destructive); }
+.tour-wire-idle { position: absolute; left: 0; bottom: 0; margin: 0; color: var(--muted-foreground); }
+@media (prefers-reduced-motion: reduce) { .tour-wire li { transition: none; } }
+
+/* square, like the rest of the wall: pills, avatars and status points included (Broadcast's green point is a square) */
+.rounded-full { border-radius: 0; }
+/* who asked, before the path: the Auth slides' point */
+.tour-wire-path i { font-style: normal; color: var(--foreground); margin-right: calc(var(--px) * 24); }

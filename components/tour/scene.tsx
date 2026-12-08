@@ -1,5 +1,5 @@
 'use client';
-import { type CSSProperties, useEffect } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { chapterOf } from '@/lib/tour/slides';
 import { TOUR_DIAGRAM } from '@/lib/tour/diagram';
@@ -16,6 +16,7 @@ import { TourProvider } from './tenant';
 import { useTour } from './session';
 import { useTone } from '@/components/stage/tone';
 import { Moves } from '@/components/shared/moves';
+import { Wire } from './wire';
 import './tour.css';
 
 /* A platform-tour chapter as a slide on the wall: the console's chapter frame (badge, headline, the live proof),
@@ -26,11 +27,14 @@ import './tour.css';
 
 /* the wall's own frame: the same margins as the wall's scenes, under the logo bar (components/stage/stage.css) */
 const FRAME: CSSProperties = { position: 'absolute', inset: 0 };
-const PAD: CSSProperties = { padding: 'calc(var(--sy) + 102 * var(--px)) var(--sx) var(--sy)' };
+/* between Broadcast's head and foot bands (115 px each), with the same gaps as its own scenes (v3.css .sw-in) */
+const PAD: CSSProperties = { padding: 'calc(163 * var(--px)) var(--sx) calc(155 * var(--px))' };
 const FlowDiagram = dynamic(loadFlowDiagram, { ssr: false });
 
 /* the wall's scene props this needs (components/stage/intro.tsx SceneProps) */
 /* the chapters that read the tour project live; the rest (the opening build, the diagram) draw without it */
+/* the live slides that talk to the database get the wire along their foot (wire.tsx) */
+const WIRED = ['table', 'auth-jwt', 'auth-select', 'storage', 'functions', 'realtime', 'vector'];
 const LIVE = ['stats', 'table', 'auth-jwt', 'auth-select', 'storage', 'functions', 'realtime', 'vector', 'studio'];
 
 type Props = { s: { data: { chapter?: string }; title: string }; step: number; city: { id: string } };
@@ -40,6 +44,8 @@ export function TourChapterScene({ s, step, city }: Props) {
   const tone = useTone();
   const chapter = chapterOf(s.data.chapter);
   const { tour, ready, session } = useTour(city.id);
+  /* the wire shows only this slide's requests: from the moment the slide arrived */
+  const [since] = useState(() => Date.now());
   // the closing chapter's facts and logos load while the tour runs, so they are there when it arrives
   useEffect(() => { if (ready) void prefetchStats(); }, [ready]);
   return (
@@ -51,29 +57,30 @@ export function TourChapterScene({ s, step, city }: Props) {
           <Note text="The platform tour’s Supabase project is not set up on this server." />
         ) : (
           <Moves><TourProvider tour={tour}>
-            <main className="flex h-full flex-col" style={PAD}>
+            <main className="tour-keys flex h-full flex-col" style={PAD}>
               {/* every chapter's title sits in the same spot: content runs from the top, and the badge row is kept
                   even when a chapter has no badge */}
-              <div key={chapter.slug} className={'float-in' + (chapter.proof === 'stack-build' || chapter.proof === 'stats' ? ' my-auto' : '')}>
+              <div key={chapter.slug} className={'float-in' + (chapter.proof === 'stack-build' || chapter.proof === 'stats' ? ' my-auto' : '') + (WIRED.includes(chapter.proof ?? '') ? ' mb-6' : '')}>
                 {chapter.proof === 'stack-build' || chapter.proof === 'stats' ? null : (
-                <header>
+                <header className="flex items-baseline justify-between gap-10">
+                  {/* the title on the left, the product it shows on the right, on one line: one row of the slide for
+                      what it says, the rest for the live demo */}
+                  <h1 className="max-w-5xl text-[calc(var(--px)*72)] leading-[1.05] tracking-[-0.025em] [text-wrap:balance]">{chapter.title}</h1>
                   {chapter.product ? (
-                    <span className="flex h-9 items-center gap-3">
+                    <span className="flex shrink-0 items-center gap-4">
+                      {chapter.status ? <span className="border-[calc(var(--px)*2)] border-border px-3 py-1 font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">{chapter.status}</span> : null}
                       <ProductBadge product={chapter.product} label={chapter.badge} />
-                      {chapter.status ? <span className="rounded-full border px-2.5 py-0.5 font-mono text-xs text-foreground">{chapter.status}</span> : null}
                     </span>
-                  ) : (
-                    <span className="block h-9" aria-hidden />
-                  )}
-                  <h1 className="mt-4 max-w-4xl text-[calc(var(--px)*64)] leading-[1.1] tracking-[-0.015em] [text-wrap:balance]">{chapter.title}</h1>
+                  ) : null}
                 </header>
                 )}
                 {chapter.proof ? (
-                  <div className={chapter.proof === 'stack-build' || chapter.proof === 'stats' ? '' : 'mt-8'}>
+                  <div className={chapter.proof === 'stack-build' || chapter.proof === 'stats' ? '' : 'mt-6'}>
                     <Proof chapter={chapter} step={step} session={session} city={city.id} />
                   </div>
                 ) : null}
               </div>
+              {WIRED.includes(chapter.proof ?? '') ? <Wire since={since} /> : null}
             </main>
           </TourProvider></Moves>
         )}

@@ -46,5 +46,5 @@ export async function POST() {
     );
   }
 
-  return NextResponse.json({ order: data });
+  return NextResponse.json({ order: data }, { headers: { "x-tour-call": "POST /rest/v1/orders", "x-tour-rows": "1" } });
 }

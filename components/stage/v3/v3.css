@@ -28,6 +28,11 @@
 .v3-head .stc-mark-s .stc-logo { width: calc(56 * var(--px)); height: calc(56 * var(--px)); }
 .v3-head-cells > span { padding: calc(14 * var(--px)) calc(24 * var(--px)); }
 .v3-head-s { color: var(--ink-2); }
+/* the part of the talk: its name cross-fades in when the part changes (the one move the frame makes) */
+.v3-part { color: var(--ink-2); animation: v3-part var(--st-enter) var(--ease) both; }
+@keyframes v3-part { from { opacity: 0; } to { opacity: 1; } }
+/* how far through the deck: a 4 px line along the band's foot, from the left; it steps, never glides */
+.v3-progress { position: absolute; left: 0; right: 0; bottom: calc(-1.5 * var(--px)); height: calc(4 * var(--px)); background: var(--ink-2); transform-origin: left; }
 .v3-foot .stc-hosted { flex: none; font-size: calc(30 * var(--px)); color: var(--ink-2); }
 .v3-foot .stc-sb { height: calc(40 * var(--px)); }
 /* the lockup (owner, 2026-12-04: "sponsor logo and supabase logo same size"): matched by eye, not by box. Supabase's

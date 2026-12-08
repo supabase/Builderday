@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { isCover, isV2, stageVars, type StageCfg } from '@/lib/stage/config';
-import { TO_SUBMIT, TO_VOTE, visible } from '@/lib/stage/deck';
+import { TO_SUBMIT, TO_VOTE, placeIn, visible } from '@/lib/stage/deck';
 import { BD_WALL, hasVote, type WallEvent } from '@/lib/stage/event';
 import { worldAt, type Content, type World } from '@/lib/stage/world';
 import type { StageDriver } from '@/lib/stage/driver';
@@ -22,8 +22,6 @@ import { TourChapterScene } from '@/components/tour/scene';
 import { useTone } from './tone';
 import { Wall as WallCtx, useArrival, useReduced, useSecond, useSnap, useAwake } from './use';
 import { useStageKeys } from './keys';
-import { AnimatePresence, m } from 'motion/react';
-import { Moves, wallTimes } from '@/components/shared/moves';
 import '@/components/board/board.css';
 import '@/components/day/explain.css';
 import './stage.css';
@@ -134,15 +132,16 @@ export function StageWall({ driver, cfg, name, url, seed, content, first, keys =
             </div>
           ) : null}
           {cover && !v2 && cfg.hosted && kind && !NO_FOOT.includes(kind) ? <div className="stc-foot"><Hosted partners={snap.city.partners} /></div> : null}
-          {cast && props ? <Head p={props} title={s!.title} /> : null}
-          {cast && props && kind !== 'tour' && !tour ? <Foot p={props} /> : null}
+          {cast && props ? <Head p={props} title={s!.title} place={placeIn(snap.deck, s!.id)} /> : null}
+          {cast && props && kind !== 'tour' ? <Foot p={props} /> : null}
           <div className="sw-in" data-kind={s?.kind} data-cover={cover ? '' : undefined} data-top={top ? '' : undefined}>
             {/* a scene leaves before the next comes in (on the broadcast look; the others cut, as they always have) */}
             {(() => {
               const scene = s && props ? <SceneOf kind={s.kind} cover={cover} v2={v2} dir={dir} {...props} /> : null, key = s ? s.id + (cover ? ':c' : v2 ? ':' + dir : '') : '';
               if (!scene) return <div className="st-sc st-mid"><p className="st-h st-2">The deck is empty.</p></div>;
-              if (dir !== 'broadcast') return <div className="sw-scene" key={key}>{scene}</div>;
-              return <Moves><AnimatePresence mode="wait" initial={false}><m.div className="sw-scene" key={key} exit={{ opacity: 0, transition: { ...wallTimes().exit, duration: wallTimes().enter.duration! * 0.5 } }}>{scene}</m.div></AnimatePresence></Moves>;
+              /* slide to slide is a cut on every look (deck plan: the frame never moves, the change does; fades read as
+                 mush on a 30 fps projector) */
+              return <div className="sw-scene" key={key}>{scene}</div>;
             })()}
             {snap.row.timer.qr ? <div className="sw-qr"><p className="st-h">To submit</p><Door url={url} /><p className="st-l st-key">{TO_SUBMIT.replace(/^To submit, s/, 'S')}</p>{hasVote(event) ? <p className="st-l st-2">{TO_VOTE}</p> : null}</div> : null}
             {list ? <ol className="sw-list">{deck.map((x, i) => <li key={x.id} data-on={x.id === s?.id ? '' : undefined}><span>{i + 1}</span>{x.title}</li>)}</ol> : null}

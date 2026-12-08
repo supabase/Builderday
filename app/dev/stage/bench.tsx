@@ -9,6 +9,7 @@ import { labCity, labRow } from '@/lib/stage/lab';
 import { worldAt, type Content } from '@/lib/stage/world';
 import { StageRemote } from '@/components/stage/remote';
 import { StageWall } from '@/components/stage/wall';
+import { pressTourKey } from '@/components/stage/keys';
 import '@/components/stage/stage.css';
 import './bench.css';
 
@@ -73,6 +74,7 @@ export function StageBench({ first, show: start }: { first: number; show?: strin
     const on = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || (t.tagName === 'BUTTON' && e.key === ' '))) return;
+      if (pressTourKey(e)) return;
       if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); void driver.send({ t: 'next' }); }
       if (e.key === 'ArrowLeft') { e.preventDefault(); void driver.send({ t: 'back' }); }
     };

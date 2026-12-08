@@ -90,5 +90,5 @@ export async function POST(request: Request) {
     rows,
     readToken,
     restPath: `/rest/v1/notes_${slug}?select=*`,
-  });
+  }, { headers: { "x-tour-call": "POST /rest/v1/rpc/create_session_table", "x-tour-rows": String(rows.length) } });
 }

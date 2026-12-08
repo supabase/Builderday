@@ -105,5 +105,5 @@ export async function POST(req: Request) {
     if (results.length === 3) break;
   }
 
-  return NextResponse.json({ latencyMs, results });
+  return NextResponse.json({ latencyMs, results }, { headers: { "x-tour-call": "POST /rest/v1/rpc/hybrid_search", "x-tour-rows": String(results.length) } });
 }

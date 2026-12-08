@@ -14,6 +14,7 @@ import { AnimatePresence, m } from "motion/react";
 import QRCode from "qrcode";
 import { ImageUp, Table2 } from "lucide-react";
 import { createClient, createRealtimePeer, tourFetch } from "@/components/tour/client";
+import { record, wireFetch, wireFetchAs } from "@/components/tour/wire";
 import { at } from "@/lib/routes";
 import { Button } from "@/components/tour/button";
 import { studioFor } from "@/lib/tour/config";
@@ -136,9 +137,9 @@ const CUSTOMERS: [name: string, file: string][] = [
 const SHRINK: Record<string, number> = { bolt: 0.7, v0: 0.7 };
 export function CustomerWall() {
   return (
-    <ul className="grid grid-cols-6 gap-1.5">
+    <ul className="grid grid-cols-6 border-l-[calc(var(--px)*2)] border-t-[calc(var(--px)*2)] border-border">
       {CUSTOMERS.map(([name, file]) => (
-        <li key={file} className="flex h-[calc(var(--px)*184)] items-center justify-center rounded-[calc(var(--px)*4)] bg-foreground/[0.035] px-[calc(var(--px)*40)] py-[calc(var(--px)*40)]">
+        <li key={file} className="flex h-[calc(var(--px)*176)] items-center justify-center border-b-[calc(var(--px)*2)] border-r-[calc(var(--px)*2)] border-border px-[calc(var(--px)*44)] py-[calc(var(--px)*44)]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={at(`/tour-logos/customers/${file}.svg`)}
@@ -285,6 +286,8 @@ type TableLog = {
   ms: number;
   ok: boolean;
   note?: string;
+  /* rows the answer carried (a refused write carries 0) */
+  rows?: number;
 };
 type RowFlash = { id: number | "all"; kind: "new" | "edit" | "delete" | "select" | "refused" } | null;
 
@@ -384,15 +387,19 @@ function TableConsole({
   const { supabaseUrl: restUrl, publishableKey: anonKey } = useTenant();
   const [rows, setRows] = useState<NoteRow[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const [logs, setLogs] = useState<TableLog[]>([]);
+  /* which key the host pressed, lit green while its request runs */
+  const [pressed, setPressed] = useState<string | null>(null);
+  const [, setLogs] = useState<TableLog[]>([]);
   const [flash, setFlash] = useState<RowFlash>(null);
-  const logSeq = useRef(0);
+  const logSeq = useRef(0), count = useRef(0);
   const bearer = token ?? anonKey;
 
   const addLog = useCallback((entry: Omit<TableLog, "n" | "at">) => {
     logSeq.current += 1;
     const next = { ...entry, n: logSeq.current, at: new Date() };
     setLogs((prev) => [next, ...prev].slice(0, 8));
+    /* on the wire too, with who asked (the Auth slide's point) */
+    record({ method: entry.method, path: entry.path, status: entry.status, rows: entry.rows ?? null, ms: entry.ms, who: entry.who });
   }, []);
 
   const load = useCallback(async () => {
@@ -407,7 +414,9 @@ function TableConsole({
         },
       });
       const json = await res.json().catch(() => null);
-      setRows(Array.isArray(json) ? (json as NoteRow[]) : []);
+      const got = Array.isArray(json) ? (json as NoteRow[]) : [];
+      count.current = got.length;
+      setRows(got);
       return res.status;
     } catch {
       setRows([]);
@@ -432,7 +441,7 @@ function TableConsole({
     try {
       const t0 = performance.now();
       const status = await load();
-      addLog({ who, method: "GET", path: `/rest/v1/${table}`, status, ms: Math.round(performance.now() - t0), ok: status > 0 && status < 300 });
+      addLog({ who, method: "GET", path: `/rest/v1/${table}`, status, ms: Math.round(performance.now() - t0), ok: status > 0 && status < 300, rows: count.current });
       // a read touches every row, so every row lights in turn, top to bottom
       setFlash({ id: "all", kind: "select" });
     } finally {
@@ -479,6 +488,7 @@ function TableConsole({
         ms,
         ok: !refused,
         note: res.ok && refused ? t.noRows : undefined,
+        rows: changed.length,
       });
       await load();
       if (refused) setFlash(target ? { id: target.id, kind: "refused" } : null);
@@ -495,141 +505,91 @@ function TableConsole({
   const showOwner = !!owners;
 
   return (
-    <div className="space-y-4" data-testid={table ? "tour-table-result" : undefined}>
-      {/* One fixed-height row holds either what comes before the table or its
-          methods, so the swap costs no vertical movement. */}
-      <div className={cn("h-9 items-center gap-3", table ? "grid sm:grid-cols-2" : "flex")}>
+    <div className="flex flex-col gap-5" data-testid={table ? "tour-table-result" : undefined}>
+      {/* the keys on their own row, what is said about them under it: one fixed height, so the swap from "Create the
+          table" to the methods costs no movement */}
+      <div className="flex min-h-8 flex-wrap items-center gap-4" data-testid="tour-table-methods">
         {table ? (
           <>
-            <div className="flex items-center gap-2" data-testid="tour-table-methods">
-              <Button disabled={busy} onClick={() => void select()}>
-                {t.methodSelect}
-              </Button>
-              <Button disabled={busy} onClick={() => void write("POST")}>
-                {t.methodInsert}
-              </Button>
-              {rowActions ? null : (
-                <>
-                  <Button disabled={busy || !top} onClick={() => void write("PATCH", top)}>
-                    {t.methodUpdate}
-                  </Button>
-                  <Button disabled={busy || !top} onClick={() => void write("DELETE", top)}>
-                    {t.methodDelete}
-                  </Button>
-                </>
-              )}
-            </div>
-            {aside}
+            <Button disabled={busy} aria-busy={busy && pressed === "GET"} onClick={() => { setPressed("GET"); void select(); }}>
+              {t.methodSelect}
+            </Button>
+            <Button disabled={busy} aria-busy={busy && pressed === "POST"} onClick={() => { setPressed("POST"); void write("POST"); }}>
+              {t.methodInsert}
+            </Button>
+            {rowActions ? null : (
+              <>
+                <Button disabled={busy || !top} aria-busy={busy && pressed === "PATCH"} onClick={() => { setPressed("PATCH"); void write("PATCH", top); }}>
+                  {t.methodUpdate}
+                </Button>
+                <Button disabled={busy || !top} aria-busy={busy && pressed === "DELETE"} onClick={() => { setPressed("DELETE"); void write("DELETE", top); }}>
+                  {t.methodDelete}
+                </Button>
+              </>
+            )}
+            {/* what the creation took is on the wire now (wire.tsx), so the aside is not drawn here */}
+            {aside ? null : null}
           </>
         ) : (
           before
         )}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Receipt
-          testId="tour-receipt-rest"
-          label={
-            <span className="flex items-center gap-2.5">
-              <span className="grid size-7 place-items-center rounded-md bg-muted">
-                <Table2 className="size-4 text-foreground" strokeWidth={1.75} />
-              </span>
-              {label}
-            </span>
-          }
-          state={table ? (rows ? "done" : "running") : "waiting"}
-          call={plainTable(`${restUrl}/rest/v1/${table ?? "notes_…"}`)}
-        >
-          {rows ? (
-            // the table itself, as the API returned it, edge to edge in the box
-            <table className="-mx-4 mt-3 w-[calc(100%+var(--spacing)*8)] table-fixed border-collapse text-left">
-              <thead>
-                <tr className="border-y bg-foreground/[0.04] text-[calc(var(--px)*13)] uppercase tracking-[0.08em] text-muted-foreground">
-                  <th className="w-[calc(var(--px)*72)] py-2 pl-4 font-medium">id</th>
-                  <th className="py-2 pr-3 font-medium">title</th>
-                  <th className="py-2 pr-4 font-medium">body</th>
-                  {showOwner ? <th className="w-[calc(var(--px)*96)] py-2 pr-4 font-medium">{t.owner}</th> : null}
-                  {rowActions ? <th className="w-[calc(var(--px)*150)] py-2 pr-4" /> : null}
-                </tr>
-              </thead>
-              <tbody>
-                <AnimatePresence initial={false}>
-                  {rows.map((r, i) => (
-                    <m.tr
-                      key={r.id}
-                      // position only: a scaled layout animation squashes the row
-                      layout="position"
-                      initial={{ opacity: 0, y: -8 }}
-                      animate={rowLight(flash && (flash.id === r.id || flash.id === "all") ? flash.kind : null, i)}
-                      exit={{ opacity: 0, transition: { duration: 0.2 } }}
-                      className="border-b last:border-0"
-                    >
-                      <td className="py-2 pl-4 text-muted-foreground">{r.id}</td>
-                      <td className="truncate py-2 pr-3">{r.title}</td>
-                      <td className="truncate py-2 pr-4 text-muted-foreground">{r.body}</td>
-                      {showOwner ? (
-                        <td className="truncate py-2 pr-4">{(r.owner && owners![r.owner]) ?? "—"}</td>
-                      ) : null}
-                      {rowActions ? (
-                        <td className="py-1 pr-4 text-right">
-                          <span className="inline-flex gap-3">
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => void write("PATCH", r)}
-                              className="text-muted-foreground hover:text-foreground disabled:opacity-50"
-                            >
-                              {t.methodEdit}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => void write("DELETE", r)}
-                              className="text-muted-foreground hover:text-foreground disabled:opacity-50"
-                            >
-                              {t.methodDelete}
-                            </button>
-                          </span>
-                        </td>
-                      ) : null}
-                    </m.tr>
-                  ))}
-                </AnimatePresence>
-              </tbody>
-            </table>
-          ) : null}
-        </Receipt>
-
-        <Receipt testId="tour-table-logs" state={logs.length ? "done" : table ? "running" : "waiting"}>
-          <ul className="-mx-4 -mt-2">
-            <AnimatePresence initial={false}>
-              {logs.map((l) => (
-                <m.li
-                  key={l.n}
-                  layout="position"
-                  initial={{ opacity: 0, y: -6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.25, ease: "easeOut" }}
-                  className={cn(
-                    "grid gap-3 border-b px-4 py-2 last:border-0",
-                    showOwner
-                      ? "grid-cols-[calc(var(--px)*112)_calc(var(--px)*72)_calc(var(--px)*80)_1fr_calc(var(--px)*48)_calc(var(--px)*72)]"
-                      : "grid-cols-[calc(var(--px)*120)_calc(var(--px)*92)_1fr_calc(var(--px)*56)_calc(var(--px)*72)]"
-                  )}
-                >
-                  <span className="text-muted-foreground">{l.at.toLocaleTimeString([], { hour12: false })}</span>
-                  {showOwner ? <span className="truncate">{l.who}</span> : null}
-                  <span>{l.method}</span>
-                  <span className="truncate text-muted-foreground">{plainTable(l.path)}</span>
-                  <span className={l.ok ? "text-brand" : "text-destructive"}>{l.status}</span>
-                  <span className={cn("text-right", l.note ? "text-destructive" : "text-muted-foreground")}>
-                    {l.note ?? `${l.ms}ms`}
-                  </span>
-                </m.li>
-              ))}
-            </AnimatePresence>
-          </ul>
-        </Receipt>
+      {/* the table as the API returned it: the newest three rows, full width, read from the back of the room */}
+      <div className={cn("border-[calc(var(--px)*2)] border-border", !table && "opacity-45")}>
+        <div className="flex items-baseline justify-between gap-6 border-b-[calc(var(--px)*2)] border-border px-5 py-2 font-mono text-xs">
+          <span className="uppercase tracking-[0.04em] text-foreground">{label}</span>
+          <span className="truncate text-muted-foreground">{plainTable(`${restUrl}/rest/v1/${table ?? "notes_…"}`)}</span>
+        </div>
+        {rows ? (
+          <table className="w-full table-fixed border-collapse text-left text-sm leading-[1.3]">
+            <thead>
+              <tr className="border-b-[calc(var(--px)*2)] border-border font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
+                <th className="w-[calc(var(--px)*90)] py-1.5 pl-5 font-normal">id</th>
+                <th className="py-1.5 pr-4 font-normal">title</th>
+                <th className="py-1.5 pr-5 font-normal">body</th>
+                {showOwner ? <th className="w-[calc(var(--px)*160)] py-1.5 pr-5 font-normal">{t.owner}</th> : null}
+                {rowActions ? <th className="w-[calc(var(--px)*300)] py-1.5 pr-5" /> : null}
+              </tr>
+            </thead>
+            <tbody>
+              <AnimatePresence initial={false}>
+                {rows.slice(0, 3).map((r, i) => (
+                  <m.tr
+                    key={r.id}
+                    // position only: a scaled layout animation squashes the row
+                    layout="position"
+                    initial={{ opacity: 0, y: -8 }}
+                    animate={rowLight(flash && (flash.id === r.id || flash.id === "all") ? flash.kind : null, i)}
+                    exit={{ opacity: 0, transition: { duration: 0.25 } }}
+                    className="border-b border-[#2b2b2b] last:border-0"
+                  >
+                    <td className="py-1.5 pl-5 font-mono text-muted-foreground">{r.id}</td>
+                    <td className="truncate py-1.5 pr-4">{r.title}</td>
+                    <td className="truncate py-1.5 pr-5 text-muted-foreground">{r.body}</td>
+                    {showOwner ? (
+                      <td className="truncate py-1.5 pr-5">{(r.owner && owners![r.owner]) ?? "—"}</td>
+                    ) : null}
+                    {rowActions ? (
+                      <td className="py-2 pr-5 text-right">
+                        <span className="inline-flex gap-3">
+                          <Button size="xs" variant="outline" disabled={busy} onClick={() => void write("PATCH", r)}>
+                            {t.methodEdit}
+                          </Button>
+                          <Button size="xs" variant="outline" disabled={busy} onClick={() => void write("DELETE", r)}>
+                            {t.methodDelete}
+                          </Button>
+                        </span>
+                      </td>
+                    ) : null}
+                  </m.tr>
+                ))}
+              </AnimatePresence>
+            </tbody>
+          </table>
+        ) : (
+          <div className="h-[calc(var(--px)*242)]" />
+        )}
       </div>
     </div>
   );
@@ -796,7 +756,8 @@ type TeamNote = { id: number; title: string; owner: string; ownerName: string };
 type TeamAsk = { rows: number[] | null; status: number; ms: number };
 
 const TEAM_NOTES_POLICY = `create policy "notes are their owner's"
-  on tour.team_notes for select to authenticated
+  on tour.team_notes
+  for select to authenticated
   using (owner = auth.uid());`;
 
 /**
@@ -844,7 +805,7 @@ export function TeamNotesProof() {
     setActive(key);
     try {
       const t0 = performance.now();
-      const res = await fetch(`${restUrl}/rest/v1/team_notes?select=id`, {
+      const res = await wireFetchAs(choices.find((c) => c.key === key)?.name)(`${restUrl}/rest/v1/team_notes?select=id`, {
         headers: { apikey: anonKey, Authorization: `Bearer ${token ?? anonKey}`, "Accept-Profile": "tour" },
       });
       const json = await res.json().catch(() => null);
@@ -865,74 +826,43 @@ export function TeamNotesProof() {
   const total = notes?.length ?? 0;
 
   return (
-    <div className="grid grid-cols-[calc(var(--px)*520)_1fr] gap-6" data-testid="tour-team-notes">
-      {/* the people, each asking the table for its rows */}
-      <ul className="space-y-3">
-        {choices.map((c) => {
-          const a = asks[c.key];
-          const on = active === c.key;
-          return (
-            <li
-              key={c.key}
-              className={cn(
-                "flex items-center gap-4 rounded-md border bg-card/40 px-4 py-3 transition-colors duration-300",
-                on && "border-foreground/30"
-              )}
-            >
-              <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-sm font-medium">
-                {c.key === "out" ? "—" : c.name[0]}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium">{c.name}</span>
-                <span className="block truncate font-mono text-xs text-muted-foreground">
-                  {a ? (
-                    <>
-                      <span className={a.status < 300 ? "text-brand" : "text-destructive"}>{a.status}</span>
-                      {" · "}
-                      <span className={a.rows?.length ? "text-foreground" : "text-destructive"}>
-                        {t.rowsOf(a.rows?.length ?? 0, total)}
-                      </span>
-                      {" · "}
-                      {a.ms}ms
-                    </>
-                  ) : c.key === "out" ? (
-                    t.noToken
-                  ) : (
-                    t.withToken
-                  )}
+    <div className="grid grid-cols-[calc(var(--px)*760)_1fr] gap-8" data-testid="tour-team-notes">
+      {/* left: the three people, each with its key and what it got back; under them, the policy that decides */}
+      <div className="flex flex-col gap-4">
+        <ul className="flex flex-col gap-2">
+          {choices.map((c) => {
+            const a = asks[c.key];
+            const on = active === c.key;
+            return (
+              <li
+                key={c.key}
+                className={cn(
+                  "flex items-center gap-4 border-[calc(var(--px)*2)] px-3 py-1",
+                  on ? "border-foreground" : "border-border"
+                )}
+              >
+                <Button disabled={!!busy || !notes} aria-busy={busy === c.key} onClick={() => void ask(c.key, c.token)}>
+                  {t.methodSelect}
+                </Button>
+                <span className="min-w-0 flex-1 truncate text-sm">{c.name}</span>
+                <span className={cn("shrink-0 font-mono text-sm tabular-nums", a ? (a.rows?.length ? "text-foreground" : "text-destructive") : "text-muted-foreground")}>
+                  {a ? t.rowsOf(a.rows?.length ?? 0, total) : c.key === "out" ? t.noToken : ""}
                 </span>
-              </span>
-              <Button disabled={!!busy || !notes} onClick={() => void ask(c.key, c.token)}>
-                {t.methodSelect}
-              </Button>
-            </li>
-          );
-        })}
-        {error ? <li className="text-sm text-destructive">{t.err(error)}</li> : null}
-      </ul>
+              </li>
+            );
+          })}
+          {error ? <li className="text-sm text-destructive">{t.err(error)}</li> : null}
+        </ul>
+        <Sql code={TEAM_NOTES_POLICY} className="border-[calc(var(--px)*2)] border-border px-5 py-2.5" />
+      </div>
 
-      {/* the policy, then the whole table with the asker's rows lit */}
-      <div className="overflow-hidden rounded-md border bg-card/40">
-        <Sql code={TEAM_NOTES_POLICY} className="border-b px-4 py-3" />
-        <div className="flex items-center gap-2.5 px-4 py-3">
-          <span className="grid size-7 place-items-center rounded-md bg-muted">
-            <Table2 className="size-4 text-foreground" strokeWidth={1.75} />
-          </span>
-          <span className="text-sm font-medium">team_notes</span>
-          <span className="ml-auto font-mono text-xs text-muted-foreground">
-            {active && asks[active]
-              ? `GET /rest/v1/team_notes · ${choices.find((c) => c.key === active)?.name}`
-              : t.allRows(total)}
-          </span>
+      {/* right: the whole table, the asker's rows lit and the rest dimmed */}
+      <div className="border-[calc(var(--px)*2)] border-border">
+        <div className="flex items-baseline justify-between gap-6 border-b-[calc(var(--px)*2)] border-border px-5 py-2 font-mono text-xs">
+          <span className="uppercase tracking-[0.04em]">team_notes</span>
+          <span className="text-muted-foreground">{t.allRows(total)}</span>
         </div>
-        <table className="w-full table-fixed border-collapse text-left font-mono text-xs">
-          <thead>
-            <tr className="border-y bg-foreground/[0.04] text-[calc(var(--px)*13)] uppercase tracking-[0.08em] text-muted-foreground">
-              <th className="w-[calc(var(--px)*72)] py-2 pl-4 font-medium">id</th>
-              <th className="py-2 pr-3 font-medium">title</th>
-              <th className="w-[calc(var(--px)*120)] py-2 pr-4 font-medium">{t.owner}</th>
-            </tr>
-          </thead>
+        <table className="w-full table-fixed border-collapse text-left text-xs leading-[1.3]">
           <tbody>
             {(notes ?? []).map((r, i) => {
               const got = lit?.includes(r.id) ?? false;
@@ -943,12 +873,12 @@ export function TeamNotesProof() {
                     opacity: lit && !got ? 0.3 : 1,
                     backgroundColor: got ? ROW_GREEN : ROW_CLEAR,
                   }}
-                  transition={{ duration: 0.35, ease: "easeOut", delay: got ? i * 0.05 : 0 }}
-                  className="border-b last:border-0"
+                  transition={{ duration: 0.45, ease: [0.32, 0.72, 0, 1], delay: got ? i * 0.05 : 0 }}
+                  className="border-b border-[#2b2b2b] last:border-0"
                 >
-                  <td className="py-2 pl-4 text-muted-foreground">{r.id}</td>
-                  <td className="truncate py-2 pr-3">{r.title}</td>
-                  <td className="truncate py-2 pr-4">{r.ownerName}</td>
+                  <td className="w-[calc(var(--px)*80)] py-1.5 pl-5 font-mono text-muted-foreground">{r.id}</td>
+                  <td className="truncate py-1.5 pr-4">{r.title}</td>
+                  <td className="w-[calc(var(--px)*150)] truncate py-1.5 pr-5 text-right">{r.ownerName}</td>
                 </m.tr>
               );
             })}
@@ -1360,26 +1290,25 @@ export function Sql({ code, className }: { code: string; className?: string }) {
     const i = m.index ?? 0;
     if (i > last) out.push(code.slice(last, i));
     const [tok, comment, str, quoted, num, fn, word] = m;
+    /* code in the wall's two inks, never colour: green and amber on the wall mean a row added or edited, so the
+       syntax uses ink for what the code names and grey for the keywords around it */
     const cls = comment
-      ? "italic text-muted-foreground/70"
-      : str
-        ? "text-warning"
-        : quoted || num
-          ? "text-warning"
-          : fn
-            ? "text-foreground"
-            : word && SQL_KEYWORDS.has(word.toLowerCase())
-              ? "text-brand"
-              : "text-foreground/85";
+      ? "text-muted-foreground"
+      : str || quoted || num || fn
+        ? "text-foreground"
+        : word && SQL_KEYWORDS.has(word.toLowerCase())
+          ? "text-muted-foreground"
+          : "text-foreground";
     out.push(<span key={k++} className={cls}>{tok}</span>);
     last = i + tok.length;
   }
   if (last < code.length) out.push(code.slice(last));
-  return <pre className={cn("overflow-x-auto bg-black/60 projector:bg-black/[0.04] font-mono text-xs leading-relaxed", className)}>{out}</pre>;
+  return <pre className={cn("overflow-hidden whitespace-pre-wrap font-mono text-xs leading-[1.4]", className)}>{out}</pre>;
 }
 
 /** Reserved rows, so the panel never changes height as objects land. */
-const OBJECT_SLOTS = 5;
+/* three rows, the newest first, so an upload lands at the top and the panel never grows */
+const OBJECT_SLOTS = 3;
 
 function formatSize(bytes: number | null): string {
   if (bytes === null) return "—";
@@ -1610,6 +1539,7 @@ export function StorageProof({ sessionSlug }: { sessionSlug: string | null }) {
     void upload(file);
   }
 
+  const newestFirst = objects ? [...objects].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')) : null;
   return (
     <div className="grid w-full gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <div>
@@ -1622,13 +1552,13 @@ export function StorageProof({ sessionSlug }: { sessionSlug: string | null }) {
       >
       {/* the desktop: where the files sit */}
       <div
-        className="relative h-60 min-w-0 flex-1 select-none overflow-hidden rounded-xl border bg-secondary/25 [background-image:radial-gradient(var(--border)_1px,transparent_1px)] [background-size:22px_22px]"
+        className="relative h-48 min-w-0 flex-1 select-none overflow-hidden border-[calc(var(--px)*2)] border-border"
       >
 
       </div>
       {/* the bucket: its own panel beside the desktop, a drop target for the files on it */}
-      <div className="flex w-64 shrink-0 flex-col rounded-xl border bg-card">
-        <p className="flex items-center justify-between border-b px-3 py-2 text-xs font-medium text-muted-foreground">
+      <div className="flex w-56 shrink-0 flex-col border-[calc(var(--px)*2)] border-border">
+        <p className="flex items-center justify-between border-b-[calc(var(--px)*2)] border-border px-3 py-2 font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
           <span>{t.privateBucket}</span>
           <span className="font-mono">ingest</span>
         </p>
@@ -1640,7 +1570,7 @@ export function StorageProof({ sessionSlug }: { sessionSlug: string | null }) {
                 if (e.animationName === "receive-ring") setReceived(false);
               }}
               className={cn(
-                "relative flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed bg-background/60 p-3 transition-colors",
+                "relative flex flex-1 flex-col items-center justify-center gap-2 border-[calc(var(--px)*2)] border-dashed p-3 transition-colors",
                 overBucket
                   ? "border-brand bg-brand/10"
                   : busy || flying
@@ -1672,7 +1602,7 @@ export function StorageProof({ sessionSlug }: { sessionSlug: string | null }) {
                   src={result?.signedUrl ?? preview ?? undefined}
                   alt={t.uploadedAlt}
                   className={cn(
-                    "h-32 w-full rounded-md border object-cover transition-[transform,opacity,border-color] duration-300",
+                    "h-28 w-full border object-cover transition-[transform,opacity,border-color] duration-300",
                     flying
                       ? "scale-90 opacity-0"
                       : busy
@@ -1712,10 +1642,10 @@ export function StorageProof({ sessionSlug }: { sessionSlug: string | null }) {
               touchAction: "none",
             }}
             className={cn(
-              "absolute z-10 w-36 cursor-grab rounded-lg p-2 text-center",
+              "absolute z-10 w-24 cursor-grab p-1.5 text-center",
               dragging === f.name
-                ? "z-20 cursor-grabbing bg-secondary/80 shadow-lg"
-                : "hover:bg-secondary/60",
+                ? "z-20 cursor-grabbing outline-[calc(var(--px)*2)] outline-foreground"
+                : "",
               // While its ghost flies, the real icon hides instantly, then
               // fades back in at the seeded spot once the flight lands.
               hiddenFile === f.name
@@ -1730,7 +1660,7 @@ export function StorageProof({ sessionSlug }: { sessionSlug: string | null }) {
               alt=""
               aria-hidden
               draggable={false}
-              className="pointer-events-none aspect-[8/5] w-full rounded-md border"
+              className="pointer-events-none aspect-[8/5] w-full border"
             />
             <span className="pointer-events-none mt-1 block truncate font-mono text-xs text-muted-foreground">
               {f.label}
@@ -1742,24 +1672,10 @@ export function StorageProof({ sessionSlug }: { sessionSlug: string | null }) {
       {/* receipt strip: fixed height so the slide never reflows */}
       <p
         data-testid="tour-storage-receipt"
-        className="mt-2 h-5 truncate text-xs text-muted-foreground"
+        className="mt-3 truncate text-xs text-muted-foreground"
       >
-        {error ? (
-          <span className="text-destructive">{t.err(error)}</span>
-        ) : result && !flying ? (
-          <span
-            key={result.path}
-            className="float-in flex max-w-full gap-4 font-mono"
-          >
-            <span className="shrink-0">POST /storage/v1/object</span>
-            <span className="truncate text-foreground">{result.path}</span>
-            <span className="shrink-0">{t.signedUrl}</span>
-          </span>
-        ) : busy || flying ? (
-          <span className="font-mono">POST /storage/v1/object</span>
-        ) : (
-          <>{t.dropPrompt}</>
-        )}
+        {/* the request itself is on the wire (wire.tsx); here only what to do, or what went wrong */}
+        {error ? <span className="text-destructive">{t.err(error)}</span> : <>{t.dropPrompt}</>}
       </p>
       </div>
 
@@ -1769,22 +1685,19 @@ export function StorageProof({ sessionSlug }: { sessionSlug: string | null }) {
           query result, with the sizes and MIME types the platform recorded
           when it took the bytes. Rows are reserved, so the drop adds content
           without moving the frame. */}
-      <div className="flex flex-col rounded-xl border bg-card">
-        <p className="border-b px-3 py-2 text-xs font-medium text-muted-foreground">
-          {t.rowsInBefore}<span className="font-mono">storage.objects</span>{t.rowsInAfter}
-        </p>
+      <div className="flex flex-col border-[calc(var(--px)*2)] border-border">
+        {/* the query says where the rows live (from storage.objects), so no label above it */}
         <Sql
-          className="px-3 py-2"
-          code={`select name, size, mime_type, created_at
+          className="border-b-[calc(var(--px)*2)] border-border px-4 py-2"
+          code={`select name, size, created_at
 from storage.objects
 where bucket_id = 'ingest'`}
         />
         {/* the result's columns, as the query names them */}
-        <div className="grid grid-cols-[calc(var(--px)*88)_1fr_calc(var(--px)*144)_calc(var(--px)*208)_calc(var(--px)*176)] items-center gap-3 border-b px-3 py-1.5 font-mono text-[calc(var(--px)*25.7*var(--ts))] uppercase tracking-wide text-muted-foreground">
+        <div className="grid grid-cols-[calc(var(--px)*72)_1fr_calc(var(--px)*150)_calc(var(--px)*150)] items-center gap-4 border-b border-[#2b2b2b] px-4 py-1.5 font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
           <span />
           <span>name</span>
           <span className="text-right">size</span>
-          <span>mime_type</span>
           <span className="text-right">created_at</span>
         </div>
         <ul
@@ -1795,24 +1708,24 @@ where bucket_id = 'ingest'`}
           data-testid="tour-storage-objects"
         >
           {Array.from({ length: OBJECT_SLOTS }).map((_, i) => {
-            const object = objects?.[i];
+            const object = newestFirst?.[i];
             // "new" marks the latest upload (an uploaded name carries its stamp), never the seeded pictures
             const uploads = (objects ?? []).filter((o) => splitStamp(o.name)[0]);
             const newest =
               !!object && !!splitStamp(object.name)[0] &&
               object.createdAt === uploads.reduce((a, o) => (o.createdAt > a ? o.createdAt : a), "");
-            const [stamp, file] = object ? splitStamp(object.name) : ["", ""];
+            const file = object ? splitStamp(object.name)[1] : "";
             return (
               <li
                 key={i}
                 className={cn(
-                  "grid h-10 grid-cols-[calc(var(--px)*88)_1fr_calc(var(--px)*144)_calc(var(--px)*208)_calc(var(--px)*176)] items-center gap-3 px-3 font-mono text-xs transition-colors duration-500",
-                  newest && "bg-brand/10"
+                  "grid h-9 grid-cols-[calc(var(--px)*72)_1fr_calc(var(--px)*150)_calc(var(--px)*150)] items-center gap-4 px-4 font-mono text-xs transition-colors duration-500",
+                  newest && "bg-[var(--row-new)]"
                 )}
               >
                 {object ? (
                   <>
-                    <span key={object.name + ":t"} className="float-in block h-7 w-11 overflow-hidden rounded border bg-secondary">
+                    <span key={object.name + ":t"} className="float-in block h-8 w-[calc(var(--px)*64)] overflow-hidden border bg-secondary">
                       {object.thumbUrl ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img src={object.thumbUrl} alt="" aria-hidden className="h-full w-full object-cover" />
@@ -1820,15 +1733,13 @@ where bucket_id = 'ingest'`}
                     </span>
                     <span key={object.name} className="float-in flex min-w-0 items-center gap-2">
                       <span className="truncate">
-                        {stamp ? <span className="text-muted-foreground">{stamp}</span> : null}
                         <span className="text-foreground">{file}</span>
                       </span>
                       {newest ? (
-                        <span className="shrink-0 rounded-full border border-brand/40 px-1.5 py-px text-[calc(var(--px)*23.3*var(--ts))] uppercase tracking-wide text-brand">new</span>
+                        <span className="shrink-0 bg-brand px-2 py-0.5 text-xs uppercase tracking-[0.04em] text-brand-foreground">new</span>
                       ) : null}
                     </span>
                     <span className="text-right text-muted-foreground">{formatSize(object.sizeBytes)}</span>
-                    <span className="truncate text-muted-foreground">{object.mimeType ?? "—"}</span>
                     <span className="text-right text-muted-foreground">{formatTime(object.createdAt)}</span>
                   </>
                 ) : null}
@@ -1836,18 +1747,7 @@ where bucket_id = 'ingest'`}
             );
           })}
         </ul>
-        <p className="mt-auto px-3 py-2 text-xs text-muted-foreground">
-          {objectsError ? (
-            <span className="text-destructive">{t.err(objectsError)}</span>
-          ) : objects === null ? (
-            t.reading
-          ) : (
-            <>
-              {t.objectCount(objects.length)}
-              <span className="font-mono"> · {formatSize(objects.reduce((n, o) => n + (o.sizeBytes ?? 0), 0))}</span>
-            </>
-          )}
-        </p>
+        {objectsError ? <p className="mt-auto px-4 py-2 font-mono text-xs text-destructive">{t.err(objectsError)}</p> : null}
       </div>
     </div>
   );
@@ -2012,24 +1912,21 @@ export function EnrichProof({ sessionSlug }: { sessionSlug: string | null }) {
   };
 
   return (
-    <div className="w-full max-w-4xl space-y-2.5">
-      <div className="grid gap-3 md:grid-cols-[1.15fr_1fr]">
+    <div className="flex w-full flex-col gap-3">
+      <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-5">
         {/* request pane: the real call is the lever */}
-        <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
-          <p className="text-xs font-medium text-muted-foreground">
+        <div className="flex min-w-0 flex-col gap-3 border-[calc(var(--px)*2)] border-border px-5 py-3">
+          <p className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
             {t.requestTitle}
           </p>
-          <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed">
-            <span className="text-muted-foreground">const</span>{" "}
-            {"{ data } = "}
-            <span className="text-muted-foreground">await</span>{" "}
-            supabase.functions.invoke(
-            {"\n  "}
-            <span className="font-semibold">&quot;enrich-note&quot;</span>,
-            {"\n  "}
-            {"{ body: { note: "}
-            <span className="text-muted-foreground">{WORLD_OPS_NOTES[noteIndex]}</span>
-            {" } }\n)"}
+          <pre className="overflow-hidden font-mono text-xs leading-[1.4]">
+            <span className="text-muted-foreground">await</span> supabase.functions.invoke(<span>&quot;enrich-note&quot;</span>, {"{"}
+            <span className="block truncate pl-[2ch]">
+              {"body: { note: "}
+              <span className="text-muted-foreground">{WORLD_OPS_NOTES[noteIndex]}</span>
+              {" }"}
+            </span>
+            {"})"}
           </pre>
           {noteGloss ? (
             <p className="text-xs leading-relaxed text-muted-foreground">
@@ -2038,24 +1935,19 @@ export function EnrichProof({ sessionSlug }: { sessionSlug: string | null }) {
             </p>
           ) : null}
           <div className="mt-auto flex items-center gap-3">
-            <Button onClick={run} disabled={busy || !sessionSlug} data-testid="tour-enrich-run">
+            <Button onClick={run} disabled={busy || !sessionSlug} aria-busy={busy} data-testid="tour-enrich-run">
               {busy ? t.running : t.runRequest}
             </Button>
-            {busy ? (
-              <span className="font-mono text-xs text-muted-foreground">
-                POST /functions/v1/enrich-note
-              </span>
-            ) : null}
           </div>
         </div>
 
         {/* result pane */}
         <div
-          className="flex min-h-52 flex-col gap-3 rounded-xl border bg-card p-4"
+          className="flex min-w-0 flex-col gap-3 border-[calc(var(--px)*2)] border-border px-5 py-3"
           data-testid="tour-enrich-result"
         >
-          <p className="flex items-baseline justify-between text-xs text-muted-foreground">
-            <span className="font-medium">{t.structuredResult}</span>
+          <p className="flex items-baseline justify-between font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
+            <span>{t.structuredResult}</span>
             {phase === "failed" ? (
               <span className="flex gap-3 font-mono" data-testid="tour-enrich-status">
                 <span className="text-destructive">{failStatus ?? "error"}</span>
@@ -2071,7 +1963,7 @@ export function EnrichProof({ sessionSlug }: { sessionSlug: string | null }) {
           {result ? (
             <div className="flex flex-1 flex-col gap-2 text-sm">
               <ResultField k="category">
-                <span className="rounded-md border bg-secondary/60 px-2 py-0.5 font-mono text-xs">
+                <span className="border-[calc(var(--px)*2)] border-border px-2 py-0.5 font-mono text-xs">
                   {result.enrichment.category}
                 </span>
               </ResultField>
@@ -2079,7 +1971,7 @@ export function EnrichProof({ sessionSlug }: { sessionSlug: string | null }) {
               <ResultField k="entities">
                 <span className="flex flex-wrap gap-2">
                   {result.enrichment.entities.map((e) => (
-                    <span key={e} className="rounded-md border bg-secondary/60 px-2 py-0.5 font-mono text-xs">
+                    <span key={e} className="border-[calc(var(--px)*2)] border-border px-2 py-0.5 font-mono text-xs">
                       {e}
                     </span>
                   ))}
@@ -2099,7 +1991,7 @@ export function EnrichProof({ sessionSlug }: { sessionSlug: string | null }) {
           ) : (
             <div
               className={cn(
-                "grid flex-1 place-items-center rounded-lg border border-dashed text-xs",
+                "grid flex-1 place-items-center border-[calc(var(--px)*2)] border-dashed text-xs",
                 phase === "failed"
                   ? "border-destructive/40 text-destructive"
                   : "text-muted-foreground"
@@ -2112,7 +2004,7 @@ export function EnrichProof({ sessionSlug }: { sessionSlug: string | null }) {
       </div>
 
       {/* flow rail: the request's path, traced live */}
-      <div className="flex items-center rounded-xl border px-4 py-3">
+      <div className="flex items-center border-[calc(var(--px)*2)] border-border px-5 py-1.5">
         <RailNode brand="Chrome" label={t.browser} sub="supabase-js" />
         <RailSeg state={seg(1)} />
         <RailNode product="edge-functions" label="enrich-note" sub="Edge Function" />
@@ -2133,7 +2025,7 @@ export function EnrichProof({ sessionSlug }: { sessionSlug: string | null }) {
       <p
         data-testid="tour-enrich-thesis"
         className={cn(
-          "flex h-7 items-center gap-2 px-1 text-[calc(var(--px)*35*var(--ts))] transition-[transform,opacity] duration-200",
+          "flex items-center gap-3 text-sm transition-[transform,opacity] duration-[450ms] ease-[cubic-bezier(0.32,0.72,0,1)]",
           phase === "idle" || phase === "sent"
             ? "translate-y-1 opacity-0"
             : "translate-y-0 opacity-100"
@@ -2146,48 +2038,18 @@ export function EnrichProof({ sessionSlug }: { sessionSlug: string | null }) {
           </>
         ) : (
           <>
-            <span className="font-mono text-sm text-warning">
+            <span className="border-[calc(var(--px)*2)] border-border px-2 py-0.5 font-mono text-xs">
               {result?.secretName ?? "AI_GATEWAY_API_KEY"}
             </span>
-            <span>{t.secretTail}</span>
+            <span className="shrink-0">{t.secretTail}</span>
+            {/* the closing beat: the same pattern for any API, as names on the same line (a still line, not a marquee) */}
+            <span className={cn("min-w-0 truncate text-muted-foreground transition-opacity duration-[450ms]", chorusOn ? "opacity-100" : "opacity-0")}>
+              {t.samePattern} {CHORUS.slice(0, 6).join(" · ")}
+            </span>
           </>
         )}
       </p>
 
-      {/* chorus: the closing beat. An endless slow marquee that holds
-          still whenever the request trace is live, so the wire keeps
-          motion priority. */}
-      <div
-        className={cn(
-          "flex h-8 items-center gap-3 px-1 transition-opacity duration-500",
-          chorusOn ? "opacity-100" : "opacity-0",
-          busy && "marquee-paused"
-        )}
-      >
-        <span className="shrink-0 text-sm text-muted-foreground">
-          {t.samePattern}
-        </span>
-        <div className="min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_7%,black_93%,transparent)]">
-          <div className="marquee-track flex w-max">
-            {[0, 1].map((half) => (
-              <span
-                key={half}
-                aria-hidden={half === 1}
-                className="flex items-center gap-2 pr-2"
-              >
-                {CHORUS.map((name) => (
-                  <BrandChip
-                    key={name}
-                    name={name}
-                    variant="tile"
-                    className="h-7 border text-xs"
-                  />
-                ))}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
@@ -2367,6 +2229,8 @@ export function RealtimeDuet({
         setMirrored((m) => ({ ...m, [p.id]: { x: p.x, y: p.y } }));
         setRemoteHeld(p.held ? p.id : null);
         setLastRtt(Math.max(1, Math.round(performance.now() - p.at)));
+        /* on the wire: a tile let go in Dana's pane, arrived in Mira's (a Realtime broadcast, not HTTP) */
+        if (!p.held) record({ method: "BROADCAST", path: `realtime:orders · tile ${p.id}`, status: "sent", rows: null, ms: Math.max(1, Math.round(performance.now() - p.at)), who: "Dana → Mira" });
         setLastEvent("broadcast");
         setEvents((n) => n + 1);
       })
@@ -2608,7 +2472,7 @@ export function RealtimeDuet({
   };
 
   return (
-    <div className="w-full space-y-2.5">
+    <div className="relative flex w-full flex-col gap-4">
       <div className="grid grid-cols-2 gap-6">
         {/* Dana: the interactive client */}
         <DuetPane
@@ -2627,7 +2491,7 @@ export function RealtimeDuet({
         >
           <div
             ref={sceneARef}
-            className="relative h-[calc(var(--px)*420)] touch-none select-none [background-image:radial-gradient(var(--border)_1px,transparent_1px)] [background-size:22px_22px]"
+            className="relative h-[calc(var(--px)*200)] touch-none select-none"
           >
             {[...WORLD_BOARD_TILES, ...(walTileA ? [walTileA] : [])].map((tile) => (
               <button
@@ -2644,8 +2508,8 @@ export function RealtimeDuet({
                 onPointerUp={() => releaseTile(tile.id)}
                 style={{ left: `${positions[tile.id].x}%`, top: `${positions[tile.id].y}%` }}
                 className={cn(
-                  "absolute w-32 cursor-grab rounded-lg border bg-popover px-2 py-2 text-left text-xs leading-normal shadow-md",
-                  heldTile === tile.id && "cursor-grabbing border-[var(--product-realtime)]",
+                  "absolute w-32 cursor-grab border-[calc(var(--px)*2)] border-border bg-background px-2 py-1.5 text-left text-xs leading-[1.25]",
+                  heldTile === tile.id && "cursor-grabbing border-foreground",
                   // The one nobody dragged: it arrived off the WAL, so it
                   // announces itself rather than blending into the board.
                   walTileA?.id === tile.id && "float-in border-brand"
@@ -2675,15 +2539,15 @@ export function RealtimeDuet({
             !degraded && lastRtt !== null ? t.oneWay(`${lastRtt} ms`) : t.oneWay("—")
           }
         >
-          <div className="relative h-[calc(var(--px)*420)] select-none [background-image:radial-gradient(var(--border)_1px,transparent_1px)] [background-size:22px_22px]">
+          <div className="relative h-[calc(var(--px)*200)] select-none">
             {[...WORLD_BOARD_TILES, ...(walTileB ? [walTileB] : [])].map((tile) => (
               <div
                 key={tile.id}
                 data-testid={`duet-tile-${tile.id}-b`}
                 style={{ left: `${mirrored[tile.id].x}%`, top: `${mirrored[tile.id].y}%` }}
                 className={cn(
-                  "absolute w-32 rounded-lg border bg-popover px-2 py-2 text-xs leading-normal shadow-md transition-[left,top] duration-100 motion-reduce:transition-none",
-                  remoteHeld === tile.id && "border-[var(--product-vector)]",
+                  "absolute w-32 border-[calc(var(--px)*2)] border-border bg-background px-2 py-1.5 text-xs leading-[1.25] transition-[left,top] duration-100 motion-reduce:transition-none",
+                  remoteHeld === tile.id && "border-foreground",
                   walTileB?.id === tile.id && "float-in border-brand"
                 )}
               >
@@ -2695,71 +2559,27 @@ export function RealtimeDuet({
         </DuetPane>
       </div>
 
-      {/* Receipt strip. One line, always — it wrapped to two and truncated
-          the WAL clause mid-word ("nobody publ…"), which is worse than not
-          showing it: a cut-off receipt reads as a broken UI in the exact
-          moment the chapter is asking to be believed.
+      {/* what used to be the receipt strip (the event and the row) is on the wire now: the broadcast as it lands
+          in Mira's pane, the insert as it reaches tour.orders (wire.tsx) */}
+      {walError ? <p className="font-mono text-xs text-destructive">{t.err(walError)}</p> : null}
 
-          So it carries only what the room can act on. The session slug is
-          gone (it means nothing to an audience, and the storage chapter
-          already shows session scoping), and "nobody published it" is gone
-          because it is narration — the presenter says it, and it is in the
-          notes. The evidence that has to survive is the event type and the
-          row. */}
-      <p
-        data-testid="tour-duet-receipt"
-        data-wal={walTileA && walTileB ? "both" : walTileA || walTileB ? "partial" : "waiting"}
-        className="flex h-5 items-center gap-4 overflow-hidden whitespace-nowrap px-1 font-mono text-xs text-muted-foreground"
-      >
-        <span className="flex shrink-0 items-center gap-2">
-          <span
-            className={cn("size-1.5 rounded-full", degraded ? "bg-destructive" : "bg-brand")}
-          />
-          {degraded
-            ? t.mirroringLocally
-            : walTileA || walTileB
-              ? "broadcast + presence + postgres_changes"
-              : "broadcast + presence"}
-        </span>
-        <span className="shrink-0">{t.events(events)}</span>
-        {walError ? (
-          <span className="truncate text-destructive">{t.err(walError)}</span>
-        ) : walTileA || walTileB ? (
-          <span className="flex min-w-0 gap-4">
-            <span className="shrink-0">
-              <span className="text-brand">INSERT</span> tour.orders
-            </span>
-            <span className="truncate text-foreground">{(walTileA ?? walTileB)!.id}</span>
-          </span>
-        ) : walFiring ? (
-          <span className="truncate text-brand">{t.insertRunning}</span>
-        ) : null}
-      </p>
-
-      {/* the unassuming invite */}
-      <div className="flex h-28 items-center gap-3 px-1">
-        <button
-          type="button"
-          data-testid="duet-qr-toggle"
-          onClick={() => setQrOpen((o) => !o)}
-          className="text-xs text-muted-foreground hover:text-foreground"
-        >
+      {/* the invite: a key in one short row; its QR opens over the panes' corner, so the slide never grows */}
+      <div className="flex min-h-8 items-center gap-4">
+        <Button variant="outline" data-testid="duet-qr-toggle" onClick={() => setQrOpen((o) => !o)}>
           {qrOpen ? t.hideInvite : t.inviteRoom}
-        </button>
-        {qrOpen ? (
-          <div className="float-in flex items-center gap-3" data-testid="duet-qr">
-            {qrDataUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={qrDataUrl} alt={t.qrAlt} className="size-24 rounded-md bg-white p-1" />
-            ) : (
-              <span className="size-24 rounded-md border" />
-            )}
-            <span className="max-w-40 text-xs leading-relaxed text-muted-foreground">
-              {t.scanToJoin}
-            </span>
-          </div>
-        ) : null}
+        </Button>
+        {qrOpen ? <span className="text-xs text-muted-foreground">{t.scanToJoin}</span> : null}
       </div>
+      {qrOpen ? (
+        <div className="float-in absolute right-0 top-0 z-20 border-[calc(var(--px)*2)] border-foreground bg-background p-3" data-testid="duet-qr">
+          {qrDataUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={qrDataUrl} alt={t.qrAlt} className="size-[calc(var(--px)*260)] bg-white p-2" />
+          ) : (
+            <span className="block size-[calc(var(--px)*260)] border" />
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -2812,7 +2632,7 @@ function DuetPane({
   return (
     <div
       data-testid={testid}
-      className="relative overflow-hidden rounded-xl border bg-card"
+      className="relative overflow-hidden border-[calc(var(--px)*2)] border-border"
     >
       {/* A server-side write is in flight. The caption line said so in 11px
           mono, which is unreadable from the back of a room and invisible from
@@ -2827,21 +2647,21 @@ function DuetPane({
           <rect
             className="trace-edge"
             style={{ x: 1, y: 1, width: "calc(100% - 2px)", height: "calc(100% - 2px)" }}
-            rx={11}
+            rx={0}
             fill="none"
             stroke="var(--brand)"
-            strokeWidth={2}
+            strokeWidth={3}
           />
         </svg>
       ) : null}
       {/* browser chrome: each pane is its own browser, somewhere else in the world */}
-      <div className="flex items-center gap-3 border-b bg-muted/40 px-3 py-2">
+      <div className="flex items-center gap-3 border-b-[calc(var(--px)*2)] border-border px-3 py-1.5">
         <span className="flex gap-1.5" aria-hidden>
-          <span className="size-2.5 rounded-full bg-[#ff5f57]" />
-          <span className="size-2.5 rounded-full bg-[#febc2e]" />
-          <span className="size-2.5 rounded-full bg-[#28c840]" />
+          <span className="size-2.5 border-[calc(var(--px)*2)] border-border" />
+          <span className="size-2.5 border-[calc(var(--px)*2)] border-border" />
+          <span className="size-2.5 border-[calc(var(--px)*2)] border-border" />
         </span>
-        <span className="min-w-0 flex-1 truncate rounded-md bg-background px-3 py-1 font-mono text-xs text-muted-foreground">
+        <span className="min-w-0 flex-1 truncate px-1 font-mono text-xs text-muted-foreground">
           orders.app/board
         </span>
         {place ? (

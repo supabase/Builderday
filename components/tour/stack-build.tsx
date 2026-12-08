@@ -108,7 +108,7 @@ function Capabilities({
                 )}
               />
             ) : (
-              <span className="size-2.5 shrink-0 rounded-[calc(var(--px)*4)] bg-muted-foreground" />
+              <span className="size-2.5 shrink-0 rounded-none bg-muted-foreground" />
             )
           }
           need={c.need}
@@ -165,7 +165,7 @@ function CapabilityRow({
         <span className="relative grid size-5 shrink-0 place-items-center">
           <span
             className={cn(
-              "size-2.5 rounded-[calc(var(--px)*4)] transition-[background-color,opacity] duration-500",
+              "size-2.5 rounded-none transition-[background-color,opacity] duration-500",
               done ? "opacity-0" : "opacity-100"
             )}
             style={{
@@ -365,7 +365,8 @@ function ConsoleStack({
   // On the turn the pile closes up to the one project console (8rem, or
   // 9.75rem with a linked-to footer), so the team and agents below get the
   // room the stack no longer needs.
-  const doneRem = v.linkedTo ? 10.75 : 9;
+  /* the one console once the pile has folded: tight to its card, so the team and agents below fit between the wall's bands */
+  const doneRem = v.linkedTo ? 9.25 : 7.25;
   return (
     <div
       data-testid="stack-pile"
@@ -385,7 +386,7 @@ function ConsoleStack({
             data-testid={`stack-console-${row.id}`}
             data-state={shown ? "revealed" : "pending"}
             className={cn(
-              "absolute w-[calc(var(--px)*472)] overflow-hidden rounded-[calc(var(--px)*6)] border bg-card transition-[opacity,transform,top,left] duration-500",
+              "absolute w-[calc(var(--px)*472)] overflow-hidden rounded-none border bg-card transition-[opacity,transform,top,left] duration-500",
               shown && !done ? "opacity-100" : "opacity-0"
             )}
             style={{
@@ -396,17 +397,14 @@ function ConsoleStack({
               left: wall(done ? 0 : i * 0.375),
               zIndex: i + 1,
               transform: shown ? (done ? "scale(.94)" : "scale(1)") : "scale(.96)",
-              borderColor: `color-mix(in oklab, ${PRODUCT_COLOR[row.product]} 34%, transparent)`,
-              boxShadow: shown ? "0 6px 16px oklch(0 0 0 / 0.10)" : "none",
+              borderColor: "var(--border)",
+              boxShadow: "none",
               transitionTimingFunction: "var(--ease-out-expo)",
             }}
           >
             <div
               className="flex items-center gap-1.5 border-b px-[calc(var(--px)*18)] py-1.5"
-              style={{
-                background: `color-mix(in oklab, ${PRODUCT_COLOR[row.product]} 10%, transparent)`,
-                borderColor: `color-mix(in oklab, ${PRODUCT_COLOR[row.product]} 22%, transparent)`,
-              }}
+              style={{ borderColor: "var(--border)" }}
             >
               <ProductSquare product={row.product} className="size-5 rounded" />
               <span
@@ -430,11 +428,11 @@ function ConsoleStack({
         data-testid="stack-supabase-console"
         data-state={done ? "revealed" : "pending"}
         className={cn(
-          "absolute left-0 top-[calc(var(--px)*4)] z-20 flex min-h-32 w-[calc(var(--px)*504)] flex-col overflow-hidden rounded-[calc(var(--px)*6)] border border-brand bg-card transition-[opacity,transform] delay-150 duration-500",
+          "absolute left-0 top-[calc(var(--px)*4)] z-20 flex min-h-32 w-[calc(var(--px)*504)] flex-col overflow-hidden rounded-none border border-brand bg-card transition-[opacity,transform] delay-150 duration-500",
           done ? "scale-100 opacity-100" : "scale-90 opacity-0"
         )}
         style={{
-          boxShadow: done ? "0 10px 26px oklch(0 0 0 / 0.14)" : "none",
+          boxShadow: "none",
           transitionTimingFunction: "var(--ease-out-expo)",
         }}
       >

@@ -1,6 +1,6 @@
 import type { SupabaseProduct } from "@/lib/tour/demo-types";
 import { cn } from "@/lib/tour/utils";
-import { PRODUCT_COLOR, PRODUCT_ICON } from "./product-glyph";
+import { PRODUCT_ICON } from "./product-glyph";
 
 /**
  * Product badge chips — one consistent color per Supabase product so the
@@ -38,8 +38,8 @@ export function productLabel(product: SupabaseProduct): string {
   return PRODUCT_STYLES[product].label;
 }
 
-/** The chapter's product, at the head of a slide: a square in the product's colour with its icon in it (supabase.com's
- *  product icons), and the name beside it. */
+/** The chapter's product, at the head of a slide: its glyph drawn in ink and its name in the wall's mono capitals
+ *  (Broadcast's label), never a coloured square: products are told apart by name and glyph (deck plan, Q15). */
 export function ProductBadge({
   product,
   label,
@@ -52,25 +52,22 @@ export function ProductBadge({
 }) {
   const style = PRODUCT_STYLES[product];
   return (
-    <span className={cn("inline-flex items-center gap-3 text-xl font-medium text-foreground", className)}>
-      <ProductSquare product={product} className="size-9 rounded-lg" />
+    <span className={cn("inline-flex items-center gap-3 font-mono text-sm uppercase tracking-[0.04em] text-muted-foreground", className)}>
+      <ProductSquare product={product} className="size-7" />
       {label ?? style.label}
     </span>
   );
 }
 
-/* A product's coloured square with its icon in white: the badge's mark, also used on its own. Size it with className. */
+/* A product's mark: its icon drawn in ink, in a square outline (the wall's cells). Size it with className. */
 export function ProductSquare({ product, className }: { product: SupabaseProduct; className?: string }) {
   return (
-    <span
-      className={cn("grid shrink-0 place-items-center rounded-md", className)}
-      style={{ background: PRODUCT_COLOR[product] }}
-    >
-      <svg viewBox="0 0 24 24" className="size-[66%]" aria-hidden>
+    <span className={cn("grid shrink-0 place-items-center border-[calc(var(--px)*2)] border-border", className)}>
+      <svg viewBox="0 0 24 24" className="size-[62%]" aria-hidden>
         <path
           d={PRODUCT_ICON[product]}
           fill="none"
-          stroke="var(--primary-foreground)"
+          stroke="var(--foreground)"
           strokeWidth={1.6}
           strokeLinecap="round"
           strokeLinejoin="round"

@@ -61,12 +61,15 @@ export function defaultDeck(city: string, sample = false): SceneRow[] {
   ];
   if (sample) deck.push(sc(city, p(), 'speaker', 'Speaker: Ana Costa', 'Sample speaker slide. Hosts add their own on the desk.', { name: 'Ana Costa', role: 'Developer advocate, Supabase', line: 'Ship it before lunch.' }));
   deck.push(
-    sc(city, p(), 'supabase', 'What Supabase is', 'Ask the question, let it sit, then one product a press. Each shows this event’s own data.'),
-    /* the platform tour's chapters as slides (lib/tour/slides.ts) */
+    /* the day: what the room wonders on sitting down (what you can win, how the 90 minutes run) */
+    sc(city, p(), 'prizes', 'The prizes', 'First the city prize, then the global 1st, 2nd and 3rd.', {}, !HAS_FINAL),
+    sc(city, p(), 'how', 'How it works', 'One beat a press: build, vote, the counts at 60, the close at 90. Then the rules.'),
+    /* the toolkit: the platform tour's chapters (lib/tour/slides.ts) in place of our own "What Supabase is", which stays
+       in the deck hidden; it ends on the numbers, who builds on it and Prototype to Petabyte */
+    sc(city, p(), 'supabase', 'What Supabase is', 'Ask the question, let it sit, then one product a press. Each shows this event’s own data.', {}, true),
     ...TOUR_SLIDES.map((t) => sc(city, p(), 'chapter', t.title, t.notes, { chapter: t.chapter })),
     sc(city, p(), 'line', 'Prototype to Petabyte', 'Today’s project is the prototype. The same backend goes all the way.'),
-    sc(city, p(), 'how', 'How it works', 'One beat a press: build, vote, the counts at 60, the close at 90. Then the rules.'),
-    sc(city, p(), 'prizes', 'The prizes', 'First the city prize, then the global 1st, 2nd and 3rd.', {}, !HAS_FINAL),
+    /* build: the site, how to submit, then the clock */
     sc(city, p(), 'tour', 'The site', 'The city page, live. One part a press.'),
     sc(city, p(), 'submit', 'How to submit', 'From your agent, then the web. Both need a check-in at the door. Not on the list: a host adds them on the desk; they can vote meanwhile.'),
     sc(city, p(), 'questions', 'Questions?', 'Then go to Live and start the clock.'),
@@ -117,6 +120,21 @@ export const GONE = new Set(['tombola', 'voting', 'question', 'needs', 'say', 'd
 /* a tour chapter the tour no longer has (removed from lib/tour/content.ts) is left out the same way */
 const goneChapter = (s: SceneRow) => s.kind === 'chapter' && !chapterOf(s.data.chapter);
 export const visible = (deck: SceneRow[]) => deck.filter((s) => !s.hidden && !GONE.has(s.kind) && !goneChapter(s)).sort((a, b) => a.position - b.position);
+/* the talk's three parts, named in the head band: the day (what the room wonders first), the toolkit (the platform
+   tour), build. A host's own slide (speaker, words, link, product) belongs to the part of the scene before it. */
+export const PARTS = ['The day', 'The toolkit', 'Build'] as const;
+const PART_OF: Partial<Record<SceneKind, number>> = {
+  doors: 0, welcome: 0, prizes: 0, how: 0,
+  supabase: 1, chapter: 1, line: 1,
+  tour: 2, submit: 2, questions: 2, building: 2, showcase: 2, top3: 2, final: 2,
+};
+/* where a scene sits in the shown deck: its part, and how far through the deck it is (0 to 1) */
+export function placeIn(deck: SceneRow[], id: string): { part: number; at: number } {
+  const shown = visible(deck), i = Math.max(0, shown.findIndex((s) => s.id === id));
+  let part = 0;
+  for (let k = i; k >= 0; k--) { const q = PART_OF[shown[k].kind]; if (q !== undefined) { part = q; break; } }
+  return { part, at: shown.length > 1 ? i / (shown.length - 1) : 0 };
+}
 export const editorOf = (s: SceneRow | undefined) => (s?.data.editor ? s.data.editor : 'your agent');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 

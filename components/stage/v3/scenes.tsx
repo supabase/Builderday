@@ -5,7 +5,7 @@ import { CITIES, EVENT, HAS_FINAL, PICK_WHEN } from '@/lib/day-data';
 import { CODE } from '@/lib/places';
 import { PRIZES, PRIZE_SHEET, credits } from '@/lib/prizes';
 import { sayIt, MCP_ON } from '@/lib/hackday-server';
-import { TOP3_DECIDE, TOP3_PRESENT, editorOf, placesShown } from '@/lib/stage/deck';
+import { PARTS, TOP3_DECIDE, TOP3_PRESENT, editorOf, placesShown } from '@/lib/stage/deck';
 import { placeTime } from '@/lib/stage/rows';
 import type { Other, Ranked } from '@/lib/stage/world';
 import type { LiveView, SceneKind } from '@/lib/stage/types';
@@ -44,14 +44,19 @@ const DAY = EVENT.date.replace(/^(\d+) (\w{3})\w* \d+$/, '$2 $1');
 
 /* the head band: the logo, and on the right the city's cells (its code, its time, what is on); never animates */
 /* the head band: the logo, then the city and its time (no slide title: the slide says what it is) */
-export function Head({ p }: { p: P; title?: string }) {
+/* the head band: the mark, then the part of the talk (The day, The toolkit, Build), the city and its time. A thin line
+   along its foot shows how far through the deck the wall is. The band never moves; only the part's name changes, once
+   per part (a cross-fade, v3.css). */
+export function Head({ p, place }: { p: P; title?: string; place?: { part: number; at: number } }) {
   return (
     <header className="v3-head" aria-hidden="true">
       <Mark size="small" />
       <div className="v3-cells v3-head-cells">
+        {place ? <span className="v3-part" key={place.part}>{PARTS[place.part]}</span> : null}
         <span>{CODE[p.city.id] ?? p.city.id.slice(0, 3).toUpperCase()}</span>
         <span className="v3-num">{placeTime(p.city, p.now)}</span>
       </div>
+      {place ? <i className="v3-progress" style={{ transform: 'scaleX(' + place.at + ')' }} /> : null}
     </header>
   );
 }

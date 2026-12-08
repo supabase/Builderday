@@ -10,6 +10,16 @@ import { toggleTone } from './tone';
    A press that asks first (Start building, Close voting) waits for Enter, and Esc cancels it. Keys are never animated:
    each one is a cut or a step. In a framed wall (the lab) the keys are taken only while nothing else has focus. */
 
+/* a tour slide's numbered key for a digit (1 to 9), pressed; true when the slide has one, so the caller stops there */
+export function pressTourKey(e: KeyboardEvent): boolean {
+  if (!/^[1-9]$/.test(e.key)) return false;
+  const k = document.querySelectorAll<HTMLButtonElement>('.sw .tour-keys .tour-key')[Number(e.key) - 1];
+  if (!k) return false;
+  e.preventDefault();
+  if (!k.disabled && !e.repeat) k.click();
+  return true;
+}
+
 export function useStageKeys(o: {
   on: boolean; framed: boolean; deck: SceneRow[];
   onAction: (a: StageAction) => void; onList: () => void;
@@ -40,6 +50,10 @@ export function useStageKeys(o: {
         return;
       }
       const setNum = (v: string) => { num.current = v; window.clearTimeout(drop.current); if (v) drop.current = window.setTimeout(() => setNum(''), 2000); ref.current.onNum?.(v); };
+      /* a tour slide's keys: 1 to 9 press the slide's own numbered keys (components/tour/button.tsx), so a host runs
+         the live demo from the laptop without aiming a mouse at the projector. Only when no jump number is being
+         typed and the slide has a key with that number; otherwise digits build a jump as before. */
+      if (!num.current && pressTourKey(e)) return;
       if (/^[0-9]$/.test(e.key)) { setNum((num.current + e.key).slice(-2)); return; }
       if (e.key === 'Enter' && num.current) { e.preventDefault(); c.onAction({ t: 'jump', i: Number(num.current) - 1 }); setNum(''); return; }
       if (num.current) setNum('');
