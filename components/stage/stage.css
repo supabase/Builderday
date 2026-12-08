@@ -341,3 +341,8 @@
 .sw .sw-in, .sw[data-dir] .sw-in { text-shadow: none; }
 /* under the top bar the scene starts lower, so the beam's canvas reaches further up to still cover the whole wall */
 .sw-in[data-top] .st-beam { top: calc(-1 * (var(--sy) + 102 * var(--px))); height: calc(100% + 2 * var(--sy) + 102 * var(--px)); }
+
+/* one background on every slide, whatever the look: the platform tour's own (components/tour/tour.css --background),
+   so the deck doesn't change colour when it reaches the tour. Tripled class so it wins over every look's ground. */
+.sw.sw.sw { --ground: oklch(0.145 0.004 165); }
+.sw.sw.sw[data-tone="light"] { --ground: oklch(0.99 0 0); }

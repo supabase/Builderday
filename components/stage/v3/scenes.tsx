@@ -43,14 +43,14 @@ const DAY = EVENT.date.replace(/^(\d+) (\w{3})\w* \d+$/, '$2 $1');
 /* ---------------- the frame (drawn by the wall around every scene) ---------------- */
 
 /* the head band: the logo, and on the right the city's cells (its code, its time, what is on); never animates */
-export function Head({ p, title }: { p: P; title: string }) {
+/* the head band: the logo, then the city and its time (no slide title: the slide says what it is) */
+export function Head({ p }: { p: P; title?: string }) {
   return (
     <header className="v3-head" aria-hidden="true">
       <Mark size="small" />
       <div className="v3-cells v3-head-cells">
         <span>{CODE[p.city.id] ?? p.city.id.slice(0, 3).toUpperCase()}</span>
         <span className="v3-num">{placeTime(p.city, p.now)}</span>
-        <span className="v3-head-s">{title}</span>
       </div>
     </header>
   );
@@ -153,7 +153,7 @@ function OneLine({ top, line }: { top?: string; line: string }) {
 
 function Line({ step }: P) {
   return (
-    <div className="v3-sc v3-line">
+    <div className="v3-sc v3-line" data-up={step >= 2 ? '' : undefined}>
       <p className={'v3-h v3-g v3-w' + (step >= 3 ? ' v3-on' : '')}>Same experience, every stage</p>
       <div className="v3-line-row">
         <span className="v3-d">Prototype</span>
@@ -171,13 +171,24 @@ function Prizes({ step }: P) {
   return (
     <div className="v3-sc v3-needs">
       <Two a="The prizes" b={'for ' + name + ' and the world.'} size="h" />
-      <ol className="v3-rows v3-rows-3">
-        <li><span className="v3-n">01</span><span className="v3-b v3-ink">1st in {name}</span><span className="v3-b"><span className="v3-gr">{cap(PRIZES.city.what ?? 'To be announced')}</span><span className="v3-dim"> and {credits(PRIZE_SHEET.city.winner)}</span></span></li>
-        <li><span className="v3-n">02</span><span className="v3-b v3-ink">2nd and 3rd</span><span className="v3-b v3-dim">{credits(PRIZE_SHEET.city.finalist)} each</span></li>
-        {step >= 1 ? PRIZE_SHEET.global.slice(0, 3).map((g, i) => (
-          <In key={i} i={1} as="li"><span className="v3-n">{String(i + 3).padStart(2, '0')}</span><span className="v3-b v3-ink">Global {ORD[i]}{i === 0 ? ', from ' + n : ''}</span><span className="v3-b v3-dim">{g.thing}</span></In>
-        )) : null}
-      </ol>
+      {/* two groups: the city's own prizes, then the global ones (on the next press) */}
+      <div className="v3-prize-g">
+        <Label>{name}</Label>
+        <ol className="v3-rows v3-rows-3">
+          <li><span className="v3-n">01</span><span className="v3-b v3-ink">1st</span><span className="v3-b"><span className="v3-gr">{cap(PRIZES.city.what ?? 'To be announced')}</span><span className="v3-dim"> and {credits(PRIZE_SHEET.city.winner)}</span></span></li>
+          <li><span className="v3-n">02</span><span className="v3-b v3-ink">2nd and 3rd</span><span className="v3-b v3-dim">{credits(PRIZE_SHEET.city.finalist)} each</span></li>
+        </ol>
+      </div>
+      {step >= 1 ? (
+        <In i={1} className="v3-prize-g">
+          <Label>Global</Label>
+          <ol className="v3-rows v3-rows-3">
+            {PRIZE_SHEET.global.slice(0, 3).map((g, i) => (
+              <li key={i}><span className="v3-n">{String(i + 1).padStart(2, '0')}</span><span className="v3-b v3-ink">{ORD[i]}</span><span className="v3-b v3-dim">{g.thing}</span></li>
+            ))}
+          </ol>
+        </In>
+      ) : null}
     </div>
   );
 }

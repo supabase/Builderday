@@ -104,16 +104,20 @@ export function StageWall({ driver, cfg, name, url, seed, content, first, keys =
   const ctx = useMemo(() => ({ cfg, name, ev: event, fresh: (i: number) => i > base, reduced, now: driver.now }), [cfg, name, event, base, reduced, driver]);
   const props = s ? { s, step, city: snap.city, world, now, url, ranked, chart: snap.row.chart_on, talkEnds: snap.row.timer.ends_at ?? null, view: snap.row.timer.view ?? null, show: snap.row.timer.show ?? null,
     live: snap.row.timer.live ?? null, pick: snap.row.timer.pick ?? null, pickAt: snap.row.timer.pick_at ?? null } : null;
-  const cover = isCover(cfg.dir), v2 = isV2(cfg.dir), kind = s?.kind;
-  const globe = v2 ? v2GlobeOn(cfg.dir, kind) : cover && (cfg.dir !== 'cover' || (!!kind && GLOBE_ON.includes(kind)));
+  /* a tour chapter keeps the look's head band (the city, the time, the title) but no foot band and no globe: its own
+     frame takes the rest of the wall */
+  const tour = s?.kind === 'chapter';
+  const dir = cfg.dir;
+  const cover = isCover(dir), v2 = isV2(dir), kind = s?.kind;
+  const globe = !tour && (v2 ? v2GlobeOn(dir, kind) : cover && (dir !== 'cover' || (!!kind && GLOBE_ON.includes(kind))));
   /* Broadcast's frame (the campaign frames' head and foot bands): the head all night; the foot but on the tour, whose
      window takes the height */
-  const cast = cfg.dir === 'broadcast';
+  const cast = dir === 'broadcast';
   /* the logo top left and the city top right, on every scene but the two that already say both (the cover looks have
      their own rail, and Broadcast its head band) */
   const top = !cover && !v2 && !cast && !!kind && !NO_TOP.includes(kind);
   return (
-    <div className={'sw bd' + (className ? ' ' + className : '')} data-dir={cfg.dir} data-tone={tone} style={style} role="region" aria-roledescription="stage" aria-label={'Stage for ' + name + (s ? ': ' + s.title : '')}>
+    <div className={'sw bd' + (className ? ' ' + className : '')} data-dir={dir} data-tone={tone} style={style} role="region" aria-roledescription="stage" aria-label={'Stage for ' + name + (s ? ': ' + s.title : '')}>
       <WallCtx.Provider value={ctx}>
         <DeadlineCtx.Provider value={{ deadline: snap.row.timer.deadline ?? null }}>
           {v2 ? <StageGlobe cfg={cfg} kind={kind} city={snap.city.id} reduced={reduced} off={!globe} /> : globe ? <StageGlobe cfg={cfg} kind={kind} city={snap.city.id} reduced={reduced} /> : null}
@@ -131,13 +135,13 @@ export function StageWall({ driver, cfg, name, url, seed, content, first, keys =
           ) : null}
           {cover && !v2 && cfg.hosted && kind && !NO_FOOT.includes(kind) ? <div className="stc-foot"><Hosted partners={snap.city.partners} /></div> : null}
           {cast && props ? <Head p={props} title={s!.title} /> : null}
-          {cast && props && kind !== 'tour' ? <Foot p={props} /> : null}
+          {cast && props && kind !== 'tour' && !tour ? <Foot p={props} /> : null}
           <div className="sw-in" data-kind={s?.kind} data-cover={cover ? '' : undefined} data-top={top ? '' : undefined}>
             {/* a scene leaves before the next comes in (on the broadcast look; the others cut, as they always have) */}
             {(() => {
-              const scene = s && props ? <SceneOf kind={s.kind} cover={cover} v2={v2} dir={cfg.dir} {...props} /> : null, key = s ? s.id + (cover ? ':c' : v2 ? ':' + cfg.dir : '') : '';
+              const scene = s && props ? <SceneOf kind={s.kind} cover={cover} v2={v2} dir={dir} {...props} /> : null, key = s ? s.id + (cover ? ':c' : v2 ? ':' + dir : '') : '';
               if (!scene) return <div className="st-sc st-mid"><p className="st-h st-2">The deck is empty.</p></div>;
-              if (cfg.dir !== 'broadcast') return <div className="sw-scene" key={key}>{scene}</div>;
+              if (dir !== 'broadcast') return <div className="sw-scene" key={key}>{scene}</div>;
               return <Moves><AnimatePresence mode="wait" initial={false}><m.div className="sw-scene" key={key} exit={{ opacity: 0, transition: { ...wallTimes().exit, duration: wallTimes().enter.duration! * 0.5 } }}>{scene}</m.div></AnimatePresence></Moves>;
             })()}
             {snap.row.timer.qr ? <div className="sw-qr"><p className="st-h">To submit</p><Door url={url} /><p className="st-l st-key">{TO_SUBMIT.replace(/^To submit, s/, 'S')}</p>{hasVote(event) ? <p className="st-l st-2">{TO_VOTE}</p> : null}</div> : null}

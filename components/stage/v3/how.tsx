@@ -31,7 +31,8 @@ export function How(p: P) {
           <span className="v3-l">Build</span>
           <span className="v3-lane-t"><i className="v3-lane-b" style={{ left: 0, width: '100%' }} /></span>
         </div>
-        <div className="v3-lane" data-on={step >= 2 ? '' : undefined}>
+        {/* the vote bar only from "Anyone can vote" on; its place is kept so nothing moves when it arrives */}
+        <div className="v3-lane" data-on={step >= 2 ? '' : undefined} style={{ opacity: step >= 2 ? 1 : 0, transition: 'opacity var(--st-enter) var(--ease)' }}>
           <span className="v3-l">Vote</span>
           <span className="v3-lane-t">
             <i className="v3-lane-b v3-lane-hid" style={{ left: 0, width: x(show) }} />

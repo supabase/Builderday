@@ -92,13 +92,6 @@ export const TOUR_CHAPTERS: TourChapter[] = [
     explainId: "tour-studio",
   },
   {
-    slug: "composition",
-    title: "Six products, one database",
-    lede: "Let's assemble everything you've seen into a single request.",
-    proof: "diagram",
-    explainId: "tour-composition",
-  },
-  {
     slug: "opener",
     title: "Supabase by the numbers",
     lede: "Weekend projects and public companies run on the same open-source core.",

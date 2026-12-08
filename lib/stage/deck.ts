@@ -5,7 +5,7 @@
 
 import { HAS_FINAL } from '@/lib/day-data';
 import type { SceneData, SceneKind, SceneRow } from './types';
-import { TOUR_SLIDES, stepsOfChapter } from '@/lib/tour/slides';
+import { TOUR_SLIDES, chapterOf, stepsOfChapter } from '@/lib/tour/slides';
 
 /* the seven needs: what an app needs behind it, and what you would otherwise wire yourself */
 export const NEEDS: [string, string][] = [
@@ -114,7 +114,9 @@ export const placesShown = (step: number) => Math.max(0, Math.min(3, step - TOP3
    and voting (folded into Live the same day: building and voting are one block); the old Supabase and rules slides
    (the question, the needs, say, the deadline, the rules), folded into the Supabase tour and How it works */
 export const GONE = new Set(['tombola', 'voting', 'question', 'needs', 'say', 'deadline', 'rules']);
-export const visible = (deck: SceneRow[]) => deck.filter((s) => !s.hidden && !GONE.has(s.kind)).sort((a, b) => a.position - b.position);
+/* a tour chapter the tour no longer has (removed from lib/tour/content.ts) is left out the same way */
+const goneChapter = (s: SceneRow) => s.kind === 'chapter' && !chapterOf(s.data.chapter);
+export const visible = (deck: SceneRow[]) => deck.filter((s) => !s.hidden && !GONE.has(s.kind) && !goneChapter(s)).sort((a, b) => a.position - b.position);
 export const editorOf = (s: SceneRow | undefined) => (s?.data.editor ? s.data.editor : 'your agent');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
