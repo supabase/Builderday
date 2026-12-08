@@ -165,7 +165,8 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
   })();
   /* where one city stands, said plainly: for a city the visitor turned to with no news, and for the next to open */
   const standWords = (c: HomeCity) => {
-    if (c.state === 'next') return `${c.name} opens in ${hms(c.start * 60 - sec)}.`;
+    /* held: the doors have passed and the host has not started the clock, so there is no minute to count down to */
+    if (c.state === 'next') return c.held ? `Doors are open in ${c.name}. Building starts soon.` : `${c.name} opens in ${hms(c.start * 60 - sec)}.`;
     const Wc = tower?.worlds[c.i] ?? null;
     if (c.state === 'done') { const f = Wc?.ranked[0] ?? null; return f ? (c.unplaced ? `${c.name} has closed. The judges pick the winner after the demos.` : `${c.name} has closed. ${f.p.name} is 1st.`) : `${c.name} has closed.`; }
     const shownCounts = !!Wc && !Wc.hidden && Wc.votesOn, lead = shownCounts ? Wc.ranked[0] : null, n = Wc ? Wc.arrived.filter((o) => o.arrive <= Wc.now).length : 0;
@@ -184,7 +185,7 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
   const words = (e.kind === 'stand' || e.kind === 'next') && x ? standWords(x) : e.kind === 'last' && x && x.state !== 'done' ? lastWords() : e.kind === 'now' && liveWords ? liveWords : liveLead ?? (late && !own ? 'Earlier: ' : '') + e.text;
   /* a city not open yet reads as its name, then a line for the countdown: the name fills the room above the ticket, and
      the ticking seconds (fixed-width figures) can never rewrap the line */
-  const soon = !!x && x.state === 'next' && (e.kind === 'next' || e.kind === 'stand');
+  const soon = !!x && x.state === 'next' && !x.held && (e.kind === 'next' || e.kind === 'stand');
   /* a new entry reads as two lines: where it came in, then its name */
   const cut = e.kind === 'entry' && words.endsWith(e.text) ? e.text.indexOf(': ') : -1;
   const said = soon && x ? <>{x.name}<br />opens in <span className="oa-air-t">{hms(x.start * 60 - sec)}</span>.</>

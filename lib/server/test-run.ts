@@ -309,8 +309,13 @@ export async function builderProject(m: Me, city: string, fault: boolean) {
   const p = await ensurePerson(personaEmail('builder', m), personaName('builder', m));
   await db.from('entries').delete().eq('owner', p.id).eq('event', TEST_EVENT);
   const now = new Date().toISOString(), base = process.env.NEXT_PUBLIC_BASE_PATH || '';
+  /* a slug is unique in its city, and every tester has their own builder: another tester's Launch Week may be here */
+  const { data: same } = await db.from('entries').select('slug').eq('city', city).like('slug', 'launch-week%');
+  const taken = new Set((same || []).map((x) => x.slug as string));
+  let slug = 'launch-week';
+  for (let i = 2; taken.has(slug); i++) slug = 'launch-week-' + i;
   const { data: e, error } = await db.from('entries').insert({
-    held_at: fault ? now : null, city, event: TEST_EVENT, owner: p.id, slug: 'launch-week', name: 'Launch Week',
+    held_at: fault ? now : null, city, event: TEST_EVENT, owner: p.id, slug, name: 'Launch Week',
     pitch: 'Five days of launches from Supabase, one a day.', url: 'https://supabase.com/launch-week', repo: 'https://github.com/supabase/supabase',
     picture: base + '/sample/shot.jpg', picture_from: 'shot', favicon: base + '/sample/icon.png', clip: base + '/sample/clip.mp4', products: ['database', 'auth', 'storage'],
     created_at: now, updated_at: now, via: 'web',

@@ -16,7 +16,6 @@ import { DayHow, DayPrizes } from './fold-parts';
 import { Ending, type EndCity } from '@/components/day/ending';
 import { clampEnd, type EndCfg } from '@/components/day/ending-config';
 import { lastLine } from '@/components/day/footer';
-import { dayFinalOf } from '@/components/day/home-parts';
 import { useFormsState, useMe } from '@/components/forms/store';
 import endSaved from '@/saved/ending.config.json';
 import { AirShell } from './shell';
@@ -197,7 +196,7 @@ export function AirHome({ W, day, clock, first, bm, href, cfg, air, wheel, live,
     cities: board && board.list === 'board' ? <div key="cities" id="cities" className="pf-part oa-part oa-db" data-part="cities">{board.table}</div> : <CitiesPart key="cities" W={W} views={views} href={href} zone={zone} you={you} chips={board ? day : null} open={open} />,
     final: <FinalGrid key="final" W={W} href={href} wait={cfg.finWait ?? 'seats'} onOpen={open} />,
     how: <DayHow key="how" cities={W.cs} mine={you} />,
-    questions: <DayQuestions key="questions" finalists={dayFinalOf(W).finalists} />,
+    questions: <DayQuestions key="questions" />,
     prizes: <DayPrizes key="prizes" cities={W.cs.length} />,
   };
 

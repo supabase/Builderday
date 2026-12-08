@@ -1,8 +1,7 @@
-/* the code of conduct: one readable column, nothing else */
+/* the code of conduct: one readable column, nothing else, on the city page's ground */
+:root:has(.coc), :root:has(.coc) body { background: rgb(12 13 13); }
 .coc { max-width: 680px; margin: 0 auto; padding: 48px 24px 96px; }
-.coc-back { margin: 0 0 48px; font-size: var(--t-sm); }
-.coc-back a { color: var(--c-ink-2); text-decoration: none; }
-.coc-back a:hover { color: var(--c-ink); }
+.coc-back { margin: 0 0 36px; font-size: var(--t-sm); }
 .coc h1 { margin: 0 0 24px; font-size: var(--t-h1); font-weight: var(--w-medium); line-height: 1.15; text-wrap: balance; }
 .coc h2 { margin: 48px 0 12px; font-size: var(--t-lg); font-weight: var(--w-medium); }
 .coc p, .coc ul { margin: 0 0 16px; color: var(--c-ink-2); text-wrap: pretty; }
@@ -11,3 +10,7 @@
 .coc a { color: var(--c-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--c-tint-3); }
 .coc a:hover { text-decoration-color: currentColor; }
 .coc a:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; border-radius: 2px; }
+
+/* the back link: plain, after the rule above that underlines every link */
+.coc .coc-back a { color: var(--c-ink-2); text-decoration: none; transition: color var(--dur-hover, 150ms) var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .coc .coc-back a:hover { color: var(--c-ink); } }

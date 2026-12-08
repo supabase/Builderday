@@ -17,6 +17,7 @@ export type DeskCity = {
 /* listedAs: the address the place is listed under, when another account holds it (claimed with a code); editor: the
    last call from their editor ("editor connected") */
 export type DeskGuest = { person: string; email: string; name: string; source: 'luma' | 'host'; signedIn: boolean; inRoom: number | null; inRoomHow: 'room' | 'host' | null; entry: boolean; listedAs?: string | null; editor?: number | null };
+export type DeskDeleted = { id: string; no: number | null; name: string; by: string; votes: number; at: number };
 export type DeskEntry = {
   no: number; slug: string; name: string; pitch: string; url: string; repo: string; picture: string | null; pictureFrom: string | null; via: string;
   by: string; byEmail: string; flags: string[]; hidden: boolean;
@@ -74,6 +75,8 @@ export type DeskState = {
   /* editors: places whose editor has called the server */
   counts: { listed: number; signedIn: number; inRoom: number; entries: number; votes: number; scout?: number; editors?: number } | null;
   guests: DeskGuest[]; entries: DeskEntry[]; scenes: DeskScene[];
+  /* entries their builders deleted, kept so a host can restore one (a host's place, newest first) */
+  deleted?: DeskDeleted[];
   /* a host's place: its scouts, named by its hosts (2026-12-07) */
   scouts: DeskScout[];
   /* the slide the stage shows now (a host's place) */
