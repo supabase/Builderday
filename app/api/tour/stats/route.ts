@@ -10,7 +10,14 @@ export const dynamic = "force-dynamic";
  * facts row (tour.content). Service client — head-only exact counts.
  */
 
+/* The numbers are open to anyone (the slide reads them, and a phone in the room may too), so one answer is kept for
+   30 seconds, here and at the CDN: a burst of calls costs the tour project one read, not one each. */
+const KEEP_MS = 30_000;
+let kept: { at: number; body: unknown } | null = null;
+const cacheHeaders = { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60" };
+
 export async function GET() {
+  if (kept && Date.now() - kept.at < KEEP_MS) return NextResponse.json(kept.body, { headers: cacheHeaders });
   const admin = await createAdminClient();
 
   // Bounded storage-object count: top-level prefixes of the ingest bucket,
@@ -105,7 +112,8 @@ export async function GET() {
     const facts = (factsRow.data?.facts as TourFacts | undefined) ?? null;
   // </explain:tour-stats-api>
     const logos = await logosPending;
-    return NextResponse.json({ stats, facts, logos });
+    kept = { at: Date.now(), body: { stats, facts, logos } };
+    return NextResponse.json(kept.body, { headers: cacheHeaders });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : String(err) },

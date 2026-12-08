@@ -3,6 +3,8 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/tour/server/supabase";
 import { createClient } from "@/lib/tour/server/supabase";
 import { requirePresenter } from "@/lib/tour/server/guard";
+import { stageRights } from "@/lib/stage/server";
+import { backendOn } from "@/lib/server/env";
 import { SESSION_SLUG_PATTERN } from "@/lib/tour/session";
 import { removeStoragePrefix } from "@/lib/tour/storage";
 
@@ -37,6 +39,15 @@ export async function POST(request: Request) {
       { error: "Expected { scope: 'session', slug } or { scope: 'all' }." },
       { status: 400 }
     );
+  }
+
+  /* "all" clears every city's running tour (the Americas present at nearly the same time on one tour project), so
+     only a super admin may; a host clears their own session ("session") as before. The wall never sends "all". */
+  if (parsed.data.scope === "all" && backendOn()) {
+    const city = request.headers.get("x-tour-city") ?? new URL(request.url).searchParams.get("city") ?? "";
+    if (!(await stageRights(city)).super) {
+      return NextResponse.json({ error: "Only a super admin can clear every city's tour." }, { status: 403 });
+    }
   }
 
   const supabase = await createClient();

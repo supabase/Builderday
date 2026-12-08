@@ -99,7 +99,7 @@ export function StageWall({ driver, cfg, name, url, seed, content, first, keys =
     if (q) setAsk({ q, a }); else void driver.send(a);
   }, onList: () => setList((v) => !v), ask, onConfirm: () => { if (ask) void driver.send(ask.a); setAsk(null); }, onCancel: () => { setAsk(null); setList(false); }, onNum: setNum });
   const style = { ...stageVars(cfg), ...PARTS } as CSSProperties;
-  const ctx = useMemo(() => ({ cfg, name, ev: event, fresh: (i: number) => i > base, reduced, now: driver.now }), [cfg, name, event, base, reduced, driver]);
+  const ctx = useMemo(() => ({ cfg, name, ev: event, fresh: (i: number) => i > base, reduced, now: driver.now, mirror }), [cfg, name, event, base, reduced, driver, mirror]);
   const props = s ? { s, step, city: snap.city, world, now, url, ranked, chart: snap.row.chart_on, talkEnds: snap.row.timer.ends_at ?? null, view: snap.row.timer.view ?? null, show: snap.row.timer.show ?? null,
     live: snap.row.timer.live ?? null, pick: snap.row.timer.pick ?? null, pickAt: snap.row.timer.pick_at ?? null } : null;
   /* a tour chapter keeps the look's head and foot bands but no globe: its slide sits between the bands */

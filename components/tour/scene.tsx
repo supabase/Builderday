@@ -38,9 +38,14 @@ const LIVE = ['stats', 'table', 'auth-jwt', 'auth-select', 'storage', 'functions
 
 type Props = { s: { data: { chapter?: string }; title: string }; step: number; city: { id: string } };
 
-export function TourChapterScene({ s, step, city }: Props) {
+/* the remote's copy of the wall never runs the tour: no session, no live requests, no second Realtime order */
+export function TourChapterScene(p: Props) {
+  return useWall().mirror ? <MirrorNote title={chapterOf(p.s.data.chapter)?.title ?? p.s.title} /> : <TourChapterLive {...p} />;
+}
+
+function TourChapterLive({ s, step, city }: Props) {
   /* the wall's tone: dark, or the console's light projector theme */
-  const tone = useTone(), cast = useWall().cfg.dir === 'broadcast';
+  const wall = useWall(), tone = useTone(), cast = wall.cfg.dir === 'broadcast';
   const chapter = chapterOf(s.data.chapter);
   const { tour, ready, session } = useTour(city.id);
   /* the wire shows only this slide's requests: from the moment the slide arrived */
@@ -126,4 +131,16 @@ function duetPlaces(id: string): [DuetPlace, DuetPlace] {
   const now = Date.now();
   const at = (c: string) => ({ name: cityName(c), time: localTime(ZONE[c] ? c : 'london', now) });
   return [at(id), at(far)];
+}
+
+/* the tour slide on the host's remote: what is on the wall, in words; the live demo runs only on the wall itself */
+function MirrorNote({ title }: { title: string }) {
+  return (
+    <div className="tour-root dark" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: '0 var(--sx)', zIndex: 1 }}>
+      <div className="text-center">
+        <p className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">Live on the wall</p>
+        <p className="mt-4 text-[calc(var(--px)*72)] leading-[1.05] tracking-[-0.025em]">{title}</p>
+      </div>
+    </div>
+  );
 }

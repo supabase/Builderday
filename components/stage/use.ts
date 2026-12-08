@@ -37,7 +37,8 @@ export function useArrival(scene: string, step: number): number {
 }
 
 /* what every scene can read: the look, the city's name, the place's event, and when its steps appeared */
-export type WallCtx = { cfg: StageCfg; name: string; ev: WallEvent; fresh: (i: number) => boolean; reduced: boolean; now: () => number };
+/* mirror: the remote's small copy of the wall, which must never act (no tour sessions, no live requests) */
+export type WallCtx = { cfg: StageCfg; name: string; ev: WallEvent; fresh: (i: number) => boolean; reduced: boolean; now: () => number; mirror?: boolean };
 export const Wall = createContext<WallCtx | null>(null);
 export const useWall = () => useContext(Wall)!;
 

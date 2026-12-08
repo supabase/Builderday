@@ -8,7 +8,8 @@
  * session-scoped (slug from /api/tour/session) so concurrent presenters
  * never collide, and cleanup on reset keeps the tour endlessly re-runnable.
  */
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Wall as WallCtx } from "@/components/stage/use";
 import { AnimatePresence, m } from "motion/react";
 import QRCode from "qrcode";
 import { ImageUp } from "lucide-react";
@@ -608,17 +609,23 @@ export function TableProof({ sessionSlug }: { sessionSlug: string | null }) {
   useEffect(() => {
     createRef.current = create;
   });
+  /* only a lone 2: it waits as the wall's own keys do (components/stage/keys.ts), so typing 12 then Enter to jump
+     never fires it on the way; and never on the remote's copy of the wall */
+  const mirror = useContext(WallCtx)?.mirror ?? false;
   useEffect(() => {
+    if (mirror) return;
+    let wait = 0;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "2" || e.metaKey || e.ctrlKey || e.altKey) return;
+      window.clearTimeout(wait);
+      if (e.key !== "2" || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       const el = e.target as HTMLElement;
       if (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable) return;
       if (busy || result) return;
-      void createRef.current("fallback");
+      wait = window.setTimeout(() => void createRef.current("fallback"), 600);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, result]);
+    return () => { window.removeEventListener("keydown", onKey); window.clearTimeout(wait); };
+  }, [busy, result, mirror]);
 
   return (
     <TableConsole
@@ -2055,7 +2062,7 @@ export function RealtimeDuet({
   // QR: generated lazily the first time the invite opens.
   useEffect(() => {
     if (!qrOpen || qrDataUrl || !sessionSlug) return;
-    void QRCode.toDataURL(`${window.location.origin}/join/${sessionSlug}`, {
+    void QRCode.toDataURL(`${window.location.origin}${at(`/join/${sessionSlug}`)}`, {
       margin: 1,
       width: 128,
     }).then(setQrDataUrl);
