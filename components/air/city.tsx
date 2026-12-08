@@ -16,7 +16,6 @@ import { DayHow, DayPrizes, DayReady } from './fold-parts';
 import { Ending, type EndCity } from '@/components/day/ending';
 import { clampEnd, type EndCfg } from '@/components/day/ending-config';
 import { lastLine } from '@/components/day/footer';
-import { dayFinalOf } from '@/components/day/home-parts';
 import { Sheet, FM_H, FM_P, FM_ACT, FM_DONE, useSheetId } from '@/components/forms/sheet';
 import { CheckBox, DeleteEntry } from '@/components/forms/submit-sheet';
 import { useForms } from '@/components/forms/forms-provider';
@@ -153,7 +152,7 @@ export function AirCity(c: Ctx) {
       {air.wireAt === 'page' ? <div className="pf-part"><Wire items={c.wire} rate={air.wireRate} hold={air.wireHold} label={wireLabel} empty={wireEmpty} paused={!c.live} /></div> : null}
       <DayHow cities={H.cs} mine={W.i} />
       <DayPrizes cities={H.cs.length} />
-      <DayQuestions finalists={dayFinalOf(H).finalists} />
+      <DayQuestions />
       <ProjectPass {...c} hidden={hidden} />
       {c.children}
     </AirShell>
