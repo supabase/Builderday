@@ -1,7 +1,7 @@
 // vote-rules-test.mjs: who may vote when, what a scout's vote counts, and ties at the top, against the real routes on
 // the local stack. London's clock is set four ways: 30 minutes in (everyone votes, a builder on the list and a visitor
-// alike, from the first minute; scouts not yet), 50 minutes in (the votes stand; scouts still wait), 65 minutes in (the
-// scouts vote too; a scout's vote counts 5) and after the close at 90 (nobody votes; a host settles a tie for first). Then London and the event are put back and
+// alike, from the first minute; a scout with the same key, and their vote counts 5), 50 minutes in (the votes stand, one
+// per project for a scout too), 65 minutes in (the snapshot) and after the close at 90 (nobody votes; a host settles a tie for first). Then London and the event are put back and
 // everything made here is removed. Needs the dev server on the local stack (SITE, default http://localhost:4320).
 //   node supabase/scripts/vote-rules-test.mjs
 import { env, rest } from './env.mjs';
@@ -49,7 +49,7 @@ async function dropAll() {
 const [city0] = await rest(e, 'cities?id=eq.' + CITY + '&select=build_start,build_end,vote_end,voting_paused,submissions_paused');
 const [ev0] = await rest(e, 'events?id=eq.' + EV + '&select=open,show_at,public_at,scout_at,scout_weight,scout_budget');
 if (!city0 || !ev0) { console.error('London or Builder Day is not in the local database.'); process.exit(2); }
-check('Builder Day: everyone from the start, scouts from 60, counts shown from 60, a scout has 10 votes worth 5 each', ev0.public_at === 0 && ev0.scout_at === 60 && ev0.show_at === 60 && ev0.scout_weight === 5 && ev0.scout_budget === 10, JSON.stringify(ev0));
+check('Builder Day: everyone from the start, scouts too, counts shown from 60, a scout\'s vote counts 5', ev0.public_at === 0 && ev0.scout_at === 0 && ev0.show_at === 60 && ev0.scout_weight === 5 && ev0.scout_budget === 10, JSON.stringify(ev0));
 await dropAll();
 
 /* the city's clock: building started `ago` minutes ago; building and voting both close at 90 */
@@ -58,7 +58,9 @@ async function clock(ago) {
   await rest(e, 'cities?id=eq.' + CITY, { method: 'PATCH', body: JSON.stringify({ build_start: iso(s), build_end: iso(s + 90 * MIN), vote_end: iso(s + 90 * MIN), voting_paused: false, submissions_paused: false }) });
   await sleep(2300);   /* the server keeps a snapshot two seconds */
 }
-const snap = async () => (await jar().go('/api/city/' + CITY + '/snapshot')).body;
+/* the server may hand out its last snapshot while it reads a new one behind it (up to ten seconds): ask, let that read
+   land, then ask again */
+const snap = async () => { await jar().go('/api/city/' + CITY + '/snapshot'); await sleep(1200); return (await jar().go('/api/city/' + CITY + '/snapshot')).body; };
 const tallyOf = async (id) => (await rest(e, 'tally?entry=eq.' + id + '&select=votes,scout_votes'))[0];
 
 try {
@@ -67,44 +69,42 @@ try {
   await sleep(5200);   /* the day's gate is kept five seconds */
   const mk = async (who) => (await rest(e, 'people', { method: 'POST', body: JSON.stringify({ email: who + D, name: who[0].toUpperCase() + who.slice(1) }) }))[0];
   const [amy, ben, cal, peer, scout, host] = [await mk('amy'), await mk('ben'), await mk('cal'), await mk('peer'), await mk('scout'), await mk('host')];
-  const entry = async (p, slug) => (await rest(e, 'entries', { method: 'POST', body: JSON.stringify({ city: CITY, owner: p.id, slug, name: 'Rules ' + slug, pitch: 'A test entry', url: 'https://example.com/' + slug, repo: 'https://github.com/supabase/supabase', created_at: iso(Date.now() - 20 * MIN) }) }))[0];
+  const entry = async (p, slug) => (await rest(e, 'entries', { method: 'POST', body: JSON.stringify({ held_at: null, city: CITY, owner: p.id, slug, name: 'Rules ' + slug, pitch: 'A test entry', url: 'https://example.com/' + slug, repo: 'https://github.com/supabase/supabase', created_at: iso(Date.now() - 20 * MIN) }) }))[0];
   const A = await entry(amy, 'rul-a'), B = await entry(ben, 'rul-b'), C = await entry(cal, 'rul-c');
   await rest(e, 'passes', { method: 'POST', body: JSON.stringify({ person: peer.id, city: CITY, source: 'host', list_email: 'peer' + D }) });
   await rest(e, 'roles', { method: 'POST', body: JSON.stringify({ person: scout.id, role: 'scout', event: EV, city: CITY, budget: 10 }) });
   await rest(e, 'roles', { method: 'POST', body: JSON.stringify({ person: host.id, role: 'host', event: EV, city: CITY }) });
   const P = await signIn('peer' + D), V = await signIn('visitor' + D), J = await signIn('scout' + D), H = await signIn('host' + D);
   const s0 = await snap(), no = (en) => s0.entries.find((x) => x.slug === en.slug).no;
-  check('the snapshot says when everyone and the scouts vote, and what a scout counts', s0.city.publicAt === 0 && s0.city.scoutAt === 60 && s0.city.scoutWeight === 5, JSON.stringify({ publicAt: s0.city.publicAt, scoutAt: s0.city.scoutAt, scoutWeight: s0.city.scoutWeight }));
+  check('the snapshot says when everyone and the scouts vote, and what a scout counts', s0.city.publicAt === 0 && s0.city.scoutAt === 0 && s0.city.scoutWeight === 5, JSON.stringify({ publicAt: s0.city.publicAt, scoutAt: s0.city.scoutAt, scoutWeight: s0.city.scoutWeight }));
 
-  // 1. 30 minutes in: everyone votes from the first minute, builders and visitors alike; scouts wait
+  // 1. 30 minutes in: everyone votes from the first minute, builders, visitors and scouts alike
   await clock(30);
   const p1 = await P.go('/api/vote', { city: CITY, entry: no(A), on: true });
   check('minute 30: a builder on the list votes', p1.status === 200 && p1.body?.votes === 1, JSON.stringify([p1.status, p1.body]));
   const v1 = await V.go('/api/vote', { city: CITY, entry: no(A), on: true });
   check('minute 30: a visitor votes', v1.status === 200 && v1.body?.votes === 2, JSON.stringify([v1.status, v1.body]));
-  const j1 = await J.go('/api/scout', { city: CITY, entry: no(A), delta: 1 });
-  check('minute 30: a scout is told when scouts vote', j1.status === 409 && /scouts in london vote from \d\d:\d\d/i.test(j1.body?.error || ''), JSON.stringify([j1.status, j1.body]));
+  const j1 = await J.go('/api/vote', { city: CITY, entry: no(B), on: true });
+  const tB1 = await tallyOf(B.id);
+  check('minute 30: a scout votes with the same key, and the vote counts 5', j1.status === 200 && tB1.votes === 5 && tB1.scout_votes === 5, JSON.stringify([j1.status, j1.body, tB1]));
 
-  // 2. 50 minutes in: the votes stand, a second press on the same project counts nothing more; scouts still wait
+  // 2. 50 minutes in: the votes stand, a second press on the same project counts nothing more, for a scout too
   await clock(50);
   const p2 = await P.go('/api/vote', { city: CITY, entry: no(A), on: true });
   check('minute 50: one vote per project, a second press adds nothing', p2.status === 200 && p2.body?.votes === 2, JSON.stringify([p2.status, p2.body]));
   check('minute 50: the two votes stand', (await tallyOf(A.id)).votes === 2, JSON.stringify(await tallyOf(A.id)));
   const own = await jar().go('/api/vote', { city: CITY, entry: no(A), on: true });
   check('minute 50: without signing in, no vote', own.status === 401, String(own.status));
-  const j2a = await J.go('/api/scout', { city: CITY, entry: no(B), delta: 1 });
-  check('minute 50: a scout still waits for 60', j2a.status === 409 && /scouts in london vote from/i.test(j2a.body?.error || ''), JSON.stringify([j2a.status, j2a.body]));
+  const j2a = await J.go('/api/vote', { city: CITY, entry: no(B), on: true });
+  check('minute 50: a scout also has one vote per project', j2a.status === 200 && (await tallyOf(B.id)).votes === 5, JSON.stringify([j2a.status, j2a.body, await tallyOf(B.id)]));
+  const j2b = await J.go('/api/scout', { city: CITY, entry: no(B), delta: 2 });
+  check('minute 50: a scout cannot put several votes on one project', j2b.status === 409, JSON.stringify([j2b.status, j2b.body]));
 
-  // 3. 65 minutes in: the scouts too; a scout's vote counts 5
+  // 3. 65 minutes in: the counts show
   await clock(65);
-  const j2 = await J.go('/api/scout', { city: CITY, entry: no(B), delta: 2 });
-  const tB = await tallyOf(B.id);
-  check('minute 65: a scout\'s 2 votes count 10', j2.status === 200 && tB.votes === 10 && tB.scout_votes === 10, JSON.stringify([j2.status, j2.body, tB]));
-  const j3 = await J.go('/api/scout', { city: CITY, entry: no(C), delta: 9 });
-  check('minute 65: a scout cannot go past 10 votes', j3.status === 409 && /8 of your 10/.test(j3.body?.error || ''), JSON.stringify([j3.status, j3.body]));
   await sleep(2300);
   const s2 = await snap(), b2 = s2.entries.find((x) => x.slug === 'rul-b'), stepsB = s2.steps.filter((x) => x[0] === b2.no);
-  check('the snapshot: B has 10, all from the scout, in one step of 10', b2.votes === 10 && b2.scout === 10 && stepsB.length === 1 && stepsB[0][2] === 10 && stepsB[0][3] === 1, JSON.stringify([b2, stepsB]));
+  check('the snapshot: B has 5, all from the scout, in one step of 5', b2.votes === 5 && b2.scout === 5 && stepsB.length === 1 && stepsB[0][2] === 5 && stepsB[0][3] === 1, JSON.stringify([b2, stepsB]));
   const t0 = await H.go('/api/desk', { action: 'tie.settle', event: EV, city: CITY, order: [no(A), no(C)] });
   check('a tie is not settled while voting is open', t0.status === 409 && /once voting/i.test(t0.body?.error || ''), JSON.stringify([t0.status, t0.body]));
   /* make A and C tie for second, under B: A has 2; C gets 2 */
@@ -114,7 +114,7 @@ try {
   await clock(95);
   const v4 = await V.go('/api/vote', { city: CITY, entry: no(B), on: true });
   check('minute 95: voting has closed for everyone', v4.status === 409 && /has closed/i.test(v4.body?.error || ''), JSON.stringify([v4.status, v4.body]));
-  const j4 = await J.go('/api/scout', { city: CITY, entry: no(C), delta: 1 });
+  const j4 = await J.go('/api/vote', { city: CITY, entry: no(C), on: true });
   check('minute 95: and for the scouts', j4.status === 409 && /has closed/i.test(j4.body?.error || ''), JSON.stringify([j4.status, j4.body]));
   const s3 = await snap(), rank3 = s3.entries.slice().sort((x, y) => y.votes - x.votes || (x.tie == null ? (y.tie == null ? 0 : 1) : y.tie == null ? -1 : x.tie - y.tie) || x.reached - y.reached).map((x) => x.slug).filter((x) => x.startsWith('rul-'));
   check('closed: A and C tie on 2, not settled yet', s3.entries.filter((x) => x.slug === 'rul-a' || x.slug === 'rul-c').every((x) => x.votes === 2 && x.tie === null), JSON.stringify(s3.entries.filter((x) => x.slug.startsWith('rul-')).map((x) => [x.slug, x.votes, x.tie])));

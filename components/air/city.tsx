@@ -399,8 +399,8 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
     <section id="ranking" className="pf-part oa-part" data-part="ranking" data-pylon={pylon ? '' : undefined} aria-labelledby="ranking-h">
       <div className="oa-rank-main">
         <h2 id="ranking-h" className="pf-h">{W.state === 'done' ? 'The results' : 'The ranking'}</h2>
-        <p className="pf-lede">{W.state === 'next' ? (W.publicAt <= W.x.start ? `Entries and votes open at ${hhmm(W.x.start + W.off)} local.` : `Entries show up here from ${hhmm(W.x.start + W.off)} local. Voting opens at ${hhmm(W.publicAt + W.off)}.`) : W.state === 'done' ? `The top ${EVENT.finalists} by votes went to the final. Scouts’ votes counted ${W.scoutWeight} each.`
-          : `The top ${EVENT.finalists} by votes ${toFinal()}. From ${hhmm(W.scoutAt + W.off)} scouts vote too, with ${EVENT.scoutVotes} votes each worth ${W.scoutWeight}. Voting closes at ${hhmm(W.x.end + W.off)} local.`}</p>
+        <p className="pf-lede">{W.state === 'next' ? (W.publicAt <= W.x.start ? `Entries and votes open at ${hhmm(W.x.start + W.off)} local.` : `Entries show up here from ${hhmm(W.x.start + W.off)} local. Voting opens at ${hhmm(W.publicAt + W.off)}.`) : W.state === 'done' ? `The top ${EVENT.finalists} by votes went to the final.`
+          : `The top ${EVENT.finalists} by votes ${toFinal()}. Scouts vote too, and each of their votes counts ${W.scoutWeight}. Voting closes at ${hhmm(W.x.end + W.off)} local.`}</p>
         {rank}
       </div>
       {pylon}

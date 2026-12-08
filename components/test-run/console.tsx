@@ -11,7 +11,7 @@ const WHO: { as: AsWho; line: string }[] = [
   { as: 'me', line: 'The desk, the stage and the remote: check people in, start the clock, run the deck, set the places.' },
   { as: 'builder', line: 'On the list. Once checked in, submits a project from the city page or the editor.' },
   { as: 'voter', line: 'Anyone with a Supabase account: votes and reacts on the city page.' },
-  { as: 'scout', line: 'A scout for this place: 10 votes worth 5 each, from minute 60.' },
+  { as: 'scout', line: 'A scout for this place: votes like everyone, and each vote counts 5.' },
   { as: 'none', line: 'Signed out, like a visitor from a link: sees the pages, and is asked to sign in to vote.' },
 ];
 
