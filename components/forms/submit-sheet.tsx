@@ -33,7 +33,8 @@ export function SubmitSheet({ o, who, done, again, share }: { o: SubmitOpts; who
   const cityName = edit ? (mine!.cityName || cityLabel(mine!.city)) : (o.cityName || cityLabel(o.city));
   /* a submit still being checked (or waiting for a host, or just refused) opens on its steps; Edit from there opens the
      form (stepsSeen) */
-  const [doneEntry, setDoneEntry] = useState<Entry | null>(() => { const sub = meNow()?.submission; return mine && sub && sub.state !== 'published' && sub.state !== 'replaced' && stepsSeen !== sub.id ? mine : null; });
+  /* a removed entry opens on why it was removed, never on its submit's steps (they still say it waits for a host) */
+  const [doneEntry, setDoneEntry] = useState<Entry | null>(() => { const sub = meNow()?.submission; return mine && mine.check?.standing !== 'removed' && sub && sub.state !== 'published' && sub.state !== 'replaced' && stepsSeen !== sub.id ? mine : null; });
   const [gone, setGone] = useState(false);
   const [needRoom] = useState(() => { const m = meNow(); return store.isLive() && !!m?.pass && !m.pass.checkedIn; }), roomRef = useRef<HTMLButtonElement>(null);
   /* signed in but on no city's list: they can vote, and the sheet says how to get on a list rather than show a form */
