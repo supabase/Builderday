@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Summit Pack 40L">
+  <rect width="320" height="200" fill="#eceae5"/>
+  <ellipse cx="160" cy="180" rx="50" ry="7" fill="#000" opacity="0.09"/>
+  <!-- shoulder straps, looping over the top and out to the sides -->
+  <path d="M138 46 q-40 10 -44 52 q-3 34 6 62" stroke="#1c3557" stroke-width="13" fill="none" stroke-linecap="round"/>
+  <path d="M182 46 q40 10 44 52 q3 34 -6 62" stroke="#1c3557" stroke-width="13" fill="none" stroke-linecap="round"/>
+  <!-- body -->
+  <rect x="116" y="52" width="88" height="124" rx="20" fill="#25497a"/>
+  <path d="M160 52 h24 a20 20 0 0 1 20 20 v84 a20 20 0 0 1 -20 20 h-24z" fill="#000" opacity="0.12"/>
+  <!-- floating lid -->
+  <path d="M112 54 q48 -28 96 0 l-5 24 q-43 -21 -86 0z" fill="#1c3557"/>
+  <rect x="150" y="60" width="20" height="7" rx="3.5" fill="#e8dcc2"/>
+  <!-- front pocket -->
+  <path d="M132 104 h56 v46 a10 10 0 0 1 -10 10 h-36 a10 10 0 0 1 -10 -10z" fill="#2f5b96"/>
+  <rect x="146" y="118" width="28" height="6" rx="3" fill="#e8dcc2"/>
+  <!-- compression straps -->
+  <rect x="116" y="92" width="88" height="5" fill="#e8dcc2" opacity="0.75"/>
+  <rect x="116" y="166" width="88" height="5" fill="#e8dcc2" opacity="0.55"/>
+</svg>

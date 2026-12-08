@@ -11,3 +11,6 @@ saved/*-20*.json
 .next/
 next-env.d.ts
 *.tsbuildinfo
+
+# video masters (1 GB each): kept out of the repo; the stage plays them from the stage-video bucket
+assets/videos/

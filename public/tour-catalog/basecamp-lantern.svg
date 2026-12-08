@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Basecamp Lantern">
+  <rect width="320" height="200" fill="#eceae5"/>
+  <ellipse cx="160" cy="178" rx="46" ry="7" fill="#000" opacity="0.09"/>
+  <!-- glow -->
+  <circle cx="160" cy="108" r="58" fill="#f0a92e" opacity="0.16"/>
+  <circle cx="160" cy="108" r="38" fill="#f0a92e" opacity="0.2"/>
+  <!-- bail handle -->
+  <path d="M132 54 q28 -30 56 0" stroke="#3b3f46" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <!-- cap -->
+  <path d="M124 54 h72 l-8 18 h-56z" fill="#3b3f46"/>
+  <!-- globe -->
+  <rect x="130" y="72" width="60" height="66" rx="9" fill="#f6c85f"/>
+  <rect x="130" y="72" width="60" height="66" rx="9" fill="#fff" opacity="0.25"/>
+  <rect x="140" y="82" width="12" height="46" rx="6" fill="#fff" opacity="0.5"/>
+  <!-- element -->
+  <rect x="156" y="88" width="8" height="34" rx="4" fill="#e0892a"/>
+  <!-- base -->
+  <path d="M124 138 h72 v20 a8 8 0 0 1 -8 8 h-56 a8 8 0 0 1 -8 -8z" fill="#3b3f46"/>
+  <rect x="146" y="148" width="28" height="5" rx="2.5" fill="#8b9098"/>
+</svg>

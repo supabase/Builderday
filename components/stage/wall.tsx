@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { isCover, isV2, stageVars, type StageCfg } from '@/lib/stage/config';
-import { TO_SUBMIT, TO_VOTE, visible } from '@/lib/stage/deck';
+import { TO_SUBMIT, TO_VOTE, placeIn, visible } from '@/lib/stage/deck';
 import { BD_WALL, hasVote, type WallEvent } from '@/lib/stage/event';
 import { worldAt, type Content, type World } from '@/lib/stage/world';
 import type { StageDriver } from '@/lib/stage/driver';
@@ -18,10 +18,10 @@ import { CoverBuilding, CoverShowcase, CoverVoting } from './board';
 import { StageGlobe, v2GlobeOn } from './stage-globe';
 import { V2 } from './v2/scenes';
 import { Foot, Head, V3 } from './v3/scenes';
+import { TourChapterScene } from '@/components/tour/scene';
+import { useTone } from './tone';
 import { Wall as WallCtx, useArrival, useReduced, useSecond, useSnap, useAwake } from './use';
 import { useStageKeys } from './keys';
-import { AnimatePresence, m } from 'motion/react';
-import { Moves, wallTimes } from '@/components/shared/moves';
 import '@/components/board/board.css';
 import '@/components/day/explain.css';
 import './stage.css';
@@ -38,6 +38,7 @@ const SCENES: Partial<Record<SceneKind, (p: SceneProps & LiveProps) => ReactNode
   doors: Doors, welcome: Welcome, speaker: Speaker, words: WordsSlide, link: LinkSlide, product: ProductSlide, question: Question, needs: Needs, tour: Tour, say: Say,
   line: Line, deadline: Deadline, rules: Rules, prizes: Prizes, submit: Submit, questions: Questions,
   building: Building, voting: Voting, showcase: Showcase, top3: Top3, final: Final,
+  chapter: TourChapterScene,
 };
 
 /* the Builder Day cover's look: its own intro scenes (the live ones stay the boards they are, in its frame) */
@@ -49,7 +50,8 @@ const COVER: Partial<Record<SceneKind, (p: SceneProps & LiveProps) => ReactNode>
 /* Cover keeps the globe for the cover and the scenes of one line; Orbit and Print have it on every scene */
 const GLOBE_ON: SceneKind[] = ['welcome', 'question', 'tour', 'say', 'questions'];
 /* the scenes that need the whole height: no Hosted by along the bottom */
-const NO_FOOT: SceneKind[] = ['welcome', 'doors', 'needs', 'submit', 'building', 'voting', 'showcase', 'top3', 'final'];
+const NO_FOOT: SceneKind[] = ['welcome', 'doors', 'needs', 'submit', 'building', 'voting', 'showcase', 'top3', 'final', 'chapter'];
+const NO_TOP: SceneKind[] = ['welcome', 'doors'];
 
 /* the scene for a kind, in the cover's look when the direction has it */
 function SceneOf({ kind, cover, v2, dir, ...p }: SceneProps & LiveProps & { kind: SceneKind; cover: boolean; v2: boolean; dir: string }) {
@@ -76,7 +78,7 @@ export type WallProps = {
 };
 
 export function StageWall({ driver, cfg, name, url, seed, content, first, keys = false, framed = false, mirror = false, className, source, marks, event = BD_WALL }: WallProps) {
-  const snap = useSnap(driver), now = useSecond(driver, first), reduced = useReduced();
+  const snap = useSnap(driver), now = useSecond(driver, first), reduced = useReduced(), tone = useTone();
   const deck = visible(snap.deck), s = deck.find((x) => x.id === snap.row.scene) ?? deck[0], step = s ? snap.row.step : 0;
   const base = useArrival(s?.id ?? '', step);
   /* the ranking moves on the board tick; counts and the countdown on the second */
@@ -97,35 +99,48 @@ export function StageWall({ driver, cfg, name, url, seed, content, first, keys =
     if (q) setAsk({ q, a }); else void driver.send(a);
   }, onList: () => setList((v) => !v), ask, onConfirm: () => { if (ask) void driver.send(ask.a); setAsk(null); }, onCancel: () => { setAsk(null); setList(false); }, onNum: setNum });
   const style = { ...stageVars(cfg), ...PARTS } as CSSProperties;
-  const ctx = useMemo(() => ({ cfg, name, ev: event, fresh: (i: number) => i > base, reduced, now: driver.now }), [cfg, name, event, base, reduced, driver]);
+  const ctx = useMemo(() => ({ cfg, name, ev: event, fresh: (i: number) => i > base, reduced, now: driver.now, mirror }), [cfg, name, event, base, reduced, driver, mirror]);
   const props = s ? { s, step, city: snap.city, world, now, url, ranked, chart: snap.row.chart_on, talkEnds: snap.row.timer.ends_at ?? null, view: snap.row.timer.view ?? null, show: snap.row.timer.show ?? null,
     live: snap.row.timer.live ?? null, pick: snap.row.timer.pick ?? null, pickAt: snap.row.timer.pick_at ?? null } : null;
-  const cover = isCover(cfg.dir), v2 = isV2(cfg.dir), kind = s?.kind;
-  const globe = v2 ? v2GlobeOn(cfg.dir, kind) : cover && (cfg.dir !== 'cover' || (!!kind && GLOBE_ON.includes(kind)));
-  /* Broadcast's frame (the campaign frames' head and foot bands): the head all night; the foot but on the tour, whose
-     window takes the height */
-  const cast = cfg.dir === 'broadcast';
+  /* a tour chapter keeps the look's head and foot bands but no globe: its slide sits between the bands */
+  const tour = s?.kind === 'chapter';
+  const dir = cfg.dir;
+  const cover = isCover(dir), v2 = isV2(dir), kind = s?.kind;
+  const globe = !tour && (v2 ? v2GlobeOn(dir, kind) : cover && (dir !== 'cover' || (!!kind && GLOBE_ON.includes(kind))));
+  /* Broadcast's frame (the campaign frames' head and foot bands): the head all night but on the founders' video, which takes the
+     whole wall; the foot but on the tour, whose window takes the height, and the video */
+  const cast = dir === 'broadcast';
+  /* the logo top left and the city top right, on every scene but the two that already say both (the cover looks have
+     their own rail, and Broadcast its head band) */
+  const top = !cover && !v2 && !cast && !!kind && !NO_TOP.includes(kind);
   return (
-    <div className={'sw bd' + (className ? ' ' + className : '')} data-dir={cfg.dir} style={style} role="region" aria-roledescription="stage" aria-label={'Stage for ' + name + (s ? ': ' + s.title : '')}>
+    <div className={'sw bd' + (className ? ' ' + className : '')} data-dir={dir} data-tone={tone} style={style} role="region" aria-roledescription="stage" aria-label={'Stage for ' + name + (s ? ': ' + s.title : '')}>
       <WallCtx.Provider value={ctx}>
         <DeadlineCtx.Provider value={{ deadline: snap.row.timer.deadline ?? null }}>
           {v2 ? <StageGlobe cfg={cfg} kind={kind} city={snap.city.id} reduced={reduced} off={!globe} /> : globe ? <StageGlobe cfg={cfg} kind={kind} city={snap.city.id} reduced={reduced} /> : null}
-          {cover && !v2 && kind !== 'welcome' ? (
+          {cover && !v2 && kind !== 'welcome' && kind !== 'video' ? (
             <div className="stc-rail" aria-hidden="true">
               <Mark size="small" />
               <p className="stc-lab">{s ? s.title + ' · ' + name : name}</p>
             </div>
           ) : null}
-          {cover && !v2 && cfg.hosted && kind && !NO_FOOT.includes(kind) ? <div className="stc-foot"><Hosted partners={snap.city.partners} /></div> : null}
-          {cast && props ? <Head p={props} title={s!.title} /> : null}
-          {cast && props && kind !== 'tour' ? <Foot p={props} /> : null}
-          <div className="sw-in" data-kind={s?.kind} data-cover={cover ? '' : undefined}>
+          {top ? (
+            <div className="sw-top" aria-hidden="true">
+              <Mark size="small" />
+              <p className="sw-top-city">{name}</p>
+            </div>
+          ) : null}
+          {cover && !v2 && cfg.hosted && kind && kind !== 'video' && !NO_FOOT.includes(kind) ? <div className="stc-foot"><Hosted partners={snap.city.partners} /></div> : null}
+          {cast && props && kind !== 'video' ? <Head p={props} title={s!.title} place={placeIn(snap.deck, s!.id)} /> : null}
+          {cast && props && kind !== 'tour' && kind !== 'video' ? <Foot p={props} /> : null}
+          <div className="sw-in" data-kind={s?.kind} data-cover={cover ? '' : undefined} data-top={top ? '' : undefined}>
             {/* a scene leaves before the next comes in (on the broadcast look; the others cut, as they always have) */}
             {(() => {
-              const scene = s && props ? <SceneOf kind={s.kind} cover={cover} v2={v2} dir={cfg.dir} {...props} /> : null, key = s ? s.id + (cover ? ':c' : v2 ? ':' + cfg.dir : '') : '';
+              const scene = s && props ? <SceneOf kind={s.kind} cover={cover} v2={v2} dir={dir} {...props} /> : null, key = s ? s.id + (cover ? ':c' : v2 ? ':' + dir : '') : '';
               if (!scene) return <div className="st-sc st-mid"><p className="st-h st-2">The deck is empty.</p></div>;
-              if (cfg.dir !== 'broadcast') return <div className="sw-scene" key={key}>{scene}</div>;
-              return <Moves><AnimatePresence mode="wait" initial={false}><m.div className="sw-scene" key={key} exit={{ opacity: 0, transition: { ...wallTimes().exit, duration: wallTimes().enter.duration! * 0.5 } }}>{scene}</m.div></AnimatePresence></Moves>;
+              /* slide to slide is a cut on every look (deck plan: the frame never moves, the change does; fades read as
+                 mush on a 30 fps projector) */
+              return <div className="sw-scene" key={key}>{scene}</div>;
             })()}
             {snap.row.timer.qr ? <div className="sw-qr"><p className="st-h">To submit</p><Door url={url} /><p className="st-l st-key">{TO_SUBMIT.replace(/^To submit, s/, 'S')}</p>{hasVote(event) ? <p className="st-l st-2">{TO_VOTE}</p> : null}</div> : null}
             {list ? <ol className="sw-list">{deck.map((x, i) => <li key={x.id} data-on={x.id === s?.id ? '' : undefined}><span>{i + 1}</span>{x.title}</li>)}</ol> : null}
