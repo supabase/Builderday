@@ -526,7 +526,7 @@ function TableConsole({
               </tr>
             </thead>
             <tbody>
-              <AnimatePresence initial={false}>
+              <AnimatePresence initial={false} mode="popLayout">
                 {rows.slice(0, 3).map((r, i) => (
                   <m.tr
                     key={r.id}
@@ -1692,7 +1692,6 @@ export function EnrichProof({ sessionSlug }: { sessionSlug: string | null }) {
   const [result, setResult] = useState<EnrichResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [failStatus, setFailStatus] = useState<number | null>(null);
-  const [failMs, setFailMs] = useState<number | null>(null);
   const [chorusOn, setChorusOn] = useState(false);
   const [received, setReceived] = useState(false);
   const busy = phase === "sent" || phase === "model" || phase === "landing";
@@ -1720,7 +1719,6 @@ export function EnrichProof({ sessionSlug }: { sessionSlug: string | null }) {
     setPhase("sent");
     setError(null);
     setFailStatus(null);
-    setFailMs(null);
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const modelAt = performance.now();
     // Stage 1 is sub-frame in reality; hold it one beat so the path reads.
@@ -1760,7 +1758,6 @@ export function EnrichProof({ sessionSlug }: { sessionSlug: string | null }) {
         if (disposedRef.current) return;
         setError(message);
         setFailStatus(status);
-        setFailMs(Math.round(performance.now() - modelAt));
         setPhase("failed");
         busyRef.current = false;
         return;
@@ -1848,15 +1845,7 @@ export function EnrichProof({ sessionSlug }: { sessionSlug: string | null }) {
           <p className="flex items-baseline justify-between font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
             <span>{t.structuredResult}</span>
             {phase === "failed" ? (
-              <span className="flex gap-3 font-mono" data-testid="tour-enrich-status">
-                <span className="text-destructive">{failStatus ?? "error"}</span>
-                <span>{failMs ?? "—"} ms</span>
-              </span>
-            ) : result ? (
-              <span className="flex gap-3 font-mono" data-testid="tour-enrich-status">
-                <span className="text-brand">200</span>
-                <span>{result.executionMs} ms</span>
-              </span>
+              <span className="font-mono text-destructive" data-testid="tour-enrich-status">{failStatus ?? "error"}</span>
             ) : null}
           </p>
           {result ? (
@@ -2059,7 +2048,6 @@ export function RealtimeDuet({
   const [connB, setConnB] = useState<ConnState>("connecting");
   const [presence, setPresence] = useState(0);
   const [lastRtt, setLastRtt] = useState<number | null>(null);
-  const [events, setEvents] = useState(0);
   const [degraded, setDegraded] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
@@ -2131,7 +2119,6 @@ export function RealtimeDuet({
         /* on the wire: a tile let go in Dana's pane, arrived in Mira's (a Realtime broadcast, not HTTP) */
         if (!p.held) record({ method: "BROADCAST", path: `realtime:orders · tile ${p.id}`, status: "sent", rows: null, ms: Math.max(1, Math.round(performance.now() - p.at)), who: "Dana → Mira" });
         setLastEvent("broadcast");
-        setEvents((n) => n + 1);
       })
       .on("broadcast", { event: "cursor" }, ({ payload }) => {
         const p = payload as { key: string; name: string; x: number; y: number };
@@ -2227,7 +2214,6 @@ export function RealtimeDuet({
                   setWalTileB(tile);
                 }
                 setLastEvent("postgres_changes");
-                setEvents((n) => n + 1);
               }
             )
             // </explain:tour-wal-feed>

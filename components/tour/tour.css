@@ -229,7 +229,12 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 .tour-keys { counter-reset: tour-key; }
 .tour-keys .tour-key:not([data-size="xs"]):not([data-variant="outline"]) { counter-increment: tour-key; }
 .tour-keys .tour-key:not([data-size="xs"]):not([data-variant="outline"])::before { content: counter(tour-key); color: var(--muted-foreground); padding-right: calc(var(--px) * 14); margin-right: calc(var(--px) * 2); border-right: calc(var(--px) * 2) solid var(--border); align-self: stretch; display: inline-flex; align-items: center; }
-.tour-keys .tour-key[aria-busy="true"]::before { color: inherit; border-color: currentColor; }
+.tour-keys .tour-key[aria-busy="true"]::before, .tour-keys .tour-key[aria-pressed="true"]::before { color: inherit; border-color: currentColor; }
+/* a key whose digit was just pressed on the laptop: lit at once, before its request goes */
+.tour-keys .tour-key[data-armed] { border-color: var(--brand); background: var(--brand); color: var(--brand-foreground); }
+.tour-keys .tour-key[data-armed]::before { color: inherit; border-color: currentColor; }
+/* the wire's rule shows once there is a line to rule off */
+.tour-wire[data-empty] { border-top-color: transparent; }
 
 /* the wire (wire.tsx): a band at the foot of a live slide, above the wall's foot band. Mono, 30 px, five columns: the
    method, the path, the status, the rows, the time. The newest line is lit (ink, its method in green) for three

@@ -64,8 +64,10 @@ function useLines(since: number): WireLine[] {
   return all.filter((l) => l.at >= since).slice(-2);
 }
 
-/* how long the newest line stays lit (ms), from the stage's motion config when it is there */
+/* how long the newest line stays lit (ms): the deck plan's three-second hold for a changed value */
 const LIT = 3000;
+/* the wall's enter time (--st-enter, from the stage's motion config), in seconds */
+const enterS = () => { const v = typeof document === 'undefined' ? '' : getComputedStyle(document.querySelector('.sw') ?? document.documentElement).getPropertyValue('--st-enter').trim(); const ms = parseFloat(v); return Number.isFinite(ms) && ms > 0 ? ms / 1000 : 0.45; };
 
 export function Wire({ since }: { since: number }) {
   const shown = useLines(since);
@@ -80,7 +82,7 @@ export function Wire({ since }: { since: number }) {
     return () => window.clearTimeout(t);
   }, [last]);
   return (
-    <div className="tour-wire" aria-hidden="true">
+    <div className="tour-wire" aria-hidden="true" data-empty={shown.length === 0 ? '' : undefined}>
       <ol>
         <AnimatePresence initial={false} mode="popLayout">
           {shown.map((l) => {
@@ -94,7 +96,7 @@ export function Wire({ since }: { since: number }) {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.45, ease: [0.32, 0.72, 0, 1] }}
+                transition={{ duration: enterS(), ease: [0.32, 0.72, 0, 1] }}
               >
                 <b>{l.method}</b>
                 <span className="tour-wire-path">{l.who ? <i>{l.who}</i> : null}{l.path}</span>

@@ -37,7 +37,7 @@ export const TOUR_CHAPTERS: TourChapter[] = [
   },
   {
     slug: "auth",
-    title: "Each person sees only their rows",
+    title: "Only the owner can change a row",
     lede: "Two customers, one policy. Sign in as the other one and the rows change with them. Say it too: people sign in with Google, GitHub, Apple, or company SSO, under the same rules.",
     product: "auth",
     proof: "auth-jwt",

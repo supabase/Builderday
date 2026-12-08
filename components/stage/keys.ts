@@ -64,11 +64,17 @@ export function useStageKeys(o: {
       /* on a tour slide a lone digit presses that key, but only once nothing follows it for a moment: a second digit or
          Enter makes it a jump, so typing 12 Enter still jumps and never fires a live request on the way */
       window.clearTimeout(press.current);
+      const armed = document.querySelector('.tour-key[data-armed]');
+      armed?.removeAttribute('data-armed');
+      /* the same digit again while it waits: the host means the key, press it now */
+      if (armed && num.current === e.key) { num.current = ''; if (!(armed as HTMLButtonElement).disabled) (armed as HTMLButtonElement).click(); e.preventDefault(); return; }
       if (/^[1-9]$/.test(e.key) && !num.current && tourKey(Number(e.key))) {
-        const n = Number(e.key);
-        /* held quietly: the wall's jump prompt shows only once a second digit or Enter makes it a jump */
+        const n = Number(e.key), k = tourKey(n)!;
+        /* the key lights at once (armed), so the host sees the press land; it fires once nothing follows for a moment,
+           and the wall's jump prompt shows only once a second digit or Enter makes it a jump */
         num.current = e.key;
-        press.current = window.setTimeout(() => { if (num.current === String(n)) { num.current = ''; const k = tourKey(n); if (k && !k.disabled) k.click(); } }, 600);
+        k.setAttribute('data-armed', '');
+        press.current = window.setTimeout(() => { k.removeAttribute('data-armed'); if (num.current === String(n)) { num.current = ''; if (!k.disabled) k.click(); } }, 600);
         e.preventDefault();
         return;
       }

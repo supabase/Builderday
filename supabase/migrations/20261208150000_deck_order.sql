@@ -24,7 +24,7 @@ update public.scenes set hidden = true where kind = 'supabase';
 update public.scenes set title = n.title
 from (values
   ('whats-supabase', 'Tour: Every app needs a handful of things behind it', 'Tour: Every app needs a few services behind it'),
-  ('auth', 'Tour: Identity is a row away', 'Tour: Each person sees only their rows'),
+  ('auth', 'Tour: Identity is a row away', 'Tour: Only the owner can change a row'),
   ('storage', 'Tour: Files under the same rules', 'Tour: Files follow the same rules'),
   ('functions', 'Tour: Your integration tier, next to the data', 'Tour: Your own code, next to your data'),
   ('realtime', 'Tour: Two people, one state', 'Tour: Two people, one live board'),
