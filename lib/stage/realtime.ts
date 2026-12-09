@@ -31,6 +31,20 @@ export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
   const id = o.start.city.id, me = Math.random().toString(36).slice(2);
   let snap: StageSnap = { ...o.start, link: 'connecting', screens: 0, can: o.can };
   let offset = 0, walls = 0, closing = false, tracked = false, poll = 0, ending = 0, busy = false;
+  /* presses shown here before the server has saved them, and when this screen last moved the wall itself. While a
+     press is on its way, a row from the server (its answer to an earlier press, Realtime's echo of one, the
+     ten-second read) is older than what the wall shows, so it is not drawn: that was the wall jumping back a slide
+     when Next was pressed twice quickly. A row stamped before the one on the wall is never drawn either. */
+  let inflight = 0, movedAt = 0;
+  const rowIn = (r: StageRow, catchUp = false) => {
+    if (inflight > 0) return;
+    const cur = snap.row;
+    if (r.updated_at < cur.updated_at && !(catchUp && Date.now() - movedAt > 3000)) return;
+    if (r.updated_at === cur.updated_at && r.scene === cur.scene && r.step === cur.step && r.blank === cur.blank && r.chart_on === cur.chart_on && JSON.stringify(r.timer) === JSON.stringify(cur.timer)) return;
+    set({ row: r });
+  };
+  /* the same times read again keep the same object, so the wall does not work its numbers out again for nothing */
+  const cityIn = (c: CityLive) => { if (JSON.stringify(c) !== JSON.stringify(snap.city)) set({ city: c }); };
   let queue: Promise<SendResult> = Promise.resolve({ ok: true });
   let sb: SupabaseClient | null = null, ch: RealtimeChannel | null = null;
   const subs = new Set<() => void>();
@@ -43,7 +57,7 @@ export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
       const t0 = Date.now(), r = await o.refresh(), t1 = Date.now();
       if (!r) return;
       offset = r.at - (t0 + t1) / 2;
-      set({ city: r.city });
+      cityIn(r.city);
     } catch { /* the next change or the half-minute read tries again */ }
   };
   const pullDeck = async () => {
@@ -54,10 +68,12 @@ export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
       set({ deck: deckFrom(data).map((x) => ({ ...x, notes: notes.get(x.id) || '' })) });
     }
   };
+  /* the server's row, whatever the wall shows now (a press it refused, or a lost answer) */
+  const resync = () => { if (inflight) return; snap = { ...snap, row: { ...snap.row, updated_at: 0 } }; void pullRow(); };
   const pullRow = async () => {
     if (!sb) return;
     const { data, error } = await sb.from('stage').select('*').eq('city', id).maybeSingle();
-    if (!error && data) set({ row: stageFrom(data) });
+    if (!error && data) rowIn(stageFrom(data), true);
   };
   const track = () => { if (ch && walls > 0 && !tracked && snap.link === 'live') { tracked = true; void ch.track({ screen: true }); } };
 
@@ -73,7 +89,7 @@ export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
     const c = sb.channel('stage:' + id, { config: { presence: { key: me } } });
     c.on('postgres_changes', { event: '*', schema: 'public', table: 'stage', filter: 'city=eq.' + id }, (p) => {
       const n = p.new as Record<string, unknown> | undefined;
-      if (n && n.city === id) set({ row: stageFrom(n) });
+      if (n && n.city === id) rowIn(stageFrom(n));
       void pullCity();
     });
     c.on('postgres_changes', { event: '*', schema: 'public', table: 'scenes', filter: 'city=eq.' + id }, () => { void pullDeck(); });
@@ -83,7 +99,7 @@ export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
         const a = x?.a as StageAction | undefined, seenAt = x?.seen as { scene?: string; step?: number } | undefined;
         if (!a || !FAST.has(a.t) || !seenAt || seenAt.scene !== snap.row.scene || seenAt.step !== snap.row.step) return;
         const r = act(snap.deck, snap.row, snap.city, a, Date.now() + offset, null, o.talkMin);
-        if (r && !r.city) set({ row: r.row });
+        if (r && !r.city) { movedAt = Date.now(); set({ row: r.row }); }
       });
     });
     c.on('broadcast', { event: '*' }, (m) => {
@@ -163,23 +179,33 @@ export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
       /* a press that moves the wall and not the clock is shown at once, here and on the wall (signed, straight over
          the channel); the server saves it behind, one press after another */
       const seenAt = { scene: snap.row.scene, step: snap.row.step };
-      const fast = FAST.has(a.t) ? act(snap.deck, snap.row, snap.city, a, Date.now() + offset, null, o.talkMin) : null;
+      const quick = FAST.has(a.t) ? act(snap.deck, snap.row, snap.city, a, Date.now() + offset, null, o.talkMin) : null;
+      /* moving on inside the top 3 waits for the server: it refuses while an entry in the top is waiting for a check,
+         or before the hosts have set the places, and the wall must not show a step it then takes back */
+      const to = quick ? snap.deck.find((x) => x.id === quick.row.scene) : undefined;
+      const guarded = !!quick && to?.kind === 'top3' && quick.row.step > 0 && (quick.row.scene !== snap.row.scene || quick.row.step > snap.row.step);
+      const fast = guarded ? null : quick;
       if (fast && !fast.city) {
+        inflight++; movedAt = Date.now();
         set({ row: fast.row });
         void signer(id).then((f) => f?.({ a, seen: seenAt })).then((s) => { if (s && ch) void ch.send({ type: 'broadcast', event: 'stage-press', payload: s }); });
-      } else if (busy) return { ok: false, why: '' };
+      } else if (busy && !guarded) return { ok: false, why: '' };
       const mine = queue.then(async (): Promise<SendResult> => {
         busy = true;
         try {
           const r = await o.send(a, seenAt);
-          if (!r.ok) { void pullRow(); return r; }
-          /* the answer is the new row: Realtime brings the same to the other screens */
-          set({ row: r.row, city: r.city });
+          if (fast && !fast.city) inflight--;
+          if (!r.ok) { resync(); return r; }
+          /* the answer is the new row (Realtime brings the same to the other screens); with later presses still on
+             their way it is already old, and the last answer draws the row */
+          if (!inflight) { snap = { ...snap, row: { ...snap.row, updated_at: 0 } }; rowIn(r.row); }
+          cityIn(r.city);
           return { ok: true };
-        } catch { void pullRow(); return { ok: false, why: 'Not sent. Try again.' }; } finally { busy = false; }
+        } catch { if (fast && !fast.city) inflight--; resync(); return { ok: false, why: 'Not sent. Try again.' }; } finally { busy = false; }
       });
       queue = mine.catch(() => ({ ok: false, why: '' }));
-      return fast && !fast.city ? { ok: true } : mine;
+      /* the server's answer either way: a press it refuses says why on the remote, after the wall has gone back */
+      return mine;
     },
     ask: (a, name, at) => askOf(snap.deck, snap.row, snap.city, a, name, at, Date.now() + offset),
     attach: () => {

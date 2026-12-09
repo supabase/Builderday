@@ -68,7 +68,7 @@ const STAGE_BOUNDS: Record<string, [number, number, number]> = {
   tick: [2, 60, 1], talkMin: [1, 5, 0.5],
   arrivals: [3, 8, 1], rows: [8, 12, 1],
   globeInk: [30, 150, 1], globeStep: [120, 2000, 10], globeMove: [0, 2000, 20], globeSize: [0.6, 1.4, 0.01],
-  viewSec: [5, 40, 1], pulseBin: [2, 15, 1], barCells: [12, 48, 1], doorQr: [240, 440, 10],
+  viewSec: [5, 40, 1], pulseBin: [2, 15, 1], barCells: [12, 48, 1], doorQr: [240, 560, 10],
 };
 const TOGGLES = ['guide', 'hosted', 'doorSplit'];
 

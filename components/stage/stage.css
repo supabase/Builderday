@@ -368,3 +368,6 @@
    nothing in it plays again with each redraw */
 .tour-mirror *, .tour-mirror *::before, .tour-mirror *::after { animation: none !important; transition: none !important; }
 .tour-mirror .tour-key:not(:disabled) { cursor: pointer; }
+
+/* a video loading ahead of its slide: in the page, never seen */
+.sw-warm { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }

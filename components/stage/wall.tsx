@@ -7,6 +7,7 @@ import { worldAt, type Content, type World } from '@/lib/stage/world';
 import type { StageDriver } from '@/lib/stage/driver';
 import type { CityLive, SceneKind, StageAction } from '@/lib/stage/types';
 import { placeTime } from '@/lib/stage/rows';
+import { introUrl, isVideoLang, langOf } from '@/lib/stage/video';
 import { clampParts, partsVars } from '@/components/board/config';
 import partsSaved from '@/saved/parts.config.json';
 import { Deadline, DeadlineCtx, Doors, LinkSlide, Line, Needs, Prizes, Question, Questions, Rules, Say, ProductSlide, Speaker, Submit, Tour, Welcome, WordsSlide, type SceneProps } from './intro';
@@ -18,7 +19,9 @@ import { CoverBuilding, CoverShowcase, CoverVoting } from './board';
 import { StageGlobe, v2GlobeOn } from './stage-globe';
 import { V2 } from './v2/scenes';
 import { Foot, Head, V3 } from './v3/scenes';
+import { QrCut } from './v3/media';
 import { TourChapterScene } from '@/components/tour/scene';
+import { Moves } from '@/components/shared/moves';
 import { useTone } from './tone';
 import { Wall as WallCtx, useArrival, useReduced, useSecond, useSnap, useAwake } from './use';
 import { useStageKeys } from './keys';
@@ -84,6 +87,7 @@ export function StageWall({ driver, cfg, name, url, seed, content, first, keys =
   const snap = useSnap(driver), now = useSecond(driver, first), reduced = useReduced(), tone = useTone();
   const deck = visible(snap.deck), s = deck.find((x) => x.id === snap.row.scene) ?? deck[0], step = s ? snap.row.step : 0;
   const base = useArrival(s?.id ?? '', step);
+  const next = s ? deck[deck.indexOf(s) + 1] : undefined;
   /* the ranking moves on the board tick; counts and the countdown on the second */
   const tickMs = cfg.tick * 1000;
   let tick = Math.floor(now / tickMs) * tickMs;
@@ -118,7 +122,9 @@ export function StageWall({ driver, cfg, name, url, seed, content, first, keys =
   const top = !cover && !v2 && !cast && !!kind && !NO_TOP.includes(kind);
   return (
     <div className={'sw bd' + (className ? ' ' + className : '')} data-dir={dir} data-tone={tone} style={style} role="region" aria-roledescription="stage" aria-label={'Stage for ' + name + (s ? ': ' + s.title : '')}>
-      <WallCtx.Provider value={ctx}>
+      {/* the motion features the scenes' lists slide with (a reordered ranking, a new arrival, the top 3): without them
+          every m.* list on the wall cut instead of moving */}
+      <Moves><WallCtx.Provider value={ctx}>
         <DeadlineCtx.Provider value={{ deadline: snap.row.timer.deadline ?? null }}>
           {v2 ? <StageGlobe cfg={cfg} kind={kind} city={snap.city.id} reduced={reduced} off={!globe} /> : globe ? <StageGlobe cfg={cfg} kind={kind} city={snap.city.id} reduced={reduced} /> : null}
           {cover && !v2 && kind !== 'welcome' && kind !== 'video' ? (
@@ -145,15 +151,18 @@ export function StageWall({ driver, cfg, name, url, seed, content, first, keys =
                  mush on a 30 fps projector) */
               return <div className="sw-scene" key={key}>{scene}</div>;
             })()}
-            {snap.row.timer.qr ? <div className="sw-qr"><p className="st-h">To submit</p><Door url={url} /><p className="st-l st-key">{TO_SUBMIT.replace(/^To submit, s/, 'S')}</p>{hasVote(event) ? <p className="st-l st-2">{TO_VOTE}</p> : null}</div> : null}
+            {snap.row.timer.qr && v2 ? <QrCut url={url} submit={TO_SUBMIT.replace(/^To submit, s/, 'S')} vote={hasVote(event) ? TO_VOTE : null} /> : null}
+            {snap.row.timer.qr && !v2 ? <div className="sw-qr"><p className="st-h">To submit</p><Door url={url} /><p className="st-l st-key">{TO_SUBMIT.replace(/^To submit, s/, 'S')}</p>{hasVote(event) ? <p className="st-l st-2">{TO_VOTE}</p> : null}</div> : null}
             {list ? <ol className="sw-list">{deck.map((x, i) => <li key={x.id} data-on={x.id === s?.id ? '' : undefined}><span>{i + 1}</span>{x.title}</li>)}</ol> : null}
             {num ? <p className="sw-num st-k">Scene {num}, Enter to go</p> : null}
             {ask ? <div className="sw-ask" role="alertdialog" aria-label={ask.q}><p>{ask.q}</p><p className="st-2">Enter to go ahead, Esc or Back to cancel.</p></div> : null}
           </div>
+          {/* the founders' video starts loading while the slide before it is on, so it plays the moment its slide comes up */}
+          {next?.kind === 'video' && !mirror ? <video className="sw-warm" src={introUrl(isVideoLang(next.data.lang) ? next.data.lang : langOf(next.city))} preload="auto" muted playsInline aria-hidden="true" tabIndex={-1} /> : null}
           <div className="sw-lines" aria-hidden="true" />
           {snap.row.blank ? <div className="sw-blank" role="img" aria-label="The wall is blank" /> : null}
         </DeadlineCtx.Provider>
-      </WallCtx.Provider>
+      </WallCtx.Provider></Moves>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/tour/server/supabase";
 import { requirePresenter } from "@/lib/tour/server/guard";
+import { createTourIdentity } from "@/lib/tour/server/identity";
 import { WORLD_CAST, WORLD_CATALOG } from "@/lib/tour/world";
 
 /**
@@ -19,6 +20,24 @@ import { WORLD_CAST, WORLD_CATALOG } from "@/lib/tour/world";
  * panes learn about it the same way any other subscriber would — off the
  * write-ahead log.
  */
+/**
+ * GET → the token both panes subscribe to tour.orders with: the customer the
+ * orders are placed for, so row-level security lets the new row through with
+ * its record (as anon it arrives stripped, or not at all).
+ */
+export async function GET() {
+  const guard = await requirePresenter();
+  if (!guard.ok) {
+    return NextResponse.json({ error: guard.message }, { status: guard.status });
+  }
+  try {
+    const { token } = await createTourIdentity(WORLD_CAST[0].key);
+    return NextResponse.json({ token }, { headers: { "cache-control": "no-store" } });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "sign-in failed" }, { status: 500 });
+  }
+}
+
 export async function POST() {
   const guard = await requirePresenter();
   if (!guard.ok) {

@@ -55,11 +55,13 @@ async function startSandbox(snap: string, until: number): Promise<Sandbox> {
 }
 
 /* what one reading of a page gives: the files in storage and the facts */
-export type CapOut = { shot: string | null; icon: string | null; clip: string | null; products: Product[]; page: { ref?: string; keyIat?: number } | null; status: number };
+export type CapOut = { shot: string | null; icon: string | null; clip: string | null; clipMs: number | null; products: Product[]; page: { ref?: string; keyIat?: number } | null; status: number };
 export type PageMeta = { frames?: number; supabase?: string[]; status?: number; key?: string; ref?: string };
 export const productsOf = (hits: string[] | undefined): Product[] => [...new Set((hits ?? []).map((k) => PRODUCT_OF[k]).filter(Boolean))].sort((a, b) => PRODUCTS.indexOf(a) - PRODUCTS.indexOf(b));
 /* where the files of one reading go: under the place, named by what was read (an entry or a submission) and when */
 export const capPaths = (city: string, key: string) => { const base = city + '/' + key + '-' + Date.now().toString(36); return { shot: base + '-shot.jpg', icon: base + '-icon.png', clip: base + '.mp4' }; };
+/* a clip's length in ms: its frames are laid at 60 a second */
+export const clipLength = (frames?: number) => (frames && frames > 0 ? Math.round((frames * 1000) / 60) : null);
 export const publicUrl = (bucket: 'pictures' | 'clips', path: string) => admin().storage.from(bucket).getPublicUrl(path).data.publicUrl;
 
 /* read one page in a sandbox started for it (when no page readers are up, and for a host's Check again). Throws Busy
@@ -75,7 +77,7 @@ export async function readOnce(url: string, city: string, key: string, until: nu
     const metaBuf = await sb.readFileToBuffer({ path: 'out/meta.json' });
     const meta: PageMeta = metaBuf ? JSON.parse(metaBuf.toString('utf8')) : {};
     if (meta.frames) {
-      const f = await sb.runCommand({ cmd: 'ffmpeg', args: ['-y', '-loglevel', 'error', '-framerate', '30', '-i', 'out/f/%04d.jpg', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '27', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', 'out/clip.mp4'] });
+      const f = await sb.runCommand({ cmd: 'ffmpeg', args: ['-y', '-loglevel', 'error', '-framerate', '60', '-i', 'out/f/%04d.jpg', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', 'out/clip.mp4'] });
       if (f.exitCode) meta.frames = 0;
     }
     const [shot, icon, clip] = await Promise.all([sb.readFileToBuffer({ path: 'out/shot.jpg' }), sb.readFileToBuffer({ path: 'out/icon.png' }), meta.frames ? sb.readFileToBuffer({ path: 'out/clip.mp4' }) : Promise.resolve(null)]);
@@ -85,7 +87,7 @@ export async function readOnce(url: string, city: string, key: string, until: nu
       icon ? put('pictures', to.icon, icon, 'image/png') : null,
       clip ? put('clips', to.clip, clip, 'video/mp4') : null,
     ]);
-    return { shot: shotUrl, icon: iconUrl, clip: clipUrl, products: productsOf(meta.supabase), page: keyFacts(meta.key, meta.ref), status: meta.status || 0 };
+    return { shot: shotUrl, icon: iconUrl, clip: clipUrl, clipMs: clipUrl ? clipLength(meta.frames) : null, products: productsOf(meta.supabase), page: keyFacts(meta.key, meta.ref), status: meta.status || 0 };
   } finally { await sb?.stop().catch(() => {}); }
 }
 export { Busy };
@@ -103,7 +105,7 @@ export async function captureEntry(entryId: string, o: { wait?: number } = {}): 
   try {
     const out = await readOnce(demo, e.city as string, e.id as string, Date.now() + (o.wait ?? 60_000));
     /* the screenshot is the picture unless the person uploaded their own */
-    const row: Record<string, unknown> = { favicon: out.icon, clip: out.clip, products: out.products, capture: 'done', captured_at: new Date().toISOString() };
+    const row: Record<string, unknown> = { favicon: out.icon, clip: out.clip, clip_ms: out.clipMs, products: out.products, capture: 'done', captured_at: new Date().toISOString() };
     if (out.shot && e.picture_from !== 'upload') { row.picture = out.shot; row.picture_from = 'shot'; }
     await db.from('entries').update(row).eq('id', e.id);
     if (out.page) await mergePage(e.id as string, out.page);

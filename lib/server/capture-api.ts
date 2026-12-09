@@ -4,7 +4,7 @@
    nothing else. */
 import { timingSafeEqual } from 'node:crypto';
 import { admin } from './supabase';
-import { workerSecret, capPaths, publicUrl, productsOf, keyFacts, type CapOut } from './capture';
+import { workerSecret, capPaths, publicUrl, productsOf, keyFacts, clipLength, type CapOut } from './capture';
 
 export function readerAllowed(req: Request): boolean {
   const s = workerSecret(); if (!s) return false;
@@ -37,12 +37,12 @@ export async function claim(worker: string, n: number): Promise<Job[]> {
   }));
 }
 
-type Meta = { shot?: boolean; iconUp?: boolean; clip?: boolean; supabase?: string[]; key?: string; ref?: string; status?: number; paths?: { shot?: string; icon?: string; clip?: string } };
+type Meta = { frames?: number; shot?: boolean; iconUp?: boolean; clip?: boolean; supabase?: string[]; key?: string; ref?: string; status?: number; paths?: { shot?: string; icon?: string; clip?: string } };
 /* what a reader sent back, as a reading; the file paths must be the ones its job named */
 export async function outOf(id: string, meta: Meta): Promise<CapOut> {
   const { data: s } = await admin().from('submissions').select('city').eq('id', id).maybeSingle();
   const pre = (s?.city as string) + '/sub-' + id + '-';
   const okPath = (p?: string) => (p && p.startsWith(pre) && !p.includes('..') ? p : null);
   const shot = meta.shot ? okPath(meta.paths?.shot) : null, icon = meta.iconUp ? okPath(meta.paths?.icon) : null, clip = meta.clip ? okPath(meta.paths?.clip) : null;
-  return { shot: shot && publicUrl('pictures', shot), icon: icon && publicUrl('pictures', icon), clip: clip && publicUrl('clips', clip), products: productsOf(meta.supabase), page: keyFacts(meta.key, meta.ref), status: Number(meta.status) || 0 };
+  return { shot: shot && publicUrl('pictures', shot), icon: icon && publicUrl('pictures', icon), clip: clip && publicUrl('clips', clip), clipMs: clip ? clipLength(Number(meta.frames)) : null, products: productsOf(meta.supabase), page: keyFacts(meta.key, meta.ref), status: Number(meta.status) || 0 };
 }

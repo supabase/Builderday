@@ -12,11 +12,14 @@ import type { PublicTour } from './tenant';
 
 type Config = Omit<PublicTour, 'city'> | null;
 let config: Promise<Config> | null = null;
+/* what the two answered, kept so the next chapter slide draws whole on its first frame (no blank frame, then the slide) */
+let configDone: { c: Config } | null = null, slugDone: string | null = null;
 let slug: Promise<string | null> | null = null;
 let slugCity = '';
 
 export function tourConfig(): Promise<Config> {
   if (!config) config = fetch(at('/api/tour/config')).then((r) => (r.ok ? r.json() : null)).then((j) => (j && j.supabaseUrl ? (j as Config) : null)).catch(() => null);
+  void config.then((c) => { configDone = { c }; });
   return config;
 }
 
@@ -35,6 +38,7 @@ function tourSession(city: string): Promise<string | null> {
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => (j && typeof j.slug === 'string' ? (j.slug as string) : null))
       .catch(() => null);
+    void slug.then((s) => { if (s) slugDone = s; });
     void slug.then((s) => { if (s) window.addEventListener('pagehide', () => cleanup(s), { once: true }); });
     /* no session (not a host, or no project): try again on the next chapter */
     void slug.then((s) => { if (!s) slug = null; });
@@ -44,14 +48,14 @@ function tourSession(city: string): Promise<string | null> {
 
 /* the config and the session for a chapter on the wall of `city` */
 export function useTour(city: string): { tour: PublicTour | null; ready: boolean; session: string | null } {
-  const [tour, setTour] = useState<PublicTour | null>(null);
-  const [ready, setReady] = useState(false);
-  const [session, setSession] = useState<string | null>(null);
+  const [tour, setTour] = useState<PublicTour | null>(() => (configDone?.c ? { ...configDone.c, city } : null));
+  const [ready, setReady] = useState(() => !!configDone);
+  const [session, setSession] = useState<string | null>(() => (slugCity === city ? slugDone : null));
   useEffect(() => {
     let off = false;
     void tourConfig().then((c) => {
       if (off) return;
-      setTour(c ? { ...c, city } : null);
+      setTour((t) => (t && c && t.city === city ? t : c ? { ...c, city } : null));
       setReady(true);
       if (c) void tourSession(city).then((s) => { if (!off) setSession(s); });
     });
