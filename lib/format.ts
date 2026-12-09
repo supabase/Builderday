@@ -15,6 +15,9 @@ export function ord(n: number): string { return n + (n % 100 > 10 && n % 100 < 1
 export function plural(n: number, w: string): string { return n + NB + w + (n === 1 ? '' : 's'); }
 export function pluralN(n: number, w: string, pl?: string): string { return fmtN(n) + NB + (n === 1 ? w : (pl || w + 's')); }
 
+/* how far off a moment is, for a reader anywhere in the world: "in 2 h 15 min" (the home says this, never a clock time) */
+export function inMin(min: number): string { return min <= 0 ? 'now' : 'in ' + dur(min, true); }
+
 /* a countdown: zero units drop; a day or more is said in days and hours. grouped: the city page's numbers. */
 export function dur(min: number, short?: boolean, grouped?: boolean): string {
   const pl = grouped ? (n: number, w: string) => pluralN(n, w) : plural;

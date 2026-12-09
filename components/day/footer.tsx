@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { CITIES, EPOCH, EVENT, PICKERS, CITY_WORD, CITY_NOUN } from '@/lib/day-data';
 import type { HomeWorld } from '@/lib/home';
-import { hhmm } from '@/lib/format';
+import { inMin } from '@/lib/format';
 import { LUMA_LIVE, lumaHref } from '@/lib/luma';
 import { CODE, PLACE, localTime } from '@/lib/places';
 import { StateChip } from '@/components/screen/chip';
@@ -39,17 +39,17 @@ const listOf = (a: string[]) => a.length < 2 ? a.join('') : a.slice(0, -1).join(
 export function lastLine(W: HomeWorld): string {
   if (W.allDone || W.picked) return finalLine(W);
   const next = W.cs.filter((x) => x.state === 'next').sort((a, b) => a.start - b.start)[0];
-  /* each city at its own start: the next one's, in its own local time */
-  const at = next ? hhmm(next.start + next.city.offset) + ' local time' : '';
+  /* the next city's start as how soon it is, so a reader anywhere knows (its local time is on its own page) */
+  const at = next ? inMin(next.start - W.now) : '';
   if (W.live.length) {
     /* in the chips' own words: building (votes open too), then last votes */
     const build = W.live.filter((x) => x.state === 'build').map((x) => x.name), last = W.live.filter((x) => x.state === 'vote' && x.entries).map((x) => x.name);
     const said = (build.length ? listOf(build) + (build.length === 1 ? ' is' : ' are') + ' building now. ' : '') + (last.length ? listOf(last) + (last.length === 1 ? ' is in its' : ' are in their') + ' last votes. ' : '');
     const n = W.live.length, open = said || (n === 1 ? W.live[0].name + ' is open now. ' : NUM[n] + ' cities are open now: ' + listOf(W.live.map((x) => x.name)) + '. ');
-    return open + (next ? next.name + ' opens next, at ' + at + '.' : 'It is the last city of the day.');
+    return open + (next ? next.name + ' opens next, ' + at + '.' : 'It is the last city of the day.');
   }
-  if (!W.done.length) return 'The day has not started. ' + (next ? next.name : CITIES[0].name) + ' opens first, at ' + at + ' on ' + DATE + '.';
-  return (CITIES.length === 1 ? CITIES[0].name + (W.done.length ? ' has closed. ' : ' is still to close. ') : W.done.length + ' of ' + CITIES.length + ' cities have closed. ') + (next ? next.name + ' opens next, at ' + at + '.' : '');
+  if (!W.done.length) return 'The day has not started. ' + (next ? next.name : CITIES[0].name) + ' opens first, ' + at + '.';
+  return (CITIES.length === 1 ? CITIES[0].name + (W.done.length ? ' has closed. ' : ' is still to close. ') : W.done.length + ' of ' + CITIES.length + ' cities have closed. ') + (next ? next.name + ' opens next, ' + at + '.' : '');
 }
 
 /* true once the page has loaded in a browser: the local times wait for it */

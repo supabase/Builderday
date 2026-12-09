@@ -34,6 +34,10 @@
     {
       "path": "/builderday/api/checks",
       "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/builderday/api/capture/keep",
+      "schedule": "*/10 * * * *"
     }
   ]
 }

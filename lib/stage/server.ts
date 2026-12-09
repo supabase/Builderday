@@ -112,6 +112,8 @@ export async function drive(id: string, a: StageAction, talkMin: number, seen?: 
     if (held.length) return { ok: false, why: 'Check ' + (held.length === 1 ? 'one entry' : held.length + ' entries') + ' in the top first, on the desk’s Entries: ' + held.map((e) => '#' + e.no + ' ' + e.name).join(', ') + '.' };
     /* and the places are the hosts' to give: third, second and first are called up once they have set the order */
     const t = await topByVotes(id);
+    /* the top 3 are known only once voting has closed: nothing is called up or revealed before */
+    if (!t.closed) return { ok: false, why: 'Voting is still open. Call up the top 3 once it closes.' };
     if (r.row.step >= TOP3_REVEAL && t.closed && t.top.length && !t.ordered) return { ok: false, why: 'Set 1st, 2nd and 3rd on the desk’s Entries first. The wall reveals them in that order.' };
   }
   const me = await asUser();

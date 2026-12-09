@@ -212,7 +212,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
         {live && mine!.check?.standing !== 'removed' ? <DeleteEntry name={mine!.name} cityName={cityName} onDeleted={() => { if (openRef.current) onDeleted(); }} onRoom={() => toRoom('Not deleted. Get checked in first.')} /> : null}
       </> : <>
       <p className={FM_P}>Two links are all we need. We fill in the rest.</p>
-      <p className={FM_NOTE + ' mt-3'}><b className="font-medium text-ink">Submit when your page explains your project.</b> You submit once: we take your preview then, and it doesn’t change. You can keep building until minute 90.</p>
+      <p className={FM_NOTE + ' mt-3'}><b className="font-medium text-ink">Submit when your page explains your project.</b> Your entry can’t be edited: we take your preview then, and it doesn’t change. You can keep building until minute 90.</p>
       <form ref={formRef} className={FM_FORM} noValidate onSubmit={onSubmit}>
         {askName ? (
           <div className={FM_F}><label className={FM_L} htmlFor={id + '-by'}><span>Your name</span><small>Shown beside your project</small></label>
