@@ -119,7 +119,7 @@ export function Deck({ s, c, act, ask }: { s: DeskState; c: DeskCity; act: DeskA
                   <div className="dk-f"><label className="dk-l" htmlFor="dk-sp-r">Title{' '}<small>Optional</small></label><input id="dk-sp-r" className="fm-i" maxLength={120} autoComplete="off" value={f.role || ''} onChange={set('role')} /></div>
                 </div>
                 <div className="dk-f"><label className="dk-l" htmlFor="dk-sp-l">One line{' '}<small>Optional</small></label><input id="dk-sp-l" className="fm-i" maxLength={120} autoComplete="off" value={f.line || ''} onChange={set('line')} /></div>
-                <ImageField city={c.id} kind="picture" id="dk-sp-p" label="Picture" optional value={f.picture || ''} onChange={(v) => setF((o) => ({ ...o, picture: v }))} hint="Upload a photo, or paste its address. Square works best." />
+                <ImageField city={c.id} kind="picture" id="dk-sp-p" label="Picture" optional value={f.picture || ''} onChange={(v) => setF((o) => ({ ...o, picture: v }))} hint="Upload a photo. Square works best." />
               </>
             ) : kind === 'product' ? (
               <>
