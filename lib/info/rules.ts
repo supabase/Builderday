@@ -47,7 +47,7 @@ export const RULES_PAGE: Section[] = [
       ] },
       'Notes:',
       { list: [
-        'You submit once. You cannot submit again, so pick the right moment.',
+        'You have one entry, and it cannot be edited. Until minute 90 you can delete it and submit again, but the new entry starts from zero votes, so pick the right moment.',
         'When you submit, the platform takes your preview: a video of your site, plus its title, description and icon. The preview never changes after that. It is what every voter sees before they decide whether to open your project and vote.',
         'The title, the description and the icon come from your page. You do not type them anywhere, so set them on your site before you submit.',
         'You cannot upload your own image. People see what you actually built. You do not need to prepare a demo video or slides.',
