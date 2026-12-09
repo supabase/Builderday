@@ -4,7 +4,6 @@ import { createPortal } from 'react-dom';
 import type { ShareProject } from '@/lib/forms';
 import { emit, store, useDriver, type Entry } from './store';
 import { useSigninOn } from './supabase';
-import { token } from './sheet';
 import { SignInSheet, quickIn, type SignInOpts, type Who } from './sign-in-sheet';
 import { SubmitSheet, type SubmitOpts } from './submit-sheet';
 import { ShareSheet } from './share-sheet';
@@ -62,9 +61,10 @@ export function FormsProvider({ children, live = false, signin = false }: { chil
     const projectOf = (e: Entry): ShareProject => ({ name: e.name, pitch: e.pitch, handle: e.handle, city: e.city, cityName: e.cityName, slug: e.slug, picture: e.picture });
     const submit = (o: SubmitOpts): Promise<Entry | null> => {
       if (submitRun.current) return submitRun.current;
-      /* Edit entry, from the done view: the sheet closes, then opens again on the entry */
-      const again = () => { window.setTimeout(() => { submit(o); }, token('--dur-panel-exit')); };
-      const run = emailStep({ label: 'Submit', title: 'Sign in to submit your project', reason: 'Your entry belongs to your account, so only you can change it.', city: o.city, cityName: o.cityName }).then((who) => (who ? show<Entry | null>((done) => <SubmitSheet o={o} who={who} done={done} again={again} share={(e) => { share(projectOf(e)); }} />) : null))
+      /* Fix it, from a refused submit's steps: the sheet closes, then opens again on the form. It waits for this run to
+         end (the sheet's exit done and the run let go), or the new open would find this one still running and do nothing */
+      const again = () => { void run.then(() => { submit(o); }); };
+      const run: Promise<Entry | null> = emailStep({ label: 'Submit', title: 'Sign in to submit your project', reason: 'Your entry belongs to your account, so only you can submit it.', city: o.city, cityName: o.cityName }).then((who) => (who ? show<Entry | null>((done) => <SubmitSheet o={o} who={who} done={done} again={again} share={(e) => { share(projectOf(e)); }} />) : null))
         .then((r) => { submitRun.current = null; return r; });
       submitRun.current = run; return run;
     };

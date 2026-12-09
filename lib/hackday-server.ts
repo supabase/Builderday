@@ -7,15 +7,15 @@
    SERVER.live is false and no address is shown anywhere: the site says the server is not open yet.
 
    The install lines are copied from each editor's own docs (checked 2026-11-17, see EDITORS). Pure. */
-import { EVENT, RUN } from '@/lib/day-data';
+import { EVENT } from '@/lib/day-data';
 import foldSaved from '@/saved/fold.config.json';
 
 const BASE = (process.env.NEXT_PUBLIC_HACKDAY_MCP_URL || '').replace(/\/+$/, '');
 /* With no address set but the backend on, the server is the site's own /api/mcp (lib/server/me.ts writes the address
    from the site's own; url stays null here). With neither, it is not open. */
 export const SERVER: { live: boolean; url: string | null; name: string } = { live: !!BASE || !!process.env.NEXT_PUBLIC_SUPABASE_URL, url: BASE || null, name: 'builder-day' };
-/* the editor way on the pages (saved/fold.config.json mcp): off hides it everywhere; a run-through always shows it */
-export const MCP_ON = (foldSaved as { mcp?: string }).mcp !== 'off' || !!RUN;
+/* the editor way on the pages (saved/fold.config.json mcp): off hides it everywhere, the test and internal runs too */
+export const MCP_ON = (foldSaved as { mcp?: string }).mcp !== 'off';
 /* Supabase's own hosted server, added first so the editor can make the project's database; it asks the builder to
    sign in to Supabase in the browser the first time (supabase.com/docs/guides/ai-tools/mcp, checked 2026-11-18) */
 export const SUPABASE_MCP = { url: 'https://mcp.supabase.com/mcp', name: 'supabase', docs: 'https://supabase.com/docs/guides/ai-tools/mcp' };
@@ -29,7 +29,7 @@ export const sayIt = (city?: string) => 'Submit my project to ' + EVENT.name + (
 export const RULES = [
   'Start a new repository once building starts.',
   'Keep it public, so it can be read.',
-  'Push as you go, not all at the end.',
+  'Ask your agent to push code regularly, not all at the end.',
 ];
 
 /* Every check, named by what it catches, where it reads from, and what it does. A block stops the entry and says how to fix it; a flag goes to
@@ -41,8 +41,8 @@ export const CHECKS: Check[] = [
     say: (v) => 'We could not read ' + (v.repo || 'that repository') + '. Check the address, make the repository public, then send it again.' },
   { id: 'closed', what: 'Sent after building closed in that city', from: 'Our clock', does: 'block',
     say: (v) => 'Building closed in ' + (v.city || 'your city') + ' at ' + (v.time || 'the end of the session') + '. Entries can’t be sent or changed after that.' },
-  { id: 'one', what: 'A second entry from the same person', from: 'Our records', does: 'update',
-    say: () => 'You already have an entry. This one replaces it; nothing else changes.' },
+  { id: 'one', what: 'A second entry from the same person', from: 'Our records', does: 'block',
+    say: () => 'You already submitted, and an entry can’t be changed. To send a different project, delete your entry first. You lose all the votes it has.' },
   { id: 'age', what: 'The repository was made before building started', from: 'GitHub (when it was created)', does: 'block',
     say: (v) => 'This repository was made ' + (v.made || 'earlier') + ', before building started' + (v.start ? ' at ' + v.start : '') + '. Make a new repository, push your work there, then send it again.' },
   { id: 'fork', what: 'A fork of an older repository', from: 'GitHub', does: 'flag' },

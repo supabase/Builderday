@@ -200,8 +200,8 @@ export function FoldHow({ cfg, cities, mine, finalists, buildMin, date }: { cfg:
 
   const you = cities[mine] ?? cities[0];
   const caps = [
-    `Start from scratch and build something with Supabase. Submit it before minute ${buildMin}${MCP_ON ? ', in your browser or from your editor' : ' on your city’s page'}.`,
-    `Anyone can vote for the projects in your city, from the first minute. The counts stay hidden until minute ${SHOW_MIN}, then the ranking is live until ${END_MIN}. The 3 with the most votes demo on stage, and the hosts set 1st, 2nd and 3rd after the demos.`,
+    `Start from scratch and build something with Supabase. Submit it before minute ${buildMin}${MCP_ON ? ', in your browser or from your agent' : ' on your city’s page'}.`,
+    `Your city votes for the projects it likes best, from the first minute. The counts stay hidden until minute ${SHOW_MIN}, then the ranking is live until ${END_MIN}. The 3 with the most votes demo on stage, and the judges pick the winner of your city.`,
     `The top 3 from every city meet in the final, ${finalists} projects in all. The Supabase team picks the global 1st, 2nd and 3rd and announces them ${PRIZE_SHEET.announce}.`,
   ];
   const titles = ['Build', 'Compete for votes', 'Global final'];
@@ -248,7 +248,7 @@ const ReceiptArt = memo(function ReceiptArt({ p, way, setWay, you }: { p: number
   /* the last line rewrites itself only when the reader switches the way, never on the first paint */
   const [sw, setSw] = useState(false);
   const m = p * END_MIN, sent = m >= SUBMIT_AT, torn = p >= 1 || m >= SUBMIT_AT + 2;
-  const via = way === 'browser' ? { what: 'Submitted in the browser', note: 'supabase.com/builderday' } : { what: 'Submitted from the editor', note: 'builder-day › submit' };
+  const via = way === 'browser' ? { what: 'Submitted in the browser', note: 'supabase.com/builderday' } : { what: 'Submitted from your agent', note: 'builder-day › submit' };
   return (
     <div className="how-rcpt" data-way={way} data-sw={sw ? '' : undefined}>
       <div className="how-paper" role="img" aria-label={`A receipt of the build: an empty folder at minute 0, a Supabase project, a table, sign in, a map, deployed at minute ${RECEIPT[RECEIPT.length - 1].at}, then submitted at minute ${SUBMIT_AT}, ${way === 'browser' ? 'in the browser' : 'from the editor'}`}>
@@ -267,7 +267,7 @@ const ReceiptArt = memo(function ReceiptArt({ p, way, setWay, you }: { p: number
       {setWay ? <div className="how-ways" role="group" aria-label="Two ways to submit">
         <span className="wk">Submit</span>
         {(['browser', 'editor'] as const).map((w) => (
-          <button key={w} type="button" aria-pressed={way === w} onClick={() => { if (w !== way) { setSw(true); setWay(w); } }}>{w === 'browser' ? 'In your browser' : 'From your editor'}</button>
+          <button key={w} type="button" aria-pressed={way === w} onClick={() => { if (w !== way) { setSw(true); setWay(w); } }}>{w === 'browser' ? 'In your browser' : 'From your agent'}</button>
         ))}
       </div> : null}
     </div>
@@ -281,7 +281,7 @@ const ChatArt = memo(function ChatArt({ p }: { p: number }) {
   const test = at(0.26 + 0.1, 0.04) > 0.5, sent = at(0.56 + 0.12, 0.04) > 0.5;
   return (
     <div className="how-build">
-      <div className="how-chat" role="img" aria-label="A chat in your editor: you ask for a feature, the editor changes a file, runs the tests and submits the project to Builder Day">
+      <div className="how-chat" role="img" aria-label="A chat with your agent: you ask for a feature, the agent changes a file, runs the tests and submits the project to Builder Day">
         <div className="how-ch"><span className="ttl">{YOURS}</span><span className="srv"><i className="dot" />builder-day</span></div>
         <div className="how-msgs">
           <p className="me" style={st(0)}>Map tonight’s gigs with tickets left.</p>

@@ -44,30 +44,29 @@ export const waiting = (s: Standing) => s === 'check' || s === 'likely';
 export const TIER_WORD: Record<Standing, string> = { clear: 'Clear', check: 'Check', likely: 'Likely', cleared: 'Cleared', removed: 'Removed' };
 export const pct = (score: number) => Math.round(score * 100) + '%';
 
-/* What to do in the room, for the reasons found. Time, not understanding: the chat history from the start, a live change,
-   the dashboards. */
-const CHAT = 'Open the chat history in their editor or terminal and scroll to the first message: it should be from after the start, and the work should grow from there.';
-const REFLOG = 'In the project folder, run git reflog and git log --reverse --format="%ad %s": the first lines should be from today.';
-const DASH = 'Open their Vercel (or Netlify) project: when was its first deploy, and which repository is it linked to?';
+/* What to do in the room, for the reasons found: one look each, a few seconds, that settles it. Time, not
+   understanding. Nothing when no reason asks for a look. */
+const CHAT = 'Open their agent chat at the first message: it should be from after the start.';
+const LOG = 'In their project folder, git log --reverse: the first commit should be from today.';
+const DASH = 'Open their Vercel (or other host) project: linked to this repo, first deploy today?';
+const BASE = 'Ask what they started from. A public starter is fine; an old project of their own is not.';
+const SUPA = 'Open their Supabase dashboard: which tables or functions does the app use?';
 const STEP: Partial<Record<SignalId, string[]>> = {
-  'old-commits': [CHAT, REFLOG], 'other-history': [REFLOG, 'Ask where the starting code came from. A public starter is fine; their own older project is not.'],
-  'big-first': [CHAT, REFLOG], force: [CHAT, REFLOG],
-  'fork-old': ['Open the repository it was forked from: what was in it before today?'],
-  'own-template': ['Open the template it was made from: it is the builder’s own. What was in it before today?'],
-  others: ['Ask who the other committers are. Builder Day is solo: only their own work counts.'],
-  'late-push': ['Compare the live page with the picture taken at the close: the work scouted is the work at the close.'],
-  gone: ['Ask them to make the repository public again.'],
-  elsewhere: [DASH], archived: [DASH, 'The Wayback Machine has this address from before the day: open the link and compare.'],
-  'no-supabase': ['Open their Supabase dashboard and have them show where the app reads or writes.'],
-  'no-supabase-repo': ['Open their Supabase dashboard and have them show where the app reads or writes.'],
+  'old-commits': [CHAT, LOG], 'big-first': [CHAT, LOG], force: [CHAT, LOG],
+  'other-history': [LOG, BASE],
+  'fork-old': ['Open the repo it was forked from: what was in it before today?'],
+  'own-template': ['Open their template: what was in it before today?'],
+  others: ['Ask who else committed. Builder Day is solo.'],
+  'late-push': ['Compare the live page with the screenshot from the close. The close is what counts.'],
+  gone: ['Ask them to make the repo public, then press Check again.'],
+  elsewhere: [DASH], archived: [DASH, 'Open the Wayback Machine link: was this app there before today?'],
+  'no-supabase': [SUPA], 'no-supabase-repo': [SUPA],
   same: ['Find both builders: whose project is it?'],
-  votes: ['Look at where the votes came from: the count without the flagged voters is beside it.'],
+  votes: ['Compare the two counts: with and without the flagged voters.'],
 };
-const LIVE = 'Have them make a small visible change the way they built all day, and push it: it should reach the live app and the push timeline within minutes.';
 export function stepsFor(ids: string[]): string[] {
   const out: string[] = [];
   ids.forEach((id) => (STEP[id as SignalId] || []).forEach((s) => { if (out.indexOf(s) < 0) out.push(s); }));
-  out.push(LIVE);
   return out;
 }
 
@@ -90,10 +89,29 @@ const TELL: Partial<Record<SignalId, string>> = {
   same: 'Another entry has the same repository or app link.',
   votes: 'Some votes on your entry need a look.',
 };
-const READY = 'Have your editor open: the host may ask to see your chat history from the start, your git history, and your Vercel and Supabase dashboards.';
-export function builderWords(ids: string[]): { reasons: string[]; ready: string } {
+/* what to have open when the host comes, for each reason; nothing when there is nothing to show */
+const HAVE: Partial<Record<SignalId, string>> = {
+  'old-commits': 'Your agent chat from the first message, and your git log.',
+  'big-first': 'Your agent chat from the first message, and your git log.',
+  force: 'Your agent chat from the first message, and your git log.',
+  'other-history': 'Your git log, and the starter you began from.',
+  'fork-old': 'The repo you forked, and what you changed today.',
+  'own-template': 'Your template, and what you changed today.',
+  others: 'Who else committed, and why.',
+  elsewhere: 'Your Vercel (or other host) project, linked to this repo.',
+  archived: 'Your Vercel (or other host) project, with its first deploy.',
+  'no-supabase': 'Your Supabase dashboard, open on what your app uses.',
+  'no-supabase-repo': 'Your Supabase dashboard, open on what your app uses.',
+  same: 'Your repo and your agent chat.',
+};
+export function builderWords(ids: string[]): { reasons: string[]; ready: string; have: string[]; fix: string } {
   const reasons = ids.map((id) => TELL[id as SignalId]).filter((x): x is string => !!x);
-  return { reasons: reasons.filter((r, i) => reasons.indexOf(r) === i), ready: READY };
+  const have = ids.map((id) => HAVE[id as SignalId]).filter((x): x is string => !!x);
+  /* a private repo needs no host: making it public and checking again is the whole fix */
+  const fix = ids.indexOf('gone') >= 0 ? 'Make your repo public, then save here again.' : '';
+  const list = have.filter((h, i) => have.indexOf(h) === i).map((h) => h.replace(/\.$/, ''));
+  const open = list.length ? 'Have open when the host comes: ' + list.map((h) => h.charAt(0).toLowerCase() + h.slice(1)).join('; ') + '.' : '';
+  return { reasons: reasons.filter((r, i) => reasons.indexOf(r) === i), ready: [fix, open].filter(Boolean).join(' '), have: list.map((h) => h + '.'), fix };
 }
 
 /* Titles a page keeps from its starter: the name still comes from the page, and the builder is asked to give it a real

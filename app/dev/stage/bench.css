@@ -23,3 +23,8 @@
 @media (max-width: 1400px) { .dsb-walls { grid-template-columns: 1fr; } }
 /* the remote: a phone's size, beside the walls */
 .dsb-remote { width: 390px; height: 800px; border: 1px solid #333; justify-self: start; }
+
+/* the projector view (bench.tsx): a washed lamp (contrast down, blacks lifted, a little blur) or the back row */
+.dsb-walls > figure[data-proj="wash"] .sw { filter: contrast(0.72) brightness(1.12) saturate(0.85) blur(0.6px); }
+.dsb-walls > figure[data-proj="back"] { max-width: 420px; }
+.dsb-walls > figure[data-proj="back"] .sw { filter: contrast(0.8) brightness(1.08) blur(0.4px); }

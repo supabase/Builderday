@@ -1,25 +1,26 @@
 'use client';
 import { useEffect, useState, type ReactNode } from 'react';
-import { withTestIds } from '@/lib/test-run';
 import { CITIES, EVENT, HAS_FINAL, PICK_WHEN } from '@/lib/day-data';
 import { CODE } from '@/lib/places';
 import { PRIZES, PRIZE_SHEET, credits } from '@/lib/prizes';
 import { sayIt, MCP_ON } from '@/lib/hackday-server';
-import { TOP3_DECIDE, TOP3_PRESENT, editorOf, placesShown } from '@/lib/stage/deck';
+import { PARTS, TOP3_DECIDE, TOP3_PRESENT, editorOf, placesShown } from '@/lib/stage/deck';
 import { placeTime } from '@/lib/stage/rows';
 import type { Other, Ranked } from '@/lib/stage/world';
 import type { LiveView, SceneKind } from '@/lib/stage/types';
 import type { SceneProps } from '../intro';
 import type { LiveProps } from '../live';
-import { In, Pic, mmss } from '../parts';
+import { In, Pic, talkLeft, talkText } from '../parts';
 import { Hosted, Mark } from '../brand';
 import { useWall } from '../use';
 import { Live } from './live';
-import { Door } from './media';
+import { Door, IntroVideo } from './media';
+import { isVideoLang, langOf } from '@/lib/stage/video';
 import { SupabaseTour } from './supabase';
 import { How } from './how';
 import { Tour } from './tour';
 import './v3.css';
+import { TourChapterScene } from '@/components/tour/scene';
 
 /* Broadcast, v3 (2026-12-04): the manager's campaign frames on the wall. Every scene sits in the frames' own frame (the
    logo band and its hairline at 115, the foot band and its hairline at 965), in their type: Manrope 500 for what the
@@ -31,26 +32,26 @@ export type P = SceneProps & LiveProps & { live?: LiveView | null; pick?: string
 const cap = (s: string) => s.replace(/^an? /, '').replace(/^./, (c) => c.toUpperCase());
 const plural = (n: number, w: string) => n + ' ' + w + (n === 1 ? '' : 's');
 const ORD = ['1st', '2nd', '3rd'];
-const COUNTRY: Record<string, string> = withTestIds({
-  seoul: 'South Korea', singapore: 'Singapore', peshawar: 'Pakistan', nouakchott: 'Mauritania', london: 'United Kingdom', rosario: 'Argentina',
-  santiago: 'Chile', manta: 'Ecuador', 'new-york': 'United States', toronto: 'Canada', 'san-salvador': 'El Salvador', austin: 'United States',
-  'mexico-city': 'Mexico', 'san-francisco': 'United States', internal: 'Supabase',
-});
 /* the frames' date: "Dec 10" (no year) */
 const DAY = EVENT.date.replace(/^(\d+) (\w{3})\w* \d+$/, '$2 $1');
 
 /* ---------------- the frame (drawn by the wall around every scene) ---------------- */
 
 /* the head band: the logo, and on the right the city's cells (its code, its time, what is on); never animates */
-export function Head({ p, title }: { p: P; title: string }) {
+/* the head band: the logo, then the city and its time (no slide title: the slide says what it is) */
+/* the head band: the mark, then the part of the talk (The day, The toolkit, Build), the city and its time. A thin line
+   along its foot shows how far through the deck the wall is. The band never moves; only the part's name changes, once
+   per part (a cross-fade, v3.css). */
+export function Head({ p, place }: { p: P; title?: string; place?: { part: number; at: number } }) {
   return (
     <header className="v3-head" aria-hidden="true">
       <Mark size="small" />
       <div className="v3-cells v3-head-cells">
+        {place ? <span className="v3-part" key={place.part}>{PARTS[place.part]}</span> : null}
         <span>{CODE[p.city.id] ?? p.city.id.slice(0, 3).toUpperCase()}</span>
         <span className="v3-num">{placeTime(p.city, p.now)}</span>
-        <span className="v3-head-s">{title}</span>
       </div>
+      {place ? <i className="v3-progress" style={{ transform: 'scaleX(' + place.at + ')' }} /> : null}
     </header>
   );
 }
@@ -98,7 +99,7 @@ function Doors(p: P) {
   /* no clock time: building starts when the host says go */
   return (
     <div className="v3-sc v3-doors">
-      <Two a={name} b={COUNTRY[c.id] ?? EVENT.name} size={name.length > 10 ? 'd' : 'x'} />
+      <Two a={name} size={name.length > 10 ? 'd' : 'x'} />
       <Cells tag="Scan to sign in" items={[DAY, c.build_min + ' minutes', ...(c.here != null ? [c.here + ' checked in'] : [])]} />
       {p.url ? <div className="v3-doors-qr"><Door url={p.url} /></div> : null}
     </div>
@@ -152,8 +153,8 @@ function OneLine({ top, line }: { top?: string; line: string }) {
 
 function Line({ step }: P) {
   return (
-    <div className="v3-sc v3-line">
-      <p className={'v3-h v3-g v3-w' + (step >= 3 ? ' v3-on' : '')}>Same experience, every stage</p>
+    <div className="v3-sc v3-line" data-up={step >= 2 ? '' : undefined}>
+      <p className={'v3-h v3-g v3-w' + (step >= 3 ? ' v3-on' : '')}>The same backend at every size</p>
       <div className="v3-line-row">
         <span className="v3-d">Prototype</span>
         <span className={'v3-line-rule' + (step >= 1 ? ' v3-drawn' : '')} aria-hidden="true" />
@@ -165,18 +166,29 @@ function Line({ step }: P) {
 }
 
 function Prizes({ step }: P) {
-  const { name } = useWall(), n = CITIES.length * EVENT.finalists;
+  const { name } = useWall();
   if (!HAS_FINAL) return <OneLine line="Bragging rights." top="Today's prize" />;
   return (
     <div className="v3-sc v3-needs">
       <Two a="The prizes" b={'for ' + name + ' and the world.'} size="h" />
-      <ol className="v3-rows v3-rows-3">
-        <li><span className="v3-n">01</span><span className="v3-b v3-ink">1st in {name}</span><span className="v3-b"><span className="v3-gr">{cap(PRIZES.city.what ?? 'To be announced')}</span><span className="v3-dim"> and {credits(PRIZE_SHEET.city.winner)}</span></span></li>
-        <li><span className="v3-n">02</span><span className="v3-b v3-ink">2nd and 3rd</span><span className="v3-b v3-dim">{credits(PRIZE_SHEET.city.finalist)} each</span></li>
-        {step >= 1 ? PRIZE_SHEET.global.slice(0, 3).map((g, i) => (
-          <In key={i} i={1} as="li"><span className="v3-n">{String(i + 3).padStart(2, '0')}</span><span className="v3-b v3-ink">Global {ORD[i]}{i === 0 ? ', from ' + n : ''}</span><span className="v3-b v3-dim">{g.thing}</span></In>
-        )) : null}
-      </ol>
+      {/* two groups: the city's own prizes, then the global ones (on the next press) */}
+      <div className="v3-prize-g">
+        <Label>{name}</Label>
+        <ol className="v3-rows v3-rows-3">
+          <li><span className="v3-n">01</span><span className="v3-b v3-ink">1st</span><span className="v3-b"><span className="v3-gr">{cap(PRIZES.city.what ?? 'To be announced')}</span><span className="v3-dim"> and {credits(PRIZE_SHEET.city.winner)}</span></span></li>
+          <li><span className="v3-n">02</span><span className="v3-b v3-ink">2nd and 3rd</span><span className="v3-b v3-dim">{credits(PRIZE_SHEET.city.finalist)} each</span></li>
+        </ol>
+      </div>
+      {step >= 1 ? (
+        <In i={1} className="v3-prize-g">
+          <Label>Global</Label>
+          <ol className="v3-rows v3-rows-3">
+            {PRIZE_SHEET.global.slice(0, 3).map((g, i) => (
+              <li key={i}><span className="v3-n">{String(i + 1).padStart(2, '0')}</span><span className="v3-b v3-ink">{ORD[i]}</span><span className="v3-b v3-dim">{g.thing}</span></li>
+            ))}
+          </ol>
+        </In>
+      ) : null}
     </div>
   );
 }
@@ -195,15 +207,15 @@ function Submit({ s, step, url }: P) {
         <div>
           <Label>You need</Label>
           <p className="v3-b">Your GitHub repo and the link to your app.</p>
-          <p className="v3-b v3-dim">It works once a host has checked you in.</p>
+          <p className="v3-b v3-dim">You can submit after a host checks you in.</p>
         </div>
       </div>
     ) :
     <div className="v3-sc v3-split">
       <div>
-        <Label>From {editorOf(s)}, say</Label>
+        <Label>Type this to {editorOf(s)}</Label>
         <p className="v3-h">“{sayIt(name)}”</p>
-        <p className="v3-b v3-dim">It works once a host has checked you in.</p>
+        <p className="v3-b v3-dim">You can submit after a host checks you in.</p>
       </div>
       <div className={step >= 1 ? '' : 'v3-hide'} aria-hidden={step < 1}>
         <Label>Or on the web</Label>
@@ -241,15 +253,15 @@ function Showcase(p: P) {
    deciding, then third, second, first, each the place first and the project after a held beat */
 function Top3(p: P) {
   const top = p.world.ranking.slice(0, EVENT.finalists), shown = placesShown(p.step);
-  const talk = p.talkEnds && p.talkEnds > p.now ? (p.talkEnds - p.now) / 1000 : null;
+  const talk = talkLeft(p.talkEnds, p.now);
   if (!top.length) return <OneLine top="The top 3" line="No entries in this city yet." />;
   if (p.step < TOP3_PRESENT) return <OneLine top={p.world.phase === 'done' ? 'Voting has closed.' : 'Voting closes soon.'} line="The top 3." />;
-  const byArrival = top.slice().sort((a, b) => a.r.a - b.r.a);
+  const came = (o: (typeof top)[number]) => o.at ?? o.r?.a ?? 0, byArrival = top.slice().sort((a, b) => came(a) - came(b));
   if (p.step === TOP3_PRESENT || p.step === TOP3_DECIDE) return (
     <div className="v3-sc v3-three" data-decide={p.step === TOP3_DECIDE ? '' : undefined}>
       <div className="v3-three-h">
-        <Two a={p.step === TOP3_DECIDE ? 'The hosts are choosing.' : 'The top 3 by votes.'} b={p.step === TOP3_DECIDE ? '1st, 2nd and 3rd.' : 'Each one demos.'} size="h" />
-        {talk !== null ? <div className="v3-cells v3-talk"><span>Demo</span><span className="v3-num">{mmss(talk)}</span></div> : null}
+        <Two a={p.step === TOP3_DECIDE ? 'The judges are choosing' : 'The top 3 by votes.'} b={p.step === TOP3_DECIDE ? 'the winner of this city.' : 'Each one shows their project.'} size="h" />
+        {talk !== null ? <div className="v3-cells v3-talk" data-over={talk < 0 ? '' : undefined}><span>{talk < 0 ? 'Time is up' : 'Demo'}</span><span className="v3-num">{talkText(talk)}</span></div> : null}
       </div>
       <ol className="v3-three-l">
         {byArrival.map((r) => <In key={r.p.id} i={TOP3_PRESENT} as="li"><Pic p={r.p} className="v3-pic" /><span className="v3-b v3-ink">{r.p.name}</span><span className="v3-handle">@{r.p.handle}</span></In>)}
@@ -300,5 +312,7 @@ export const V3: Record<SceneKind, (p: P) => ReactNode> = {
   question: (p) => <OneLine line={p.s.title} />, needs: SupabaseTour, tour: Tour, say: SupabaseTour,
   line: Line, deadline: How, rules: How, prizes: Prizes, submit: Submit, questions: Questions,
   building: Live, voting: Live, showcase: Showcase, top3: Top3, final: Final, supabase: SupabaseTour, how: How,
+  chapter: (p) => <TourChapterScene s={p.s} step={p.step} city={p.city} />,
+  video: (p) => <IntroVideo lang={isVideoLang(p.s.data.lang) ? p.s.data.lang : langOf(p.s.city)} />,
 };
 export { plural };

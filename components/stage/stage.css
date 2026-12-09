@@ -75,7 +75,7 @@
 .st-oc[data-state="build"] .st-oc-w, .st-oc[data-state="vote"] .st-oc-w { color: var(--ink); }
 
 /* a project picture: glass, 16:9 */
-.st-pic { display: block; aspect-ratio: 16 / 9; overflow: hidden; background: #1a1b1b; }
+.st-pic { display: block; aspect-ratio: 16 / 9; overflow: hidden; background: var(--plate, #1a1b1b); }
 .st-pic-img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .st-pic .pic-empty { display: block; width: 100%; height: 100%; border: 1px dashed var(--cell); }
 
@@ -102,7 +102,7 @@
 .st-product-pic { grid-template-columns: minmax(0, 1fr) calc(860 * var(--px)); }
 .st-product-l { display: grid; gap: calc(56 * var(--px)); align-content: center; }
 /* the picture is glass, contained in a 16:9 frame so a logo or a screenshot is never cropped */
-.st-product-p { position: relative; z-index: 6; text-shadow: none; display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #1a1b1b; }
+.st-product-p { position: relative; z-index: 6; text-shadow: none; display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: var(--plate, #1a1b1b); }
 
 /* ---------- 5. A handful of things ---------- */
 .st-needs-h { max-width: calc(1700 * var(--px)); font-size: calc(72 * var(--px)); padding-top: calc(10 * var(--px)); }
@@ -245,6 +245,8 @@
 .st-top3 { display: grid; grid-template-rows: auto 1fr; gap: calc(40 * var(--px)); }
 .st-top3-h { display: flex; justify-content: space-between; align-items: baseline; }
 .st-talk { display: flex; align-items: baseline; gap: calc(20 * var(--px)); font-size: calc(96 * var(--px)); }
+/* past the pitch's time: the count goes on, in amber, so the room sees how far over it is */
+.st-talk[data-over] { color: #f5a524; }
 .st-podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(48 * var(--px)); align-items: start; }
 .st-place { display: grid; gap: calc(18 * var(--px)); min-width: 0; }
 .st-place-k { font: 500 calc(56 * var(--px))/1 var(--bd-face); color: var(--ink-2); }
@@ -314,3 +316,34 @@
 .sp-msg p { margin: 0; max-width: 34ch; }
 .sp-msg a { color: #f4f4f2; text-underline-offset: 3px; display: inline-block; min-height: 44px; line-height: 44px; }
 .sp-msg-2 { color: #b3b3ae; font-size: 15px; }
+
+/* light: for a room where the dark wall washes out (L flips it; components/stage/tone.ts). The same rules hold: ink
+   18:1 on the ground, the second ink 7:1 or better, green dark enough to read as text. Doubled class so it wins over
+   the cover looks' grounds, whichever file loads last. */
+.sw.sw[data-tone="light"] {
+  --ground: #f4f4f1; --ink: #0c0d0d; --ink-2: #474845; --rule: #cfcfca; --cell: #9a9b97; --hair: #d4d4cf;
+  --g: #157a4e; --plate: #e2e2de;
+  color-scheme: light;
+}
+/* the screen's lines are a dark tube's: on a light ground they read as stripes, so a light wall has none */
+.sw[data-tone="light"] .sw-lines { display: none; }
+
+/* the top of every scene: the Builder Day logo on the left, the city on the right, inside the top margin; the scene
+   starts under it */
+.sw-top { position: absolute; z-index: 6; left: var(--sx); right: var(--sx); top: calc(30 * var(--px)); height: calc(56 * var(--px)); display: flex; align-items: center; justify-content: space-between; text-shadow: none; pointer-events: none; }
+/* the lockup is the brand green on any ground, never recoloured (brand/builder-day-logo.svg) */
+.sw-top .stc-mark { color: #3ecf8e; }
+.sw-top-city { font: 500 calc(40 * var(--px))/1 var(--font-geist-mono), monospace; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-2); }
+.sw-in[data-top] { padding-top: calc(var(--sy) + 102 * var(--px)); }
+
+/* no glow on the wall: no lines across the screen, no colour step on the type, in any look or tone */
+.sw .sw-lines { display: none; }
+.sw .sw-in, .sw[data-dir] .sw-in { text-shadow: none; }
+/* under the top bar the scene starts lower, so the beam's canvas reaches further up to still cover the whole wall */
+.sw-in[data-top] .st-beam { top: calc(-1 * (var(--sy) + 102 * var(--px))); height: calc(100% + 2 * var(--sy) + 102 * var(--px)); }
+
+/* one background on every slide, whatever the look: the platform tour's own (components/tour/tour.css --background),
+   so the deck doesn't change colour when it reaches the tour. Tripled class so it wins over every look's ground. */
+.sw.sw.sw { --ground: oklch(0.145 0.004 165); }
+.sw.sw.sw[data-tone="light"] { --ground: oklch(0.99 0 0); }
+

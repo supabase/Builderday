@@ -9,4 +9,4 @@ export const TOOLS: Tool[] = [
 ];
 
 /* "To bring" on the day, short on purpose */
-export const BRING = ['Your laptop and its charger', 'Your editor signed in, with its agent working', 'The GitHub and Supabase accounts you signed in with'];
+export const BRING = ['Your laptop and its charger', 'Your coding agent, signed in and working', 'The GitHub and Supabase accounts you signed in with'];

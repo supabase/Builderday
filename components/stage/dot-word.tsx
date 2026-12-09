@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react';
 import { F } from '@/lib/dot-font';
 import { MONO } from '@/components/wheel/config';
+import { inkOf, useTone } from './tone';
 
 /* Print: a scene's words drawn as the globe draws land. Each letter is the board's 5 by 7 dots; each dot is two
    characters of the globe's hatch (`:` where the column and row add to a multiple of three, `|` elsewhere: the globe's
@@ -40,7 +41,7 @@ export function DotWord({ text, maxLines = 3, maxCell = 20, ms = 900, fresh = tr
   /* how long the print takes; fresh: it prints (a step the wall arrived at is simply there) */
   ms?: number; fresh?: boolean; reduced?: boolean; className?: string;
 }) {
-  const cv = useRef<HTMLCanvasElement>(null);
+  const cv = useRef<HTMLCanvasElement>(null), tone = useTone();
   useEffect(() => {
     const el = cv.current, box = el?.parentElement, wall = el?.closest('.sw') as HTMLElement | null;
     if (!el || !box || !wall) return;
@@ -48,6 +49,8 @@ export function DotWord({ text, maxLines = 3, maxCell = 20, ms = 900, fresh = tr
     let raf = 0, t0 = 0;
     const font = MONO.geist.replace(/var\((--[\w-]+)\)/g, (_m, v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || 'monospace');
     const ls = lines(text, maxLines);
+    /* the wall's inks, so the print follows its tone */
+    const ink = inkOf(wall, '--ink', '#f4f4f2'), green = inkOf(wall, '--g', '#3ecf8e');
     const plan = () => {
       const ratio = Math.min(devicePixelRatio || 1, 2), wpx = wall.clientHeight / 1080;
       const availW = box.clientWidth, availH = Math.max(box.clientHeight, wall.clientHeight * 0.66);
@@ -79,11 +82,12 @@ export function DotWord({ text, maxLines = 3, maxCell = 20, ms = 900, fresh = tr
         if (!c.ch) continue;
         if (shown >= n) break;
         shown++; last = c;
-        ctx.fillStyle = c.on ? '#f4f4f2' : 'rgba(244, 244, 242, 0.16)';
+        ctx.fillStyle = ink; ctx.globalAlpha = c.on ? 1 : 0.16;
         ctx.fillText(c.ch, c.x + p.cw / 2, c.y + p.lh / 2);
       }
       /* the block cursor sits on the cell after the last one printed */
-      if (last && n < Infinity) { ctx.fillStyle = '#3ecf8e'; ctx.fillRect(last.x + p.cw, last.y + p.lh * 0.15, p.cw, p.lh * 0.7); }
+      ctx.globalAlpha = 1;
+      if (last && n < Infinity) { ctx.fillStyle = green; ctx.fillRect(last.x + p.cw, last.y + p.lh * 0.15, p.cw, p.lh * 0.7); }
     };
     const total = p.cells.filter((c) => c.ch).length;
     if (!fresh || reduced || ms <= 0) { paint(Infinity); return; }
@@ -96,6 +100,6 @@ export function DotWord({ text, maxLines = 3, maxCell = 20, ms = 900, fresh = tr
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [text, maxLines, maxCell, ms, fresh, reduced]);
+  }, [text, maxLines, maxCell, ms, fresh, reduced, tone]);
   return <canvas ref={cv} className={'stp-word' + (className ? ' ' + className : '')} aria-hidden="true" />;
 }

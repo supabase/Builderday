@@ -5,7 +5,7 @@ import { CODE } from '@/lib/places';
 import { TO_VOTE, placesShown } from '@/lib/stage/deck';
 import type { Ranked, World } from '@/lib/stage/world';
 import { unlock } from '@/components/wheel/click';
-import { Door, In, Num, Others, Pic, Countdown, Words, mmss, bare } from './parts';
+import { Door, In, Num, Others, Pic, Countdown, Words, mmss, bare, talkLeft, talkText } from './parts';
 import type { SceneProps } from './intro';
 import type { BoardView, LiveView } from '@/lib/stage/types';
 import { useWall } from './use';
@@ -170,7 +170,7 @@ function Row({ r, cut, hidden }: { r: Ranked; cut: number; hidden?: boolean }) {
       <span className="st-row-p">{r.place}</span>
       <Pic p={r.p} className="st-row-pic" />
       <span className="st-row-n" title={r.p.name}>{r.p.name}</span>
-      <span className="st-row-j">{hidden ? '' : r.tie ? 'Level' : r.j ? r.j + ' from scouts' : ''}</span>
+      <span className="st-row-j">{hidden ? '' : r.tie ? 'Level' : ''}</span>
       <span className="st-row-v">{hidden ? <Num v={'··'.padStart(4)} width={4} /> : <Num v={String(r.v)} width={4} />}</span>
     </li>
   );
@@ -264,12 +264,12 @@ export function Top3({ step, world, now, talkEnds }: LiveProps) {
     </div>
   );
   const open = (place: number) => shown >= 4 - place; /* third opens first */
-  const talk = talkEnds && talkEnds > now ? (talkEnds - now) / 1000 : null;
+  const talk = talkLeft(talkEnds, now);
   return (
     <div className="st-sc st-top3">
       <div className="st-top3-h">
         <h1 className="st-d3"><Words v={title} /></h1>
-        {talk !== null ? <p className="st-talk"><span className="st-k">Talk</span><Num v={mmss(talk)} width={5} /></p> : null}
+        {talk !== null ? <p className="st-talk" data-over={talk < 0 ? '' : undefined}><span className="st-k">{talk < 0 ? 'Over' : 'Talk'}</span><Num v={talkText(talk)} width={6} /></p> : null}
       </div>
       {!top.length ? <p className="st-b st-2 st-empty">No entries in {world.phase === 'before' ? 'yet' : 'this city'}.</p> : (
         <ol className="st-podium">
@@ -331,7 +331,7 @@ function RunFinal({ world }: LiveProps) {
   return (
     <div className="st-sc st-mid">
       <h1 className="st-d2"><Words v={w ? w.p.name : 'The winner'} /></h1>
-      <p className="st-h st-2">{w ? 'By ' + w.p.handle + ', with ' + w.v + (w.v === 1 ? ' vote' : ' votes') + ', the scouts’ included.' : 'The most votes at the close wins, scouts’ votes included.'}</p>
+      <p className="st-h st-2">{w ? 'By ' + w.p.handle + ', with ' + w.v + (w.v === 1 ? ' vote' : ' votes') + '.' : 'The most votes at the close wins.'}</p>
     </div>
   );
 }

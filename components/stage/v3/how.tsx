@@ -6,15 +6,14 @@ import type { P } from './scenes';
 
 /* How it works (owner, 2026-12-04): the 90-minute block drawn on the same timeline the room then watches on Live, one
    beat a press: the minutes, building (the whole block), voting (from the start, counts hidden), minute 60 (the counts
-   show, scouts vote), minute 90 (everything closes, the top 3 demo, the hosts decide). Minutes only, never a clock
+   show), minute 90 (everything closes, the top 3 demo, the hosts decide). Minutes only, never a clock
    time: nobody knows when the host will press Start. The last press is the rules. */
 
-const BEATS: { a: string; b: string }[] = [
-  { a: '90 minutes', b: 'to build and vote.' },
-  { a: 'Build and submit', b: 'the whole 90 minutes.' },
-  { a: 'Anyone can vote', b: 'In this room or anywhere, from the start. Counts stay hidden.' },
-  { a: 'Counts show at 60', b: 'Scouts vote too.' },
-  { a: 'All closes at 90', b: 'The top 3 demo. The hosts pick the order.' },
+const BEATS: { a: string; b: string[] }[] = [
+  { a: '90 mins', b: ['to build and submit.'] },
+  { a: 'Anyone can vote', b: ['In this room or online.'] },
+  { a: 'Counts show at 60 min', b: ['Everyone sees the ranking.'] },
+  { a: 'All closes at 90 min', b: ['The top 3 demo.', 'The judges pick the winner.'] },
 ];
 
 export function How(p: P) {
@@ -25,24 +24,25 @@ export function How(p: P) {
   const ticks = [0, 15, 30, 45, 60, 75, M].filter((v, i, a) => v <= M && a.indexOf(v) === i);
   return (
     <div className="v3-sc v3-how" data-step={step}>
-      <h1 className="v3-two v3-d" key={step}><span>{b.a}</span><span className="v3-g">{b.b}</span></h1>
+      <h1 className="v3-two v3-d" key={step}><span>{b.a}</span><span className="v3-g">{b.b.map((l, i) => <span key={i} style={{ display: 'block' }}>{l}</span>)}</span></h1>
       <div className="v3-lanes" aria-hidden="true">
-        <div className="v3-lane" data-on={step >= 1 ? '' : undefined}>
+        <div className="v3-lane" data-on="">
           <span className="v3-l">Build</span>
           <span className="v3-lane-t"><i className="v3-lane-b" style={{ left: 0, width: '100%' }} /></span>
         </div>
-        <div className="v3-lane" data-on={step >= 2 ? '' : undefined}>
+        {/* the vote bar only from "Anyone can vote" on; its place is kept so nothing moves when it arrives */}
+        <div className="v3-lane" data-on={step >= 1 ? '' : undefined} style={{ opacity: step >= 1 ? 1 : 0, transition: 'opacity var(--st-enter) var(--ease)' }}>
           <span className="v3-l">Vote</span>
           <span className="v3-lane-t">
             <i className="v3-lane-b v3-lane-hid" style={{ left: 0, width: x(show) }} />
-            <i className={'v3-lane-b v3-lane-g' + (step >= 3 ? '' : ' v3-lane-wait')} style={{ left: x(show), width: `calc(100% - ${x(show)})` }} />
+            <i className={'v3-lane-b v3-lane-g' + (step >= 2 ? '' : ' v3-lane-wait')} style={{ left: x(show), width: `calc(100% - ${x(show)})` }} />
           </span>
         </div>
         <div className="v3-lane v3-lane-axis">
           <span />
           <span className="v3-lane-t">
             <i className="v3-lane-ax" />
-            {ticks.map((m) => <b key={m} className="v3-lane-tk" data-on={(step >= 3 && m === show) || (step >= 4 && m === M) ? '' : undefined} style={{ left: x(m) }}><span className="v3-num">{String(m).padStart(2, '0')}</span></b>)}
+            {ticks.map((m) => <b key={m} className="v3-lane-tk" data-on={(step >= 2 && m === show) || (step >= 3 && m === M) ? '' : undefined} style={{ left: x(m) }}><span className="v3-num">{String(m).padStart(2, '0')}</span></b>)}
           </span>
         </div>
       </div>
@@ -59,7 +59,7 @@ function Rules() {
       </ol>
       <In i={RULES.length} as="div" className="v3-public">
         <p className="v3-l"><span className="v3-dot v3-dot-on" aria-hidden="true" />Voting is public</p>
-        <p className="v3-b">Anyone with the link can vote, in this room or not. Share your project. Sign in with Supabase to vote.</p>
+        <p className="v3-b">Anyone can vote, here or online. Sign in with Supabase to vote. Share your project link.</p>
       </In>
     </div>
   );
