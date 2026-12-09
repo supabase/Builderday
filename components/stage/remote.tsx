@@ -142,7 +142,7 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
     <div className="rm" data-link={snap.link} data-screens={snap.screens > 0 ? '' : undefined} data-alone={go && snap.screens === 0 ? '' : undefined}>
       {/* under the question or the list nothing can be reached, by touch or by keyboard */}
       <div className="rm-main" inert={!!shown || list || picker}>
-      <div className="rm-bar"><p className="rm-status" role="status" aria-live="polite"><span className="rm-dot" aria-hidden="true" />{status}</p><a className="rm-desk" href={at('/desk?city=' + encodeURIComponent(c.id))}>Desk</a></div>
+      <div className="rm-bar"><p className="rm-status" role="status" aria-live="polite"><span className="rm-dot" aria-hidden="true" />{status}</p><a className="rm-desk" href={at('/desk?city=' + encodeURIComponent(c.id))} target="_blank" rel="noreferrer">Desk</a></div>
       {go && snap.screens === 0 ? (
         <div className="rm-alone" role="status">
           <b>No screen connected</b>
@@ -161,7 +161,7 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
         <p className="rm-next">Next: <b>{nextLabel}</b></p>
       </header>
       {s?.notes ? <p className="rm-notes">{s.notes}</p> : <div className="rm-notes" />}
-      {s?.kind === 'top3' ? <ComingUp top={top} /> : null}
+      {s?.kind === 'top3' ? <ComingUp top={top} city={c.id} /> : null}
       {ctl.length ? (
         <div className="rm-ctl">
           {ctl.map((k, j) => <button key={k.a.t + j} type="button" className="rm-k" data-pri={k.pri ? '' : undefined} aria-pressed={k.on === undefined ? undefined : k.on} disabled={!go || k.off} onClick={(e) => press(k.a, e.timeStamp)}>{k.label}{k.time ? <> · <span className="rm-num">{k.time}</span></> : null}</button>)}
@@ -249,7 +249,8 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
 
 /* Top 3 on the remote: the three the host is about to call up, in the order they come (third first), with what each
    built and its demo to open, so the host can find them in the room and check the demo works before they go on */
-function ComingUp({ top }: { top: TopEntry[] | null }) {
+/* the desk opens in a new tab, so the stage (and the projector's window it feeds) stays where it is */
+function ComingUp({ top, city }: { top: TopEntry[] | null; city: string }) {
   const set = !!top?.length && top.every((e) => e.place !== null);
   return (
     <section className="rm-up" aria-label="Coming up">
@@ -266,6 +267,7 @@ function ComingUp({ top }: { top: TopEntry[] | null }) {
           ))}
         </ol>
       ) : null}
+      {top?.length ? <a className="rm-k rm-up-desk" href={at('/desk?city=' + encodeURIComponent(city) + '&tab=entries')} target="_blank" rel="noreferrer">{set ? 'Change 1st to 3rd on the desk' : 'Set 1st to 3rd on the desk'}</a> : null}
     </section>
   );
 }

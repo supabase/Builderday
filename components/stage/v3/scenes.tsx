@@ -101,8 +101,9 @@ function Doors(p: P) {
   return (
     <div className="v3-sc v3-doors">
       <Two a={name} size={name.length > 10 ? 'd' : 'x'} />
-      <Cells tag="Scan to sign in" items={[DAY, c.build_min + ' minutes', ...(c.here != null ? [c.here + ' checked in'] : [])]} />
-      {p.url ? <div className="v3-doors-qr"><Door url={p.url} /></div> : null}
+      <Cells items={[DAY, c.build_min + ' minutes', ...(c.here != null ? [c.here + ' checked in'] : [])]} />
+      {/* what the code is for sits with the code, not across the wall from it */}
+      {p.url ? <div className="v3-doors-qr"><Door url={p.url} label="Scan to sign in" /></div> : null}
     </div>
   );
 }
@@ -198,7 +199,9 @@ function Submit({ s, step, url }: P) {
   return (
     /* with the editor way hidden (MCP_ON off), the web alone, from the first step */
     !MCP_ON ? (
-      <div className="v3-sc v3-split">
+      <div className="v3-sc v3-needs v3-submit">
+      <Two a="How to submit" size="h" />
+      <div className="v3-split">
         <div>
           <Label>On the web</Label>
           {url ? <Door url={url} /> : null}
@@ -209,6 +212,7 @@ function Submit({ s, step, url }: P) {
           <p className="v3-b">Your GitHub repo and the link to your app.</p>
           <p className="v3-b v3-dim">You can submit after a host checks you in.</p>
         </div>
+      </div>
       </div>
     ) :
     <div className="v3-sc v3-split">

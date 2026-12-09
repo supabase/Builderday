@@ -75,7 +75,7 @@ export async function readOnce(url: string, city: string, key: string, until: nu
     const metaBuf = await sb.readFileToBuffer({ path: 'out/meta.json' });
     const meta: PageMeta = metaBuf ? JSON.parse(metaBuf.toString('utf8')) : {};
     if (meta.frames) {
-      const f = await sb.runCommand({ cmd: 'ffmpeg', args: ['-y', '-loglevel', 'error', '-framerate', '30', '-i', 'out/f/%04d.jpg', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '27', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', 'out/clip.mp4'] });
+      const f = await sb.runCommand({ cmd: 'ffmpeg', args: ['-y', '-loglevel', 'error', '-framerate', '60', '-i', 'out/f/%04d.jpg', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', 'out/clip.mp4'] });
       if (f.exitCode) meta.frames = 0;
     }
     const [shot, icon, clip] = await Promise.all([sb.readFileToBuffer({ path: 'out/shot.jpg' }), sb.readFileToBuffer({ path: 'out/icon.png' }), meta.frames ? sb.readFileToBuffer({ path: 'out/clip.mp4' }) : Promise.resolve(null)]);

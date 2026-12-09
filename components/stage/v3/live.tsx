@@ -26,43 +26,88 @@ import type { P } from './scenes';
 
 const LANES = ['#3ecf8e', '#8da4e1', '#d8d8d2', '#8b8c88', '#6d6e6b', '#5a5b59', '#4a4b49'];
 const lane = (place: number) => LANES[Math.min(LANES.length - 1, place - 1)];
-const HOLD = 20000, JUST_IN = 10000, JUST_GAP = 30000, LEAD = 10000;
+const JUST_IN = 10000, JUST_GAP = 30000, LEAD = 10000;
 export const PICK_HOLD = 60000;
 /* minutes and seconds, never hours: a 90-minute block reads 90:00 */
 const clock = (secs: number) => { const s = Math.max(0, Math.ceil(secs)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
-export type Shot = { view: Exclude<LiveView, 'auto'>; p: Project | null; why: string; auto: boolean };
+export type Shot = { view: Exclude<LiveView, 'auto' | 'spot'> | 'gallery'; p: Project | null; why: string; auto: boolean };
 type DirectIn = { world: World; ranked: World; now: number; start: number | null; set: LiveView | null | undefined; pick: string | null | undefined; pickAt: number | null | undefined; time: (ms: number) => string };
 
+/* Auto's turns (research, 2026-12-09: a simple view holds 6–10 s, a clip 15–30 s; three or four views in a loop): a
+   Reel turn is twenty seconds, the gallery sixteen, the others twelve (TURN_MS). Few projects (1–3) show all of them big at once; more show one at a time in the Reel, every
+   project in turn, so each is on the wall big at least once. From minute 60 the ranking leads (owner, 2026-12-09:
+   "ranking first so people see where they are at"). */
+type Turn = Shot['view'];
+const FEW: Record<'hidden' | 'shown', Turn[]> = { hidden: ['gallery', 'overview'], shown: ['gallery', 'chart', 'gallery', 'overview'] };
+const MANY: Record<'hidden' | 'shown', Turn[]> = { hidden: ['reel', 'reel', 'reel', 'overview'], shown: ['ranking', 'reel', 'reel', 'chart', 'ranking', 'reel', 'reel', 'overview'] };
+
 /* The director: what Live shows at a moment. Pure (from the world, the clock and the host's settings), so the wall and
-   the remote agree on it. Auto: the overview before the start, after the close and in the last five minutes; a new
-   entry in the spotlight for ten seconds (at most one every thirty; the rest wait in the standings); the chart at the
-   reveal; a new leader in the spotlight once; otherwise the views in turn, twenty seconds each. */
+   the remote agree on it, and the projector's copy too.
+   - before the start, after the close, with no project yet, and in the last five minutes: the overview (it carries the
+     empty state, the "Just in" row and the final standings);
+   - a new project: the Reel on it for ten seconds (at most one every thirty; the rest come round in the Reel);
+   - minute 60: the chart for thirty seconds (the reveal); a new leader: the Reel on it once;
+   - otherwise the turns above. */
 export function direct(o: DirectIn): Shot {
   const { world: w, ranked: r, now, start } = o;
   const find = (id: string) => w.all.find((x) => String(x.id) === id) ?? null;
-  if (o.pick && o.pickAt && now - o.pickAt < PICK_HOLD) { const p = find(o.pick); if (p) return { view: 'spot', p, why: 'Host’s pick', auto: false }; }
+  if (o.pick && o.pickAt && now - o.pickAt < PICK_HOLD) { const p = find(o.pick); if (p) return { view: 'reel', p, why: 'Host’s pick', auto: false }; }
   const live = start !== null && (w.phase === 'build' || w.phase === 'vote');
   const leader = !w.hidden ? r.ranking[0]?.p ?? null : null;
+  /* Auto's turns sit on one timeline of fixed turns (a Reel turn 20 s, so a project's clip plays through; the others
+     12 s; research, 2026-12-09: a clip holds 15–30 s, a simple view 6–10 s). An interrupt runs to the end of the turn it
+     ends in, and the number of projects is the one at the turn's start, so no view flashes up for a second. */
+  const show = EVENT.showAt ?? 60, shownAt = start === null ? Infinity : start + show * 60000;
+  const nAt = (t: number) => (w.all.length ? Math.max(1, w.times.filter((x) => x <= t).length) : 0);
+  const turnsAt = (t: number) => (nAt(t) <= 3 ? FEW : MANY)[w.hidden || t < shownAt ? 'hidden' : 'shown'];
+  const edge = (t: number) => placeOf(turnsAt(t), t).end;
+  const reelAt = (turns: Turn[], t: number) => {
+    const at0 = placeOf(turns, t), n = nAt(at0.start);
+    if (!n) return null;
+    const k = at0.cycle * turns.filter((x) => x === 'reel').length + turns.slice(0, at0.i).filter((x) => x === 'reel').length;
+    /* a round shows every project once, in an order shuffled afresh each round (seeded by the round, so the wall, the
+       projector's copy and the remote agree); a project in since the round began waits for the next */
+    const round = Math.floor(k / n), at = ((k % n) + n) % n, order = shuffled(n, round);
+    /* the last of one round never opens the next: no project twice in a row */
+    if (n > 1 && order[0] === shuffled(n, round - 1)[n - 1]) [order[0], order[1]] = [order[1], order[0]];
+    return w.all[order[at]] ?? null;
+  };
+  const n = nAt(now);
   if (o.set && o.set !== 'auto') {
+    if (o.set === 'reel') { const p = n ? reelAt(['reel'], now) : null; return p ? { view: 'reel', p, why: '', auto: false } : { view: 'overview', p: null, why: '', auto: false }; }
     if (o.set !== 'spot') return { view: o.set, p: null, why: '', auto: false };
     const p = leader ?? w.arrivals[0]?.p ?? null;
-    return { view: p ? 'spot' : 'overview', p, why: leader ? 'Leading' : 'New project', auto: false };
+    return { view: p ? 'reel' : 'overview', p, why: leader ? 'Leading' : 'New project', auto: false };
   }
-  if (!live || w.left < 300) return { view: 'overview', p: null, why: '', auto: true };
+  if (!live || !n || w.left < 300) return { view: 'overview', p: null, why: '', auto: true };
   /* a new entry, if none had the spotlight in the thirty seconds before it */
   let last = -Infinity, just: number | null = null;
-  for (const t of w.times) if (t - last >= JUST_GAP) { last = t; if (now - t >= 0 && now - t < JUST_IN) just = t; }
-  if (just !== null) { const p = w.all[w.times.indexOf(just)]; if (p) return { view: 'spot', p, why: 'New project · ' + o.time(just), auto: true }; }
-  const m = (now - start!) / 60000, show = EVENT.showAt ?? 60;
-  if (!w.hidden && m >= show && m < show + 0.5) return { view: 'chart', p: null, why: '', auto: true };
+  for (const t of w.times) if (t - last >= JUST_GAP) { last = t; if (now >= t && now < edge(t + JUST_IN)) just = t; }
+  if (just !== null) { const p = w.all[w.times.indexOf(just)]; if (p) return { view: 'reel', p, why: 'New project · ' + o.time(just), auto: true }; }
+  if (!w.hidden && now >= shownAt && now < edge(shownAt + 30000)) return { view: 'chart', p: null, why: '', auto: true };
   /* a new leader: the last minute the lead changed hands, read from the chart's own lines */
   if (!w.hidden && leader) {
-    const at = leadChange(r.chart.series, show), since = at === null ? -1 : now - (start! + at * 60000);
-    if (since >= 0 && since < LEAD) return { view: 'spot', p: leader, why: 'New leader', auto: true };
+    const at = leadChange(r.chart.series, show), from = at === null ? null : start! + at * 60000;
+    if (from !== null && now >= from && now < edge(from + LEAD)) return { view: 'reel', p: leader, why: 'New leader', auto: true };
   }
-  const turn: Shot['view'][] = w.hidden ? ['overview', 'ranking'] : ['overview', 'chart', 'ranking'];
-  return { view: turn[Math.floor(now / HOLD) % turn.length], p: null, why: '', auto: true };
+  const turns = turnsAt(now), view = turns[placeOf(turns, now).i];
+  return view === 'reel' ? { view, p: reelAt(turns, now), why: '', auto: true } : { view, p: null, why: '', auto: true };
+}
+/* how long each kind of turn holds, and where a moment falls on the timeline of a list of turns repeated end to end */
+const TURN_MS: Record<Turn, number> = { reel: 20000, gallery: 16000, overview: 12000, chart: 12000, ranking: 12000 };
+function placeOf(turns: Turn[], t: number): { i: number; start: number; end: number; cycle: number } {
+  const L = turns.reduce((a, v) => a + TURN_MS[v], 0), cycle = Math.floor(t / L);
+  let at = cycle * L;
+  for (let i = 0; i < turns.length; i++) { const end = at + TURN_MS[turns[i]]; if (t < end) return { i, start: at, end, cycle }; at = end; }
+  return { i: turns.length - 1, start: at - TURN_MS[turns[turns.length - 1]], end: at, cycle };
+}
+/* 0..n-1 in an order fixed by the seed (Fisher–Yates on a small LCG): the same seed gives the same order everywhere */
+function shuffled(n: number, seed: number): number[] {
+  const out = Array.from({ length: n }, (_, i) => i);
+  let r = (seed * 2654435761 + n * 97 + 1) >>> 0;
+  for (let i = n - 1; i > 0; i--) { r = (Math.imul(r, 1664525) + 1013904223) >>> 0; const j = r % (i + 1); [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
 }
 /* the minute the lead last changed hands (from the minute the counts show), or null */
 function leadChange(series: Series[], from: number): number | null {
@@ -81,12 +126,12 @@ function leadChange(series: Series[], from: number): number | null {
 
 export function Live(p: P) {
   const shot = direct({ world: p.world, ranked: p.ranked, now: p.now, start: sec(p.city.build_start), set: p.live, pick: p.pick, pickAt: p.pickAt, time: (ms) => placeTime(p.city, ms) });
-  const V = shot.view === 'chart' ? ChartView : shot.view === 'ranking' ? RankingView : shot.view === 'spot' && shot.p ? SpotView : Overview;
+  const V = shot.view === 'chart' ? ChartView : shot.view === 'ranking' ? RankingView : shot.view === 'gallery' ? GalleryView : shot.view === 'reel' && shot.p ? ReelView : Overview;
   /* a view leaves before the next comes in (a cut read as a blink): a quiet fade, half the enter */
   const t = wallTimes();
   return (
     <AnimatePresence mode="wait" initial={false}>
-      <m.div className="v3-live-v" data-view={shot.view} key={shot.view + (shot.p ? ':' + shot.p.id : '')} exit={{ opacity: 0, transition: { ...t.exit, duration: t.enter.duration! * 0.5 } }}><V p={p} shot={shot} /></m.div>
+      <m.div className="v3-live-v" data-view={shot.view} key={shot.view} exit={{ opacity: 0, transition: { ...t.exit, duration: t.enter.duration! * 0.5 } }}><V p={p} shot={shot} /></m.div>
     </AnimatePresence>
   );
 }
@@ -113,28 +158,33 @@ function Facts({ p }: { p: P }) {
   return (
     <div className="v3-cells">
       <span><b className="v3-ink">{w.total}</b> {w.total === 1 ? 'project' : 'projects'}</span>
-      {hasVote(ev) ? <span>{done ? 'Final votes' : w.hidden ? 'Votes show at ' + (showsAt ?? 'minute ' + show) : 'Votes are live'}</span> : null}
+      {/* voting is open the whole block; only the numbers wait, so the cell is there only while they do */}
+      {hasVote(ev) && w.hidden && !done ? <span>Vote numbers at {showsAt ?? 'minute ' + show}</span> : null}
       <span>{done ? 'Closed ' : 'Closes '}{placeTime(c, end)}</span>
     </div>
   );
 }
 function Overview({ p }: { p: P }) {
+  const justIn = !!p.city.build_start && p.world.phase !== 'done' && p.world.left < 300 && p.world.arrivals.length > 0;
   return (
     <div className="v3-sc v3-live">
       <div className="v3-live-l">
         <Clock p={p} />
         <Facts p={p} />
-        <Chart p={p} />
+        {/* the swap is keyed, so it fades in as a view does */}
+        {justIn ? <JustIn key="just" p={p} /> : <div key="chart" className="v3-live-sw"><Chart p={p} /></div>}
       </div>
       <div className="v3-live-r">
-        <Standings p={p} />
+        <Standings p={p} quiet={justIn} />
       </div>
     </div>
   );
 }
 
 function ChartView({ p }: { p: P }) {
-  const hidden = isHidden(p), top = hidden ? [] : p.ranked.ranking.slice(0, EVENT.finalists);
+  /* the top six (owner, 2026-12-09: "show more"): the finalists large with their clips playing, 4–6 smaller with their
+     pictures */
+  const hidden = isHidden(p), top = hidden ? [] : p.ranked.ranking.slice(0, 6);
   const legend = useFlip<HTMLOListElement>(top.map((x) => x.p.id).join(','));
   return (
     <div className="v3-sc v3-cv">
@@ -144,8 +194,8 @@ function ChartView({ p }: { p: P }) {
         <div className="v3-cv-side">
         <ol className="v3-cv-legend" ref={legend}>
           {top.map((r, i) => (
-            <li key={r.p.id} data-k={r.p.id} style={{ ['--lane' as string]: lane(i + 1) }}>
-              <Clip p={r.p} />
+            <li key={r.p.id} data-k={r.p.id} data-out={i >= EVENT.finalists ? '' : undefined} style={{ ['--lane' as string]: lane(i + 1) }}>
+              <Clip p={r.p} still={i >= EVENT.finalists} />
               <span className="v3-cv-n"><b className="v3-num">{r.tie ? '=' : i + 1}</b><Fav p={r.p} /><span>{r.p.name}</span></span>
               <span className="v3-cv-v v3-num">{r.v}<span className="v3-dim"> {r.v === 1 ? 'vote' : 'votes'}</span></span>
             </li>
@@ -158,46 +208,116 @@ function ChartView({ p }: { p: P }) {
   );
 }
 
+/* The ranking (owner, 2026-12-09: the ranking leads from minute 60, "bigger preview where possible ... show more"): the
+   top 3 as large cards with their clips playing, the cut under them, then 4th to 9th in two compact columns with their
+   pictures. Before minute 60 (a host's pick only): the newest in, newest first, with the time each came in. */
 function RankingView({ p }: { p: P }) {
   const hidden = isHidden(p), fin = EVENT.finalists;
   const rows = hidden
-    ? p.world.arrivals.slice(0, 6).map((a) => ({ p: a.p, v: null as number | null, at: a.at as number | null, tie: false }))
-    : p.ranked.ranking.slice(0, 6).map((r) => ({ p: r.p, v: r.v as number | null, at: null as number | null, tie: r.tie }));
-  const list = useFlip<HTMLOListElement>(rows.map((x) => x.p.id).join(','));
+    ? p.world.arrivals.slice(0, fin + 6).map((a) => ({ p: a.p, v: null as number | null, at: a.at as number | null, tie: false }))
+    : p.ranked.ranking.slice(0, fin + 6).map((r) => ({ p: r.p, v: r.v as number | null, at: null as number | null, tie: r.tie }));
+  const top = rows.slice(0, fin), rest = rows.slice(fin);
+  const topRef = useFlip<HTMLOListElement>(top.map((x) => x.p.id).join(','));
+  const restRef = useFlip<HTMLOListElement>(rest.map((x) => x.p.id).join(','));
+  const val = (r: (typeof rows)[number]) => (r.v !== null ? r.v : r.at ? placeTime(p.city, r.at) : '');
   return (
-    <div className="v3-sc v3-rv">
-      <div className="v3-cv-h"><p className="v3-l">{hidden ? 'Newest projects' : 'Ranking'}<span className="v3-dim">{' · ' + (hidden ? 'vote numbers at minute ' + EVENT.showAt : 'the top ' + fin + ' show their project at the end')}</span></p></div>
-      <ol className="v3-rv-l" data-hidden={hidden ? '' : undefined} ref={list}>
-        {rows.map((r, i) => (
-          <li key={r.p.id} data-k={r.p.id} data-pid={r.p.id} data-cut={!hidden && i === fin - 1 ? '' : undefined} data-out={!hidden && i >= fin ? '' : undefined}>
-            {!hidden ? <span className="v3-rv-p v3-num" style={{ color: i < fin ? lane(i + 1) : undefined }}>{r.tie ? '=' : i + 1}</span> : null}
-            <Clip p={r.p} />
-            <span className="v3-rv-n"><span className="v3-rv-name"><Fav p={r.p} /><span className="v3-trunc">{r.p.name}</span></span><span className="v3-rv-m">{[r.p.handle ? '@' + r.p.handle : '', productNames(r.p.products).join(', ')].filter(Boolean).join(' · ')}</span></span>
-            <span className="v3-rv-v v3-num">{r.v !== null ? r.v : r.at ? placeTime(p.city, r.at) : ''}</span>
+    <div className="v3-sc v3-rk">
+      <div className="v3-cv-h"><p className="v3-l">{hidden ? 'Newest projects' : 'Ranking'}<span className="v3-dim">{' · ' + (hidden ? 'vote numbers at minute ' + EVENT.showAt : 'the top ' + fin + ' show their project at the end')}</span></p>{p.city.build_start && p.world.phase !== 'done' ? <p className="v3-l v3-num">{clock(p.world.left)} left</p> : null}</div>
+      <ol className="v3-rk-top" ref={topRef} data-hidden={hidden ? '' : undefined}>
+        {top.map((r, i) => (
+          <li key={r.p.id} data-k={r.p.id} style={{ ['--lane' as string]: hidden ? undefined : lane(i + 1) }}>
+            <Clip p={r.p} still={hidden && i > 0} />
+            <div className="v3-rk-t">
+              {!hidden ? <b className="v3-rk-p v3-num">{r.tie ? '=' : i + 1}</b> : null}
+              <span className="v3-rk-n"><span className="v3-rk-name"><Fav p={r.p} /><span className="v3-trunc">{r.p.name}</span></span><span className="v3-rv-m">{r.p.handle ? '@' + r.p.handle : productNames(r.p.products).join(', ')}</span></span>
+              <span className="v3-rk-v v3-num">{val(r)}</span>
+            </div>
           </li>
         ))}
-        {!rows.length ? <li className="v3-rv-0"><p className="v3-b v3-dim">No entries yet.</p></li> : null}
+      </ol>
+      {rest.length ? (
+        <ol className="v3-rk-rest" ref={restRef} start={fin + 1}>
+          {rest.map((r, i) => (
+            <li key={r.p.id} data-k={r.p.id}>
+              {/* the place column is kept while the numbers hide, so the picture and the name stay in their own columns */}
+              <span className="v3-rk-p2 v3-num">{hidden ? '' : r.tie ? '=' : fin + i + 1}</span>
+              <Clip p={r.p} still />
+              <span className="v3-stand-n"><Fav p={r.p} /><span className="v3-trunc">{r.p.name}</span></span>
+              <span className="v3-stand-v v3-num">{val(r)}</span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {!rows.length ? <p className="v3-b v3-dim">No entries yet.</p> : null}
+    </div>
+  );
+}
+
+/* The Reel: one project, its clip large (the room reads the work, not the list), what it is and who made it, and from
+   minute 60 its votes and place; beside it the standings, with this project lit. A new project, a new leader and the
+   host's pick are Reel shots with a label. The clip starts from its first frame when the project comes on (a new
+   element each time), so the page's scroll reads from the top. */
+function ReelView({ p, shot }: { p: P; shot: Shot }) {
+  const e = shot.p!, hidden = isHidden(p), k = p.ranked.ranking.findIndex((r) => r.p.id === e.id), r = k >= 0 ? p.ranked.ranking[k] : null;
+  const products = productNames(e.products), reacts = hidden ? [] : REACTS.filter(([key]) => (e.reacts?.[key] ?? 0) > 0);
+  const no = p.world.all.findIndex((x) => x.id === e.id);
+  return (
+    <div className="v3-sc v3-reel">
+      {/* a new project swaps only this side, a quick fade; the standings beside it stay where they are */}
+      <div className="v3-reel-m" key={e.id}>
+        <Clip p={e} className="v3-reel-clip" />
+        <div className="v3-reel-t">
+          <div className="v3-reel-n">
+            <p className="v3-l">{shot.why ? <><span className="v3-dot v3-dot-on" aria-hidden="true" />{shot.why}</> : 'Project ' + (no + 1) + ' of ' + p.world.all.length}</p>
+            <h1 className="v3-h v3-trunc">{e.name}</h1>
+            {e.handle || products.length ? <p className="v3-rv-m v3-reel-meta">{[e.handle ? '@' + e.handle : '', products.join(', ')].filter(Boolean).join(' · ')}</p> : null}
+            {e.pitch ? <p className="v3-b v3-dim v3-reel-by">{e.pitch}</p> : null}
+          </div>
+          <div className="v3-reel-k">
+            {/* from minute 60 every project on the big video says its votes, and its place once it has one */}
+            {!hidden ? <p className="v3-reel-v"><b className="v3-num">{r ? r.v : 0}</b><span className="v3-l" style={{ color: r && k < EVENT.finalists ? lane(k + 1) : undefined }}>{(r ? r.v : 0) === 1 ? 'vote' : 'votes'}{r ? ' · ' + (r.tie ? '= ' : '') + ordinal(k + 1) : ''}</span></p> : null}
+            {reacts.length ? <p className="v3-reacts">{reacts.map(([key, emoji, word]) => <span key={key} aria-label={word + ', ' + e.reacts![key]}>{emoji}<b className="v3-num">{e.reacts![key]}</b></span>)}</p> : null}
+          </div>
+        </div>
+      </div>
+      <div className="v3-live-r"><Standings p={p} on={e.id} /></div>
+    </div>
+  );
+}
+
+/* A few projects (one to three): all of them at once, as large as the wall allows, each playing; from minute 60 in the
+   ranking's order with their place and votes */
+function GalleryView({ p }: { p: P }) {
+  const hidden = isHidden(p);
+  const tiles = hidden ? p.world.all.slice().reverse().map((x) => ({ p: x, v: null as number | null, k: -1, tie: false })) : p.ranked.ranking.map((r, k) => ({ p: r.p, v: r.v as number | null, k, tie: r.tie }));
+  return (
+    <div className="v3-sc v3-gal" data-n={tiles.length}>
+      <div className="v3-cv-h"><p className="v3-l"><span className="v3-dot v3-dot-on" aria-hidden="true" />{hidden ? (tiles.length === 1 ? 'The first project' : 'The projects so far') : 'Ranking'}<span className="v3-dim">{hidden ? ' · vote numbers at minute ' + EVENT.showAt : ''}</span></p>{p.city.build_start && p.world.phase !== 'done' ? <p className="v3-l v3-num">{clock(p.world.left)} left</p> : null}</div>
+      <ol className="v3-gal-l">
+        {tiles.map((t) => (
+          <li key={t.p.id}>
+            <Clip p={t.p} />
+            <div className="v3-gal-t">
+              <p className="v3-gal-n">{t.k >= 0 ? <b className="v3-num" style={{ color: t.k < EVENT.finalists ? lane(t.k + 1) : undefined }}>{t.tie ? '=' : t.k + 1}</b> : null}<Fav p={t.p} /><span className="v3-trunc">{t.p.name}</span></p>
+              <p className="v3-rv-m">{[t.p.handle ? '@' + t.p.handle : '', productNames(t.p.products).join(', ')].filter(Boolean).join(' · ')}</p>
+              {t.v !== null ? <p className="v3-gal-v v3-num">{t.v}<span className="v3-dim"> {t.v === 1 ? 'vote' : 'votes'}</span></p> : null}
+            </div>
+          </li>
+        ))}
       </ol>
     </div>
   );
 }
 
-function SpotView({ p, shot }: { p: P; shot: Shot }) {
-  const e = shot.p!, hidden = isHidden(p), k = p.ranked.ranking.findIndex((r) => r.p.id === e.id), r = k >= 0 ? p.ranked.ranking[k] : null;
-  const products = productNames(e.products), reacts = hidden ? [] : REACTS.filter(([key]) => (e.reacts?.[key] ?? 0) > 0);
+/* the last minutes: the four newest, the newest playing */
+function JustIn({ p }: { p: P }) {
+  const rows = p.world.arrivals.slice(0, 4);
+  if (!rows.length) return null;
   return (
-    <div className="v3-sc v3-spot-v">
-      <Clip p={e} className="v3-spot-clip" />
-      <div className="v3-spot-t">
-        <p className="v3-l"><span className="v3-dot v3-dot-on" aria-hidden="true" />{shot.why}</p>
-        <h1 className={e.name.length > 18 ? 'v3-h' : 'v3-d v3-spot-n'}>{e.name}</h1>
-        {e.handle ? <p className="v3-handle"><Fav p={e} />@{e.handle}</p> : null}
-        {e.pitch ? <p className="v3-b">{e.pitch}</p> : null}
-        {products.length ? <div className="v3-cells v3-spot-pr">{products.map((x) => <span key={x}>{x}</span>)}</div> : null}
-        {!hidden && r ? <p className="v3-b v3-spot-vn"><b className="v3-ink v3-num">{r.v}</b> {r.v === 1 ? 'vote' : 'votes'} · <span style={{ color: k < EVENT.finalists ? lane(k + 1) : undefined }}>{ordinal(k + 1)}</span></p> : null}
-        {reacts.length ? <p className="v3-reacts">{reacts.map(([key, emoji, word]) => <span key={key} aria-label={word + ', ' + e.reacts![key]}>{emoji}<b className="v3-num">{e.reacts![key]}</b></span>)}</p> : null}
-      </div>
-    </div>
+    <section className="v3-just" aria-label="Just in">
+      <p className="v3-l">Just in</p>
+      <ol>{rows.map((a, i) => <li key={a.p.id}><Clip p={a.p} still={i > 0} /><span className="v3-stand-n"><Fav p={a.p} /><span className="v3-trunc">{a.p.name}</span></span><span className="v3-stand-v v3-num">{placeTime(p.city, a.at)}</span></li>)}</ol>
+    </section>
   );
 }
 const ordinal = (n: number) => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
@@ -206,8 +326,10 @@ const isHidden = (p: P) => (p.world.hidden && p.world.phase !== 'done') || !p.ci
 /* ---------------- the chart ---------------- */
 
 /* the chart on the frames' timeline: a fixed 0–M axis, the clock's progress in green along it */
-const VH = 420, Y0 = 46, Y1 = 330;
+const Y0 = 46;
 function Chart({ p, wide = false }: { p: P; wide?: boolean }) {
+  /* across the wall (the Chart view) it takes the height it has; in the overview, the frames' short strip */
+  const VH = wide ? 660 : 420, Y1 = wide ? 570 : 330;
   const w = p.world, r = p.ranked, c = p.city, M = c.build_min, show = EVENT.showAt, hidden = isHidden(p);
   const VW = wide ? 1240 : 1180, X0 = 0, X1 = wide ? 1200 : 1060;
   const minute = c.build_start ? Math.max(0, Math.min(M, (p.now - c.build_start) / 60000)) : 0;
@@ -222,11 +344,11 @@ function Chart({ p, wide = false }: { p: P; wide?: boolean }) {
       if (k < 18) out.push({ x: X0 + (Math.min(M, m + 1) / M) * (X1 - X0), y: Y1 - 14 - k * 15 });
     }
     return out;
-  }, [w.times, c.build_start, M, X1]);
+  }, [w.times, c.build_start, M, X1, Y1]);
   const [top, step] = scaleOf(r.chart.max), y = (v: number) => Y1 - (v / top) * (Y1 - Y0);
   const grid: number[] = []; for (let g = step; g <= top; g += step) grid.push(g);
   const series = hidden ? [] : r.chart.series.slice(0, 7);
-  const ends = labelEnds(series.slice(0, EVENT.finalists), y);
+  const ends = labelEnds(series.slice(0, EVENT.finalists), y, Y1);
   return (
     <figure className={'v3-chart' + (wide ? ' v3-chart-w' : '')}>
       <svg viewBox={`0 0 ${VW} ${VH}`} role="img" aria-label={hidden ? w.total + ' entries so far; counts hidden' : 'Votes over time for the top ' + series.length}>
@@ -262,14 +384,19 @@ function pathOf(s: Series, x: (m: number) => number, y: (v: number) => number): 
   return s.pts.map(([m, v], i) => (i ? 'L' : 'M') + x(m).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
 }
 /* the finalists' place numbers at their lines' ends, pushed apart so they never sit on each other */
-function labelEnds(top: Series[], y: (v: number) => number) {
+function labelEnds(top: Series[], y: (v: number) => number, floor: number) {
   const out = top.map((s) => { const last = s.pts[s.pts.length - 1] ?? [0, 0]; return { s, m: last[0], y: y(last[1]) }; }).sort((a, b) => a.y - b.y);
   for (let i = 1; i < out.length; i++) if (out[i].y - out[i - 1].y < 34) out[i].y = out[i - 1].y + 34;
+  /* pushed past the axis (lines bunched near 0): the stack moves up instead */
+  const over = out.length ? out[out.length - 1].y - (floor - 10) : 0;
+  if (over > 0) for (const o of out) o.y -= over;
   return out;
 }
 
 /* the standings: the top six with the cut after the finalists; while the counts hide, the latest five in */
-function Standings({ p }: { p: P }) {
+/* on: the Reel beside it (owner, 2026-12-09: no selected state, the big video already says which); the list then shows
+   only pictures (the big clip is the one moving); on the overview the newest one plays and the rest show their picture */
+function Standings({ p, on, quiet = false }: { p: P; on?: string | number; quiet?: boolean }) {
   const r = p.ranked, hidden = isHidden(p), fin = EVENT.finalists;
   const newest = hidden || !r.ranking.length, shown = r.tieNote ? 8 : 9;
   const keys = (newest ? p.world.arrivals.slice(0, 9) : r.ranking.slice(0, shown)).map((x) => x.p.id).join(',');
@@ -279,8 +406,14 @@ function Standings({ p }: { p: P }) {
     return (
       <aside className="v3-stand" aria-label="Latest entries">
         <p className="v3-l">Newest projects</p>
-        <ol className="v3-stand-pics" ref={list}>{rows.map((a) => <li key={a.p.id} data-k={a.p.id} data-plain=""><Clip p={a.p} /><span className="v3-stand-n"><Fav p={a.p} /><span className="v3-trunc">{a.p.name}</span></span><span className="v3-stand-v v3-num">{placeTime(p.city, a.at)}</span></li>)}</ol>
-        {!rows.length ? <p className="v3-b v3-dim">No entries yet.</p> : null}
+        <ol className="v3-stand-pics" ref={list}>{rows.map((a, i) => <li key={a.p.id} data-k={a.p.id} data-plain=""><Clip p={a.p} still={quiet || on !== undefined || i > 0} /><span className="v3-stand-n"><Fav p={a.p} /><span className="v3-trunc">{a.p.name}</span></span><span className="v3-stand-v v3-num">{placeTime(p.city, a.at)}</span></li>)}</ol>
+        {/* nothing in yet: the list's own shape, empty, and what will fill it */}
+        {!rows.length ? (
+          <>
+            <ol className="v3-stand-pics v3-stand-0" aria-hidden="true">{[0, 1, 2].map((i) => <li key={i} data-plain=""><span className="v3-clip" /><span className="v3-stand-n" /><span /></li>)}</ol>
+            <p className="v3-b v3-dim">{p.city.build_start ? 'Projects appear here the moment they are submitted.' : 'Projects appear here once building starts.'}</p>
+          </>
+        ) : null}
       </aside>
     );
   }

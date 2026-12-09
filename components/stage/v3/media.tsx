@@ -8,9 +8,11 @@ import { useWall } from '../use';
 
 /* A project's clip (the top-to-bottom scroll of its page, from the capture), muted and looping, on the wall. Without
    a clip it is the picture; without either, the frame with the name. Reduced motion shows the clip's first frame. */
-export function Clip({ p, className }: { p: Project; className?: string }) {
+/* still: its picture only (the wall plays four clips at most at once; research, 2026-12-09: people follow about four
+   moving things) */
+export function Clip({ p, className, still = false }: { p: Project; className?: string; still?: boolean }) {
   const { reduced } = useWall();
-  if (!p.clip) return <Pic p={p} className={'v3-clip' + (className ? ' ' + className : '')} />;
+  if (!p.clip || still) return <Pic p={p} className={'v3-clip' + (className ? ' ' + className : '')} />;
   return (
     <span className={'v3-clip' + (className ? ' ' + className : '')}>
       <video src={p.clip} poster={p.image} muted loop playsInline autoPlay={!reduced} preload="auto" aria-hidden="true" disablePictureInPicture />
@@ -21,7 +23,7 @@ export function Clip({ p, className }: { p: Project; className?: string }) {
 /* a project's own icon, from its page, beside its name wherever the wall names it; nothing when it has none */
 export function Fav({ p }: { p: Project }) {
   /* eslint-disable-next-line @next/next/no-img-element -- a project's icon from its own page, any address */
-  return p.favicon ? <img className="v3-fav" src={p.favicon} alt="" width={64} height={64} loading="lazy" decoding="async" /> : null;
+  return p.favicon ? <img className="v3-fav" src={p.favicon} alt="" width={64} height={64} loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.display = 'none'; }} /> : null;
 }
 
 /* Our own QR (owner, 2026-12-04: "custom QR code to fit aesthetic"): square modules a little apart, the three finders
@@ -96,7 +98,7 @@ export function QrCut({ url, submit, vote }: { url: string; submit: string; vote
       {url ? <div className="v3-qrcut-code"><Qr url={url} /></div> : null}
       <div className="v3-qrcut-t">
         <p className="v3-l"><span className="v3-dot v3-dot-on" aria-hidden="true" />Scan with your phone</p>
-        <h1 className="v3-two v3-d"><span>To submit</span><span className="v3-g">and to vote.</span></h1>
+        <h1 className="v3-two v3-d">{vote ? <><span>To submit</span><span className="v3-g">and to vote.</span></> : <span>To submit.</span>}</h1>
         {ls.length ? <p className="v3-qrcut-a">{ls.map((l, i) => <span key={i}>{l}</span>)}</p> : null}
         <p className="v3-b">{submit}</p>
         {vote ? <p className="v3-b v3-g">{vote}</p> : null}

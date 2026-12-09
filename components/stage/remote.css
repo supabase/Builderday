@@ -126,3 +126,6 @@
 .rm-up-n small { color: var(--ri2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rm-up-go { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 1px solid var(--rl); color: var(--ri); text-decoration: none; font-size: 15px; }
 .rm-up-go:focus-visible { outline: 2px solid var(--ri); outline-offset: 2px; }
+
+/* the desk's Entries from the top 3, a key like the others (opens a new tab) */
+.rm-up-desk { display: flex; align-items: center; justify-content: center; margin-top: 10px; text-decoration: none; }
