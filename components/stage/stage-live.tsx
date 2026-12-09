@@ -7,6 +7,7 @@ import { stageMarks, worldFromSnap } from '@/lib/stage/live-world';
 import type { CityLive, StageRow, SceneRow, StageSnap } from '@/lib/stage/types';
 import type { World } from '@/lib/stage/world';
 import { BD_WALL, rankBy, type WallEvent } from '@/lib/stage/event';
+import { rankOrder } from '@/lib/event/snapshot';
 import type { CitySnap, DaySnap } from '@/lib/event/snapshot';
 import { REFRESH_EVENT } from '@/lib/test-run';
 import { stageCity, stageDrive } from '@/app/desk/[city]/remote/actions';
@@ -108,6 +109,8 @@ export function RemoteLive({ city, name, first, live, event = BD_WALL, wall, run
   const cityLive = useSnap(driver).city;
   const { snap, day, marks } = useNumbers(city, true, wide, cityLive);
   const entries = snap ? snap.entries.slice().sort((a, b) => b.created - a.created).map((e) => ({ id: String(e.no), name: e.name, by: e.by ?? '', at: e.created })) : null;
+  /* the top 3 for the host to prepare (Top 3 on the remote): the city page's order, the hosts' places first */
+  const top = snap ? snap.entries.slice().sort(rankOrder).slice(0, 3).map((e) => ({ id: String(e.no), name: e.name, by: e.by ?? '', url: e.url, picture: e.picture, place: e.fin ?? null })) : null;
   const by = useCallback((done: boolean) => rankBy(event, done), [event]);
   const source = useCallback((o: { city: CityLive; now: number; rows: number; arrivals: number }): World => worldFromSnap({ snap, day, ...o, by }), [snap, day, by]);
   return (
@@ -126,7 +129,7 @@ export function RemoteLive({ city, name, first, live, event = BD_WALL, wall, run
           <StageWall driver={driver} cfg={wall.cfg} name={name} url={wall.url} seed={wall.seed} content="seeded" first={first} source={source} marks={marks} event={event} framed mirror />
         </section>
       ) : null}
-      <StageRemote driver={driver} name={name} first={first} event={event} entries={entries} />
+      <StageRemote driver={driver} name={name} first={first} event={event} entries={entries} top={top} />
     </main>
   );
 }
