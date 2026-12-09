@@ -26,8 +26,12 @@ const SAVED_DIR = clampStage(savedStage as Partial<StageCfg>).dir;
 
 /* an entry the host can put in the spotlight */
 export type PickEntry = { id: string; name: string; by: string; at: number };
+/* one of the top 3, for the host to prepare before calling them up: place 1 to 3 once the hosts set it, else null */
+export type TopEntry = { id: string; name: string; by: string; url: string; picture: string | null; place: number | null };
 
-export function StageRemote({ driver, name, first, event = BD_WALL, boards = isCover(SAVED_DIR), entries = null }: { driver: StageDriver; name: string; first: number; event?: WallEvent;
+export function StageRemote({ driver, name, first, event = BD_WALL, boards = isCover(SAVED_DIR), entries = null, top = null }: { driver: StageDriver; name: string; first: number; event?: WallEvent;
+  /* the top 3 by the ranking, first to third (null: not read yet) */
+  top?: TopEntry[] | null;
   /* the wall shows the frame's boards (Cover, Orbit, Print): the view keys and the showcase's own keys */
   boards?: boolean;
   /* the city's entries, newest first (null: not read yet) */
@@ -157,6 +161,7 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
         <p className="rm-next">Next: <b>{nextLabel}</b></p>
       </header>
       {s?.notes ? <p className="rm-notes">{s.notes}</p> : <div className="rm-notes" />}
+      {s?.kind === 'top3' ? <ComingUp top={top} /> : null}
       {ctl.length ? (
         <div className="rm-ctl">
           {ctl.map((k, j) => <button key={k.a.t + j} type="button" className="rm-k" data-pri={k.pri ? '' : undefined} aria-pressed={k.on === undefined ? undefined : k.on} disabled={!go || k.off} onClick={(e) => press(k.a, e.timeStamp)}>{k.label}{k.time ? <> · <span className="rm-num">{k.time}</span></> : null}</button>)}
@@ -239,5 +244,28 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
         </div>
       ) : null}
     </div>
+  );
+}
+
+/* Top 3 on the remote: the three the host is about to call up, in the order they come (third first), with what each
+   built and its demo to open, so the host can find them in the room and check the demo works before they go on */
+function ComingUp({ top }: { top: TopEntry[] | null }) {
+  const set = !!top?.length && top.every((e) => e.place !== null);
+  return (
+    <section className="rm-up" aria-label="Coming up">
+      <p className="rm-up-h">{!top ? 'Reading the top 3…' : !top.length ? 'No entries yet.' : set ? 'Coming up, third first' : 'Top 3 by votes. Set 1st to 3rd on the desk before the reveal.'}</p>
+      {top?.length ? (
+        <ol>
+          {top.slice().reverse().map((e, i) => (
+            <li key={e.id}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- an entry's picture, any address */}
+              {e.picture ? <img src={e.picture} alt="" /> : <span className="rm-up-pic" aria-hidden="true" />}
+              <span className="rm-up-n"><b>{e.place ? ['1st', '2nd', '3rd'][e.place - 1] : ['Third', 'Second', 'First'][i + 3 - top.length] + ' by votes'}</b>{e.name}<small>{!e.by ? '' : e.by.includes(' ') ? e.by : '@' + e.by}</small></span>
+              {e.url ? <a className="rm-up-go" href={e.url} target="_blank" rel="noreferrer">Demo</a> : null}
+            </li>
+          ))}
+        </ol>
+      ) : null}
+    </section>
   );
 }

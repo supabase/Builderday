@@ -1,5 +1,5 @@
 'use client';
-import { type CSSProperties, useEffect, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { chapterOf } from '@/lib/tour/slides';
 import type { TourChapter } from '@/lib/tour/types';
 import { ProductBadge } from './badge';
@@ -15,6 +15,7 @@ import { useTone } from '@/components/stage/tone';
 import { Moves } from '@/components/shared/moves';
 import { Wire } from './wire';
 import { useWall } from '@/components/stage/use';
+import { MirrorTour, ProjectorTour, useSendTour } from './mirror';
 import './tour.css';
 
 /* A platform-tour chapter as a slide on the wall: the console's chapter frame (badge, headline, the live proof),
@@ -27,20 +28,26 @@ import './tour.css';
 const FRAME: CSSProperties = { position: 'absolute', inset: 0 };
 /* Broadcast draws a 115 px head and foot band, so its padding is 163 / 155 (v3.css .sw-in); the looks without bands
    keep the wall's own margins */
-const PAD_CAST: CSSProperties = { padding: 'calc(163 * var(--px)) var(--sx) calc(155 * var(--px))' };
+/* Broadcast: from 35 under the head band to 40 over the foot band, where the wire's last line sits on every slide */
+const PAD_CAST: CSSProperties = { padding: 'calc(150 * var(--px)) var(--sx) calc(155 * var(--px))' };
+const PROOF_GAP: CSSProperties = { marginTop: 'calc(36 * var(--px))' };
 const PAD: CSSProperties = { padding: 'calc(var(--sy) + 102 * var(--px)) var(--sx) var(--sy)' };
 
 /* the wall's scene props this needs (components/stage/intro.tsx SceneProps) */
 /* the chapters that read the tour project live; the opening build and the customers draw without it */
 /* the live slides that talk to the database get the wire along their foot (wire.tsx) */
-const WIRED = ['table', 'auth-jwt', 'auth-select', 'storage', 'functions', 'realtime', 'vector'];
+/* not functions: its own rail traces the request (browser, function, model, table), and the slide needs the height */
+const WIRED = ['table', 'auth-jwt', 'auth-select', 'storage', 'realtime', 'vector'];
 const LIVE = ['stats', 'table', 'auth-jwt', 'auth-select', 'storage', 'functions', 'realtime', 'vector'];
 
-type Props = { s: { data: { chapter?: string }; title: string }; step: number; city: { id: string } };
+type Props = { s: { id: string; data: { chapter?: string }; title: string }; step: number; city: { id: string } };
 
-/* the remote's copy of the wall never runs the tour: no session, no live requests, no second Realtime order */
+/* the remote's copy of the wall never runs the tour (no session, no live requests, no second Realtime order): it draws
+   what the wall sends (mirror.tsx) */
 export function TourChapterScene(p: Props) {
-  return useWall().mirror ? <MirrorNote title={chapterOf(p.s.data.chapter)?.title ?? p.s.title} /> : <TourChapterLive {...p} />;
+  const w = useWall();
+  if (w.proj) return <ProjectorTour scene={p.s.id} city={p.city.id} />;
+  return w.mirror ? <MirrorTour scene={p.s.id} city={p.city.id} title={chapterOf(p.s.data.chapter)?.title ?? p.s.title} /> : <TourChapterLive {...p} />;
 }
 
 function TourChapterLive({ s, step, city }: Props) {
@@ -50,10 +57,13 @@ function TourChapterLive({ s, step, city }: Props) {
   const { tour, ready, session } = useTour(city.id);
   /* the wire shows only this slide's requests: from the moment the slide arrived */
   const [since] = useState(() => Date.now());
+  /* what this slide shows goes to the remote's copy */
+  const root = useRef<HTMLDivElement>(null);
+  useSendTour(root, s.id, city.id);
   // the closing chapter's facts and logos load while the tour runs, so they are there when it arrives
   useEffect(() => { if (ready) void prefetchStats(); }, [ready]);
   return (
-    <div className={'tour-root ' + (tone === 'light' ? 'projector' : 'dark')} style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 1 }} data-chapter={chapter?.slug}>
+    <div ref={root} className={'tour-root ' + (tone === 'light' ? 'projector' : 'dark')} style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 1 }} data-chapter={chapter?.slug}>
       <div style={FRAME}>
         {!chapter ? (
           <Note text={'No tour chapter called “' + (s.data.chapter ?? '') + '”.'} />
@@ -64,7 +74,9 @@ function TourChapterLive({ s, step, city }: Props) {
             <main className="tour-keys flex h-full flex-col" style={cast ? PAD_CAST : PAD}>
               {/* every chapter's title sits in the same spot: content runs from the top, and the badge row is kept
                   even when a chapter has no badge */}
-              <div key={chapter.slug} className={'float-in' + (chapter.proof === 'stack-build' || chapter.proof === 'stats' ? ' my-auto' : '') + (WIRED.includes(chapter.proof ?? '') ? ' mb-6' : '')}>
+              {/* the slide's content never pushes the wire down: the wire keeps one place on every slide, and at least
+                  36 between them (tour.css .tour-wire) */}
+              <div key={chapter.slug} className={'float-in tour-body' + (chapter.proof === 'stack-build' || chapter.proof === 'stats' ? ' my-auto' : '')}>
                 {chapter.proof === 'stack-build' || chapter.proof === 'stats' ? null : (
                 <header className="flex items-baseline justify-between gap-10">
                   {/* the title on the left, the product it shows on the right, on one line: one row of the slide for
@@ -79,7 +91,7 @@ function TourChapterLive({ s, step, city }: Props) {
                 </header>
                 )}
                 {chapter.proof ? (
-                  <div className={chapter.proof === 'stack-build' || chapter.proof === 'stats' ? '' : 'mt-6'}>
+                  <div style={chapter.proof === 'stack-build' || chapter.proof === 'stats' ? undefined : PROOF_GAP}>
                     <Proof chapter={chapter} step={step} session={session} city={city.id} />
                   </div>
                 ) : null}
@@ -131,16 +143,4 @@ function duetPlaces(id: string): [DuetPlace, DuetPlace] {
   const now = Date.now();
   const at = (c: string) => ({ name: cityName(c), time: localTime(ZONE[c] ? c : 'london', now) });
   return [at(id), at(far)];
-}
-
-/* the tour slide on the host's remote: what is on the wall, in words; the live demo runs only on the wall itself */
-function MirrorNote({ title }: { title: string }) {
-  return (
-    <div className="tour-root dark" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: '0 var(--sx)', zIndex: 1 }}>
-      <div className="text-center">
-        <p className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">Live on the wall</p>
-        <p className="mt-4 text-[calc(var(--px)*72)] leading-[1.05] tracking-[-0.025em]">{title}</p>
-      </div>
-    </div>
-  );
 }

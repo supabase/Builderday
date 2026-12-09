@@ -27,6 +27,12 @@ export function stageFrom(r: Json): StageRow {
   const timer: StageTimer = {
     ends_at: ms(t.ends_at), paused_left: typeof t.paused_left === 'number' ? t.paused_left : null,
     qr: !!r.qr, deadline: ms(d.deadline),
+    /* the host's picks on the remote, kept in the same json: the board's view, the showcase by hand, Live's view and
+       spotlight */
+    view: typeof t.view === 'string' ? (t.view as StageTimer['view']) : null,
+    show: typeof t.show === 'number' ? t.show : null,
+    live: typeof t.live === 'string' ? (t.live as StageTimer['live']) : null,
+    pick: typeof t.pick === 'string' ? t.pick : null, pick_at: typeof t.pick_at === 'number' ? t.pick_at : null,
   };
   return {
     city: String(r.city), scene: r.scene ? String(r.scene) : '', step: Number(r.step) || 0, timer,
@@ -37,7 +43,8 @@ export function stageFrom(r: Json): StageRow {
 export function stageTo(r: StageRow): Json {
   return {
     scene: r.scene || null, step: r.step, chart_on: r.chart_on, blank: r.blank, qr: !!r.timer.qr,
-    timer: { ends_at: r.timer.ends_at ?? null, paused_left: r.timer.paused_left ?? null },
+    timer: { ends_at: r.timer.ends_at ?? null, paused_left: r.timer.paused_left ?? null, view: r.timer.view ?? null, show: r.timer.show ?? null,
+      live: r.timer.live ?? null, pick: r.timer.pick ?? null, pick_at: r.timer.pick_at ?? null },
     data: { deadline: r.timer.deadline ?? null },
     updated_at: new Date(r.updated_at || Date.now()).toISOString(), updated_by: r.updated_by,
   };

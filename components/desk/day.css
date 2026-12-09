@@ -36,6 +36,10 @@
 .dd-tasks ul { margin: var(--s-1) 0 0; padding: 0; list-style: none; }
 .dd-tasks li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-3); }
 .dd-tasks li + li { box-shadow: inset 0 1px 0 var(--c-line); }
+.dd-ways li { flex-wrap: nowrap; padding-block: var(--s-2); }
+.dd-ways li > span:first-child { color: var(--c-ink-2); max-width: 62ch; }
+.dd-ways-two { display: flex; gap: var(--s-3); flex: none; }
+@media (max-width: 640px) { .dd-ways li { flex-wrap: wrap; } }
 .dd-tasks b { font-weight: var(--w-semibold); font-variant-numeric: tabular-nums; }
 .dd-go { gap: var(--s-1); font-weight: var(--w-medium); }
 .dd-go svg, .dd-links svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.75; }

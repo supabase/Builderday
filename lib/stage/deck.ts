@@ -53,8 +53,8 @@ const sc = (city: string, position: number, kind: SceneKind, title: string, note
 
 export const VIDEO_NOTES = 'Paul Copplestone and Ant Wilson, Supabase’s founders, say hello. Two minutes, with sound. It plays on its own when the slide comes up; press Next when it ends.';
 
-/* The default deck (owner, 2026-12-04): the doors, the welcome, the speakers, what Supabase is, how the block works,
-   the prizes, the site, submitting, questions, then Live and the end. sample: the lab's speaker slide and hosts
+/* The default deck (owner, 2026-12-04): the doors, the welcome, the speakers, the platform tour, how the block works,
+   the prizes, submitting, questions, then Live and the end. sample: the lab's speaker slide and hosts
    (made-up, marked as samples in the notes); the real deck starts with none and the host adds their own. */
 export function defaultDeck(city: string, sample = false): SceneRow[] {
   let n = 0; const p = () => ++n;
@@ -65,16 +65,12 @@ export function defaultDeck(city: string, sample = false): SceneRow[] {
   ];
   if (sample) deck.push(sc(city, p(), 'speaker', 'Speaker: Ana Costa', 'Sample speaker slide. Hosts add their own on the desk.', { name: 'Ana Costa', role: 'Developer advocate, Supabase', line: 'Ship it before lunch.' }));
   deck.push(
-    /* hidden: the platform tour's slides below say what Supabase is */
-    sc(city, p(), 'supabase', 'What Supabase is', 'Ask the question, let it sit, then one product a press. Each shows this event’s own data.', {}, true),
     sc(city, p(), 'question', 'What is Supabase?', 'Most of the room may never have coded. Ask, then let it sit.'),
     /* the platform tour's chapters as slides (lib/tour/slides.ts) */
     ...TOUR_SLIDES.map((t) => sc(city, p(), 'chapter', t.title, t.notes, { chapter: t.chapter })),
     sc(city, p(), 'line', 'Prototype to Petabyte', 'Today’s project is the prototype. The same backend goes all the way.'),
     sc(city, p(), 'how', 'How it works', 'One beat a press: build, vote, the counts at 60, the close at 90. Then the rules.'),
     sc(city, p(), 'prizes', 'The prizes', 'First the city prize, then the global 1st, 2nd and 3rd.', {}, !HAS_FINAL),
-    /* hidden: the platform tour's slides take its place */
-    sc(city, p(), 'tour', 'The site', 'The city page, live. One part a press.', {}, true),
     sc(city, p(), 'submit', 'How to submit', 'From your agent, then the web. Both need a check-in at the door. Not on the list: a host adds them on the desk; they can vote meanwhile.'),
     sc(city, p(), 'questions', 'Questions?', 'Then go to Live and start the clock.'),
     sc(city, p(), 'building', 'Live', BUILD_NOTES),
@@ -120,7 +116,8 @@ export const placesShown = (step: number) => Math.max(0, Math.min(3, step - TOP3
 /* a scene of a kind the wall no longer draws is left out wherever it is still stored: the tombola (removed 2026-12-04)
    and voting (folded into Live the same day: building and voting are one block); the old Supabase and rules slides
    (the question, the needs, say, the deadline, the rules), folded into the Supabase tour and How it works */
-export const GONE = new Set(['tombola', 'voting', 'needs', 'say', 'deadline', 'rules']);
+/* 'supabase' (What Supabase is) and 'tour' (The site): the platform tour's slides say both (owner, 2026-12-09) */
+export const GONE = new Set(['tombola', 'voting', 'needs', 'say', 'deadline', 'rules', 'supabase', 'tour']);
 /* a tour chapter the tour no longer has (removed from lib/tour/content.ts) is left out the same way */
 const goneChapter = (s: SceneRow) => s.kind === 'chapter' && !chapterOf(s.data.chapter);
 export const visible = (deck: SceneRow[]) => deck.filter((s) => !s.hidden && !GONE.has(s.kind) && !goneChapter(s)).sort((a, b) => a.position - b.position);

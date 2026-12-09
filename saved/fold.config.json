@@ -61,7 +61,7 @@
   "wordsPhone": 20,
   "acct": "merged",
   "acctTop": "both",
-  "signin": "off",
+  "signin": "on",
   "mcp": "off",
   "introSweep": 1.5,
   "introMs": 300,

@@ -23,6 +23,10 @@ export type StageDriver = {
   talkMin: number;
   kind: 'local' | 'realtime';
   close: () => void;
+  /* a message between the screens on the stage's channel, written to no table: the wall sends what its tour slide
+     shows, the remote's copy asks for it. Only the Realtime driver has a channel. */
+  cast?: (event: string, payload: Record<string, unknown>) => void;
+  onCast?: (event: string, fn: (payload: Record<string, unknown>) => void) => () => void;
 };
 
 export type Clock = { now: () => number };

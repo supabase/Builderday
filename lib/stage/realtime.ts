@@ -10,7 +10,8 @@ import { createBrowserClient } from '@supabase/ssr';
 import { BASE } from '@/lib/routes';
 import { RUN } from '@/lib/day-data';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
-import { askOf } from './act';
+import { act, askOf } from './act';
+import { signer, verify } from './press-client';
 import type { StageDriver, SendResult } from './driver';
 import { deckFrom, stageFrom } from './rows';
 import type { CityLive, Link, SceneRow, Seen, StageAction, StageRow, StageSnap } from './types';
@@ -23,13 +24,17 @@ export type RealtimeOpts = {
 };
 /* no notes: the public cannot read them; the remote keeps the ones its page came with */
 const SCENE_COLS = 'id, city, position, kind, title, data, hidden';
+/* the presses that move only the wall (never the clock), shown before the server has saved them */
+const FAST = new Set<StageAction['t']>(['next', 'back', 'jump', 'blank', 'qr', 'chart', 'view', 'show', 'live', 'pick']);
 
 export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
   const id = o.start.city.id, me = Math.random().toString(36).slice(2);
   let snap: StageSnap = { ...o.start, link: 'connecting', screens: 0, can: o.can };
   let offset = 0, walls = 0, closing = false, tracked = false, poll = 0, ending = 0, busy = false;
+  let queue: Promise<SendResult> = Promise.resolve({ ok: true });
   let sb: SupabaseClient | null = null, ch: RealtimeChannel | null = null;
   const subs = new Set<() => void>();
+  const heard = new Map<string, Set<(p: Record<string, unknown>) => void>>();
   const set = (s: Partial<StageSnap>) => { snap = { ...snap, ...s }; subs.forEach((f) => f()); };
   const link = (l: Link) => { if (snap.link !== l) set({ link: l }); };
 
@@ -72,6 +77,19 @@ export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
       void pullCity();
     });
     c.on('postgres_changes', { event: '*', schema: 'public', table: 'scenes', filter: 'city=eq.' + id }, () => { void pullDeck(); });
+    /* a press straight from a host's remote (press-client.ts): shown here at once, as the server will save it */
+    c.on('broadcast', { event: 'stage-press' }, (m) => {
+      void verify(id, m.payload, Date.now()).then((x) => {
+        const a = x?.a as StageAction | undefined, seenAt = x?.seen as { scene?: string; step?: number } | undefined;
+        if (!a || !FAST.has(a.t) || !seenAt || seenAt.scene !== snap.row.scene || seenAt.step !== snap.row.step) return;
+        const r = act(snap.deck, snap.row, snap.city, a, Date.now() + offset, null, o.talkMin);
+        if (r && !r.city) set({ row: r.row });
+      });
+    });
+    c.on('broadcast', { event: '*' }, (m) => {
+      const fns = heard.get(String(m.event));
+      if (fns) for (const f of fns) f((m.payload ?? {}) as Record<string, unknown>);
+    });
     c.on('presence', { event: 'sync' }, () => {
       const st = c.presenceState() as Record<string, { screen?: boolean }[]>;
       set({ screens: Object.values(st).filter((m) => m.some((x) => x.screen)).length });
@@ -129,22 +147,39 @@ export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
 
   return {
     kind: 'realtime', talkMin: o.talkMin,
+    cast: (event, payload) => { if (ch && snap.link === 'live') void ch.send({ type: 'broadcast', event, payload }); },
+    onCast: (event, fn) => {
+      open();
+      let fns = heard.get(event); if (!fns) heard.set(event, (fns = new Set()));
+      fns.add(fn);
+      return () => { fns.delete(fn); };
+    },
     get: () => snap,
     subscribe: (fn) => { open(); subs.add(fn); return () => { subs.delete(fn); }; },
     now: () => Date.now() + offset,
     send: async (a): Promise<SendResult> => {
       if (snap.link !== 'live') return { ok: false, why: 'The link is down. Nothing was sent.' };
       if (!snap.can.drive) return { ok: false, why: 'Only a host for this city can drive the wall.' };
-      /* one press at a time from this screen: a second tap while the first is on its way does nothing */
-      if (busy) return { ok: false, why: '' };
-      busy = true;
-      try {
-        const r = await o.send(a, { scene: snap.row.scene, step: snap.row.step });
-        if (!r.ok) return r;
-        /* the answer is the new row: show it now, Realtime brings the same to the other screens */
-        set({ row: r.row, city: r.city });
-        return { ok: true };
-      } catch { return { ok: false, why: 'Not sent. Try again.' }; } finally { busy = false; }
+      /* a press that moves the wall and not the clock is shown at once, here and on the wall (signed, straight over
+         the channel); the server saves it behind, one press after another */
+      const seenAt = { scene: snap.row.scene, step: snap.row.step };
+      const fast = FAST.has(a.t) ? act(snap.deck, snap.row, snap.city, a, Date.now() + offset, null, o.talkMin) : null;
+      if (fast && !fast.city) {
+        set({ row: fast.row });
+        void signer(id).then((f) => f?.({ a, seen: seenAt })).then((s) => { if (s && ch) void ch.send({ type: 'broadcast', event: 'stage-press', payload: s }); });
+      } else if (busy) return { ok: false, why: '' };
+      const mine = queue.then(async (): Promise<SendResult> => {
+        busy = true;
+        try {
+          const r = await o.send(a, seenAt);
+          if (!r.ok) { void pullRow(); return r; }
+          /* the answer is the new row: Realtime brings the same to the other screens */
+          set({ row: r.row, city: r.city });
+          return { ok: true };
+        } catch { void pullRow(); return { ok: false, why: 'Not sent. Try again.' }; } finally { busy = false; }
+      });
+      queue = mine.catch(() => ({ ok: false, why: '' }));
+      return fast && !fast.city ? { ok: true } : mine;
     },
     ask: (a, name, at) => askOf(snap.deck, snap.row, snap.city, a, name, at, Date.now() + offset),
     attach: () => {
