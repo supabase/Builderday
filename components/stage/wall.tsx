@@ -18,6 +18,7 @@ import { CoverBuilding, CoverShowcase, CoverVoting } from './board';
 import { StageGlobe, v2GlobeOn } from './stage-globe';
 import { V2 } from './v2/scenes';
 import { Foot, Head, V3 } from './v3/scenes';
+import { QrCut } from './v3/media';
 import { TourChapterScene } from '@/components/tour/scene';
 import { useTone } from './tone';
 import { Wall as WallCtx, useArrival, useReduced, useSecond, useSnap, useAwake } from './use';
@@ -145,7 +146,8 @@ export function StageWall({ driver, cfg, name, url, seed, content, first, keys =
                  mush on a 30 fps projector) */
               return <div className="sw-scene" key={key}>{scene}</div>;
             })()}
-            {snap.row.timer.qr ? <div className="sw-qr"><p className="st-h">To submit</p><Door url={url} /><p className="st-l st-key">{TO_SUBMIT.replace(/^To submit, s/, 'S')}</p>{hasVote(event) ? <p className="st-l st-2">{TO_VOTE}</p> : null}</div> : null}
+            {snap.row.timer.qr && v2 ? <QrCut url={url} submit={TO_SUBMIT.replace(/^To submit, s/, 'S')} vote={hasVote(event) ? TO_VOTE : null} /> : null}
+            {snap.row.timer.qr && !v2 ? <div className="sw-qr"><p className="st-h">To submit</p><Door url={url} /><p className="st-l st-key">{TO_SUBMIT.replace(/^To submit, s/, 'S')}</p>{hasVote(event) ? <p className="st-l st-2">{TO_VOTE}</p> : null}</div> : null}
             {list ? <ol className="sw-list">{deck.map((x, i) => <li key={x.id} data-on={x.id === s?.id ? '' : undefined}><span>{i + 1}</span>{x.title}</li>)}</ol> : null}
             {num ? <p className="sw-num st-k">Scene {num}, Enter to go</p> : null}
             {ask ? <div className="sw-ask" role="alertdialog" aria-label={ask.q}><p>{ask.q}</p><p className="st-2">Enter to go ahead, Esc or Back to cancel.</p></div> : null}

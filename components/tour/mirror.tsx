@@ -17,10 +17,14 @@ import { useWall } from '@/components/stage/use';
 import { signer, verify } from '@/lib/stage/press-client';
 
 const GAP = 100, BEAT = 4000, MOVE_GAP = 33, LOCAL_FOR = 3000;
+/* a copy asks for the slide every BEAT while it shows; the wall copies and sends only while one asked lately. With no
+   copy open (the stage run from the laptop, a phone remote on another scene) the wall serialises nothing: copying the
+   whole slide on every frame of its animations and sending it over the channel was what made the tour slides lag. */
+const HEARD_FOR = BEAT * 2 + 1000;
 const FRAME_STYLE: CSSProperties = { position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 1, touchAction: 'none' };
 type Pt = { k: 'down' | 'move' | 'up'; fx: number; fy: number; scene: string };
 type Frame = { scene: string; cls: string; html: string };
-type Local = { t: 'frame'; f: Frame } | { t: 'pointer'; p: Pt } | { t: 'want' };
+type Local = { t: 'frame'; f: Frame } | { t: 'pointer'; p: Pt } | { t: 'want'; first?: boolean };
 /* the projector's copy, in a window of this same page: the live slide's element by place and scene, and a nudge each
    time it changes, so the copy follows within the same frame (no channel, no cleaning: it is this page's own DOM) */
 const LIVE_TOURS = new Map<string, HTMLElement>();
@@ -42,11 +46,12 @@ export function useSendTour(ref: RefObject<HTMLDivElement | null>, scene: string
     const key = city + ':' + scene;
     LIVE_TOURS.set(key, el); nudge(key);
     const bc = local(city);
-    let lastFar = '', lastNear = '', timer = 0, raf = 0, sent = 0;
+    let lastFar = '', lastNear = '', timer = 0, raf = 0, sent = 0, farAt = 0, nearAt = 0, proj = 0;
+    const farOn = () => Date.now() - farAt < HEARD_FOR, nearOn = () => Date.now() - nearAt < HEARD_FOR;
     const frame = (): Frame => ({ scene, cls: el.className, html: el.innerHTML });
     const far = (force: boolean) => {
       timer = 0;
-      if (!cast) return;
+      if (!cast || !farOn()) return;
       const f = frame();
       if (!force && f.html === lastFar) return;
       lastFar = f.html; sent = Date.now();
@@ -54,22 +59,21 @@ export function useSendTour(ref: RefObject<HTMLDivElement | null>, scene: string
     };
     const near = (force: boolean) => {
       raf = 0;
-      if (!bc) return;
+      if (!bc || !nearOn()) return;
       const f = frame();
       if (!force && f.html === lastNear) return;
       lastNear = f.html;
       bc.postMessage({ t: 'frame', f } satisfies Local);
     };
+    /* the projector's copy in this page follows once a frame, however many changes the frame had */
     const changed = () => {
-      nudge(key);
-      if (!raf) raf = window.requestAnimationFrame(() => near(false));
-      if (!timer) timer = window.setTimeout(() => far(false), Math.max(0, GAP - (Date.now() - sent)));
+      if (!proj) proj = window.requestAnimationFrame(() => { proj = 0; nudge(key); });
+      if (!raf && nearOn()) raf = window.requestAnimationFrame(() => near(false));
+      if (!timer && farOn()) timer = window.setTimeout(() => far(false), Math.max(0, GAP - (Date.now() - sent)));
     };
     const watch = new MutationObserver(changed);
     watch.observe(el, { subtree: true, childList: true, attributes: true, characterData: true });
-    far(true); near(true);
-    const offWant = onCast?.('tour-want', () => far(true));
-    const beat = window.setInterval(() => { far(true); near(true); }, BEAT);
+    const offWant = onCast?.('tour-want', (m) => { const fresh = !farOn() || !!m.first; farAt = Date.now(); if (fresh) far(true); });
 
     /* the remote's pointer; the element it went down on keeps the move and the up, as a captured pointer does */
     let chain = Promise.resolve(), held: Element | null = null, at = { x: 0, y: 0 };
@@ -96,11 +100,11 @@ export function useSendTour(ref: RefObject<HTMLDivElement | null>, scene: string
     });
     if (bc) bc.onmessage = (e: MessageEvent<Local>) => {
       if (e.data?.t === 'pointer' && isPt(e.data.p)) play(e.data.p);
-      else if (e.data?.t === 'want') near(true);
+      else if (e.data?.t === 'want') { const fresh = !nearOn() || !!e.data.first; nearAt = Date.now(); if (fresh) near(true); }
     };
     return () => {
       if (LIVE_TOURS.get(key) === el) LIVE_TOURS.delete(key);
-      watch.disconnect(); window.clearTimeout(timer); window.cancelAnimationFrame(raf); window.clearInterval(beat);
+      watch.disconnect(); window.clearTimeout(timer); window.cancelAnimationFrame(raf); window.cancelAnimationFrame(proj);
       offWant?.(); offPt?.(); bc?.close();
     };
   }, [ref, scene, city, cast, onCast, mirror]);
@@ -155,11 +159,11 @@ export function MirrorTour({ scene, title, city }: { scene: string; title: strin
   }, [onCast, city]);
   /* a copy opened late, or moved to this slide, asks the wall for it now; the pass for the pointer is fetched early */
   useEffect(() => {
-    const want = () => { cast?.('tour-want', {}); bc.current?.postMessage({ t: 'want' } satisfies Local); };
-    want();
+    const want = (first = false) => { cast?.('tour-want', first ? { first: true } : {}); bc.current?.postMessage({ t: 'want', first } satisfies Local); };
+    want(true);
     void signer(city);
-    const t = window.setTimeout(want, 800);
-    return () => window.clearTimeout(t);
+    const t = window.setTimeout(() => want(true), 800), beat = window.setInterval(() => want(), BEAT);
+    return () => { window.clearTimeout(t); window.clearInterval(beat); };
   }, [scene, city, cast]);
 
   const point = (k: Pt['k'], e: React.PointerEvent<HTMLDivElement>) => {

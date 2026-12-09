@@ -1,5 +1,5 @@
 'use client';
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, memo, useEffect, useRef, useState } from 'react';
 import { chapterOf } from '@/lib/tour/slides';
 import type { TourChapter } from '@/lib/tour/types';
 import { ProductBadge } from './badge';
@@ -44,11 +44,13 @@ type Props = { s: { id: string; data: { chapter?: string }; title: string }; ste
 
 /* the remote's copy of the wall never runs the tour (no session, no live requests, no second Realtime order): it draws
    what the wall sends (mirror.tsx) */
-export function TourChapterScene(p: Props) {
+/* the wall draws itself again every second (its clock); a chapter slide reads only its scene, its step and the city,
+   so it is drawn again only when one of those changes */
+export const TourChapterScene = memo(function TourChapterScene(p: Props) {
   const w = useWall();
   if (w.proj) return <ProjectorTour scene={p.s.id} city={p.city.id} />;
   return w.mirror ? <MirrorTour scene={p.s.id} city={p.city.id} title={chapterOf(p.s.data.chapter)?.title ?? p.s.title} /> : <TourChapterLive {...p} />;
-}
+}, (a, b) => a.s.id === b.s.id && a.s.data.chapter === b.s.data.chapter && a.s.title === b.s.title && a.step === b.step && a.city.id === b.city.id);
 
 function TourChapterLive({ s, step, city }: Props) {
   /* the wall's tone: dark, or the console's light projector theme */

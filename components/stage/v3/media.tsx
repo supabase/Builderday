@@ -86,6 +86,25 @@ export function Door({ url, label, addr = true, className }: { url: string; labe
   );
 }
 
+/* The QR cut (the remote's QR key) on Broadcast: over the whole slide between the bands, the code big on the left in
+   our own drawing (Qr above: square modules, the finder rings, the green +), what it is for on the right, the address
+   split where a person reads it. The scene stays underneath; Back to the slide is the same key again. */
+export function QrCut({ url, submit, vote }: { url: string; submit: string; vote: string | null }) {
+  const ls = url ? lines(bare(url), true) : [];
+  return (
+    <div className="v3-qrcut" role="region" aria-label="QR code to the city page">
+      {url ? <div className="v3-qrcut-code"><Qr url={url} /></div> : null}
+      <div className="v3-qrcut-t">
+        <p className="v3-l"><span className="v3-dot v3-dot-on" aria-hidden="true" />Scan with your phone</p>
+        <h1 className="v3-two v3-d"><span>To submit</span><span className="v3-g">and to vote.</span></h1>
+        {ls.length ? <p className="v3-qrcut-a">{ls.map((l, i) => <span key={i}>{l}</span>)}</p> : null}
+        <p className="v3-b">{submit}</p>
+        {vote ? <p className="v3-b v3-g">{vote}</p> : null}
+      </div>
+    </div>
+  );
+}
+
 /* The founders' intro message (lib/stage/video.ts): it plays on its own when the slide comes up (a moment after, once the slide
    is in), with sound, to its end, where it holds the last frame; Next moves on whenever the host presses it. A browser that will not play sound before anyone has clicked
    the wall plays it muted and says so: one click on the wall turns the sound on. */
