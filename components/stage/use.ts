@@ -38,7 +38,12 @@ export function useArrival(scene: string, step: number): number {
 
 /* what every scene can read: the look, the city's name, the place's event, and when its steps appeared */
 /* mirror: the remote's small copy of the wall, which must never act (no tour sessions, no live requests) */
-export type WallCtx = { cfg: StageCfg; name: string; ev: WallEvent; fresh: (i: number) => boolean; reduced: boolean; now: () => number; mirror?: boolean };
+export type WallCtx = { cfg: StageCfg; name: string; ev: WallEvent; fresh: (i: number) => boolean; reduced: boolean; now: () => number; mirror?: boolean;
+  /* proj: the projector's copy in a window of the laptop's own page (projector.tsx); a mirror too */
+  proj?: boolean;
+  /* the stage's channel between the screens (the Realtime driver only) */
+  cast?: (event: string, payload: Record<string, unknown>) => void;
+  onCast?: (event: string, fn: (payload: Record<string, unknown>) => void) => () => void };
 export const Wall = createContext<WallCtx | null>(null);
 export const useWall = () => useContext(Wall)!;
 

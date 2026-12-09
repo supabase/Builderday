@@ -4,7 +4,8 @@
    written; see lib/stage/server.ts. */
 import saved from '@/saved/stage.config.json';
 import { clampStage, type StageCfg } from '@/lib/stage/config';
-import { drive, loadStage, type DriveOut } from '@/lib/stage/server';
+import { drive, loadStage, stageRights, type DriveOut } from '@/lib/stage/server';
+import { pressPass, pressPublicKey } from '@/lib/stage/press-server';
 import { BOARD_VIEWS, LIVE_VIEWS, type CityLive, type Seen, type StageAction } from '@/lib/stage/types';
 
 const KINDS = new Set(['next', 'back', 'jump', 'blank', 'qr', 'chart', 'start', 'add', 'close', 'talk', 'view', 'show', 'live', 'pick']);
@@ -28,4 +29,16 @@ export async function stageDrive(city: string, a: StageAction, seen?: Seen): Pro
 export async function stageCity(city: string): Promise<{ city: CityLive; at: number } | null> {
   const s = await loadStage(String(city), { hidden: false });
   return s ? { city: s.city, at: Date.now() } : null;
+}
+
+/* a pass for this remote's presses on a tour slide, which go straight to the wall (lib/stage/press-server.ts): a host
+   of the city only */
+export async function stagePressPass(city: string, key: { x: string; y: string }): Promise<{ pass: string; sig: string } | null> {
+  if (!key || typeof key.x !== 'string' || typeof key.y !== 'string' || key.x.length > 64 || key.y.length > 64) return null;
+  const who = await stageRights(String(city));
+  return who.drive ? pressPass(String(city), { x: key.x, y: key.y }) : null;
+}
+/* the key the wall checks those passes with (public) */
+export async function stagePressKey(): Promise<JsonWebKey> {
+  return pressPublicKey();
 }
