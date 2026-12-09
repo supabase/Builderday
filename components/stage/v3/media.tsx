@@ -9,7 +9,8 @@ import { useWall } from '../use';
 
 /* A project's clip (the top-to-bottom scroll of its page, from the capture), muted and looping, on the wall. Without
    a clip it is the picture; without either, the frame with the name. Reduced motion shows the clip's first frame. */
-/* still: its picture only (the list beside the Reel, where the big clip is the one moving) */
+/* still: its picture only (beside the Reel, where the big clip is the one moving, and the small rows of the chart and
+   the ranking, too small to read a scrolling page from the room) */
 /* wait: ms before the video starts loading (owner, 2026-12-09: the newest list plays every row): a list of clips loads one
    after another, each over its picture, so the wall never decodes them all in the same frame */
 export function Clip({ p, className, still = false, wait = 0 }: { p: Project; className?: string; still?: boolean; wait?: number }) {

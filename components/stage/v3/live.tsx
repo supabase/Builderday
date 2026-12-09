@@ -195,7 +195,8 @@ function Facts({ p }: { p: P }) {
     </div>
   );
 }
-/* every list plays its rows' clips (owner, 2026-12-09); each starts loading this long after the one above it */
+/* lists play their rows' clips where a picture is big enough to read from the room (owner, 2026-12-09); each starts
+   loading this long after the one above it */
 const STAGGER_MS = 250;
 
 function Overview({ p }: { p: P }) {
@@ -216,7 +217,8 @@ function Overview({ p }: { p: P }) {
 }
 
 function ChartView({ p }: { p: P }) {
-  /* the top six (owner, 2026-12-09: "show more"): the finalists large, 4–6 smaller, every clip playing */
+  /* the top six (owner, 2026-12-09: "show more"): the finalists large with their clips playing, 4–6 smaller with their
+     pictures (too small to read a scrolling page from the room; owner, same day) */
   const hidden = isHidden(p), top = hidden ? [] : p.ranked.ranking.slice(0, 6);
   const legend = useFlip<HTMLOListElement>(top.map((x) => x.p.id).join(','));
   return (
@@ -228,7 +230,7 @@ function ChartView({ p }: { p: P }) {
         <ol className="v3-cv-legend" ref={legend}>
           {top.map((r, i) => (
             <li key={r.p.id} data-k={r.p.id} data-out={i >= EVENT.finalists ? '' : undefined} style={{ ['--lane' as string]: lane(i + 1) }}>
-              <Clip p={r.p} wait={i * STAGGER_MS} />
+              <Clip p={r.p} still={i >= EVENT.finalists} wait={i * STAGGER_MS} />
               <span className="v3-cv-n"><b className="v3-num">{r.tie ? '=' : i + 1}</b><Fav p={r.p} /><span>{r.p.name}</span></span>
               <span className="v3-cv-v v3-num">{r.v}<span className="v3-dim"> {r.v === 1 ? 'vote' : 'votes'}</span></span>
             </li>
@@ -274,7 +276,7 @@ function RankingView({ p }: { p: P }) {
             <li key={r.p.id} data-k={r.p.id}>
               {/* the place column is kept while the numbers hide, so the picture and the name stay in their own columns */}
               <span className="v3-rk-p2 v3-num">{hidden ? '' : r.tie ? '=' : fin + i + 1}</span>
-              <Clip p={r.p} wait={(fin + i) * STAGGER_MS} />
+              <Clip p={r.p} still />
               <span className="v3-stand-n"><Fav p={r.p} /><span className="v3-trunc">{r.p.name}</span></span>
               <span className="v3-stand-v v3-num">{val(r)}</span>
             </li>
