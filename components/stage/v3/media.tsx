@@ -4,16 +4,29 @@ import { introUrl, type VideoLang } from '@/lib/stage/video';
 import qrcode from 'qrcode-generator';
 import type { Project } from '@/lib/data';
 import { bare, Pic } from '../parts';
+import { Picture } from '@/components/pictures/picture';
 import { useWall } from '../use';
 
 /* A project's clip (the top-to-bottom scroll of its page, from the capture), muted and looping, on the wall. Without
    a clip it is the picture; without either, the frame with the name. Reduced motion shows the clip's first frame. */
-/* still: its picture only (the wall plays four clips at most at once; research, 2026-12-09: people follow about four
-   moving things) */
-export function Clip({ p, className, still = false }: { p: Project; className?: string; still?: boolean }) {
+/* still: its picture only (the list beside the Reel, where the big clip is the one moving) */
+/* wait: ms before the video starts loading (owner, 2026-12-09: the newest list plays every row): a list of clips loads one
+   after another, each over its picture, so the wall never decodes them all in the same frame */
+export function Clip({ p, className, still = false, wait = 0 }: { p: Project; className?: string; still?: boolean; wait?: number }) {
   const { reduced } = useWall();
+  const [go, setGo] = useState(wait <= 0);
+  useEffect(() => {
+    if (go || still || !p.clip) return;
+    const t = setTimeout(() => setGo(true), wait);
+    return () => clearTimeout(t);
+  }, [go, still, wait, p.clip]);
   if (!p.clip || still) return <Pic p={p} className={'v3-clip' + (className ? ' ' + className : '')} />;
-  return <span className={'v3-clip' + (className ? ' ' + className : '')}><Video src={p.clip} poster={p.image} reduced={reduced} /></span>;
+  return (
+    <span className={'v3-clip' + (className ? ' ' + className : '')}>
+      {p.image ? <Picture p={p} cls="st-pic-img" /> : null}
+      {go ? <Video src={p.clip} poster={p.image} reduced={reduced} /> : null}
+    </span>
+  );
 }
 
 /* The clip's video (owner, 2026-12-09: changing projects "goes then goes away same for replays"):

@@ -458,7 +458,7 @@
 .v3-reel-m[data-out] .v3-reel-t { opacity: 0; transition: opacity calc(var(--st-enter) * 0.4) cubic-bezier(0.4, 0, 1, 1); }
 .v3-reel-m:not([data-out]) .v3-reel-t { animation: v3-in var(--st-enter) var(--ease) calc(var(--st-enter) * 0.4) backwards; }
 /* a clip shows once it has a frame; a replay's last frame (the canvas) fades off the new start */
-.v3-clip video { opacity: 0; transition: opacity calc(var(--st-enter) * 0.6) var(--ease); }
+.v3-clip video { position: absolute; inset: 0; opacity: 0; transition: opacity calc(var(--st-enter) * 0.6) var(--ease); }
 .v3-clip video[data-ready] { opacity: 1; }
 .v3-clip-cap { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; opacity: 0; pointer-events: none; transition: opacity var(--st-enter) cubic-bezier(0.45, 0, 0.55, 1); }
 .v3-clip-cap[data-on] { opacity: 1; transition: none; }
