@@ -32,7 +32,7 @@ export type SnapEntry = {
   fin?: number | null;
   /* read from the demo page after submitting: its icon, a clip of it scrolled top to bottom, the Supabase products it
      called; null or empty until the capture is in */
-  favicon?: string | null; clip?: string | null; products?: string[];
+  favicon?: string | null; clip?: string | null; clipMs?: number | null; products?: string[];
   /* reactions by kind; empty while the city's counts are hidden */
   reacts?: Partial<Record<string, number>>;
 };

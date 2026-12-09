@@ -39,8 +39,8 @@ export type SceneRow = { id: string; city: string; position: number; kind: Scene
 export type BoardView = 'arrivals' | 'pulse' | 'top10' | 'chart' | 'moments' | 'world';
 export const BOARD_VIEWS: [BoardView, string][] = [['arrivals', 'Latest'], ['pulse', 'Pulse'], ['top10', 'Top 10'], ['chart', 'Chart'], ['moments', 'Moments'], ['world', 'Cities']];
 /* Live's views: auto (the wall moves between them), overview, chart, ranking, spot (one project) */
-export type LiveView = 'auto' | 'overview' | 'chart' | 'ranking' | 'spot';
-export const LIVE_VIEWS: [LiveView, string][] = [['auto', 'Auto'], ['overview', 'Overview'], ['chart', 'Chart'], ['ranking', 'Ranking'], ['spot', 'Spotlight']];
+export type LiveView = 'auto' | 'overview' | 'chart' | 'ranking' | 'reel' | 'spot';
+export const LIVE_VIEWS: [LiveView, string][] = [['auto', 'Auto'], ['overview', 'Overview'], ['chart', 'Chart'], ['ranking', 'Ranking'], ['reel', 'Projects'], ['spot', 'Spotlight']];
 /* live: the view a host set (null or auto: the wall's own); pick: the project a host put in the spotlight (its id), and
    when (it lets go after a minute) */
 export type StageTimer = { ends_at?: number | null; paused_left?: number | null; qr?: boolean; deadline?: number | null; view?: BoardView | null; show?: number | null; live?: LiveView | null; pick?: string | null; pick_at?: number | null };

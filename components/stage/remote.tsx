@@ -9,6 +9,7 @@ import { clampStage, isCover, type StageCfg } from '@/lib/stage/config';
 import savedStage from '@/saved/stage.config.json';
 import { placeTime } from '@/lib/stage/rows';
 import { BD_WALL, hasVote, type WallEvent } from '@/lib/stage/event';
+import { EVENT } from '@/lib/day-data';
 import { mmss, talkLeft, talkText } from './parts';
 import { at } from '@/lib/routes';
 import { useAwake, useSecond, useSnap } from './use';
@@ -101,6 +102,12 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
   const t = snap.row.timer, liveOn = !boards && s?.kind === 'building';
   const pickLeft = t.pick && t.pick_at ? Math.min(PICK_HOLD, Math.max(0, PICK_HOLD - (now - t.pick_at))) : 0, picked = pickLeft > 0 ? entries?.find((e) => e.id === t.pick) ?? null : null;
   const views = LIVE_VIEWS.filter(([v]) => v !== 'spot' && (v !== 'chart' || hasVote(event)));
+  /* Chart and Ranking wait for the vote numbers (owner, 2026-12-09: "useless ... without votes to show"): off until the
+     counts show, and on by themselves at that second. Projects stays on (Auto plays it before the votes too). The keys
+     keep their places. */
+  const countsAt = c.build_start === null ? Infinity : c.build_start + (EVENT.showAt ?? 60) * 60000;
+  const counted = now >= countsAt || (!!c.vote_end && now >= c.vote_end);
+  const waits = (v: string) => !counted && (v === 'chart' || v === 'ranking');
   const found = (entries ?? []).filter((e) => !q.trim() || (e.name + ' ' + e.by).toLowerCase().includes(q.trim().toLowerCase()));
   if (s?.kind === 'top3') {
     ctl.push({ label: step + 1 < TOP3_STEPS.length ? TOP3_STEPS[step + 1] : 'All three revealed', a: { t: 'next' }, off: step + 1 >= TOP3_STEPS.length });
@@ -142,7 +149,7 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
     <div className="rm" data-link={snap.link} data-screens={snap.screens > 0 ? '' : undefined} data-alone={go && snap.screens === 0 ? '' : undefined}>
       {/* under the question or the list nothing can be reached, by touch or by keyboard */}
       <div className="rm-main" inert={!!shown || list || picker}>
-      <div className="rm-bar"><p className="rm-status" role="status" aria-live="polite"><span className="rm-dot" aria-hidden="true" />{status}</p><a className="rm-desk" href={at('/desk?city=' + encodeURIComponent(c.id))}>Desk</a></div>
+      <div className="rm-bar"><p className="rm-status" role="status" aria-live="polite"><span className="rm-dot" aria-hidden="true" />{status}</p><a className="rm-desk" href={at('/desk?city=' + encodeURIComponent(c.id))} target="_blank" rel="noreferrer">Desk</a></div>
       {go && snap.screens === 0 ? (
         <div className="rm-alone" role="status">
           <b>No screen connected</b>
@@ -161,7 +168,7 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
         <p className="rm-next">Next: <b>{nextLabel}</b></p>
       </header>
       {s?.notes ? <p className="rm-notes">{s.notes}</p> : <div className="rm-notes" />}
-      {s?.kind === 'top3' ? <ComingUp top={top} /> : null}
+      {s?.kind === 'top3' ? <ComingUp top={top} city={c.id} /> : null}
       {ctl.length ? (
         <div className="rm-ctl">
           {ctl.map((k, j) => <button key={k.a.t + j} type="button" className="rm-k" data-pri={k.pri ? '' : undefined} aria-pressed={k.on === undefined ? undefined : k.on} disabled={!go || k.off} onClick={(e) => press(k.a, e.timeStamp)}>{k.label}{k.time ? <> · <span className="rm-num">{k.time}</span></> : null}</button>)}
@@ -170,7 +177,7 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
       {liveOn ? (
         <div className="rm-live">
           <div className="rm-views" role="group" aria-label="What the wall shows">
-            {views.map(([v, l]) => <button key={v} type="button" className="rm-k" aria-pressed={!pickLeft && (t.live ?? 'auto') === v} disabled={!go} onClick={() => press({ t: 'live', v })}>{l}</button>)}
+            {views.map(([v, l]) => <button key={v} type="button" className="rm-k" aria-pressed={!pickLeft && (t.live ?? 'auto') === v} disabled={!go || waits(v)} title={waits(v) ? 'From minute ' + (EVENT.showAt ?? 60) + ', when the votes show' : undefined} onClick={() => press({ t: 'live', v })}>{l}</button>)}
           </div>
           {/* one slot for both states, so no key below it ever moves */}
           <div className="rm-spot" data-on={pickLeft ? '' : undefined}>
@@ -249,7 +256,8 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
 
 /* Top 3 on the remote: the three the host is about to call up, in the order they come (third first), with what each
    built and its demo to open, so the host can find them in the room and check the demo works before they go on */
-function ComingUp({ top }: { top: TopEntry[] | null }) {
+/* the desk opens in a new tab, so the stage (and the projector's window it feeds) stays where it is */
+function ComingUp({ top, city }: { top: TopEntry[] | null; city: string }) {
   const set = !!top?.length && top.every((e) => e.place !== null);
   return (
     <section className="rm-up" aria-label="Coming up">
@@ -266,6 +274,7 @@ function ComingUp({ top }: { top: TopEntry[] | null }) {
           ))}
         </ol>
       ) : null}
+      {top?.length ? <a className="rm-k rm-up-desk" href={at('/desk?city=' + encodeURIComponent(city) + '&tab=entries')} target="_blank" rel="noreferrer">{set ? 'Change 1st to 3rd on the desk' : 'Set 1st to 3rd on the desk'}</a> : null}
     </section>
   );
 }

@@ -69,7 +69,7 @@ function liveSched(base: Sched, cities: SnapCity[], nowMin: number, pickAfter = 
 
 /* ---------------- entries ---------------- */
 function projectOf(e: SnapEntry): Project {
-  return { id: e.no, name: e.name, pitch: e.pitch, handle: e.by || '', repo: (e.repo || '').replace(/^https?:\/\//, ''), demo: e.url.replace(/^https?:\/\//, ''), image: e.picture || undefined, slug: e.slug, favicon: e.favicon || undefined, clip: e.clip || undefined, products: e.products?.length ? e.products : undefined, reacts: e.reacts };
+  return { id: e.no, name: e.name, pitch: e.pitch, handle: e.by || '', repo: (e.repo || '').replace(/^https?:\/\//, ''), demo: e.url.replace(/^https?:\/\//, ''), image: e.picture || undefined, slug: e.slug, favicon: e.favicon || undefined, clip: e.clip || undefined, clipMs: e.clipMs ?? undefined, products: e.products?.length ? e.products : undefined, reacts: e.reacts };
 }
 /* a snapshot's steps grouped by entry, in their own order, once per steps array (a snapshot is never changed once read) */
 const NO_STEPS: SnapStep[] = [];

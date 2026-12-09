@@ -28,7 +28,7 @@ export const RULES_PAGE: Section[] = [
     body: [
       { list: [
         'There is no theme. Build anything you want.',
-        'Your project must use at least two of these Supabase features: Database, Auth, Storage, Edge Functions or Realtime. Projects that use fewer than two are disqualified. Adding the Supabase client to a file does not count.',
+        'Your project must use at least one of these Supabase features: Database, Auth, Storage, Edge Functions or Realtime. Projects that use none are disqualified. Adding the Supabase client to a file does not count.',
         'You have to build your project during the event. Come with an idea, not with a plan. No code, no screens, no tables, no diagrams, no prompts written before today.',
         'You can use any AI tool you like.',
         'If you do not know how to add a Supabase feature, use [supabase.com/library](https://supabase.com/library). It has ready-made blocks for sign-in, file upload, realtime chat and more, and you add one to your project with a single command. It also has ready-made prompts you can copy and give to your AI agent.',

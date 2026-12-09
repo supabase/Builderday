@@ -37,6 +37,33 @@ import { PROOF_COPY } from "./proofs.copy";
 
 /* ── opener ─────────────────────────────────────────────────────────── */
 
+/* What the live chapters read on arrival (the people to sign in as, the notes, the bucket's objects), asked once while
+   the tour runs and kept, so each slide comes up whole instead of filling in half a second later. A kept answer is
+   used for twenty minutes (the people's tokens last an hour); a slide's own presses still ask afresh. */
+type KeptAnswer<T> = { at: number; flight: Promise<T | null>; value: T | null };
+const KEPT = new Map<string, KeptAnswer<unknown>>();
+const KEEP_FOR = 20 * 60 * 1000;
+function keep<T>(key: string, ask: () => Promise<T | null>): KeptAnswer<T> {
+  const old = KEPT.get(key) as KeptAnswer<T> | undefined;
+  if (old && Date.now() - old.at < KEEP_FOR && (old.value !== null || !old.flight)) return old;
+  const k: KeptAnswer<T> = { at: Date.now(), value: old?.value ?? null, flight: Promise.resolve(null) };
+  k.flight = ask().then((v) => { if (v !== null) k.value = v; else KEPT.delete(key); return v; }).catch(() => { KEPT.delete(key); return null; });
+  KEPT.set(key, k as KeptAnswer<unknown>);
+  return k;
+}
+const keptValue = <T,>(key: string): T | null => (KEPT.get(key)?.value as T | null | undefined) ?? null;
+const postJson = <T,>(path: string, pick: (j: Record<string, unknown>) => T | undefined) => () =>
+  tourFetch(path, { method: "POST" }).then((r) => (r.ok ? r.json() : null)).then((j) => (j ? pick(j as Record<string, unknown>) ?? null : null));
+const askPeople = () => keep<TablePerson[]>("people", postJson("/api/tour/table/people", (j) => j.people as TablePerson[] | undefined));
+const askNotes = () => keep<TeamNote[]>("notes", postJson("/api/tour/notes", (j) => j.rows as TeamNote[] | undefined));
+const askObjects = (slug: string) => keep<BucketObject[]>("objects:" + slug, () =>
+  tourFetch(`/api/tour/objects?slug=${slug}`).then((r) => (r.ok ? r.json() : null)).then((j: { objects?: BucketObject[] } | null) => j?.objects ?? null));
+/* the tour calls this as soon as it has its session, from whichever chapter shows first */
+export function prefetchTour(session: string | null) {
+  void prefetchStats(); askPeople(); askNotes();
+  if (session) askObjects(session);
+}
+
 /* The opener's facts and logos: fetched once per page and kept (in memory and in localStorage), so the chapter paints
    at once on any visit after the first. prefetchStats() starts it early: the tour calls it when any chapter shows. */
 const STATS_KEY = "tour-stats-v1";
@@ -659,22 +686,16 @@ type TablePerson = { key: string; name: string; sub: string; token: string };
 export function AuthTableProof() {
   const t = useCopy(PROOF_COPY);
   const kept = useSharedTable();
-  const [people, setPeople] = useState<TablePerson[] | null>(null);
+  const [people, setPeople] = useState<TablePerson[] | null>(() => keptValue<TablePerson[]>("people"));
   const [who, setWho] = useState<string>(WORLD_CAST[0].key);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
-    void (async () => {
-      try {
-        const res = await tourFetch("/api/tour/table/people", { method: "POST" });
-        const json = (await res.json()) as { people?: TablePerson[]; error?: string };
-        if (!res.ok || !json.people) throw new Error(json.error ?? "sign-in failed");
-        if (live) setPeople(json.people);
-      } catch (e) {
-        if (live) setError(e instanceof Error ? e.message : "sign-in failed");
-      }
-    })();
+    void askPeople().flight.then((v) => {
+      if (!live) return;
+      if (v) setPeople((p) => p ?? v); else setError((e) => e ?? "sign-in failed");
+    });
     return () => {
       live = false;
     };
@@ -736,8 +757,8 @@ const TEAM_NOTES_POLICY = `create policy "notes are their owner's"
 export function TeamNotesProof() {
   const t = useCopy(PROOF_COPY);
   const { supabaseUrl: restUrl, publishableKey: anonKey } = useTenant();
-  const [notes, setNotes] = useState<TeamNote[] | null>(null);
-  const [people, setPeople] = useState<TablePerson[] | null>(null);
+  const [notes, setNotes] = useState<TeamNote[] | null>(() => keptValue<TeamNote[]>("notes"));
+  const [people, setPeople] = useState<TablePerson[] | null>(() => keptValue<TablePerson[]>("people"));
   const [asks, setAsks] = useState<Record<string, TeamAsk>>({});
   const [active, setActive] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -746,18 +767,11 @@ export function TeamNotesProof() {
   useEffect(() => {
     let live = true;
     void (async () => {
-      try {
-        const [n, p] = await Promise.all([
-          tourFetch("/api/tour/notes", { method: "POST" }).then((r) => r.json()),
-          tourFetch("/api/tour/table/people", { method: "POST" }).then((r) => r.json()),
-        ]);
-        if (!live) return;
-        if (!n.rows || !p.people) throw new Error(n.error ?? p.error ?? "load failed");
-        setNotes(n.rows as TeamNote[]);
-        setPeople(p.people as TablePerson[]);
-      } catch (e) {
-        if (live) setError(e instanceof Error ? e.message : "load failed");
-      }
+      const [n, p] = await Promise.all([askNotes().flight, askPeople().flight]);
+      if (!live) return;
+      if (!n || !p) { setError("load failed"); return; }
+      setNotes((x) => x ?? n);
+      setPeople((x) => x ?? p);
     })();
     return () => {
       live = false;
@@ -1034,7 +1048,7 @@ export function StorageProof({ sessionSlug }: { sessionSlug: string | null }) {
   const [error, setError] = useState<string | null>(null);
   const grabOffset = useRef({ dx: 0, dy: 0 });
   const previewUrlRef = useRef<string | null>(null);
-  const [objects, setObjects] = useState<BucketObject[] | null>(null);
+  const [objects, setObjects] = useState<BucketObject[] | null>(() => (sessionSlug ? keptValue<BucketObject[]>("objects:" + sessionSlug) : null));
   const [objectsError, setObjectsError] = useState<string | null>(null);
   // Distinguish a click from a drag: any real movement suppresses the
   // click-to-upload fallback so repositioning a file never uploads it.
@@ -1059,6 +1073,7 @@ export function StorageProof({ sessionSlug }: { sessionSlug: string | null }) {
       }
       const json = (await res.json()) as { objects: BucketObject[] };
       setObjects(json.objects);
+      KEPT.set("objects:" + sessionSlug, { at: Date.now(), flight: Promise.resolve(json.objects), value: json.objects });
       setObjectsError(null);
     } catch {
       setObjectsError("the listing never reached the platform");
@@ -1284,7 +1299,7 @@ export function StorageProof({ sessionSlug }: { sessionSlug: string | null }) {
                   src={result?.signedUrl ?? preview ?? undefined}
                   alt={t.uploadedAlt}
                   className={cn(
-                    "h-28 w-full border object-cover transition-[transform,opacity,border-color] duration-300",
+                    "h-28 w-full border object-cover transition-[transform,translate,scale,opacity,border-color] duration-300",
                     flying
                       ? "scale-90 opacity-0"
                       : busy
@@ -1682,7 +1697,7 @@ export function EnrichProof({ sessionSlug }: { sessionSlug: string | null }) {
       <p
         data-testid="tour-enrich-thesis"
         className={cn(
-          "flex items-center gap-3 text-sm transition-[transform,opacity] duration-[450ms] ease-[cubic-bezier(0.32,0.72,0,1)]",
+          "flex items-center gap-3 text-sm transition-[transform,translate,scale,opacity] duration-[450ms] ease-[cubic-bezier(0.32,0.72,0,1)]",
           phase === "idle" || phase === "sent"
             ? "translate-y-1 opacity-0"
             : "translate-y-0 opacity-100"
@@ -1944,11 +1959,16 @@ export function RealtimeDuet({
        told by the database, and a single shared subscription would only prove
        that one was. */
     const feeds: { unsubscribe: () => void }[] = [];
-    void createClient()
-      .auth.getSession()
-      .then(({ data }: { data: { session: { access_token: string } | null } }) => {
-        const token = data.session?.access_token;
-        if (disposed || !token) return;
+    /* The browser holds no tour sign-in of its own, so the server hands over
+       the order's customer's token (GET /api/tour/order). Without one the
+       feeds were never opened and the beat always ended in "no event". */
+    void tourFetch("/api/tour/order")
+      .then((res) => (res.ok ? (res.json() as Promise<{ token?: string }>) : null))
+      .catch(() => null)
+      .then((body) => {
+        const token = body?.token;
+        if (disposed) return;
+        if (!token) { setWalError("the live feed could not sign in"); return; }
         supabaseA.realtime.setAuth(token);
         supabaseB.realtime.setAuth(token);
         for (const [peer, which] of [
@@ -2075,13 +2095,16 @@ export function RealtimeDuet({
   // performance.now() as an impure call "during render" for any nested
   // function declaration it can't prove is deferred to an event handler.
   const moveTile = useCallback(
-    (id: string, clientX: number, clientY: number) => {
+    (id: string, clientX: number, clientY: number, tileEl?: HTMLElement) => {
       const rect = sceneARef.current?.getBoundingClientRect();
       if (!rect) return;
-      // Offsets put the pointer near the tile's centre; the ceilings keep a
-      // w-32 tile inside the pane.
-      const x = Math.min(70, Math.max(0, ((clientX - rect.left) / rect.width) * 100 - 14));
-      const y = Math.min(76, Math.max(0, ((clientY - rect.top) / rect.height) * 100 - 10));
+      // Offsets put the pointer near the tile's centre; the ceilings come from
+      // the tile's own size, so a card dropped low never covers the pane's
+      // footer line (a fixed 76% let a two-line card run past the board).
+      const maxX = tileEl ? Math.max(0, 100 - (tileEl.offsetWidth / rect.width) * 100) : 70;
+      const maxY = tileEl ? Math.max(0, 100 - (tileEl.offsetHeight / rect.height) * 100) : 76;
+      const x = Math.min(maxX, Math.max(0, ((clientX - rect.left) / rect.width) * 100 - 14));
+      const y = Math.min(maxY, Math.max(0, ((clientY - rect.top) / rect.height) * 100 - 10));
       setPositions((p) => ({ ...p, [id]: { x, y } }));
       if (degraded) {
         // Survival mode: mirror locally so the story survives; receipts
@@ -2149,6 +2172,7 @@ export function RealtimeDuet({
           place={places?.[0]}
           conn={connA}
           connLabel={connLabel[connA]}
+          connAll={Object.values(connLabel)}
           connTestid="duet-conn-a"
           pending={walFiring}
           foot={t.present(presence)}
@@ -2168,7 +2192,7 @@ export function RealtimeDuet({
                   (e.target as HTMLElement).setPointerCapture(e.pointerId);
                 }}
                 onPointerMove={(e) => {
-                  if (heldTile === tile.id) moveTile(tile.id, e.clientX, e.clientY);
+                  if (heldTile === tile.id) moveTile(tile.id, e.clientX, e.clientY, e.currentTarget);
                 }}
                 onPointerUp={() => releaseTile(tile.id)}
                 style={{ left: `${positions[tile.id].x}%`, top: `${positions[tile.id].y}%` }}
@@ -2197,6 +2221,7 @@ export function RealtimeDuet({
           place={places?.[1]}
           conn={connB}
           connLabel={connLabel[connB]}
+          connAll={Object.values(connLabel)}
           connTestid="duet-conn-b"
           pending={walFiring}
           foot={t.present(presence)}
@@ -2278,6 +2303,7 @@ function DuetPane({
   role,
   conn,
   connLabel,
+  connAll = [],
   connTestid,
   foot,
   foot2,
@@ -2293,6 +2319,8 @@ function DuetPane({
   role: string;
   conn: ConnState;
   connLabel: string;
+  /* every label the state can show: the space is kept for the widest, so "Joining" turning into "Subscribed" moves nothing */
+  connAll?: string[];
   connTestid: string;
   foot: string;
   foot2: string;
@@ -2358,7 +2386,11 @@ function DuetPane({
               conn === "live" ? "bg-brand" : conn === "reconnecting" ? "animate-pulse bg-destructive" : "bg-muted-foreground"
             )}
           />
-          <span data-testid={connTestid}>{connLabel}</span>
+          <span className="grid justify-items-start">
+            {[connLabel, ...connAll.filter((l) => l !== connLabel)].map((l, i) => (
+              <span key={l} style={{ gridArea: "1 / 1", visibility: i === 0 ? undefined : "hidden" }} aria-hidden={i === 0 ? undefined : true} data-testid={i === 0 ? connTestid : undefined}>{l}</span>
+            ))}
+          </span>
         </span>
       </div>
       {children}
