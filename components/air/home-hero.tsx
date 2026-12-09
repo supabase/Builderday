@@ -3,7 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { CITIES, EVENT, HAS_FINAL, citiesLine } from '@/lib/day-data';
 import type { HomeCity, HomeWorld } from '@/lib/home';
-import { hhmm } from '@/lib/format';
+import { inMin } from '@/lib/format';
 import { useSecond, type DayClock } from '@/components/board/clock';
 import { focusCity } from '@/components/board/day-model';
 import { finalCount } from '@/components/home/final-parts';
@@ -22,7 +22,7 @@ const ink = (xs: HomeCity[]) => and(xs.map((x) => <b key={x.id}>{x.name}</b>));
 /* the news, one or two sentences true now, cities in ink and the rest dimmed */
 function homeNews(W: HomeWorld): ReactNode {
   const next = W.cs.filter((x) => x.state === 'next').sort((a, b) => a.start - b.start)[0];
-  const at = (x: HomeCity) => hhmm(x.start + x.city.offset);
+  const at = (x: HomeCity) => inMin(x.start - W.now);
   if (W.picked) return <><b>{W.final.p.name}</b> wins {EVENT.short}.</>;
   if (W.allDone) return <>All {W.cs.length} cities are closed. <b>{W.cs.length * EVENT.finalists} projects</b> are in the final.</>;
   if (W.live.length) {
@@ -31,12 +31,12 @@ function homeNews(W: HomeWorld): ReactNode {
       <>
         {b.length ? <>{ink(b)} {b.length > 1 ? 'are' : 'is'} building now. </> : null}
         {v.length ? <>{ink(v)} {v.length > 1 ? 'are in their' : 'is in its'} last votes. </> : null}
-        {next ? <><b>{next.name}</b> opens next, at {at(next)} local.</> : <>It is the last city of the day.</>}
+        {next ? <><b>{next.name}</b> opens next, {at(next)}.</> : <>It is the last city of the day.</>}
       </>
     );
   }
-  if (!W.done.length) { const f = next ?? W.cs[0]; return <>The day starts at {at(f)} in <b>{f.name}</b>.</>; }
-  return <>{CITIES.length === 1 ? CITIES[0].name + (W.done.length ? ' has closed. ' : ' is still to close. ') : W.done.length + ' of ' + CITIES.length + ' cities have closed. '}{next ? <><b>{next.name}</b> opens next, at {at(next)} local.</> : null}</>;
+  if (!W.done.length) { const f = next ?? W.cs[0]; return <>The day starts in <b>{f.name}</b>, {at(f)}.</>; }
+  return <>{CITIES.length === 1 ? CITIES[0].name + (W.done.length ? ' has closed. ' : ' is still to close. ') : W.done.length + ' of ' + CITIES.length + ' cities have closed. '}{next ? <><b>{next.name}</b> opens next, {at(next)}.</> : null}</>;
 }
 
 const hms = (min: number) => { const t = Math.max(0, Math.floor(min * 60)); return [Math.floor(t / 3600), Math.floor(t / 60) % 60, t % 60].map((n) => String(n).padStart(2, '0')).join(':'); };
@@ -81,8 +81,8 @@ export function HomeHero({ W, clock, first, href, mine }: {
       ]} />}
       {W.picked || W.allDone ? null : (
         <div className="oa-hh-clock">
-          <p className="oa-hh-ck">{fx.state === 'next' && fx.held ? <>{fx.name} <span>building starts soon</span></> : <>{fx.name} <span>{what} at {hhmm((fx.state === 'next' ? fx.start : fx.end) + fx.city.offset)} local</span></>}</p>
-          <LeftLine clock={clock} first={first} until={fx.state === 'next' ? fx.start : fx.end} words={fx.state === 'next' ? 'until it opens' : 'left to build and vote'} />
+          <p className="oa-hh-ck">{fx.state === 'next' && fx.held ? <>{fx.name} <span>building starts soon</span></> : <>{fx.name} <span>{what} {inMin((fx.state === 'next' ? fx.start : fx.end) - W.now)}</span></>}</p>
+          {fx.state === 'next' && fx.held ? null : <LeftLine clock={clock} first={first} until={fx.state === 'next' ? fx.start : fx.end} words={fx.state === 'next' ? 'until it opens' : 'left to build and vote'} />}
         </div>
       )}
       <div className="oa-face-acts">

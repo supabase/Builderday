@@ -53,7 +53,7 @@
 .stc-sb-ink, .sw[data-tone="light"] .stc-sb:not(.stc-sb-ink) { display: none; }
 .sw[data-tone="light"] .stc-sb-ink { display: block; }
 .stc-x { font-size: calc(32 * var(--px)); }
-.stc-pt { height: calc(var(--h, 32) * var(--px)); width: auto; display: block; }
+.stc-pt { height: calc(40 * var(--px)); max-width: calc(300 * var(--px)); width: auto; display: block; object-fit: contain; object-position: left center; }
 
 .stc-guide { position: absolute; left: calc(50% - 0.75 * var(--px)); top: 0; bottom: 0; width: calc(1.5 * var(--px)); background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--ink) 13%, transparent) 0 calc(10 * var(--px)), transparent calc(10 * var(--px)) calc(20 * var(--px))); }
 .sw:not([data-dir="cover"]) .stc-guide { display: none; }

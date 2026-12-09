@@ -19,6 +19,7 @@ import { isVideoLang, langOf } from '@/lib/stage/video';
 import { SupabaseTour } from './supabase';
 import { How } from './how';
 import { Tour } from './tour';
+import { DitherPhoto } from './dither-photo';
 import './v3.css';
 import { TourChapterScene } from '@/components/tour/scene';
 
@@ -129,8 +130,7 @@ function Speaker(p: P) {
         {d.role ? <p className="v3-b v3-role">{d.role}</p> : null}
         {d.line ? <p className="v3-b v3-quote">“{d.line}”</p> : null}
       </div>
-      {/* eslint-disable-next-line @next/next/no-img-element -- a speaker's picture from the deck, any address */}
-      {d.picture ? <img className="v3-speaker-p" src={d.picture} alt="" /> : null}
+      {d.picture ? <DitherPhoto className="v3-speaker-p" src={d.picture} /> : null}
     </div>
   );
 }
@@ -184,7 +184,7 @@ function Prizes({ step }: P) {
           <Label>Global</Label>
           <ol className="v3-rows v3-rows-3">
             {PRIZE_SHEET.global.slice(0, 3).map((g, i) => (
-              <li key={i}><span className="v3-n">{String(i + 1).padStart(2, '0')}</span><span className="v3-b v3-ink">{ORD[i]}</span><span className="v3-b v3-dim">{g.thing}</span></li>
+              <li key={i}><span className="v3-n">{String(i + 1).padStart(2, '0')}</span><span className="v3-b v3-ink">{ORD[i]}</span><span className="v3-b"><span className={i === 0 ? 'v3-gr' : 'v3-ink'}>{g.thing}</span><span className="v3-dim"> and {'$' + g.credits.toLocaleString('en-US')} Supabase{g.partner ? ' + $' + g.partner.credits.toLocaleString('en-US') + ' ' + g.partner.name : ''} credits</span></span></li>
             ))}
           </ol>
         </In>

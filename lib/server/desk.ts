@@ -678,6 +678,8 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       if (!cv?.vote_end || Date.parse(cv.vote_end as string) > Date.now()) return { ok: false, error: 'Voting is still open in this place, so its finalists are not final yet.', status: 409 };
       const { data: e } = await db.from('entries').select('id, name').eq('city', city!).eq('no', Number(a.no)).is('hidden_at', null).maybeSingle();
       if (!e) return { ok: false, error: 'That entry is not in this place, or it is hidden.', status: 404 };
+      /* only a city's finalists (its top by votes) can be picked */
+      if (!(await topByVotes(city!)).top.some((t) => t.no === Number(a.no))) return { ok: false, error: 'Only a top 3 project of its place can be picked.', status: 409 };
       /* a project holds one place; moving it frees the one it had */
       await db.from('pick').delete().eq('event', event!).eq('entry', e.id);
       const { error } = await db.from('pick').upsert({ event, place, entry: e.id, set_by: d.person.id, at: new Date().toISOString() }, { onConflict: 'event,place' });
@@ -858,9 +860,11 @@ export async function topWaiting(city: string): Promise<{ no: number; name: stri
   const { data: c } = await db.from('cities').select('event').eq('id', city).maybeSingle();
   const f = c ? (await eventById(c.event as string))?.f : null;
   if (!f) return [];
-  const [{ data: rows }, st] = await Promise.all([db.from('entries').select(ENTRY_COLS).eq('city', city).is('hidden_at', null).is('held_at', null), placeStuffing(city)]);
+  const [{ data: rows }, st] = await Promise.all([db.from('entries').select(ENTRY_COLS).eq('city', city).is('hidden_at', null), placeStuffing(city)]);
   const list = ((rows || []) as Row[]).map((e) => entryOfRow(e, false, st));
-  return byVotes(list, f).slice(0, f.finalists).filter((e) => e.check && waiting(e.check.standing)).map((e) => ({ no: e.no, name: e.name }));
+  /* the top as the hosts order it (held entries count, as in topByVotes), so a host's hold stops the call-up rather than
+     quietly moving the next entry up */
+  return byVotes(list, f).slice(0, f.finalists).filter((e) => e.held || (e.check && waiting(e.check.standing))).map((e) => ({ no: e.no, name: e.name }));
 }
 
 /* the place's top by votes as the public pages count them (the scouts' votes at their weight, the host's order in a

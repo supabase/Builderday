@@ -1,7 +1,8 @@
 'use client';
-/* A picture for the stage, from a file or an address: a speaker's photo, a product's picture, a partner's logo. Upload
-   puts the file in the stage's bucket and fills in its address; the address can still be typed or pasted. A preview
-   shows what the wall will draw, in the file's own colours. */
+/* A picture for the stage, from a file only: a speaker's photo, a product's picture, a partner's logo. Upload puts the
+   file in the stage's bucket and keeps its address; there is no address to type (owner, 2026-12-09), so every picture
+   lives in our bucket and the wall can always read it. A preview shows what the wall will draw, in the file's own
+   colours. */
 import { useId, useRef, useState } from 'react';
 import { at } from '@/lib/routes';
 
@@ -33,10 +34,9 @@ export function ImageField({ city, kind, id, label, value, onChange, optional, h
           {/* eslint-disable-next-line @next/next/no-img-element -- a preview of any address the host gives */}
           {src ? <img src={src} alt="" /> : null}
         </span>
-        <input id={id} className="fm-i" type="text" inputMode="url" maxLength={500} autoComplete="off" spellCheck={false} placeholder="https://" value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={described} aria-invalid={err ? true : undefined} />
         <label className={'fm-b is-quiet dk-file' + (busy ? ' is-busy' : '')} aria-busy={busy || undefined}>
-          {busy ? 'Uploading…' : 'Upload'}
-          <input ref={file} type="file" accept={kind === 'logo' ? 'image/png,image/jpeg,image/webp,image/svg+xml' : 'image/png,image/jpeg,image/webp'} disabled={busy} onChange={(e) => send(e.target.files?.[0])} aria-label={'Upload ' + label.toLowerCase()} />
+          {busy ? 'Uploading…' : value ? 'Replace' : 'Upload'}
+          <input ref={file} id={id} type="file" accept={kind === 'logo' ? 'image/png,image/jpeg,image/webp,image/svg+xml' : 'image/png,image/jpeg,image/webp'} disabled={busy} onChange={(e) => send(e.target.files?.[0])} aria-describedby={described} aria-invalid={err ? true : undefined} />
         </label>
         {value && clear ? <button type="button" className="dk-t" onClick={() => onChange('')}>Remove<span className="sr-only">{' ' + label.toLowerCase()}</span></button> : null}
       </div>

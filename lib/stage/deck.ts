@@ -4,6 +4,7 @@
    editor"; a city may set the tool's name in its deck data (`editor`). Pure. */
 
 import { HAS_FINAL } from '@/lib/day-data';
+import { MCP_ON } from '@/lib/hackday-server';
 import type { SceneData, SceneKind, SceneRow } from './types';
 import { TOUR_SLIDES, chapterOf, stepsOfChapter } from '@/lib/tour/slides';
 import { langOf } from './video';
@@ -90,7 +91,7 @@ export function stepsOf(s: SceneRow): number {
     case 'how': return HOW_STEPS.length;
     case 'line': return 3;                 /* Prototype alone, the line to Petabyte, the heading */
     case 'prizes': return 2;
-    case 'submit': return 2;
+    case 'submit': return MCP_ON ? 2 : 1;   /* the editor way, then the web; the web alone while the editor way is off */
     case 'top3': return 6;                 /* closed, the three called up to demo, the hosts decide, then third, second, first */
     case 'tour': return TOUR_STEPS.length;
     case 'chapter': return stepsOfChapter(s.data.chapter);
@@ -149,7 +150,7 @@ function stepWords(s: SceneRow, step: number): string {
     case 'tour': return TOUR_STEPS[step]?.cap ?? '';
     case 'line': return ['Prototype', 'The line to Petabyte', 'Same experience, every stage'][step] ?? '';
     case 'prizes': return step ? 'The global prizes' : 'The city prize';
-    case 'submit': return step ? 'On the web' : 'From ' + editorOf(s);
+    case 'submit': return step || !MCP_ON ? 'On the web' : 'From ' + editorOf(s);
     case 'top3': return TOP3_STEPS[step] ?? '';
     default: return s.title;
   }
