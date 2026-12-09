@@ -18,6 +18,8 @@ export type Prize = {
   price?: number | null;
   /* Supabase credits, in US dollars */
   credits: number;
+  /* a partner's credits on top (Stripe for the global 1st to 3rd, agreed 2026-12-09), in US dollars */
+  partner?: { name: string; credits: number };
   swag: boolean;
 };
 export type GlobalPrize = Prize & { place: 1 | 2 | 3 };
@@ -28,9 +30,9 @@ export const PRIZE_SHEET = {
     finalist: { thing: null, spec: null, credits: 150, swag: true } as Prize,
   },
   global: [
-    { place: 1, thing: 'MacBook Pro', spec: '14-inch, M6, 24GB, 1TB', price: 2199, credits: 1000, swag: false },
-    { place: 2, thing: 'Mac mini', spec: 'M6, 16GB, 512GB', price: 1099, credits: 750, swag: false },
-    { place: 3, thing: 'MacBook Neo', spec: '13-inch, A18 Pro, 8GB, 256GB', price: 699, credits: 500, swag: false },
+    { place: 1, thing: 'MacBook Pro', spec: '14-inch, M6, 24GB, 1TB', price: 2199, credits: 1000, partner: { name: 'Stripe', credits: 3000 }, swag: false },
+    { place: 2, thing: 'Mac mini', spec: 'M6, 16GB, 512GB', price: 1099, credits: 750, partner: { name: 'Stripe', credits: 2000 }, swag: false },
+    { place: 3, thing: 'MacBook Neo', spec: '13-inch, A18 Pro, 8GB, 256GB', price: 699, credits: 500, partner: { name: 'Stripe', credits: 1000 }, swag: false },
   ] as GlobalPrize[],
   picker: 'the Supabase team',
   announce: 'at the end of Launch Week',
@@ -42,10 +44,15 @@ export function specLine(p: Prize): string | null {
 }
 /* "$1,000 in Supabase credits" */
 export function credits(p: Prize): string { return '$' + p.credits.toLocaleString('en-US') + ' in Supabase credits'; }
-/* everything in a prize as one line: "Meta Quest 3, $300 in Supabase credits and a swag box" */
+/* "$3,000 in Stripe credits"; null without a partner */
+export function partnerCredits(p: Prize): string | null { return p.partner ? '$' + p.partner.credits.toLocaleString('en-US') + ' in ' + p.partner.name + ' credits' : null; }
+/* the partners giving credits, named once ("Stripe") */
+export const PARTNERS = [...new Set(PRIZE_SHEET.global.map((g) => g.partner?.name).filter(Boolean))] as string[];
+/* everything in a prize as one line: "Meta Quest 3, $300 in Supabase credits and a swag box";
+   "MacBook Pro, $1,000 in Supabase credits and $3,000 in Stripe credits" */
 export function prizeLine(p: Prize): string {
-  const parts = [p.thing, credits(p)].filter(Boolean) as string[];
-  return parts.join(', ') + (p.swag ? ' and a swag box' : '');
+  const parts = [p.thing, credits(p), partnerCredits(p), p.swag ? 'a swag box' : null].filter(Boolean) as string[];
+  return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0];
 }
 
 /* The short forms older parts read: the one thing a city's first place wins, and the global 1st. */

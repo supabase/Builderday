@@ -12,9 +12,9 @@ export const PRIZE_TABLE: Block = {
   table: {
     head: ['Who', 'What they get'],
     rows: [
-      ['Global winner', 'A MacBook Pro and Supabase credits'],
-      ['Global 2nd', 'A Mac mini and Supabase credits'],
-      ['Global 3rd', 'A MacBook Neo and Supabase credits'],
+      ['Global winner', 'A MacBook Pro, Supabase credits and $3,000 in Stripe credits'],
+      ['Global 2nd', 'A Mac mini, Supabase credits and $2,000 in Stripe credits'],
+      ['Global 3rd', 'A MacBook Neo, Supabase credits and $1,000 in Stripe credits'],
       ['City winners (14)', 'A Meta Quest 3, exclusive swag and Supabase credits'],
       ['City finalists', 'Exclusive swag and Supabase credits'],
     ],

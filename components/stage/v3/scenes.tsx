@@ -184,7 +184,7 @@ function Prizes({ step }: P) {
           <Label>Global</Label>
           <ol className="v3-rows v3-rows-3">
             {PRIZE_SHEET.global.slice(0, 3).map((g, i) => (
-              <li key={i}><span className="v3-n">{String(i + 1).padStart(2, '0')}</span><span className="v3-b v3-ink">{ORD[i]}</span><span className="v3-b v3-dim">{g.thing}</span></li>
+              <li key={i}><span className="v3-n">{String(i + 1).padStart(2, '0')}</span><span className="v3-b v3-ink">{ORD[i]}</span><span className="v3-b"><span className={i === 0 ? 'v3-gr' : 'v3-ink'}>{g.thing}</span>{g.partner ? <span className="v3-dim"> and {'$' + g.partner.credits.toLocaleString('en-US')} in {g.partner.name} credits</span> : null}</span></li>
             ))}
           </ol>
         </In>

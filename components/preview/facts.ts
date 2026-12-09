@@ -3,7 +3,7 @@ import { CODE, PLACE } from '@/lib/places';
 import { MCP_ON, RULES, SERVER } from '@/lib/hackday-server';
 import { CITIES, EPOCH, EVENT, SCHED, mulberry32, sched } from '@/lib/day-data';
 import { hhmm } from '@/lib/format';
-import { PRIZES, PRIZE_SHEET, credits, prizeLine } from '@/lib/prizes';
+import { PRIZES, PRIZE_SHEET, prizeLine } from '@/lib/prizes';
 import type { WheelStatus } from '@/components/wheel/click';
 import type { WheelFact } from '@/components/wheel/wheel';
 
@@ -64,7 +64,7 @@ export function ourWheel(live?: Record<string, { people: number; status: WheelSt
       ['What is checked?', RULES.join(' ')],
       ['Who goes to the final?', `The top ${top} by votes in each city, ${fin} in all. Votes pick the ${top}. They demo on stage, and the judges pick the city winner. The winner gets ${prizeLine(PRIZE_SHEET.city.winner)}. The other two get ${prizeLine(PRIZE_SHEET.city.finalist)} each.`],
       ['What do the scouts do?', `They vote like everyone, from the start: ${EVENT.voteBudget ?? 'unlimited'} votes, one per project. Each of their votes counts ${EVENT.scoutWeight}, in the same count as everyone’s.`],
-      ['How are the global winners picked?', `${cap(PRIZE_SHEET.picker)} picks 1st, 2nd and 3rd from the ${fin} finalists, announced ${PRIZE_SHEET.announce}. ${PRIZE_SHEET.global.map((g) => ['1st', '2nd', '3rd'][g.place - 1] + ' wins a ' + g.thing + ' and ' + credits(g)).join('; ')}.`],
+      ['How are the global winners picked?', `${cap(PRIZE_SHEET.picker)} picks 1st, 2nd and 3rd from the ${fin} finalists, announced ${PRIZE_SHEET.announce}. ${PRIZE_SHEET.global.map((g) => ['1st', '2nd', '3rd'][g.place - 1] + ' wins a ' + prizeLine(g)).join('; ')}.`],
     ],
   };
 }

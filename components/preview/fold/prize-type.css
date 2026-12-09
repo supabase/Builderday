@@ -18,7 +18,8 @@
 .pt-spec { margin: 12px 0 0; font: 400 13px/1.35 var(--wh-mono); color: var(--pf-muted); }
 .pt-spec-p { white-space: nowrap; }
 /* the credits under the name, in its column, big enough to be read with it */
-.pt-plus { grid-column: 2; grid-row: 2; margin: 14px 0 0; font: 400 clamp(17px, 1.5vw, 22px)/1.35 var(--wh-sans); color: var(--pf-soft); text-wrap: pretty; }
+.pt-plus { grid-column: 2; grid-row: 2; display: grid; gap: 2px; margin: 14px 0 0; font: 400 clamp(17px, 1.5vw, 22px)/1.35 var(--wh-sans); color: var(--pf-soft); text-wrap: pretty; }
+.pt-plus p { margin: 0; }
 .pt-plus b { font-weight: 500; color: var(--pf-ink); }
 .pt-plus-k { color: var(--pf-muted); }
 
