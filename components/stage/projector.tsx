@@ -35,10 +35,10 @@ function dress(win: Window, title: string) {
   p.style.cssText = 'position:fixed;inset:0;margin:0;display:grid;place-items:center;background:rgba(0,0,0,.55);color:#f4f4f2;font:500 32px/1.3 system-ui,sans-serif;text-align:center;cursor:pointer';
   p.textContent = 'Waiting for the share…';
   d.body.append(v, p);
-  const full = () => { if (!d.fullscreenElement) void d.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); };
+  const full = () => { if (!d.fullscreenElement) void d.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch((e: Error) => { p.textContent = 'Chrome refused full screen (' + e.message + '). Click again.'; }); };
   d.addEventListener('click', full);
   d.addEventListener('keydown', full);
-  const sign = () => { p.hidden = !!d.fullscreenElement; };
+  const sign = () => { p.style.display = d.fullscreenElement ? 'none' : 'grid'; };
   /* a screen a little off 16:9 (a menu bar that stays in full screen, a 16:10 panel's last rows) fills to the edges,
      losing a sliver top and bottom or left and right; one far off keeps the whole wall with bars (5% is about 27 px of
      a 1080 wall, inside its own margins) */
