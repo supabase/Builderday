@@ -8,7 +8,7 @@ import { drive, loadStage, stageRights, type DriveOut } from '@/lib/stage/server
 import { pressPass, pressPublicKey } from '@/lib/stage/press-server';
 import { BOARD_VIEWS, LIVE_VIEWS, type CityLive, type Seen, type StageAction } from '@/lib/stage/types';
 
-const KINDS = new Set(['next', 'back', 'jump', 'blank', 'qr', 'chart', 'start', 'add', 'close', 'talk', 'view', 'show', 'live', 'pick']);
+const KINDS = new Set(['next', 'back', 'to', 'jump', 'blank', 'qr', 'chart', 'start', 'add', 'close', 'talk', 'view', 'show', 'live', 'pick']);
 const LIVE = new Set(LIVE_VIEWS.map(([v]) => v));
 const VIEWS = new Set(BOARD_VIEWS.map(([v]) => v));
 const talkMin = clampStage(saved as Partial<StageCfg>).talkMin;
@@ -16,6 +16,7 @@ const talkMin = clampStage(saved as Partial<StageCfg>).talkMin;
 export async function stageDrive(city: string, a: StageAction, seen?: Seen): Promise<DriveOut> {
   if (!a || typeof a !== 'object' || !KINDS.has(a.t)) return { ok: false, why: 'That key does nothing.' };
   if (a.t === 'jump' && !Number.isInteger(a.i)) return { ok: false, why: 'That scene is not in the deck.' };
+  if (a.t === 'to' && (typeof a.scene !== 'string' || !Number.isInteger(a.step))) return { ok: false, why: 'That scene is not in the deck.' };
   if (a.t === 'add' && ![1, 5].includes(a.min)) return { ok: false, why: 'Add one or five minutes.' };
   if (a.t === 'view' && a.v !== null && !VIEWS.has(a.v)) return { ok: false, why: 'That view is not on the board.' };
   if (a.t === 'show' && ![-1, 0, 1].includes(a.d)) return { ok: false, why: 'One project on or back.' };

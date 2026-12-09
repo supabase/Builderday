@@ -71,6 +71,8 @@ export type StageSnap = { deck: SceneRow[]; row: StageRow; city: CityLive; link:
 export type Seen = { scene: string | null; step: number };
 export type StageAction =
   | { t: 'next' } | { t: 'back' } | { t: 'jump'; i: number }
+  /* where several quick Nexts and Backs end, saved as one press (the remote sends it when taps pile up) */
+  | { t: 'to'; scene: string; step: number }
   | { t: 'blank' } | { t: 'qr' } | { t: 'chart' }
   | { t: 'start' } | { t: 'add'; min: number } | { t: 'close' }
   | { t: 'talk' }

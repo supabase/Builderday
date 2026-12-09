@@ -61,6 +61,8 @@ type DeskFinalist = { no: number; name: string; city: string; by: string; value:
 export type DeskOutbox = { id: string; to: string; template: string; city: string | null; status: string; error: string; at: number; link: string; code: string };
 export type DeskLog = { id: number; what: string; city: string | null; target: string; at: number; who: string };
 export type DeskScout = { id: string; email: string; name: string | null; signedIn: boolean; budget: number };
+/* a host of the place: `wide` for a host of the whole event (an admin adds and removes those), `me` for the one looking */
+export type DeskHost = { id: string; email: string; name: string | null; signedIn: boolean; wide: boolean; me: boolean };
 export type DeskState = {
   me: { email: string; name: string | null; super: boolean; roles: { role: RoleKind; event: string | null; city: string | null; budget: number }[] };
   /* the events this person sees, the one open (null: the list of events) and the place open in it (null: the event) */
@@ -79,6 +81,8 @@ export type DeskState = {
   deleted?: DeskDeleted[];
   /* a host's place: its scouts, named by its hosts (2026-12-07) */
   scouts: DeskScout[];
+  /* a host's place: its hosts, who add and remove each other (2026-12-09) */
+  hosts: DeskHost[];
   /* the slide the stage shows now (a host's place) */
   onStage?: string | null;
   people: DeskPerson[]; outbox: DeskOutbox[]; log: DeskLog[];

@@ -101,7 +101,7 @@ export async function drive(id: string, a: StageAction, talkMin: number, seen?: 
   if (!s) return { ok: false, why: 'The stage cannot be read right now. Try again.' };
   /* a press that moves on from where the wall is (Next, Back, one project on): refused when the wall has moved since the
      remote showed it, so two remotes or a double tap never move it twice */
-  if (seen && (a.t === 'next' || a.t === 'back' || a.t === 'show') && (s.row.scene !== seen.scene || s.row.step !== seen.step))
+  if (seen && (a.t === 'next' || a.t === 'back' || a.t === 'to' || a.t === 'show') && (s.row.scene !== seen.scene || s.row.step !== seen.step))
     return { ok: false, why: 'The wall moved on before this press. Look, then press again.' };
   const now = Date.now(), r = act(s.deck, s.row, s.city, a, now, who.person, talkMin);
   if (!r) return { ok: false, why: 'Nothing to do here.' };

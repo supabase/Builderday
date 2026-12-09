@@ -3,6 +3,7 @@
    generators the site and the emails use (lib/email/art.ts: the text globe facing the city, the dot-matrix code),
    set as rows of Geist Mono. Server only: it reads the fonts and the logo from assets/og. */
 import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import { makeArt, type Art, type Ink } from '@/lib/email/art';
@@ -114,7 +115,7 @@ function Mark({ ink, size = 26 }: { ink: CardInks; size?: number }) {
     <div style={{ display: 'flex', alignItems: 'center', gap: Math.round(size * 0.4) }}>
       {/* eslint-disable-next-line @next/next/no-img-element -- the image renderer takes plain img */}
       <img src={logoOf()} width={size} height={size} alt="" />
-      <span style={{ fontFamily: 'Manrope', fontSize: size, lineHeight: 1, letterSpacing: -0.5, color: ink.green }}>{EVENT.short}</span>
+      <span style={{ fontFamily: 'Manrope', fontSize: size, lineHeight: 1, letterSpacing: -0.5, color: ink.green }}>Builder Day</span>
     </div>
   );
 }
@@ -149,7 +150,9 @@ const By = ({ d, ink }: { d: CardData; ink: CardInks }) => (
 export function cardTree(d: CardData, look: Partial<CardLook> | null | undefined) {
   const l = clampCard(look), ink = CARD_INK[l.ground];
   const W = CARD_SIZE.width, H = CARD_SIZE.height, shot = l.shot && d.shot ? d : { ...d, shot: null };
-  const stats = l.stats ? d : { ...d, place: null, votes: null, of: null };
+  /* a general card (owner, 2026-12-09): never a place or votes. Sites keep a card for days, so any number on it
+     would go out of date; the page says the live ones */
+  const stats = { ...d, place: null, votes: null, of: null };
 
   if (l.mode === 'globe') {
     /* the globe big on the right, cropped by the edge; its rows set the character size to fill the height */
@@ -213,9 +216,8 @@ export function cardTree(d: CardData, look: Partial<CardLook> | null | undefined
         <div style={{ display: 'flex', width: 0, height: '100%', borderLeft: `2px dashed ${ink.line}` }} />
         {/* the stub */}
         <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width: stubW, padding: '32px 28px 32px 32px' }}>
-          <Mark ink={ink} size={30} />
-          <div style={{ display: 'flex', justifyContent: 'center' }}><GlobeCity d={d} l={l} ink={ink} w={stubW - 56} h={stats.place ? 200 : 260} /></div>
-          <Place d={stats} ink={ink} big={64} />
+          <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 12 }}><GlobeCity d={d} l={l} ink={ink} w={stubW - 56} h={300} /></div>
+          <div style={{ display: 'flex', justifyContent: 'center' }}><Mark ink={ink} size={30} /></div>
         </div>
       </div>
       {/* the notches cut into the perforation, top and bottom */}
@@ -227,17 +229,33 @@ export function cardTree(d: CardData, look: Partial<CardLook> | null | undefined
   );
 }
 
-export function cardImage(d: CardData, look: Partial<CardLook> | null | undefined): ImageResponse {
-  return new ImageResponse(cardTree(d, look), { ...CARD_SIZE, fonts: fontsOf() });
+/* keep: the project was found, so the card's address (versioned by its picture) always draws the same image, and the
+   edge keeps it a week. A card drawn before the project is shown is never kept */
+export function cardImage(d: CardData, look: Partial<CardLook> | null | undefined, keep = false): ImageResponse {
+  const headers = { 'Cache-Control': keep ? 'public, max-age=3600, s-maxage=604800, stale-while-revalidate=86400' : 'no-store' };
+  return new ImageResponse(cardTree(d, look), { ...CARD_SIZE, fonts: fontsOf(), headers });
 }
 
-/* a picture from storage, as a data URL the renderer can draw: five seconds, PNG or JPEG only, else none */
+/* a picture as a data URL the renderer can draw: a full address (storage) or one of the site's own files (the test
+   run's samples), in any format (an upload may be WebP, GIF or AVIF, which the renderer cannot draw), turned into a
+   JPEG no wider than the card. Eight seconds and 15 MB at most; otherwise none, and the card sets the pitch */
+const BASE = (process.env.NEXT_PUBLIC_BASE_PATH || '').replace(/\/+$/, '');
 export async function fetchShot(url: string): Promise<string | null> {
-  if (!/^https:\/\//.test(url)) return null;
   try {
-    const r = await fetch(url, { signal: AbortSignal.timeout(5000) });
-    const type = (r.headers.get('content-type') || '').split(';')[0].trim();
-    if (!r.ok || (type !== 'image/png' && type !== 'image/jpeg')) return null;
-    return 'data:' + type + ';base64,' + Buffer.from(await r.arrayBuffer()).toString('base64');
+    let bytes: Buffer;
+    if (/^https:\/\//.test(url)) {
+      const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      const type = (r.headers.get('content-type') || '').split(';')[0].trim();
+      if (!r.ok || !type.startsWith('image/') || Number(r.headers.get('content-length') || 0) > 15e6) return null;
+      bytes = Buffer.from(await r.arrayBuffer());
+    } else if (url.startsWith('/')) {
+      const rel = (BASE && url.startsWith(BASE + '/') ? url.slice(BASE.length) : url).split(/[?#]/)[0];
+      if (rel.includes('..')) return null;
+      bytes = await readFile(join(process.cwd(), 'public', rel));
+    } else return null;
+    if (bytes.length > 15e6) return null;
+    const sharp = (await import('sharp')).default;
+    const out = await sharp(bytes, { animated: false, limitInputPixels: 80e6 }).rotate().resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true }).flatten({ background: '#1c1c1c' }).jpeg({ quality: 84, mozjpeg: true }).toBuffer();
+    return 'data:image/jpeg;base64,' + out.toString('base64');
   } catch { return null; }
 }
