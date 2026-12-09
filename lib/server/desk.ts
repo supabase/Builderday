@@ -276,6 +276,7 @@ const NEEDS: Record<string, Need> = {
   'import.preview': 'host', 'import.commit': 'host', 'guest.add': 'host', 'guest.remove': 'host', 'guest.in': 'host', 'guest.out': 'host',
   'guest.editor': 'host',
   'entry.hide': 'host', 'entry.show': 'host', 'submission.publish': 'host', 'entry.check': 'host', 'entry.clear': 'host', 'entry.remove': 'host', 'entry.hold': 'host', 'entry.reopen': 'host', 'entry.restore': 'host', 'tie.settle': 'host', 'tie.clear': 'host', 'final.order': 'host', 'final.clear': 'host', 'entry.picture': 'host', 'clock.add': 'host', 'clock.start': 'host',
+  /* scene.move: a host moves speaker slides only; the rest of the order is an admin's (checked in the action) */
   'scene.add': 'host', 'scene.update': 'host', 'scene.move': 'host', 'scene.remove': 'host',
   'scout.vote': 'scout-or-host', 'scout.score': 'scout-or-host',
   'import.all': 'admin', 'clock.end': 'super', 'city.update': 'admin', 'role.add': 'admin', 'role.remove': 'admin', 'role.again': 'admin', 'scout.add': 'host', 'scout.remove': 'host', 'switch': 'admin',
@@ -531,10 +532,14 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       return { ok: true };
     }
     case 'scene.add': {
-      const kind = ['speaker', 'words', 'link', 'product'].indexOf(String(a.kind)) >= 0 ? String(a.kind) : 'words';
-      const { data: last } = await db.from('scenes').select('position').eq('city', city!).order('position', { ascending: false }).limit(1);
-      /* new slides go after Welcome by default, where speakers come in the evening */
-      const at = Number.isInteger(a.position) ? Number(a.position) : (last?.[0]?.position ?? 0) + 1;
+      /* a host adds speakers only (owner, 2026-12-08) */
+      if (String(a.kind) !== 'speaker') return { ok: false, error: 'Only speaker slides can be added.', status: 400 };
+      const kind = 'speaker';
+      /* a new speaker goes after Welcome and the speakers already there, where speakers come in the evening (a host
+         cannot move slides, so it has to land in its place); a deck with neither gets it at the end */
+      const { data: deck } = await db.from('scenes').select('position, kind').eq('city', city!).order('position');
+      const after = (deck || []).filter((r) => r.kind === 'welcome' || r.kind === 'speaker').pop() ?? (deck || []).at(-1);
+      const at = Number.isInteger(a.position) ? Number(a.position) : ((after?.position as number | undefined) ?? 0) + 1;
       const { data: rows } = await db.from('scenes').select('id, position').eq('city', city!).gte('position', at).order('position', { ascending: false });
       for (const r of rows || []) await db.from('scenes').update({ position: (r.position as number) + 1 }).eq('id', r.id);
       const title = String(a.title || '').slice(0, 80) || (kind === 'speaker' ? 'Speaker' : kind === 'link' ? 'Link' : kind === 'product' ? 'Product' : 'Words');
@@ -563,6 +568,13 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       const FIXED = ['doors', 'video', 'welcome'];
       const fixed = (all || []).filter((r) => r.event && FIXED.includes(r.kind as string)).sort((x, y) => FIXED.indexOf(x.kind as string) - FIXED.indexOf(y.kind as string)).map((r) => r.id as string);
       const order = fixed.concat(asked.filter((id) => fixed.indexOf(id) < 0));
+      /* the order of the deck is the event's (owner, 2026-12-09): a host may move speaker slides, anywhere, but every
+         other slide keeps its order unless an admin moves it */
+      if (!allowed(d, 'admin', event, city)) {
+        const speaker = new Set((all || []).filter((r) => r.kind === 'speaker').map((r) => r.id as string));
+        const others = (xs: string[]) => xs.filter((id) => !speaker.has(id)).join();
+        if (others(order) !== others((all || []).map((r) => r.id as string))) return { ok: false, error: 'Only an admin moves those slides. You can move speakers.', status: 403 };
+      }
       for (const [k, id] of order.entries()) await db.from('scenes').update({ position: k + 1 }).eq('id', id).eq('city', city!);
       await log(d, 'reorder slides', city);
       return { ok: true };

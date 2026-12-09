@@ -18,7 +18,8 @@ type Kind = 'speaker' | 'words' | 'link' | 'product';
 /* the deck opens with these, in this order, and they stay there: nothing moves them or goes before them */
 const PINNED = ['doors', 'video', 'welcome'];
 const pinned = (sc: DeskScene) => sc.event && PINNED.includes(sc.kind);
-const KINDS: Kind[] = ['speaker', 'words', 'link', 'product'];
+/* a host adds speakers only (owner, 2026-12-08); slides of the other kinds already in a deck stay and can be edited */
+const KINDS: Kind[] = ['speaker'];
 function sub(sc: DeskScene, city: string): string {
   const d = sc.data as Record<string, string | string[]>;
   if (sc.kind === 'speaker') return String(d.role || (d.name && d.name !== sc.title ? d.name : ''));
@@ -37,6 +38,8 @@ export function Deck({ s, c, act, ask }: { s: DeskState; c: DeskCity; act: DeskA
   const [moving, setMoving] = useState<string | null>(null);
   /* the desk shows a new order at once (live.tsx), and puts its own back if saving fails */
   const scenes = s.scenes, order = scenes.map((x) => x.id);
+  /* an admin changes the order; a host moves speaker slides only (owner, 2026-12-09) */
+  const admin = !!(s.can.admin || s.can.super), movable = (x: { kind: string }) => admin || x.kind === 'speaker';
   /* the first place a slide can go: after the fixed ones at the top */
   const first = scenes.findIndex((x) => !pinned(x)) < 0 ? scenes.length : scenes.findIndex((x) => !pinned(x));
   /* dragging a slide by its grip: where it would go (an index in the list, before that slide; the length: at the end) */
@@ -91,7 +94,7 @@ export function Deck({ s, c, act, ask }: { s: DeskState; c: DeskCity; act: DeskA
     const title = kind === 'speaker' ? f.name : kind === 'words' || kind === 'product' ? f.heading : f.label;
     if (kind === 'link' && !/^https?:\/\//.test(f.url || '')) return say('add', 'Use the full address, starting https://.', true);
     if (kind === 'product' && f.url && !/^https?:\/\//.test(f.url)) return say('add', 'Use the full address for the link, starting https://.', true);
-    run('add', 'scene.add', { city: c.id, kind, title, data }, () => { setF({}); return 'Added at the end of the deck. Move it where it goes.'; });
+    run('add', 'scene.add', { city: c.id, kind, title, data }, () => { setF({}); return 'Added after Welcome, with the other speakers.'; });
   };
   const stage = at('/city/' + c.id + '/stage');
   return (
@@ -102,13 +105,13 @@ export function Deck({ s, c, act, ask }: { s: DeskState; c: DeskCity; act: DeskA
           <a className="fm-b is-quiet dl-quiet" href={stage} target="_blank" rel="noreferrer">Open the stage<IconOut /></a>
         </div>
       </div>
-      <p className="dk-hint dl-sub">The stage shows these in order. Drive it from <a className="dk-t" href={at('/desk/' + c.id + '/remote')}>the remote</a>.</p>
+      <p className="dk-hint dl-sub">The stage shows these in order. {admin ? 'Hosts can move speaker slides; the rest of the order is yours.' : 'You can move speaker slides; an admin sets the rest of the order.'}</p>
 
       <Collapsible className="dl-fold">
-        <CollapsibleTrigger className="dl-fold-t"><span>Add a slide</span><small>A speaker, words, a link or a product</small><i aria-hidden="true" /></CollapsibleTrigger>
+        <CollapsibleTrigger className="dl-fold-t"><span>Add a speaker</span><small>Their name, title and photo</small><i aria-hidden="true" /></CollapsibleTrigger>
         <CollapsiblePanel className="dl-fold-b" keepMounted>
           <form className="dk-form" onSubmit={add}>
-            <Seg label="Kind of slide" value={kind} items={KINDS.map((k) => ({ value: k, label: KIND[k] }))} onPick={(v) => setKind(v as Kind)} />
+            {KINDS.length > 1 ? <Seg label="Kind of slide" value={kind} items={KINDS.map((k) => ({ value: k, label: KIND[k] }))} onPick={(v) => setKind(v as Kind)} /> : null}
             {kind === 'speaker' ? (
               <>
                 <div className="dk-two">
@@ -138,7 +141,7 @@ export function Deck({ s, c, act, ask }: { s: DeskState; c: DeskCity; act: DeskA
                 <p className="dk-hint" id="dk-ln-u-h">It opens in a new tab on the stage laptop while the stage holds a card with its name.</p>
               </>
             )}
-            <div className="dk-acts-row"><button type="submit" className="fm-b" disabled={busy === 'add'} aria-busy={busy === 'add'}>{busy === 'add' ? 'Adding…' : 'Add the slide'}</button></div>
+            <div className="dk-acts-row"><button type="submit" className="fm-b" disabled={busy === 'add'} aria-busy={busy === 'add'}>{busy === 'add' ? 'Adding…' : 'Add the speaker'}</button></div>
             <Status said={said} k="add" />
           </form>
         </CollapsiblePanel>
@@ -147,12 +150,12 @@ export function Deck({ s, c, act, ask }: { s: DeskState; c: DeskCity; act: DeskA
       {scenes.length ? (
         <ol ref={list} className="dk-list dl-list dl-deck" data-dragging={drag ? '' : undefined}>
           {scenes.map((sc, i) => {
-            const fixed = pinned(sc), k = 's:' + sc.id, kind = KIND[sc.kind] || sc.kind, line = sub(sc, c.id);
+            const fixed = pinned(sc), reorder = movable(sc), k = 's:' + sc.id, kind = KIND[sc.kind] || sc.kind, line = sub(sc, c.id);
             return (
               <li key={sc.id} className={'dl-sl' + (sc.hidden ? ' is-off' : '')} data-on={s.onStage === sc.id ? '' : undefined} aria-current={s.onStage === sc.id ? 'step' : undefined}
                 data-drag={drag?.id === sc.id ? '' : undefined} data-drop={drag && drag.to === i ? 'before' : drag && drag.to === scenes.length && i === scenes.length - 1 ? 'after' : undefined}>
                 {/* the grip: for the mouse, a pen or a finger; the keys on the right do the same for the keyboard */}
-                {fixed ? <span className="dl-grip is-fixed" aria-hidden="true" /> : (
+                {fixed || !reorder ? <span className="dl-grip is-fixed" aria-hidden="true" /> : (
                   <span className="dl-grip" aria-hidden="true" title="Drag to move" onPointerDown={grab(sc.id)} onPointerMove={drift} onPointerUp={drop} onPointerCancel={() => setDrag(null)}>
                     <svg viewBox="0 0 16 16"><circle cx="6" cy="4" r="1.1" /><circle cx="10" cy="4" r="1.1" /><circle cx="6" cy="8" r="1.1" /><circle cx="10" cy="8" r="1.1" /><circle cx="6" cy="12" r="1.1" /><circle cx="10" cy="12" r="1.1" /></svg>
                   </span>
@@ -176,12 +179,12 @@ export function Deck({ s, c, act, ask }: { s: DeskState; c: DeskCity; act: DeskA
                   <Status said={said} k={k} />
                 </div>
                 <div className="dl-sl-acts">
-                  {fixed ? <span className="dl-fixed">Fixed</span> : <>
+                  {fixed ? <span className="dl-fixed">Fixed</span> : !reorder ? null : <>
                   <button type="button" className="dl-step" disabled={busy === k || i <= first} data-mv={sc.id + ':-1'} onClick={() => move(sc.id, -1)} aria-label={'Move ' + sc.title + ' up'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4" /></svg></button>
                   <button type="button" className="dl-step" disabled={busy === k || i === scenes.length - 1} data-mv={sc.id + ':1'} onClick={() => move(sc.id, 1)} aria-label={'Move ' + sc.title + ' down'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg></button>
                   </>}
                   <More label={'More for ' + sc.title} items={[
-                    !fixed && scenes.length - first > 1 ? { label: 'Move to…', off: busy === k, run: () => { setMoving(sc.id); requestAnimationFrame(() => document.getElementById('dl-mv-' + sc.id)?.focus()); } } : null,
+                    reorder && !fixed && scenes.length - first > 1 ? { label: 'Move to…', off: busy === k, run: () => { setMoving(sc.id); requestAnimationFrame(() => document.getElementById('dl-mv-' + sc.id)?.focus()); } } : null,
                     ...(sc.kind === 'video' ? VIDEO_LANGS.filter(([l]) => l !== (isVideoLang(sc.data.lang) ? sc.data.lang : langOf(c.id))).map(([l, name]) => ({ label: 'Captions in ' + name, off: busy === k, run: () => run(k, 'scene.update', { city: c.id, id: sc.id, data: { ...sc.data, lang: l } }) })) : []),
                     { label: sc.hidden ? 'Show on the stage' : 'Hide from the stage', off: busy === k, run: () => run(k, 'scene.update', { city: c.id, id: sc.id, hidden: !sc.hidden }) },
                     !sc.event ? { label: 'Delete slide…', danger: true, off: busy === k, run: () => ask({ title: 'Delete “' + sc.title + '”?', text: 'It comes off the deck for good.', yes: 'Delete', danger: true, run: () => run(k, 'scene.remove', { city: c.id, id: sc.id }) }) } : null,

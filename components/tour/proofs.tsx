@@ -1584,18 +1584,20 @@ export function EnrichProof({ sessionSlug }: { sessionSlug: string | null }) {
   };
 
   return (
-    <div className="flex w-full flex-col gap-3">
-      <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-5">
+    <div className="flex w-full flex-col gap-2">
+      <div className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.3fr)] gap-5">
         {/* request pane: the real call is the lever */}
         <div className="flex min-w-0 flex-col gap-3 border-[calc(var(--px)*2)] border-border px-5 py-3">
           <pre className="overflow-hidden font-mono text-xs leading-[1.4]">
-            <span className="text-muted-foreground">await</span> supabase.functions.invoke(<span>&quot;enrich-note&quot;</span>, {"{"}
-            <span className="block whitespace-pre-wrap pl-[2ch]">
+            {/* the call on two lines, so it fits the narrower pane beside the result */}
+            <span className="text-muted-foreground">await</span> supabase.functions
+            <span className="block pl-[2ch]">.invoke(<span>&quot;enrich-note&quot;</span>, {"{"}</span>
+            <span className="block whitespace-pre-wrap pl-[4ch]">
               {"body: { note: "}
               <span className="text-muted-foreground">{WORLD_OPS_NOTES[noteIndex]}</span>
               {" }"}
             </span>
-            {"})"}
+            <span className="block pl-[2ch]">{"})"}</span>
           </pre>
           <div className="mt-auto flex items-center gap-3">
             <Button onClick={run} disabled={busy || !sessionSlug} aria-busy={busy} data-testid="tour-enrich-run">
@@ -1616,7 +1618,7 @@ export function EnrichProof({ sessionSlug }: { sessionSlug: string | null }) {
             ) : null}
           </p>
           {result ? (
-            <div className="flex flex-1 flex-col gap-2 text-sm">
+            <div className="flex flex-1 flex-col gap-1.5 text-sm">
               <ResultField k="category">
                 <span className="border-[calc(var(--px)*2)] border-border px-2 py-0.5 font-mono text-xs">
                   {result.enrichment.category}
@@ -1634,7 +1636,7 @@ export function EnrichProof({ sessionSlug }: { sessionSlug: string | null }) {
               </ResultField>
               <ResultField k="sync_to">{result.enrichment.sync_to}</ResultField>
               <p
-                className="mt-auto flex gap-4 pt-3 font-mono text-xs text-muted-foreground"
+                className="mt-auto flex gap-4 pt-1 font-mono text-xs text-muted-foreground"
                 data-testid="tour-enrich-receipt"
               >
                 <span>
@@ -2467,7 +2469,7 @@ export function VectorProof() {
         </p>
       ) : null}
       {results ? (
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <p className="text-xs text-muted-foreground">
             {t.hybridLine(<span className="font-mono">{latency} ms</span>)}
           </p>
@@ -2475,7 +2477,7 @@ export function VectorProof() {
             <div
               key={i}
               data-testid="tour-vector-result"
-              className="flex items-center gap-3 rounded-lg border p-2"
+              className="flex items-center gap-3 rounded-lg border px-2 py-1.5"
             >
               {r.product ? (
                 /* eslint-disable-next-line @next/next/no-img-element */

@@ -7,11 +7,13 @@ import { stageMarks, worldFromSnap } from '@/lib/stage/live-world';
 import type { CityLive, StageRow, SceneRow, StageSnap } from '@/lib/stage/types';
 import type { World } from '@/lib/stage/world';
 import { BD_WALL, rankBy, type WallEvent } from '@/lib/stage/event';
+import { rankOrder } from '@/lib/event/snapshot';
 import type { CitySnap, DaySnap } from '@/lib/event/snapshot';
 import { REFRESH_EVENT } from '@/lib/test-run';
 import { stageCity, stageDrive } from '@/app/desk/[city]/remote/actions';
 import { StageWall } from './wall';
 import { StageRemote } from './remote';
+import { ProjectorBar } from './projector';
 import { useSnap } from './use';
 import { useAfterMarks } from '@/lib/after-marks';
 import { at } from '@/lib/routes';
@@ -95,25 +97,39 @@ const WIDE = '(min-width: 1100px)';
 const onWide = (f: () => void) => { const m = window.matchMedia(WIDE); m.addEventListener('change', f); return () => m.removeEventListener('change', f); };
 const useWide = () => useSyncExternalStore(onWide, () => window.matchMedia(WIDE).matches, () => false);
 
-export function RemoteLive({ city, name, first, live, event = BD_WALL, wall }: { city: string; name: string; first: number; live: Live; event?: WallEvent; wall: { cfg: StageCfg; url: string; seed: number } }) {
+/* `run` (/city/<id>/stage?remote): the stage itself runs here, beside the remote, on the laptop that feeds the projector.
+   The wall is the real one (it counts as the screen, its tour slides are pressed and dragged right here, with no copy
+   and no round trip), and the projector's window holds a second wall this page draws (projector.tsx). */
+export function RemoteLive({ city, name, first, live, event = BD_WALL, wall, run = false }: { city: string; name: string; first: number; live: Live; event?: WallEvent; wall: { cfg: StageCfg; url: string; seed: number }; run?: boolean }) {
   const [driver] = useState<StageDriver>(() => realtime(city, live));
   useEffect(() => () => driver.close(), [driver]);
-  const wide = useWide();
+  const wide = useWide() || run;
   /* the city's entries for the host's pick, newest first (the snapshot every few seconds, as the wall reads it); with
      the wall beside it, the other cities too, as the wall reads them */
   const cityLive = useSnap(driver).city;
   const { snap, day, marks } = useNumbers(city, true, wide, cityLive);
   const entries = snap ? snap.entries.slice().sort((a, b) => b.created - a.created).map((e) => ({ id: String(e.no), name: e.name, by: e.by ?? '', at: e.created })) : null;
+  /* the top 3 for the host to prepare (Top 3 on the remote): the city page's order, the hosts' places first */
+  const top = snap ? snap.entries.slice().sort(rankOrder).slice(0, 3).map((e) => ({ id: String(e.no), name: e.name, by: e.by ?? '', url: e.url, picture: e.picture, place: e.fin ?? null })) : null;
   const by = useCallback((done: boolean) => rankBy(event, done), [event]);
   const source = useCallback((o: { city: CityLive; now: number; rows: number; arrivals: number }): World => worldFromSnap({ snap, day, ...o, by }), [snap, day, by]);
   return (
-    <main className="sp-rm" data-wide={wide ? '' : undefined}>
-      {wide ? (
-        <section className="sp-rm-wall" aria-label="What the screen shows">
+    <main className="sp-rm" data-wide={wide ? '' : undefined} data-run={run ? '' : undefined}>
+      {run ? (
+        <section className="sp-rm-wall" aria-label="The stage">
+          <ProjectorBar title={name + ' stage'} wall={<StageWall driver={driver} cfg={wall.cfg} name={name} url={wall.url} seed={wall.seed} content="seeded" first={first} source={source} marks={marks} event={event} framed proj />} />
+          <div className="sp-rm-cap">
+            <StageWall driver={driver} cfg={wall.cfg} name={name} url={wall.url} seed={wall.seed} content="seeded" first={first} source={source} marks={marks} event={event} framed />
+          </div>
+        </section>
+      ) : wide ? (
+        <section className="sp-rm-wall" data-copy="" aria-label="What the screen shows">
+          {/* what this copy is, and the faster way when this laptop is the one on the projector */}
+          <p className="sp-proj sp-proj-l">A copy of the stage, a moment behind it. Is this laptop the one on the projector?&nbsp;<a href={at('/city/' + city + '/stage?remote')}>Run the stage here instead</a></p>
           <StageWall driver={driver} cfg={wall.cfg} name={name} url={wall.url} seed={wall.seed} content="seeded" first={first} source={source} marks={marks} event={event} framed mirror />
         </section>
       ) : null}
-      <StageRemote driver={driver} name={name} first={first} event={event} entries={entries} />
+      <StageRemote driver={driver} name={name} first={first} event={event} entries={entries} top={top} />
     </main>
   );
 }
