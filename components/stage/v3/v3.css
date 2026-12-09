@@ -46,7 +46,6 @@
 .v3-ticker { flex: 1 1 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; row-gap: calc(30 * var(--px)); height: calc(30 * var(--px)); overflow: hidden; }
 .v3-ticker li { white-space: nowrap; }
 .v3-ticker li[data-on] { color: var(--ink); }
-.v3-ticker li[data-on]::before { content: ""; display: inline-block; width: calc(10 * var(--px)); height: calc(10 * var(--px)); margin-right: calc(8 * var(--px)); background: var(--g); vertical-align: middle; transform: translateY(calc(-3 * var(--px))); }
 .v3-ticker b { font-weight: 400; }
 /* ---------- type: display, heading with its grey line, body, label ---------- */
 .v3-x, .v3-d, .v3-h, .v3-huge, .v3-clock { font-family: var(--font-manrope), var(--font-geist), sans-serif; font-weight: 500; margin: 0; }
