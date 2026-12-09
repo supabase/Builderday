@@ -172,6 +172,7 @@ export function Today({ s, c, now: now0, act, ask, go }: { s: DeskState; c: Desk
 
         {host ? (
           <nav className="dk-links dd-links" aria-label="Screens for the day">
+            <a className="dk-t" href={at('/city/' + c.id + '/stage?remote')} target="_blank" rel="noreferrer">Run the stage from this laptop<IconOut /></a>
             <a className="dk-t" href={remote}>Open the remote</a>
             <a className="dk-t" href={at('/city/' + c.id + '/stage')} target="_blank" rel="noreferrer">Open the stage<IconOut /></a>
             {ours ? <a className="dk-t" href={at('/city/' + c.id)} target="_blank" rel="noreferrer">Open the city page<IconOut /></a> : null}

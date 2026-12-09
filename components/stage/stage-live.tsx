@@ -12,6 +12,7 @@ import { REFRESH_EVENT } from '@/lib/test-run';
 import { stageCity, stageDrive } from '@/app/desk/[city]/remote/actions';
 import { StageWall } from './wall';
 import { StageRemote } from './remote';
+import { ProjectorBar } from './projector';
 import { useSnap } from './use';
 import { useAfterMarks } from '@/lib/after-marks';
 import { at } from '@/lib/routes';
@@ -95,10 +96,14 @@ const WIDE = '(min-width: 1100px)';
 const onWide = (f: () => void) => { const m = window.matchMedia(WIDE); m.addEventListener('change', f); return () => m.removeEventListener('change', f); };
 const useWide = () => useSyncExternalStore(onWide, () => window.matchMedia(WIDE).matches, () => false);
 
-export function RemoteLive({ city, name, first, live, event = BD_WALL, wall }: { city: string; name: string; first: number; live: Live; event?: WallEvent; wall: { cfg: StageCfg; url: string; seed: number } }) {
+/* `run` (/city/<id>/stage?remote): the stage itself runs here, beside the remote, on the laptop that feeds the projector.
+   The wall is the real one (it counts as the screen, its tour slides are pressed and dragged right here, with no copy
+   and no round trip), and the projector shows a live video of it (projector.tsx). */
+export function RemoteLive({ city, name, first, live, event = BD_WALL, wall, run = false }: { city: string; name: string; first: number; live: Live; event?: WallEvent; wall: { cfg: StageCfg; url: string; seed: number }; run?: boolean }) {
   const [driver] = useState<StageDriver>(() => realtime(city, live));
   useEffect(() => () => driver.close(), [driver]);
-  const wide = useWide();
+  const wide = useWide() || run;
+  const wallRef = useRef<HTMLDivElement>(null);
   /* the city's entries for the host's pick, newest first (the snapshot every few seconds, as the wall reads it); with
      the wall beside it, the other cities too, as the wall reads them */
   const cityLive = useSnap(driver).city;
@@ -107,8 +112,15 @@ export function RemoteLive({ city, name, first, live, event = BD_WALL, wall }: {
   const by = useCallback((done: boolean) => rankBy(event, done), [event]);
   const source = useCallback((o: { city: CityLive; now: number; rows: number; arrivals: number }): World => worldFromSnap({ snap, day, ...o, by }), [snap, day, by]);
   return (
-    <main className="sp-rm" data-wide={wide ? '' : undefined}>
-      {wide ? (
+    <main className="sp-rm" data-wide={wide ? '' : undefined} data-run={run ? '' : undefined}>
+      {run ? (
+        <section className="sp-rm-wall" aria-label="The stage">
+          <ProjectorBar target={wallRef} title={name + ' stage'} />
+          <div className="sp-rm-cap" ref={wallRef}>
+            <StageWall driver={driver} cfg={wall.cfg} name={name} url={wall.url} seed={wall.seed} content="seeded" first={first} source={source} marks={marks} event={event} framed />
+          </div>
+        </section>
+      ) : wide ? (
         <section className="sp-rm-wall" aria-label="What the screen shows">
           <StageWall driver={driver} cfg={wall.cfg} name={name} url={wall.url} seed={wall.seed} content="seeded" first={first} source={source} marks={marks} event={event} framed mirror />
         </section>
