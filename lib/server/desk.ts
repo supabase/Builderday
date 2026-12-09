@@ -28,6 +28,7 @@ import { makeEvent, makePlace, removePlace, offsetIn, zoneOK } from './places';
 import { calendarEvents } from './luma';
 import { formatProblem, formatRow, publicVotes, rankValue, ranked, PRESETS, type Format } from '@/lib/event/format';
 import { EVENT, RUN } from '@/lib/day-data';
+import { ord } from '@/lib/format';
 import { partnerH, partnersOf } from '@/lib/stage/rows';
 import { MAX_PARTNERS } from '@/lib/stage/types';
 import { stageFiles } from './uploads';
@@ -742,6 +743,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       }
       const t = await topByVotes(city!);
       if (!t.closed) return { ok: false, error: 'Set the order once voting has closed.', status: 409 };
+      if (t.cutTie.length) return { ok: false, error: 'Settle the tie for ' + ord(EVENT.finalists) + ' first: ' + t.cutTie.map((e) => '#' + e.no + ' ' + e.name).join(', ') + ' are level on votes.', status: 409 };
       const wait = t.top.filter((e) => e.check && waiting(e.check.standing));
       if (wait.length) return { ok: false, error: 'Check ' + wait.map((e) => '#' + e.no + ' ' + e.name).join(', ') + ' first.', status: 409 };
       const nos = Array.isArray(a.order) ? (a.order as unknown[]).map((n) => Math.trunc(Number(n))) : [];
@@ -897,15 +899,20 @@ export async function topWaiting(city: string): Promise<{ no: number; name: stri
 function byVotes(list: DeskEntry[], f: Format): DeskEntry[] {
   return ranked(list.map((e) => ({ ...e, fin: null })), f, (e) => e.votes);
 }
-export async function topByVotes(city: string): Promise<{ top: DeskEntry[]; closed: boolean; ordered: boolean }> {
+export async function topByVotes(city: string): Promise<{ top: DeskEntry[]; closed: boolean; ordered: boolean; cutTie: DeskEntry[] }> {
   const db = admin();
   const { data: c } = await db.from('cities').select('event, vote_end').eq('id', city).maybeSingle();
   const f = c ? (await eventById(c.event as string))?.f : null;
-  if (!c || !f) return { top: [], closed: false, ordered: false };
+  if (!c || !f) return { top: [], closed: false, ordered: false, cutTie: [] };
   const [{ data: rows }, st] = await Promise.all([db.from('entries').select(ENTRY_COLS).eq('city', city).is('hidden_at', null), placeStuffing(city)]);
   const list = ((rows || []) as Row[]).map((e) => entryOfRow(e, false, st));
-  const top = byVotes(list, f).slice(0, f.finalists);
+  const all = byVotes(list, f), top = all.slice(0, f.finalists);
   const closed = !!c.vote_end && new Date(c.vote_end as string).getTime() <= Date.now();
   const at = new Map(list.map((e) => [e.no, e.fin]));
-  return { top, closed, ordered: top.length > 0 && top.every((e) => at.get(e.no) != null) };
+  /* a tie across the cut (the last of the top and the next on the same votes) decides who demos: the host settles it
+     (tie.settle) before the three are called up or ordered. A tie inside the top changes nothing: the hosts set 1st to 3rd */
+  const last = top[f.finalists - 1], next = all[f.finalists];
+  const group = last && next && last.votes === next.votes ? all.filter((e) => e.votes === last.votes) : [];
+  const cutTie = group.length && !group.every((e) => e.tie != null) ? group : [];
+  return { top, closed, ordered: top.length > 0 && top.every((e) => at.get(e.no) != null), cutTie };
 }

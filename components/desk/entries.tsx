@@ -52,7 +52,7 @@ function Ties({ s, c, f, now, act }: { s: DeskState; c: DeskCity; f: Format; now
         const up = (i: number) => { const o = order.slice(); [o[i - 1], o[i]] = [o[i], o[i - 1]]; setMoved((m) => ({ ...m, [k]: o })); };
         return (
           <div key={k} className="dk-tie">
-            <p className="dk-scout-line"><b>{g.settled && !moved[k] ? 'Tie settled' : 'Tie'}</b> for {g.at === 1 ? 'first place' : 'place ' + g.at}: {g.nos.length} projects on {g.n}.{s.can.host ? (g.settled && !moved[k] ? ' The order below is yours.' : ' Put them in order and keep it; the city page shows it.') : ' A host settles it.'}</p>
+            <p className="dk-scout-line"><b>{g.settled && !moved[k] ? 'Tie settled' : 'Tie'}</b> for {g.at === 1 ? 'first place' : 'place ' + g.at}: {g.nos.length} projects on {g.n}.{s.can.host ? (g.settled && !moved[k] ? ' The order below is yours.' : ' Put them in order and keep it. The top 3 are called up and placed once it is settled.') : ' A host settles it.'}</p>
             <ol className="dk-tie-list">
               {order.map((no, i) => (
                 <li key={no}>
