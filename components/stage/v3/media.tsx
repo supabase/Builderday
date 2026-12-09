@@ -13,10 +13,33 @@ import { useWall } from '../use';
 export function Clip({ p, className, still = false }: { p: Project; className?: string; still?: boolean }) {
   const { reduced } = useWall();
   if (!p.clip || still) return <Pic p={p} className={'v3-clip' + (className ? ' ' + className : '')} />;
+  return <span className={'v3-clip' + (className ? ' ' + className : '')}><Video src={p.clip} poster={p.image} reduced={reduced} /></span>;
+}
+
+/* The clip's video (owner, 2026-12-09: changing projects "goes then goes away same for replays"):
+   - it shows once it has a frame (a fade, on [data-ready]), never as a black box or a poster that jumps to the video;
+   - a replay is a dissolve, not a cut from the page's foot to its top: at the end the last frame is copied onto a
+     canvas over the video, the video starts again under it, and the canvas fades away (CSS on [data-on]). Drawing a
+     cross-origin frame only taints the canvas, which is never read. */
+function Video({ src, poster, reduced }: { src: string; poster?: string; reduced: boolean }) {
+  const cap = useRef<HTMLCanvasElement>(null);
+  const ready = (v: HTMLVideoElement | null) => { if (v && v.readyState >= 2) v.dataset.ready = ''; };
+  const again = (v: HTMLVideoElement) => {
+    const c = cap.current;
+    if (c && v.videoWidth) {
+      c.width = v.videoWidth; c.height = v.videoHeight;
+      try { c.getContext('2d')?.drawImage(v, 0, 0); c.dataset.on = ''; } catch { /* no copy: a plain restart */ }
+    }
+    v.currentTime = 0;
+    void v.play().catch(() => {});
+  };
+  const off = () => { const c = cap.current; if (c) delete c.dataset.on; };
   return (
-    <span className={'v3-clip' + (className ? ' ' + className : '')}>
-      <video src={p.clip} poster={p.image} muted loop playsInline autoPlay={!reduced} preload="auto" aria-hidden="true" disablePictureInPicture />
-    </span>
+    <>
+      <video ref={ready} src={src} poster={poster} muted loop={reduced} playsInline autoPlay={!reduced} preload="auto" aria-hidden="true" disablePictureInPicture
+        onLoadedData={(e) => { e.currentTarget.dataset.ready = ''; }} onEnded={(e) => again(e.currentTarget)} onPlaying={off} />
+      <canvas ref={cap} className="v3-clip-cap" aria-hidden="true" />
+    </>
   );
 }
 

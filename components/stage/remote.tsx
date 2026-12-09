@@ -9,6 +9,7 @@ import { clampStage, isCover, type StageCfg } from '@/lib/stage/config';
 import savedStage from '@/saved/stage.config.json';
 import { placeTime } from '@/lib/stage/rows';
 import { BD_WALL, hasVote, type WallEvent } from '@/lib/stage/event';
+import { EVENT } from '@/lib/day-data';
 import { mmss, talkLeft, talkText } from './parts';
 import { at } from '@/lib/routes';
 import { useAwake, useSecond, useSnap } from './use';
@@ -101,6 +102,12 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
   const t = snap.row.timer, liveOn = !boards && s?.kind === 'building';
   const pickLeft = t.pick && t.pick_at ? Math.min(PICK_HOLD, Math.max(0, PICK_HOLD - (now - t.pick_at))) : 0, picked = pickLeft > 0 ? entries?.find((e) => e.id === t.pick) ?? null : null;
   const views = LIVE_VIEWS.filter(([v]) => v !== 'spot' && (v !== 'chart' || hasVote(event)));
+  /* Chart and Ranking wait for the vote numbers (owner, 2026-12-09: "useless ... without votes to show"): off until the
+     counts show, and on by themselves at that second. Projects stays on (Auto plays it before the votes too). The keys
+     keep their places. */
+  const countsAt = c.build_start === null ? Infinity : c.build_start + (EVENT.showAt ?? 60) * 60000;
+  const counted = now >= countsAt || (!!c.vote_end && now >= c.vote_end);
+  const waits = (v: string) => !counted && (v === 'chart' || v === 'ranking');
   const found = (entries ?? []).filter((e) => !q.trim() || (e.name + ' ' + e.by).toLowerCase().includes(q.trim().toLowerCase()));
   if (s?.kind === 'top3') {
     ctl.push({ label: step + 1 < TOP3_STEPS.length ? TOP3_STEPS[step + 1] : 'All three revealed', a: { t: 'next' }, off: step + 1 >= TOP3_STEPS.length });
@@ -170,7 +177,7 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
       {liveOn ? (
         <div className="rm-live">
           <div className="rm-views" role="group" aria-label="What the wall shows">
-            {views.map(([v, l]) => <button key={v} type="button" className="rm-k" aria-pressed={!pickLeft && (t.live ?? 'auto') === v} disabled={!go} onClick={() => press({ t: 'live', v })}>{l}</button>)}
+            {views.map(([v, l]) => <button key={v} type="button" className="rm-k" aria-pressed={!pickLeft && (t.live ?? 'auto') === v} disabled={!go || waits(v)} title={waits(v) ? 'From minute ' + (EVENT.showAt ?? 60) + ', when the votes show' : undefined} onClick={() => press({ t: 'live', v })}>{l}</button>)}
           </div>
           {/* one slot for both states, so no key below it ever moves */}
           <div className="rm-spot" data-on={pickLeft ? '' : undefined}>

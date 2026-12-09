@@ -1,6 +1,6 @@
 'use client';
-import { useMemo } from 'react';
-import { AnimatePresence, m } from 'motion/react';
+import { useMemo, type ReactNode } from 'react';
+import { AnimatePresence, m, useIsPresent } from 'motion/react';
 import { wallTimes } from '@/components/shared/moves';
 import { useFlip } from './flip';
 import { EVENT } from '@/lib/day-data';
@@ -62,16 +62,31 @@ export function direct(o: DirectIn): Shot {
   const nAt = (t: number) => (w.all.length ? Math.max(1, w.times.filter((x) => x <= t).length) : 0);
   const turnsAt = (t: number) => (nAt(t) <= 3 ? FEW : MANY)[w.hidden || t < shownAt ? 'hidden' : 'shown'];
   const edge = (t: number) => placeOf(turnsAt(t), t).end;
-  const reelAt = (turns: Turn[], t: number) => {
-    const at0 = placeOf(turns, t), n = nAt(at0.start);
-    if (!n) return null;
-    const k = at0.cycle * turns.filter((x) => x === 'reel').length + turns.slice(0, at0.i).filter((x) => x === 'reel').length;
-    /* a round shows every project once, in an order shuffled afresh each round (seeded by the round, so the wall, the
-       projector's copy and the remote agree); a project in since the round began waits for the next */
-    const round = Math.floor(k / n), at = ((k % n) + n) % n, order = shuffled(n, round);
-    /* the last of one round never opens the next: no project twice in a row */
-    if (n > 1 && order[0] === shuffled(n, round - 1)[n - 1]) [order[0], order[1]] = [order[1], order[0]];
-    return w.all[order[at]] ?? null;
+  /* the Reel's project for the turn at t (owner, 2026-12-09: "when new project show that as next up ... if no new to be
+     shown then random"): walk the Reel turns from the start of building; each takes the newest project not yet big on
+     the wall (a New project spotlight counts as shown), else one at random that was not on just before. Pure on the
+     world and the clock, so the wall, the projector's copy and the remote agree. `fixed`: the host's held Projects. */
+  const reelAt = (fixed: Turn[] | null, t: number) => {
+    const seen = new Set<number>(), justs: number[] = [];
+    { let last = -Infinity; w.times.forEach((x, i) => { if (x - last >= JUST_GAP) { last = x; justs.push(i); } }); }
+    let ji = 0, prev = -1, out = -1, c = start === null ? placeOf(fixed ?? turnsAt(t), t).start : start;
+    for (let guard = 0; guard < 4000; guard++) {
+      const turns = fixed ?? turnsAt(c), pl = placeOf(turns, c);
+      if (pl.start > t) break;
+      /* Auto's New project spotlight counts as shown; a held Projects has none, so there the new one comes next */
+      while (!fixed && ji < justs.length && w.times[justs[ji]] <= pl.start) seen.add(justs[ji++]);
+      if (turns[pl.i] === 'reel') {
+        const n = nAt(pl.start);
+        if (n) {
+          let pick = -1;
+          for (let i = n - 1; i >= 0; i--) if (!seen.has(i)) { pick = i; break; }
+          if (pick < 0) { const o = shuffled(n, Math.floor(pl.start / TURN_MS.reel)); pick = o[0] === prev && n > 1 ? o[1] : o[0]; }
+          seen.add(pick); prev = pick; out = pick;
+        }
+      }
+      c = pl.end;
+    }
+    return out >= 0 ? w.all[out] ?? null : null;
   };
   const n = nAt(now);
   if (o.set && o.set !== 'auto') {
@@ -92,7 +107,7 @@ export function direct(o: DirectIn): Shot {
     if (from !== null && now >= from && now < edge(from + LEAD)) return { view: 'reel', p: leader, why: 'New leader', auto: true };
   }
   const turns = turnsAt(now), view = turns[placeOf(turns, now).i];
-  return view === 'reel' ? { view, p: reelAt(turns, now), why: '', auto: true } : { view, p: null, why: '', auto: true };
+  return view === 'reel' ? { view, p: reelAt(null, now), why: '', auto: true } : { view, p: null, why: '', auto: true };
 }
 /* how long each kind of turn holds, and where a moment falls on the timeline of a list of turns repeated end to end */
 const TURN_MS: Record<Turn, number> = { reel: 20000, gallery: 16000, overview: 12000, chart: 12000, ranking: 12000 };
@@ -124,15 +139,31 @@ function leadChange(series: Series[], from: number): number | null {
   return last;
 }
 
+/* one Live view: the next comes in over the one before, which holds for a beat and then fades under it, so the wall
+   never dips to empty between views (Lapse, 2026-12-09: the old fade-out-then-in left the wall near black for a
+   tenth of a second at every change) */
+function LiveView({ view, children }: { view: string; children: ReactNode }) {
+  /* the new view rises fast on the enter curve and the old one goes quickly once it is mostly covered: two different
+     layouts on top of each other read as mush, so their overlap is kept to a beat */
+  const here = useIsPresent(), t = wallTimes(), d = t.enter.duration ?? 0.42;
+  return (
+    <m.div className="v3-live-v" data-view={view} data-out={here ? undefined : ''} initial={{ opacity: 0 }}
+      animate={{ opacity: 1, transition: { duration: d, ease: t.enter.ease } }} exit={{ opacity: 0, transition: { duration: d * 0.4, delay: d * 0.2, ease: [0.4, 0, 1, 1] } }}>
+      {children}
+    </m.div>
+  );
+}
+
 export function Live(p: P) {
   const shot = direct({ world: p.world, ranked: p.ranked, now: p.now, start: sec(p.city.build_start), set: p.live, pick: p.pick, pickAt: p.pickAt, time: (ms) => placeTime(p.city, ms) });
   const V = shot.view === 'chart' ? ChartView : shot.view === 'ranking' ? RankingView : shot.view === 'gallery' ? GalleryView : shot.view === 'reel' && shot.p ? ReelView : Overview;
-  /* a view leaves before the next comes in (a cut read as a blink): a quiet fade, half the enter */
-  const t = wallTimes();
+  /* views dissolve into each other in one cell (.v3-live-x), never through the empty wall (owner, 2026-12-09) */
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <m.div className="v3-live-v" data-view={shot.view} key={shot.view} exit={{ opacity: 0, transition: { ...t.exit, duration: t.enter.duration! * 0.5 } }}><V p={p} shot={shot} /></m.div>
-    </AnimatePresence>
+    <div className="v3-live-x">
+      <AnimatePresence initial={false}>
+        <LiveView key={shot.view} view={shot.view}><V p={p} shot={shot} /></LiveView>
+      </AnimatePresence>
+    </div>
   );
 }
 
@@ -253,6 +284,17 @@ function RankingView({ p }: { p: P }) {
   );
 }
 
+/* one project on the Reel: in, a fade on the wall's enter time with the on-screen curve, a little longer (a large
+   picture changing in place); out, it waits under the new one until that has covered it, then goes */
+function ReelItem({ children }: { children: ReactNode }) {
+  const here = useIsPresent(), t = wallTimes(), d = (t.enter.duration ?? 0.42) * 1.4;
+  return (
+    <m.div className="v3-reel-m" data-out={here ? undefined : ''} initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: d, ease: [0.45, 0, 0.55, 1] } }} exit={{ opacity: 0, transition: { duration: 0, delay: d } }}>
+      {children}
+    </m.div>
+  );
+}
+
 /* The Reel: one project, its clip large (the room reads the work, not the list), what it is and who made it, and from
    minute 60 its votes and place; beside it the standings, with this project lit. A new project, a new leader and the
    host's pick are Reel shots with a label. The clip starts from its first frame when the project comes on (a new
@@ -263,8 +305,12 @@ function ReelView({ p, shot }: { p: P; shot: Shot }) {
   const no = p.world.all.findIndex((x) => x.id === e.id);
   return (
     <div className="v3-sc v3-reel">
-      {/* a new project swaps only this side, a quick fade; the standings beside it stay where they are */}
-      <div className="v3-reel-m" key={e.id}>
+      {/* a new project swaps only this side, as a dissolve (owner, 2026-12-09: it "goes then goes away"): the new one
+          fades in over the old, which stays whole under it until it is covered; the old words leave first and the new
+          ones rise once they have, so two names never sit on each other. The standings beside it stay. */}
+      <div className="v3-reel-x">
+        <AnimatePresence initial={false}>
+          <ReelItem key={e.id}>
         <Clip p={e} className="v3-reel-clip" />
         <div className="v3-reel-t">
           <div className="v3-reel-n">
@@ -279,6 +325,8 @@ function ReelView({ p, shot }: { p: P; shot: Shot }) {
             {reacts.length ? <p className="v3-reacts">{reacts.map(([key, emoji, word]) => <span key={key} aria-label={word + ', ' + e.reacts![key]}>{emoji}<b className="v3-num">{e.reacts![key]}</b></span>)}</p> : null}
           </div>
         </div>
+          </ReelItem>
+        </AnimatePresence>
       </div>
       <div className="v3-live-r"><Standings p={p} on={e.id} /></div>
     </div>

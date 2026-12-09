@@ -344,7 +344,10 @@
 .v3-lane-tk[data-on]::before { background: var(--g); width: calc(4 * var(--px)); height: calc(28 * var(--px)); }
 
 /* ---------- Live: one view at a time, chosen by the director or the host ---------- */
-.v3-live-v { height: 100%; min-height: 0; animation: v3-fade var(--st-enter) var(--ease) backwards; }
+.v3-live-x { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); height: 100%; min-height: 0; }
+.v3-live-x > .v3-live-v { grid-area: 1 / 1; }
+.v3-live-v { position: relative; z-index: 1; height: 100%; min-height: 0; }
+.v3-live-v[data-out] { z-index: 0; }
 .v3-live-r { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .v3-vqr { display: flex; align-items: center; gap: calc(28 * var(--px)); }
 .v3-vqr .v3-qr { width: calc(240 * var(--px)); flex: none; }
@@ -448,7 +451,17 @@
 
 /* ---------- Live: the Reel, the gallery, Just in (live-wall plan, 2026-12-09) ---------- */
 .v3-reel { display: grid; grid-template-columns: 1fr calc(600 * var(--px)); gap: calc(72 * var(--px)); min-height: 0; }
-.v3-reel-m { display: flex; flex-direction: column; gap: calc(32 * var(--px)); min-width: 0; min-height: 0; animation: v3-fade var(--st-enter) var(--ease) both; }
+.v3-reel-x { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; }
+.v3-reel-m { grid-area: 1 / 1; position: relative; z-index: 1; display: flex; flex-direction: column; gap: calc(32 * var(--px)); min-width: 0; min-height: 0; }
+/* the Reel's dissolve: the old one under the new; its words leave fast, the new words rise once they have */
+.v3-reel-m[data-out] { z-index: 0; }
+.v3-reel-m[data-out] .v3-reel-t { opacity: 0; transition: opacity calc(var(--st-enter) * 0.4) cubic-bezier(0.4, 0, 1, 1); }
+.v3-reel-m:not([data-out]) .v3-reel-t { animation: v3-in var(--st-enter) var(--ease) calc(var(--st-enter) * 0.4) backwards; }
+/* a clip shows once it has a frame; a replay's last frame (the canvas) fades off the new start */
+.v3-clip video { opacity: 0; transition: opacity calc(var(--st-enter) * 0.6) var(--ease); }
+.v3-clip video[data-ready] { opacity: 1; }
+.v3-clip-cap { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; opacity: 0; pointer-events: none; transition: opacity var(--st-enter) cubic-bezier(0.45, 0, 0.55, 1); }
+.v3-clip-cap[data-on] { opacity: 1; transition: none; }
 .v3-reel-clip { flex: 1 1 auto; min-height: 0; width: auto; max-width: 100%; aspect-ratio: 16 / 9; align-self: flex-start; }
 .v3-reel-t { display: flex; align-items: flex-end; justify-content: flex-start; gap: calc(80 * var(--px)); min-width: 0; }
 .v3-reel-n { display: flex; flex-direction: column; gap: calc(10 * var(--px)); min-width: 0; }
@@ -478,7 +491,7 @@
 .v3-just li { display: flex; flex-direction: column; gap: calc(10 * var(--px)); min-width: 0; }
 .v3-just .v3-stand-n { font-size: calc(32 * var(--px)); }
 .v3-just .v3-stand-v { font-size: calc(30 * var(--px)); color: var(--ink-3); }
-@media (prefers-reduced-motion: reduce) { .v3-reel-m { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .v3-reel-m .v3-reel-t, .v3-reel-m[data-out] .v3-reel-t, .v3-clip video, .v3-clip-cap { animation: none; transition: none; } }
 .v3-stand-0 .v3-stand-n { height: calc(22 * var(--px)); width: 70%; background: var(--line); }
 .v3-stand-0 .v3-clip { width: calc(120 * var(--px)); }
 
