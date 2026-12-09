@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 /* The room's screen when the stage runs from this laptop: a window on the projector that this same page draws into.
@@ -14,6 +14,7 @@ type Details = { screens: Screen[]; currentScreen: Screen; addEventListener: (t:
 type W = Window & { getScreenDetails?: () => Promise<Details> };
 
 const NAME = 'bd-projector';
+const noop = () => () => {};
 const COPIED = 'data-from-stage';
 
 /* the projector: the screen that is not this one (the largest, if there are several) */
@@ -30,6 +31,8 @@ function dress(win: Window, title: string, placed: boolean) {
     for (const n of document.head.querySelectorAll('style, link[rel="stylesheet"]')) {
       const c = n.cloneNode(true) as HTMLElement;
       c.setAttribute(COPIED, '');
+      /* full addresses: a blank window's own address is not this page's in every browser */
+      if (c instanceof HTMLLinkElement || n instanceof HTMLLinkElement) c.setAttribute('href', (n as HTMLLinkElement).href);
       d.head.appendChild(c);
     }
   };
@@ -46,14 +49,19 @@ function dress(win: Window, title: string, placed: boolean) {
   sign.style.cssText = 'position:fixed;inset:0;z-index:20;margin:0;display:grid;place-items:center;background:rgba(0,0,0,.55);color:#f4f4f2;font:500 32px/1.3 system-ui,sans-serif;text-align:center;padding:24px;cursor:pointer';
   sign.textContent = placed ? 'Click anywhere for full screen' : 'Drag this window to the projector, then click anywhere for full screen';
   d.body.append(root, sign);
+  /* Safari before 16.4 has only the webkit names */
+  const wd = d as Document & { webkitFullscreenElement?: Element | null }, we = d.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
+  const isFull = () => !!(d.fullscreenElement ?? wd.webkitFullscreenElement);
   const full = () => {
-    if (d.fullscreenElement) return;
-    void d.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch((e: Error) => { sign.textContent = 'Chrome refused full screen (' + e.message + '). Click again.'; });
+    if (isFull()) return;
+    if (!d.documentElement.requestFullscreen) { we.webkitRequestFullscreen?.(); return; }
+    void d.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch((e: Error) => { sign.textContent = 'The browser refused full screen (' + e.message + '). Click again.'; });
   };
-  const shown = () => { sign.style.display = d.fullscreenElement ? 'none' : 'grid'; };
+  const shown = () => { sign.style.display = isFull() ? 'none' : 'grid'; };
   d.addEventListener('click', full);
   d.addEventListener('keydown', full);
   d.addEventListener('fullscreenchange', shown);
+  d.addEventListener('webkitfullscreenchange', shown);
   shown();
   return { root, stop: () => { watch.disconnect(); window.clearTimeout(t); } };
 }
@@ -65,6 +73,8 @@ export function ProjectorBar({ title, wall }: { title: string; wall: ReactNode }
   const [extended, setExtended] = useState(false);
   const [canPlace, setCanPlace] = useState<'granted' | 'prompt' | 'denied' | 'none'>('none');
   const [why, setWhy] = useState('');
+  /* can this browser see other screens (Chrome and Edge); the server's page assumes so */
+  const sees = useSyncExternalStore(noop, () => 'getScreenDetails' in window, () => true);
   const live = useRef<{ win: Window | null; poll: number; stop: () => void }>({ win: null, poll: 0, stop: () => {} });
 
   /* is a second screen there, and may this page place windows on it (asked only when the host presses) */
@@ -117,7 +127,10 @@ export function ProjectorBar({ title, wall }: { title: string; wall: ReactNode }
 
   const on = !!root, o = otherScreen(details);
   const line = why || (on ? 'On the projector' : o ? 'Projector found: ' + (o.label || o.availWidth + ' × ' + o.availHeight)
-    : extended ? 'A second screen is connected' : 'No second screen found: the window opens here, drag it over');
+    : extended ? 'A second screen is connected'
+    /* Safari and Firefox cannot see other screens: the window opens here either way */
+    : !sees ? 'The window opens here: drag it to the projector, then click it'
+    : 'No second screen found: the window opens here, drag it over');
   return (
     <div className="sp-proj" data-on={on ? '' : undefined}>
       {on

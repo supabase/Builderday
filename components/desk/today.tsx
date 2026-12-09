@@ -171,13 +171,29 @@ export function Today({ s, c, now: now0, act, ask, go }: { s: DeskState; c: Desk
         ) : null}
 
         {host ? (
-          <nav className="dk-links dd-links" aria-label="Screens for the day">
-            <a className="dk-t" href={at('/city/' + c.id + '/stage?remote')} target="_blank" rel="noreferrer">Run the stage from this laptop<IconOut /></a>
-            <a className="dk-t" href={remote}>Open the remote</a>
-            <a className="dk-t" href={at('/city/' + c.id + '/stage')} target="_blank" rel="noreferrer">Open the stage<IconOut /></a>
-            {ours ? <a className="dk-t" href={at('/city/' + c.id)} target="_blank" rel="noreferrer">Open the city page<IconOut /></a> : null}
-            <a className="dk-t" href={at('/desk/poster?city=' + c.id)}>Print the door poster</a>
-          </nav>
+          <>
+            {/* the two ways to run the stage, each with when to pick it */}
+            <div className="dd-tasks dd-ways" role="group" aria-labelledby="dd-ways-h">
+              <h3 className="dd-tasks-h" id="dd-ways-h">Run the stage</h3>
+              <ul>
+                <li>
+                  <span><b>From your laptop</b> plugged into the projector. You press and drag on the stage itself; a window on the projector shows it, in step. Best for the tour.</span>
+                  <a className="dk-t dd-go" href={at('/city/' + c.id + '/stage?remote')} target="_blank" rel="noreferrer">Open it here<IconOut /></a>
+                </li>
+                <li>
+                  <span><b>From your phone</b>, when another computer feeds the projector or you want to walk around. Open the stage on that computer, the remote on your phone.</span>
+                  <span className="dd-ways-two">
+                    <a className="dk-t dd-go" href={at('/city/' + c.id + '/stage')} target="_blank" rel="noreferrer">The stage<IconOut /></a>
+                    <a className="dk-t dd-go" href={remote}>The remote<IconGo /></a>
+                  </span>
+                </li>
+              </ul>
+            </div>
+            <nav className="dk-links dd-links" aria-label="More for the day">
+              {ours ? <a className="dk-t" href={at('/city/' + c.id)} target="_blank" rel="noreferrer">Open the city page<IconOut /></a> : null}
+              <a className="dk-t" href={at('/desk/poster?city=' + c.id)}>Print the door poster</a>
+            </nav>
+          </>
         ) : null}
       </section>
       {counts ? (

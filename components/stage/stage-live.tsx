@@ -120,7 +120,9 @@ export function RemoteLive({ city, name, first, live, event = BD_WALL, wall, run
           </div>
         </section>
       ) : wide ? (
-        <section className="sp-rm-wall" aria-label="What the screen shows">
+        <section className="sp-rm-wall" data-copy="" aria-label="What the screen shows">
+          {/* what this copy is, and the faster way when this laptop is the one on the projector */}
+          <p className="sp-proj sp-proj-l">A copy of the stage, a moment behind it. Is this laptop the one on the projector?&nbsp;<a href={at('/city/' + city + '/stage?remote')}>Run the stage here instead</a></p>
           <StageWall driver={driver} cfg={wall.cfg} name={name} url={wall.url} seed={wall.seed} content="seeded" first={first} source={source} marks={marks} event={event} framed mirror />
         </section>
       ) : null}

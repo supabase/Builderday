@@ -312,7 +312,7 @@
 .sp-rm-wall > .sw { width: min(100%, calc((100dvh - 48px) * 16 / 9)); }
 .sp-rm[data-wide] > .rm { height: 100dvh; overflow-y: auto; border-left: 1px solid #2a2b2b; }
 /* the stage run from this laptop: the projector's bar over the real wall */
-.sp-rm[data-run] .sp-rm-wall { grid-template-rows: auto minmax(0, 1fr); align-content: center; gap: 12px; padding-block: 16px; height: 100dvh; box-sizing: border-box; }
+.sp-rm[data-run] .sp-rm-wall { grid-template-rows: auto auto; align-content: center; gap: 12px; padding-block: 16px; height: 100dvh; box-sizing: border-box; }
 .sp-rm[data-run] .sp-rm-cap { width: min(100%, calc((100dvh - 32px - 12px - 44px) * 16 / 9)); justify-self: center; align-self: start; }
 .sp-rm[data-run] .sp-rm-cap > .sw { width: 100%; }
 .sp-proj { display: flex; align-items: center; gap: 12px; min-height: 44px; justify-self: center; width: min(100%, calc((100dvh - 32px - 12px - 44px) * 16 / 9)); }
@@ -322,6 +322,10 @@
 .sp-proj .rm-k:focus-visible { outline: 2px solid var(--ri); outline-offset: -4px; }
 .sp-proj .rm-k:disabled { opacity: 0.5; }
 .sp-proj-l { margin: 0; color: #b3b3ae; font: 500 14px/1.35 var(--font-sans); min-width: 0; }
+.sp-rm-wall[data-copy] { grid-template-rows: auto auto; align-content: center; gap: 12px; height: 100dvh; box-sizing: border-box; padding-block: 16px; }
+.sp-rm-wall[data-copy] > .sw { width: min(100%, calc((100dvh - 32px - 12px - 44px) * 16 / 9)); justify-self: center; }
+.sp-rm-wall[data-copy] > .sp-proj { display: block; align-content: center; }
+.sp-proj-l a { color: #f4f4f2; text-underline-offset: 3px; }
 .sp-proj[data-on] .sp-proj-l { color: #3ecf8e; }
 .sp-msg { display: grid; align-content: center; gap: 16px; padding: 24px; color: #f4f4f2; font: 500 17px/1.4 var(--font-sans); }
 .sp-msg h1 { margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.015em; }
