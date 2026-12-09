@@ -137,7 +137,6 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
   }, [paused]);
 
   const flow: WheelFlow = useMemo(() => ({ fixed: false, peek: 0, globe: 'leaves', dockEnd: 0, turn: 0, dock: () => null, shown: () => false }), []);
-  const utc = hhmm(sec / 60);
   /* the last five minutes of a city, in seconds (null before them): its code on the strip and its card count down */
   const close5 = (c: HomeCity) => { const s = Math.ceil(c.end * 60 - sec); return s > 0 && s <= 300 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : null; };
   const x = W.cs[e.i];
@@ -214,7 +213,7 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
     <div className="oa-air-lead" onPointerEnter={(ev) => { if (ev.pointerType === 'mouse') setHoverIn(true); }} onPointerLeave={() => setHoverIn(false)}>
       <p className="oa-air-bug" data-paused={W.live.length ? undefined : ''}>
         {/* Live only while a city is: before the first opens and between cities the broadcast waits for the next */}
-        {W.picked ? 'Picked' : W.allDone ? 'The final' : W.live.length ? 'Live' : 'Up next'} <span className="oa-air-utc">{utc} UTC</span>
+        {W.picked ? 'Picked' : W.allDone ? 'The final' : W.live.length ? 'Live' : 'Up next'}
         {/* the score strip: every live city, east to west, with its minute (or, in its last five, the time left); a press turns
             the wheel there, the city on air is lit */}
         {W.live.length ? <span className="oa-strip" role="group" aria-label="Live cities">{[...W.live].sort((a, b) => a.i - b.i).map((c) => {
