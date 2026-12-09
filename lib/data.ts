@@ -21,6 +21,8 @@ export type Project = {
   slug?: string;
   /* read from the demo page: its icon, a scroll clip, the Supabase products it called (keys, lib/reactions.ts) */
   favicon?: string; clip?: string; products?: string[];
+  /* how long the clip runs, ms (from the page reader); the stage holds a project for one play of it */
+  clipMs?: number;
   /* reactions by kind; undefined while hidden or on the sample day (which seeds its own) */
   reacts?: Partial<Record<string, number>>;
 };

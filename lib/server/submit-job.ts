@@ -32,7 +32,7 @@ export type SubmissionView = { id: string; state: SubState; steps: Record<StepId
 
 type Row = Record<string, unknown>;
 export type Input = { repo: string; demo: string; video: string; keep: boolean; fromPage: boolean; via: 'web' | 'editor'; upload: string | null };
-export type DraftRow = { name?: string; pitch?: string; url?: string; repo?: string | null; video?: string | null; flags?: string[]; picture?: string | null; picture_from?: string | null; favicon?: string | null; clip?: string | null; products?: string[]; capture?: string | null; page?: { ref?: string; keyIat?: number } | null };
+export type DraftRow = { name?: string; pitch?: string; url?: string; repo?: string | null; video?: string | null; flags?: string[]; picture?: string | null; picture_from?: string | null; favicon?: string | null; clip?: string | null; clip_ms?: number | null; products?: string[]; capture?: string | null; page?: { ref?: string; keyIat?: number } | null };
 
 const MIN = 60_000;
 /* a capture tried again after a failure: three tries, a short wait between (a page that will not load should not hold
@@ -219,9 +219,9 @@ async function work(id: string): Promise<'later' | 'wait' | void> {
    changed nothing, or the name) */
 const REREAD = 30 * MIN;
 async function sameRead(entry: string, inp: Input, draft: DraftRow): Promise<boolean> {
-  const { data: e } = await admin().from('entries').select('url, capture, captured_at, favicon, clip, products, picture, picture_from').eq('id', entry).maybeSingle();
+  const { data: e } = await admin().from('entries').select('url, capture, captured_at, favicon, clip, clip_ms, products, picture, picture_from').eq('id', entry).maybeSingle();
   if (!e || e.url !== inp.demo || e.capture !== 'done' || !e.captured_at || Date.now() - new Date(e.captured_at as string).getTime() > REREAD) return false;
-  Object.assign(draft, { favicon: e.favicon, clip: e.clip, products: e.products || [], capture: 'done' });
+  Object.assign(draft, { favicon: e.favicon, clip: e.clip, clip_ms: e.clip_ms ?? null, products: e.products || [], capture: 'done' });
   if (!inp.upload && e.picture_from === 'shot' && draft.picture_from !== 'upload') { draft.picture = e.picture; draft.picture_from = 'shot'; }
   return true;
 }
@@ -229,7 +229,7 @@ async function sameRead(entry: string, inp: Input, draft: DraftRow): Promise<boo
 /* what a reading adds to the version: the icon, the clip, the products, and the screenshot as its picture unless the
    person uploaded one */
 export function takeCapture(draft: DraftRow, out: CapOut, inp: Input) {
-  Object.assign(draft, { favicon: out.icon, clip: out.clip, products: out.products, capture: 'done', page: out.page });
+  Object.assign(draft, { favicon: out.icon, clip: out.clip, clip_ms: out.clipMs ?? null, products: out.products, capture: 'done', page: out.page });
   if (!inp.upload && out.shot && draft.picture_from !== 'upload') { draft.picture = out.shot; draft.picture_from = 'shot'; }
 }
 
@@ -302,7 +302,7 @@ async function finish(id: string, steps: Record<StepId, Step>, draft: DraftRow):
 
 const entryFields = (d: DraftRow) => ({
   name: d.name, pitch: d.pitch ?? '', url: d.url, repo: d.repo ?? null, video: d.video ?? null, flags: d.flags || [],
-  picture: d.picture ?? null, picture_from: d.picture_from ?? null, favicon: d.favicon ?? null, clip: d.clip ?? null,
+  picture: d.picture ?? null, picture_from: d.picture_from ?? null, favicon: d.favicon ?? null, clip: d.clip ?? null, clip_ms: d.clip_ms ?? null,
   products: d.products || [], capture: d.capture ?? null, ...(d.capture === 'done' ? { captured_at: new Date().toISOString() } : {}),
 });
 

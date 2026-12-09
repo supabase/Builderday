@@ -26,7 +26,7 @@ import type { P } from './scenes';
 
 const LANES = ['#3ecf8e', '#8da4e1', '#d8d8d2', '#8b8c88', '#6d6e6b', '#5a5b59', '#4a4b49'];
 const lane = (place: number) => LANES[Math.min(LANES.length - 1, place - 1)];
-const JUST_IN = 10000, JUST_GAP = 30000, LEAD = 10000;
+const LEAD = 10000;
 export const PICK_HOLD = 60000;
 /* minutes and seconds, never hours: a 90-minute block reads 90:00 */
 const clock = (secs: number) => { const s = Math.max(0, Math.ceil(secs)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -34,88 +34,91 @@ const clock = (secs: number) => { const s = Math.max(0, Math.ceil(secs)); return
 export type Shot = { view: Exclude<LiveView, 'auto' | 'spot'> | 'gallery'; p: Project | null; why: string; auto: boolean };
 type DirectIn = { world: World; ranked: World; now: number; start: number | null; set: LiveView | null | undefined; pick: string | null | undefined; pickAt: number | null | undefined; time: (ms: number) => string };
 
-/* Auto's turns (research, 2026-12-09: a simple view holds 6–10 s, a clip 15–30 s; three or four views in a loop): a
-   Reel turn is twenty seconds, the gallery sixteen, the others twelve (TURN_MS). Few projects (1–3) show all of them big at once; more show one at a time in the Reel, every
-   project in turn, so each is on the wall big at least once. From minute 60 the ranking leads (owner, 2026-12-09:
-   "ranking first so people see where they are at"). */
+/* Auto: a home view and visits (owner, 2026-12-09: Auto "feels fast"; research the same day: at a big screen people
+   glance for under a second and seldom, so the wall keeps one home view the room learns and leaves it only for short
+   visits; no source gives seconds for a leaderboard). Before minute 60 the home is Projects, four in a row, then the
+   overview; from 60 the ranking leads (owner: "ranking first so people see where they are at"), with two projects and
+   more chart between (owner: "a bit more chart"), and the overview after the second chart.
+   A project holds for one play of its own clip and three seconds to read it (owner: "get from data ... not fixed"):
+   10 s at least, 24 s at most, 12 s with no clip, 16 s for a clip made before its length was kept. A new project
+   no longer breaks in: it is the next one in Projects. Few projects (1–3) show all of them at once in the gallery. */
 type Turn = Shot['view'];
-const FEW: Record<'hidden' | 'shown', Turn[]> = { hidden: ['gallery', 'overview'], shown: ['gallery', 'chart', 'gallery', 'overview'] };
-const MANY: Record<'hidden' | 'shown', Turn[]> = { hidden: ['reel', 'reel', 'reel', 'overview'], shown: ['ranking', 'reel', 'reel', 'chart', 'ranking', 'reel', 'reel', 'overview'] };
+const FEW: Record<'hidden' | 'shown', Turn[]> = { hidden: ['gallery', 'overview'], shown: ['gallery', 'chart', 'overview'] };
+const MANY: Record<'hidden' | 'shown', Turn[]> = {
+  hidden: ['reel', 'reel', 'reel', 'reel', 'overview'],
+  shown: ['ranking', 'reel', 'reel', 'chart', 'ranking', 'reel', 'reel', 'chart', 'overview'],
+};
+const VIEW_MS: Record<Exclude<Turn, 'reel'>, number> = { overview: 18000, chart: 30000, ranking: 30000, gallery: 30000 };
+const REVEAL = 30000, READ_MS = 3000, HOLD_MIN = 10000, HOLD_MAX = 24000, HOLD_OLD = 16000, HOLD_NONE = 12000;
+export const holdOf = (p: Project | null) => (!p?.clip ? HOLD_NONE : p.clipMs ? Math.min(HOLD_MAX, Math.max(HOLD_MIN, p.clipMs + READ_MS)) : HOLD_OLD);
+/* a project that came in within this long of its turn reads "New project · hh:mm" */
+const FRESH = 5 * 60000;
 
 /* The director: what Live shows at a moment. Pure (from the world, the clock and the host's settings), so the wall and
    the remote agree on it, and the projector's copy too.
    - before the start, after the close, with no project yet, and in the last five minutes: the overview (it carries the
      empty state, the "Just in" row and the final standings);
-   - a new project: the Reel on it for ten seconds (at most one every thirty; the rest come round in the Reel);
-   - minute 60: the chart for thirty seconds (the reveal); a new leader: the Reel on it once;
-   - otherwise the turns above. */
+   - minute 60: the chart for thirty seconds (the reveal, a turn of the timeline); a new leader: Projects on it once;
+   - otherwise the turns above, walked from the start of building. */
 export function direct(o: DirectIn): Shot {
   const { world: w, ranked: r, now, start } = o;
   const find = (id: string) => w.all.find((x) => String(x.id) === id) ?? null;
   if (o.pick && o.pickAt && now - o.pickAt < PICK_HOLD) { const p = find(o.pick); if (p) return { view: 'reel', p, why: 'Host’s pick', auto: false }; }
   const live = start !== null && (w.phase === 'build' || w.phase === 'vote');
   const leader = !w.hidden ? r.ranking[0]?.p ?? null : null;
-  /* Auto's turns sit on one timeline of fixed turns (a Reel turn 20 s, so a project's clip plays through; the others
-     12 s; research, 2026-12-09: a clip holds 15–30 s, a simple view 6–10 s). An interrupt runs to the end of the turn it
-     ends in, and the number of projects is the one at the turn's start, so no view flashes up for a second. */
   const show = EVENT.showAt ?? 60, shownAt = start === null ? Infinity : start + show * 60000;
   const nAt = (t: number) => (w.all.length ? Math.max(1, w.times.filter((x) => x <= t).length) : 0);
   const turnsAt = (t: number) => (nAt(t) <= 3 ? FEW : MANY)[w.hidden || t < shownAt ? 'hidden' : 'shown'];
-  const edge = (t: number) => placeOf(turnsAt(t), t).end;
-  /* the Reel's project for the turn at t (owner, 2026-12-09: "when new project show that as next up ... if no new to be
-     shown then random"): walk the Reel turns from the start of building; each takes the newest project not yet big on
-     the wall (a New project spotlight counts as shown), else one at random that was not on just before. Pure on the
-     world and the clock, so the wall, the projector's copy and the remote agree. `fixed`: the host's held Projects. */
-  const reelAt = (fixed: Turn[] | null, t: number) => {
-    const seen = new Set<number>(), justs: number[] = [];
-    { let last = -Infinity; w.times.forEach((x, i) => { if (x - last >= JUST_GAP) { last = x; justs.push(i); } }); }
-    let ji = 0, prev = -1, out = -1, c = start === null ? placeOf(fixed ?? turnsAt(t), t).start : start;
-    for (let guard = 0; guard < 4000; guard++) {
-      const turns = fixed ?? turnsAt(c), pl = placeOf(turns, c);
-      if (pl.start > t) break;
-      /* Auto's New project spotlight counts as shown; a held Projects has none, so there the new one comes next */
-      while (!fixed && ji < justs.length && w.times[justs[ji]] <= pl.start) seen.add(justs[ji++]);
-      if (turns[pl.i] === 'reel') {
-        const n = nAt(pl.start);
-        if (n) {
-          let pick = -1;
-          for (let i = n - 1; i >= 0; i--) if (!seen.has(i)) { pick = i; break; }
-          if (pick < 0) { const o = shuffled(n, Math.floor(pl.start / TURN_MS.reel)); pick = o[0] === prev && n > 1 ? o[1] : o[0]; }
-          seen.add(pick); prev = pick; out = pick;
-        }
+  /* The timeline: turns one after another from the start of building (a held Projects before the start: from the top
+     of the hour). A Projects turn takes the newest project not yet big on the wall (owner, 2026-12-09: "when new
+     project show that as next up ... if no new to be shown then random"), else one at random that was not on just
+     before, and lasts that project's hold; the number of projects is the one at the turn's start, so nothing flashes
+     up for a second. When the list of turns changes (a fourth project, minute 60) it starts again from its first. */
+  const walk = (fixed: Turn[] | null, t: number) => {
+    const seen = new Set<number>();
+    let c = start ?? t - (t % 3600000), list = fixed ?? turnsAt(c), i = 0, prev = -1;
+    for (let guard = 0; guard < 6000; guard++) {
+      /* minute 60 is a turn of its own (the reveal): the chart for thirty seconds, then the ranking leads */
+      if (!fixed && c >= shownAt && c < shownAt + REVEAL) {
+        if (t < shownAt + REVEAL) return { view: 'chart' as Turn, p: null, fresh: false, at: null, start: c, end: shownAt + REVEAL };
+        c = shownAt + REVEAL; continue;
       }
-      c = pl.end;
+      const L = fixed ?? turnsAt(c);
+      if (L !== list) { list = L; i = 0; }
+      const view = list[i % list.length];
+      let p: Project | null = null, fresh = false, dur: number;
+      if (view === 'reel') {
+        const n = nAt(c);
+        let pick = -1;
+        for (let k = n - 1; k >= 0; k--) if (!seen.has(k)) { pick = k; break; }
+        if (pick >= 0) fresh = c - (w.times[pick] ?? -Infinity) < FRESH;
+        else if (n) { const sh = shuffled(n, Math.floor(c / 1000)); pick = sh[0] === prev && n > 1 ? sh[1] : sh[0]; }
+        if (pick >= 0) { seen.add(pick); prev = pick; p = w.all[pick] ?? null; }
+        dur = holdOf(p);
+      } else dur = VIEW_MS[view];
+      /* whatever is on at minute 60 ends there */
+      if (!fixed && c < shownAt && c + dur > shownAt) dur = shownAt - c;
+      if (t < c + dur) return { view, p, fresh, at: p ? w.times[w.all.indexOf(p)] : null, start: c, end: c + dur };
+      c += dur; i++;
     }
-    return out >= 0 ? w.all[out] ?? null : null;
+    return { view: list[0], p: null, fresh: false, at: null, start: c, end: c + 1 };
   };
+  const edge = (t: number) => walk(null, t).end;
   const n = nAt(now);
   if (o.set && o.set !== 'auto') {
-    if (o.set === 'reel') { const p = n ? reelAt(['reel'], now) : null; return p ? { view: 'reel', p, why: '', auto: false } : { view: 'overview', p: null, why: '', auto: false }; }
+    if (o.set === 'reel') { const x = n ? walk(['reel'], now) : null; return x?.p ? { view: 'reel', p: x.p, why: x.fresh && x.at ? 'New project · ' + o.time(x.at) : '', auto: false } : { view: 'overview', p: null, why: '', auto: false }; }
     if (o.set !== 'spot') return { view: o.set, p: null, why: '', auto: false };
     const p = leader ?? w.arrivals[0]?.p ?? null;
     return { view: p ? 'reel' : 'overview', p, why: leader ? 'Leading' : 'New project', auto: false };
   }
   if (!live || !n || w.left < 300) return { view: 'overview', p: null, why: '', auto: true };
-  /* a new entry, if none had the spotlight in the thirty seconds before it */
-  let last = -Infinity, just: number | null = null;
-  for (const t of w.times) if (t - last >= JUST_GAP) { last = t; if (now >= t && now < edge(t + JUST_IN)) just = t; }
-  if (just !== null) { const p = w.all[w.times.indexOf(just)]; if (p) return { view: 'reel', p, why: 'New project · ' + o.time(just), auto: true }; }
-  if (!w.hidden && now >= shownAt && now < edge(shownAt + 30000)) return { view: 'chart', p: null, why: '', auto: true };
   /* a new leader: the last minute the lead changed hands, read from the chart's own lines */
   if (!w.hidden && leader) {
     const at = leadChange(r.chart.series, show), from = at === null ? null : start! + at * 60000;
     if (from !== null && now >= from && now < edge(from + LEAD)) return { view: 'reel', p: leader, why: 'New leader', auto: true };
   }
-  const turns = turnsAt(now), view = turns[placeOf(turns, now).i];
-  return view === 'reel' ? { view, p: reelAt(null, now), why: '', auto: true } : { view, p: null, why: '', auto: true };
-}
-/* how long each kind of turn holds, and where a moment falls on the timeline of a list of turns repeated end to end */
-const TURN_MS: Record<Turn, number> = { reel: 20000, gallery: 16000, overview: 12000, chart: 12000, ranking: 12000 };
-function placeOf(turns: Turn[], t: number): { i: number; start: number; end: number; cycle: number } {
-  const L = turns.reduce((a, v) => a + TURN_MS[v], 0), cycle = Math.floor(t / L);
-  let at = cycle * L;
-  for (let i = 0; i < turns.length; i++) { const end = at + TURN_MS[turns[i]]; if (t < end) return { i, start: at, end, cycle }; at = end; }
-  return { i: turns.length - 1, start: at - TURN_MS[turns[turns.length - 1]], end: at, cycle };
+  const x = walk(null, now);
+  return { view: x.view, p: x.p, why: x.fresh && x.at ? 'New project · ' + o.time(x.at) : '', auto: true };
 }
 /* 0..n-1 in an order fixed by the seed (Fisher–Yates on a small LCG): the same seed gives the same order everywhere */
 function shuffled(n: number, seed: number): number[] {
