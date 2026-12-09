@@ -47,7 +47,7 @@ export function Console({ me, places, city, as, asCity, state: first }: {
   const clockLine = s.minute == null ? 'Doors: building has not started.' : s.closed ? 'Closed: building and voting are over.' : 'Minute ' + s.minute + ' of 90' + (s.minute < 60 ? ': counts hidden until 60.' : ': counts showing, scouts voting.');
   const links: { label: string; href: string; say: string }[] = [
     { label: 'City page', href: open('/city/' + city), say: 'What builders and voters see' },
-    { label: 'Stage', href: open('/city/' + city + '/stage'), say: 'The wall in the room' },
+    { label: 'Stage', href: open('/city/' + city + '/stage?remote'), say: 'The wall with its remote beside it' },
     { label: 'Remote', href: open('/desk/' + city + '/remote'), say: 'The phone that drives the stage' },
     { label: 'Desk', href: open('/desk?event=' + TEST_EVENT + '&city=' + city), say: 'Check-in, entries, the clock, the deck' },
     { label: 'Home', href: open('/'), say: 'The day home, every test place' },
