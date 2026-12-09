@@ -4,6 +4,7 @@ import fold from '@/saved/fold.config.json';
 import parts from '@/saved/parts.config.json';
 import { CITY_IDS, cityById, cityStartLocal, type City } from '@/lib/day-data';
 import { pageMeta } from '@/lib/meta';
+import { cityCardOf, cityStart } from '@/lib/card/city-card';
 import { flatQuery as flat } from '@/components/day/day';
 import type { PartsCfg } from '@/components/board/config';
 import { FormsProvider } from '@/components/forms/forms-provider';
@@ -24,7 +25,7 @@ type Props = { params: Promise<{ city: string }>; searchParams: Promise<Q> };
 export async function generateMetadata({ params, searchParams }: Props) {
   const c = cityById((await params).city);
   if (!c) return {};
-  const m = pageMeta(c.name + ' · ' + EVENT.name, DESCRIPTION(c));
+  const m = pageMeta(c.name + ' · ' + EVENT.name, DESCRIPTION(c), cityCardOf(c.id, c.name, await cityStart(c.id)));
   return isDemo(await searchParams) ? { ...m, robots: demoRobots } : m;
 }
 

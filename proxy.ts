@@ -58,9 +58,9 @@ function testerIn(req: NextRequest): boolean {
 /* in a run, the pages anyone may open: the team sign-in itself, the dev server's stand-in, the code email's link */
 const OPEN_IN_RUN = /^\/(?:team|dev\/sign-in|in\/confirm|try\/in)(?:\/|$)/;
 /* in a run, what a link preview may read without a team sign-in: every share image, and a project's own page for the
-   sites' link fetchers (X, Slack and the rest), so a project shared from a run shows its card as on the day. The page
-   they read carries no votes (app/city/[city]/p/[slug]); its noindex header stays */
-const SHARE_IMAGE = /\/opengraph-image$/, PROJECT_PAGE = /^\/city\/[^/]+\/p\/[^/]+\/?$/;
+   sites' link fetchers (X, Slack and the rest), the home, a city and a project, so a link shared from a run shows its card
+   as on the day. A project's description carries no votes (app/city/[city]/p/[slug]) */
+const SHARE_IMAGE = /\/opengraph-image$/, PROJECT_PAGE = /^\/(?:city\/[^/]+(?:\/p\/[^/]+)?)?\/?$/;
 const LINK_FETCHER = /Twitterbot|facebookexternalhit|Facebot|Slackbot|Slack-ImgProxy|LinkedInBot|Discordbot|WhatsApp|TelegramBot|Applebot|redditbot|Embedly|Iframely|Pinterestbot|SkypeUriPreview|bluesky|Mastodon/i;
 const openToPreview = (req: NextRequest, path: string) => SHARE_IMAGE.test(path) || (PROJECT_PAGE.test(path) && LINK_FETCHER.test(req.headers.get('user-agent') || ''));
 

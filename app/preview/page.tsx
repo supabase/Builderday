@@ -6,12 +6,13 @@ import type { FoldCfg } from '@/components/preview/fold/config';
 import { FoldPreview } from '@/components/preview/fold/preview-page';
 import { BACK_SCRIPT } from '@/components/preview/fold/arrive';
 import { pageMeta } from '@/lib/meta';
-import { EVENT, CITY_WORD, CITY_WORD_CAP, USUAL_START, cityStartLocal, CITY_NOUN } from '@/lib/day-data';
+import { EVENT, CITIES, CITY_WORD, CITY_WORD_CAP, USUAL_START, cityStartLocal, CITY_NOUN } from '@/lib/day-data';
 import { backendOn } from '@/lib/server/env';
 import { signups } from '@/lib/server/signups';
 import { headers } from 'next/headers';
 import type { Metadata, Viewport } from 'next';
 import { SITE_URL } from '@/lib/site';
+import { cityCardOf, cityStart } from '@/lib/card/city-card';
 import { previewLd } from '@/lib/structured';
 import { FormsProvider } from '@/components/forms/forms-provider';
 
@@ -20,7 +21,15 @@ const DESCRIPTION = `${CITY_WORD_CAP} ${CITY_NOUN}, east to west on ${EVENT.date
 /* one address for every ?city= and ?at= variant (the site's own, with no trailing slash: that one redirects); the share
    image is opengraph-image.tsx beside this file */
 const meta = pageMeta(TITLE, DESCRIPTION);
-export const metadata: Metadata = { ...meta, alternates: { canonical: SITE_URL }, openGraph: { ...meta.openGraph, url: SITE_URL }, twitter: { card: 'summary_large_image' } };
+const base: Metadata = { ...meta, alternates: { canonical: SITE_URL }, openGraph: { ...meta.openGraph, url: SITE_URL } };
+/* a link to one city (/?city=<i>, where every city page leads before the day) shares that city's card and name */
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }): Promise<Metadata> {
+  const raw = (await searchParams).city, i = raw ? Number(raw) : NaN, c = Number.isInteger(i) ? CITIES.find((x) => x.i === i) : undefined;
+  if (!c) return base;
+  const start = await cityStart(c.id), title = c.name + ' · ' + EVENT.name;
+  const m = pageMeta(title, EVENT.name + ' in ' + c.name + ' on ' + EVENT.date + (start ? ', from ' + start + ' local time' : '') + '. Build for 90 minutes; the top 3 win prizes and go to the global final.', cityCardOf(c.id, c.name, start));
+  return { ...m, alternates: { canonical: SITE_URL }, openGraph: { ...m.openGraph, url: SITE_URL + '?city=' + c.i } };
+}
 /* the status bar takes the page's own paper (fold.tsx PaperStyle: rgb(p, p+1, p+1)), not the site-wide ground */
 const hex = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
 const P = clampWheel(wheel).paper;
