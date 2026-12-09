@@ -6,7 +6,7 @@ import { ProductBadge } from './badge';
 import { StackBuild } from './stack-build';
 import { PLACE, ZONE, localTime } from '@/lib/places';
 import type { DuetPlace } from './proofs';
-import { prefetchStats } from './proofs';
+import { prefetchTour } from './proofs';
 import { CustomerWall } from './proofs';
 import { AuthTableProof, TeamNotesProof, EnrichProof, RealtimeDuet, StatsProof, StorageProof, TableProof, VectorProof } from './proofs';
 import { TourProvider } from './tenant';
@@ -63,7 +63,8 @@ function TourChapterLive({ s, step, city }: Props) {
   const root = useRef<HTMLDivElement>(null);
   useSendTour(root, s.id, city.id);
   // the closing chapter's facts and logos load while the tour runs, so they are there when it arrives
-  useEffect(() => { if (ready) void prefetchStats(); }, [ready]);
+  /* and what the live chapters read on arrival, so each comes up whole */
+  useEffect(() => { if (ready && tour) prefetchTour(session); }, [ready, tour, session]);
   return (
     <div ref={root} className={'tour-root ' + (tone === 'light' ? 'projector' : 'dark')} style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 1 }} data-chapter={chapter?.slug}>
       <div style={FRAME}>
