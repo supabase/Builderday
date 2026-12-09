@@ -49,6 +49,12 @@ export function act(deck: SceneRow[], row: StageRow, city: CityLive, a: StageAct
       const p = v[i - 1]; return p ? go(i - 1, stepsOf(p) - 1) : null;
     }
     case 'jump': return a.i >= 0 && a.i < v.length ? go(a.i, 0) : null;
+    case 'to': {
+      const j = v.findIndex((x) => x.id === a.scene);
+      if (j < 0 || !Number.isInteger(a.step) || a.step < 0 || a.step >= stepsOf(v[j])) return null;
+      /* within the same scene the talk timer goes on, as with Next and Back */
+      return j === i ? out({ step: a.step, timer: row.timer }) : go(j, a.step);
+    }
     case 'blank': return out({ blank: !row.blank });
     case 'qr': return out({ timer: { ...row.timer, qr: !row.timer.qr } });
     case 'chart': return out({ chart_on: !row.chart_on });

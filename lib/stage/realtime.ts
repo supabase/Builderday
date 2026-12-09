@@ -36,6 +36,26 @@ export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
      ten-second read) is older than what the wall shows, so it is not drawn: that was the wall jumping back a slide
      when Next was pressed twice quickly. A row stamped before the one on the wall is never drawn either. */
   let inflight = 0, movedAt = 0;
+  /* quick taps: a Next or Back queued behind another is not sent on its own. Only the last of a run is sent, as one
+     press to where they all end (`to`), from where the server last saved the wall. Next.js runs a page's server
+     actions one after another, so ten taps sent one by one took ten round trips to save, and a wall reloaded in
+     between (or a second remote) showed a slide long gone */
+  let lastMove = 0, moves = 0, saved: { scene: string | null; step: number } | null = null, skipped = false;
+  /* the clock again after a change of the row: once the presses on their way are saved (their answers carry the
+     clock), and never as a server action between two presses */
+  let cityT: ReturnType<typeof setTimeout> | undefined;
+  /* a saved row that disagrees with a press drawn in the last moments is the save of an earlier tap: drawing it would
+     take the wall back a slide and then on again. It is read again once the taps have stopped, and drawn then if the
+     server still says so (a press it refused) */
+  let holdT: ReturnType<typeof setTimeout> | undefined;
+  const rowLive = (r: StageRow) => {
+    const since = Date.now() - movedAt;
+    if (since < 2500 && (r.scene !== snap.row.scene || r.step !== snap.row.step)) {
+      clearTimeout(holdT); holdT = setTimeout(() => { void pullRow(); }, 3100 - since); return;
+    }
+    rowIn(r);
+  };
+  const cityLater = () => { clearTimeout(cityT); cityT = setTimeout(() => { if (inflight > 0 || busy) cityLater(); else void pullCity(); }, 300); };
   const rowIn = (r: StageRow, catchUp = false) => {
     if (inflight > 0) return;
     const cur = snap.row;
@@ -89,8 +109,8 @@ export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
     const c = sb.channel('stage:' + id, { config: { presence: { key: me } } });
     c.on('postgres_changes', { event: '*', schema: 'public', table: 'stage', filter: 'city=eq.' + id }, (p) => {
       const n = p.new as Record<string, unknown> | undefined;
-      if (n && n.city === id) rowIn(stageFrom(n));
-      void pullCity();
+      if (n && n.city === id) rowLive(stageFrom(n));
+      cityLater();
     });
     c.on('postgres_changes', { event: '*', schema: 'public', table: 'scenes', filter: 'city=eq.' + id }, () => { void pullDeck(); });
     /* a press straight from a host's remote (press-client.ts): shown here at once, as the server will save it */
@@ -185,15 +205,23 @@ export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
       const to = quick ? snap.deck.find((x) => x.id === quick.row.scene) : undefined;
       const guarded = !!quick && to?.kind === 'top3' && quick.row.step > 0 && (quick.row.scene !== snap.row.scene || quick.row.step > snap.row.step);
       const fast = guarded ? null : quick;
+      const move = !!fast && !fast.city && (a.t === 'next' || a.t === 'back');
+      const k = move ? ++moves : 0;
+      if (move) { if (inflight === 0 && !busy) { saved = seenAt; skipped = false; } lastMove = k; }
       if (fast && !fast.city) {
         inflight++; movedAt = Date.now();
         set({ row: fast.row });
         void signer(id).then((f) => f?.({ a, seen: seenAt })).then((s) => { if (s && ch) void ch.send({ type: 'broadcast', event: 'stage-press', payload: s }); });
       } else if (busy && !guarded) return { ok: false, why: '' };
       const mine = queue.then(async (): Promise<SendResult> => {
+        /* a later tap carries this one: nothing to send */
+        if (move && k !== lastMove) { inflight--; skipped = true; return { ok: true }; }
         busy = true;
         try {
-          const r = await o.send(a, seenAt);
+          const to = fast && move && skipped ? { scene: fast.row.scene, step: fast.row.step } : null;
+          const r = to ? await o.send({ t: 'to', scene: to.scene, step: to.step }, saved ?? seenAt) : await o.send(a, seenAt);
+          if (move) skipped = false;
+          if (r.ok) saved = { scene: r.row.scene, step: r.row.step };
           if (fast && !fast.city) inflight--;
           if (!r.ok) { resync(); return r; }
           /* the answer is the new row (Realtime brings the same to the other screens); with later presses still on

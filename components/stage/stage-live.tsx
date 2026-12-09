@@ -64,14 +64,18 @@ function useNumbers(id: string, on: boolean, others = true, live?: CityLive) {
      moment it answers, so the counts come with the first read after; a second read covers a clock a little ahead */
   const marks = useMemo(() => (live ? stageMarks(live, snap) : []), [live, snap]);
   useAfterMarks(on, marks, readCity);
-  return { snap, day, marks };
+  return { snap, day, marks, reread: readCity };
 }
 
 export function StageLive({ start }: { start: WallStart }) {
   const [driver] = useState<StageDriver>(() => start.live ? realtime(start.city, start.live) : createLocalDriver({ ...start.local!, talkMin: start.cfg.talkMin }));
   useEffect(() => () => driver.close(), [driver]);
-  const cityLive = useSnap(driver).city;
-  const { snap, day, marks } = useNumbers(start.city, !!start.live, true, cityLive);
+  const { city: cityLive, row } = useSnap(driver);
+  const { snap, day, marks, reread } = useNumbers(start.city, !!start.live, true, cityLive);
+  /* every move of the wall reads the city's numbers again: the hosts set 1st to 3rd at the desk moments before the
+     reveal, and a read up to five seconds old would call up the order by votes. A reveal holds its project back
+     long enough for this read to land (Reveal in v3/scenes.tsx) */
+  useEffect(() => { if (start.live) reread.current(); }, [start.live, reread, row.scene, row.step]);
   /* the ranking counts what the place's event says (Builder Day: every vote, as always) */
   const ev = start.event ?? BD_WALL;
   const by = useCallback((done: boolean) => rankBy(ev, done), [ev]);
