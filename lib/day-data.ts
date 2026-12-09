@@ -18,7 +18,7 @@ import { TEST_EVENT, TEST_PREFIX } from './test-run';
 export type City = { i: number; id: string; name: string; offset: number; rise: number; set: number; start: number; ends: number };
 
 function hm(s: string): number { const p = s.split(':'); return +p[0] * 60 + +p[1]; }
-/* id, name, December UTC offset, sunrise, sunset, the local start and end (the Luma event's, as read on 30 November;
+/* id, name, December UTC offset, sunrise, sunset, the local start and end (the Luma event's, as read on 9 December;
    with the backend on, the pages follow Luma's own times: lib/server/signups.ts) */
 /* A run-through: this site for another event on another date, set by NEXT_PUBLIC_RUN on that run's own deploy (and its
    local dev server). The production site never sets it. 'internal': the internal Builder Day, Friday 4 December 2026,
@@ -33,13 +33,13 @@ const RUN_C: [string, string, number, string, string, string, string][] = [
 const DAY_C: [string, string, number, string, string, string, string][] = [
   ['seoul', 'Seoul', 540, '07:40', '17:15', '18:30', '22:00'],
   ['singapore', 'Singapore', 480, '06:59', '19:00', '18:00', '21:30'],
-  ['peshawar', 'Peshawar', 300, '07:00', '17:05', '11:30', '15:00'],
+  ['peshawar', 'Peshawar', 300, '07:00', '17:05', '10:30', '15:00'],
   ['nouakchott', 'Nouakchott', 0, '07:40', '18:45', '11:00', '14:30'],
   ['london', 'London', 0, '07:59', '15:51', '18:00', '21:00'],
-  ['rosario', 'Rosario', -180, '05:35', '20:10', '18:00', '21:00'],
+  ['rosario', 'Rosario', -180, '05:35', '20:10', '17:00', '20:00'],
   ['santiago', 'Santiago', -180, '06:25', '20:55', '18:00', '22:00'],
   ['manta', 'Manta', -300, '06:05', '18:20', '10:00', '13:00'],
-  ['new-york', 'New York City', -300, '07:09', '16:28', '18:00', '21:00'],
+  ['new-york', 'New York City', -300, '07:09', '16:28', '17:00', '21:00'],
   ['toronto', 'Toronto', -300, '07:45', '16:42', '16:00', '19:30'],
   ['san-salvador', 'San Salvador', -360, '05:55', '17:25', '16:00', '20:00'],
   ['austin', 'Austin', -360, '07:20', '17:32', '17:30', '20:30'],
