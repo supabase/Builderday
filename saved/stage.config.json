@@ -20,6 +20,6 @@
   "rows": 10,
   "sound": 0,
   "door": "plate",
-  "doorQr": 360,
+  "doorQr": 480,
   "doorSplit": 1
 }

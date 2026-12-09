@@ -125,12 +125,14 @@ export const visible = (deck: SceneRow[]) => deck.filter((s) => !s.hidden && !GO
 /* the talk's parts, named in the head band, in the deck's order: welcome, the toolkit (what Supabase is, the platform
    tour, Prototype to Petabyte), the day (how it works, the prizes), build (the site, how to submit, the clock). A host's
    own slide (speaker, words, link, product) belongs to the part of the scene before it. */
-export const PARTS = ['Welcome', 'The toolkit', 'The day', 'Build'] as const;
+export const PARTS = ['Welcome', 'The toolkit', 'The day', 'Build', 'Results'] as const;
 const PART_OF: Partial<Record<SceneKind, number>> = {
   doors: 0, welcome: 0,
   question: 1, supabase: 1, chapter: 1, line: 1,
-  how: 2, prizes: 2,
-  tour: 3, submit: 3, questions: 3, building: 3, showcase: 3, top3: 3, final: 3,
+  how: 2, prizes: 2, submit: 2, questions: 2,
+  tour: 3, building: 3, showcase: 3,
+  /* the end of the night says so in the head band, not Build */
+  top3: 4, final: 4,
 };
 /* where a scene sits in the shown deck: its part, and how far through the deck it is (0 to 1) */
 export function placeIn(deck: SceneRow[], id: string): { part: number; at: number } {

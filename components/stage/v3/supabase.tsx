@@ -73,7 +73,7 @@ function Proof({ p, k }: { p: P; k: string }) {
         <table className="v3-tbl">
           <thead><tr><th>name</th><th>by</th><th>city</th><th>created</th></tr></thead>
           <tbody>
-            {rows.slice(0, 6).map((r) => <tr key={r.code + r.p.id}><td><Fav p={r.p} />{r.p.name}</td><td>@{r.p.handle}</td><td>{r.code}</td><td className="v3-num">{time(r)}</td></tr>)}
+            {rows.slice(0, 6).map((r) => <tr key={r.code + r.p.id}><td><Fav p={r.p} />{r.p.name}</td><td>{r.p.handle ? '@' + r.p.handle : ''}</td><td>{r.code}</td><td className="v3-num">{time(r)}</td></tr>)}
             {!rows.length ? <tr><td colSpan={4} className="v3-tbl-0">No rows yet. The first one is yours.</td></tr> : null}
           </tbody>
         </table>

@@ -83,7 +83,7 @@ async function readReacts(ent: string[]): Promise<Map<string, Record<string, num
   return out;
 }
 
-const ENTRY_COLS = 'id, no, city, slug, name, pitch, url, repo, video, picture, favicon, clip, products, via, created_at, with_names, people!entries_owner_fkey(name), tie_rank, final_rank, tally(votes, scout_votes, reached_at)';
+const ENTRY_COLS = 'id, no, city, slug, name, pitch, url, repo, video, picture, favicon, clip, clip_ms, products, via, created_at, with_names, people!entries_owner_fkey(name), tie_rank, final_rank, tally(votes, scout_votes, reached_at)';
 /* every visible entry, in pages: the API answers at most 1000 rows to one read, however high the limit asked for */
 async function entryRows(ids: string[] | null): Promise<Row[]> {
   const out: Row[] = [];
@@ -119,7 +119,7 @@ async function build(ids: string[] | null, deep = true): Promise<CitySnap[]> {
       via: e.via as 'editor' | 'web', created: ms(e.created_at as string)!,
       votes: (t?.votes as number) || 0, scout: (t?.scout_votes as number) || 0, reached: ms(t?.reached_at as string) || ms(e.created_at as string)!,
       tie: e.tie_rank == null ? null : Number(e.tie_rank), fin: e.final_rank == null ? null : Number(e.final_rank),
-      favicon: (e.favicon as string) || null, clip: (e.clip as string) || null, products: (e.products as string[]) || [], reacts: {},
+      favicon: (e.favicon as string) || null, clip: (e.clip as string) || null, clipMs: e.clip_ms == null ? null : Number(e.clip_ms), products: (e.products as string[]) || [], reacts: {},
     });
   });
   /* a scout's vote at its event's weight, as the tally counts it */

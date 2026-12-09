@@ -46,10 +46,12 @@ async function read(browser, url, dir) {
       }
       return '';
     })();
-    /* the clip: the page as a person would look through it. It holds on the first screen, scrolls at a reading pace
-       (about 700 px a second: a fifth of the time to speed up, a fifth to slow down, an even speed between, so it is
-       never more than a quarter faster than the average), and holds at the bottom; 3 to 9 seconds of scrolling. Chrome
-       records what it paints (its screencast, 960 px wide); the frames are laid at 30 a second, each slot the last
+    /* the clip: the page as a person would look through it. It holds on the first screen, scrolls at one reading pace
+       (450 px a second: a fifth of the time to speed up, a fifth to slow down, an even speed between), and holds where
+       it stops. The pace never changes with the page's length (owner, 2026-12-09: a long page squeezed into the time
+       left went "super speed"): a page longer than twenty seconds of scrolling (about 7,200 px) shows its top part and
+       eases to a stop there; a short one takes at least three seconds. Chrome
+       records what it paints (its screencast, at the page's own 1280 px); the frames are laid at 60 a second (at 30 a 450 px/s scroll stepped 15 px a frame and read as grain on text), each slot the last
        frame painted by then, so the clip runs as the page really moved. The document scrolls, or the inner box that
        scrolls the most. */
     const plan = await page.evaluate(() => {
@@ -60,23 +62,31 @@ async function read(browser, url, dir) {
     });
     let n = 0;
     if (plan.dist >= 40) {
-      const ms = Math.round(Math.min(9000, Math.max(3000, plan.dist / 0.7))), HOLD = 900, TAIL = 700;
+      /* 450 px a second is the even speed in the middle (owner, 2026-12-09: "a bit slower lets try 450"); with a fifth of
+         the time easing in and a fifth easing out the average is 360 */
+      const AVG = 0.45 * 0.8, MAX = 20000, go = Math.min(plan.dist, AVG * MAX), ms = Math.round(Math.max(3000, go / AVG)), HOLD = 900, TAIL = 700;
       const cdp = await ctx.newCDPSession(page), frames = [];
       cdp.on('Page.screencastFrame', (f) => { frames.push({ ts: f.metadata.timestamp, data: f.data }); cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });
-      await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 72, maxWidth: 960, maxHeight: 600, everyNthFrame: 1 });
+      /* the page's own size (1280 by 800), sharp: the clip plays up to about 1,100 px wide on the wall, so 960 px at
+         quality 72 looked soft (owner, 2026-12-09: "now pixelated") */
+      await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 90, maxWidth: 1280, maxHeight: 800, everyNthFrame: 1 });
       await page.evaluate(({ dist, ms, HOLD, TAIL, box }) => new Promise((done) => {
         const el = box ? document.querySelector('[data-cap-box]') : (document.scrollingElement || document.documentElement);
+        /* a page with scroll-behavior: smooth glides after every scroll set at its own pace (about 120 px a second on
+           supabase.com), falls behind and snaps to the end at the last moment: smooth scrolling is turned off while the
+           clip is made, so the page is exactly where the clip puts it, every frame */
+        for (const n of [document.documentElement, document.body, el]) if (n) n.style.setProperty('scroll-behavior', 'auto', 'important');
         const A = 0.2, ease = (p) => (p < A ? (0.5 * p * p) / (A * (1 - A)) : p < 1 - A ? (p - A / 2) / (1 - A) : 1 - (0.5 * (1 - p) * (1 - p)) / (A * (1 - A)));
         let s = 0;
         const step = (now) => { if (!s) s = now; const p = Math.min(1, Math.max(0, (now - s - HOLD) / ms)); el.scrollTop = Math.round(dist * ease(p)); if (now - s < HOLD + ms + TAIL) requestAnimationFrame(step); else done(); };
         requestAnimationFrame(step);
         setTimeout(done, HOLD + ms + TAIL + 3000);
-      }), { dist: plan.dist, ms, HOLD, TAIL, box: plan.box });
+      }), { dist: go, ms, HOLD, TAIL, box: plan.box });
       await cdp.send('Page.stopScreencast').catch(() => {});
       if (frames.length) {
-        const slots = Math.round(((HOLD + ms + TAIL) / 1000) * 30), base = frames[0].ts;
+        const slots = Math.round(((HOLD + ms + TAIL) / 1000) * 60), base = frames[0].ts;
         for (let i = 0, j = 0; i < slots; i++) {
-          while (j + 1 < frames.length && frames[j + 1].ts <= base + i / 30) j++;
+          while (j + 1 < frames.length && frames[j + 1].ts <= base + i / 60) j++;
           await writeFile(dir + '/f/' + String(i).padStart(4, '0') + '.jpg', Buffer.from(frames[j].data, 'base64'));
         }
         n = slots;
@@ -116,7 +126,7 @@ const api = async (path, body) => {
 let browser = null;
 const ensure = async () => { if (!browser || !browser.isConnected()) { browser = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}); log('browser up'); } return browser; };
 const ffmpeg = (dir) => new Promise((res) => {
-  const p = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '30', '-i', dir + '/f/%04d.jpg', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '27', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', dir + '/clip.mp4']);
+  const p = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '60', '-i', dir + '/f/%04d.jpg', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', dir + '/clip.mp4']);
   p.on('close', (code) => res(code === 0)); p.on('error', () => res(false));
 });
 const has = async (f) => { try { return (await stat(f)).size > 0; } catch { return false; } };
