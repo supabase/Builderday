@@ -1299,7 +1299,7 @@ export function StorageProof({ sessionSlug }: { sessionSlug: string | null }) {
                   src={result?.signedUrl ?? preview ?? undefined}
                   alt={t.uploadedAlt}
                   className={cn(
-                    "h-28 w-full border object-cover transition-[transform,opacity,border-color] duration-300",
+                    "h-28 w-full border object-cover transition-[transform,translate,scale,opacity,border-color] duration-300",
                     flying
                       ? "scale-90 opacity-0"
                       : busy
@@ -1697,7 +1697,7 @@ export function EnrichProof({ sessionSlug }: { sessionSlug: string | null }) {
       <p
         data-testid="tour-enrich-thesis"
         className={cn(
-          "flex items-center gap-3 text-sm transition-[transform,opacity] duration-[450ms] ease-[cubic-bezier(0.32,0.72,0,1)]",
+          "flex items-center gap-3 text-sm transition-[transform,translate,scale,opacity] duration-[450ms] ease-[cubic-bezier(0.32,0.72,0,1)]",
           phase === "idle" || phase === "sent"
             ? "translate-y-1 opacity-0"
             : "translate-y-0 opacity-100"
@@ -2164,6 +2164,7 @@ export function RealtimeDuet({
           place={places?.[0]}
           conn={connA}
           connLabel={connLabel[connA]}
+          connAll={Object.values(connLabel)}
           connTestid="duet-conn-a"
           pending={walFiring}
           foot={t.present(presence)}
@@ -2212,6 +2213,7 @@ export function RealtimeDuet({
           place={places?.[1]}
           conn={connB}
           connLabel={connLabel[connB]}
+          connAll={Object.values(connLabel)}
           connTestid="duet-conn-b"
           pending={walFiring}
           foot={t.present(presence)}
@@ -2293,6 +2295,7 @@ function DuetPane({
   role,
   conn,
   connLabel,
+  connAll = [],
   connTestid,
   foot,
   foot2,
@@ -2308,6 +2311,8 @@ function DuetPane({
   role: string;
   conn: ConnState;
   connLabel: string;
+  /* every label the state can show: the space is kept for the widest, so "Joining" turning into "Subscribed" moves nothing */
+  connAll?: string[];
   connTestid: string;
   foot: string;
   foot2: string;
@@ -2373,7 +2378,11 @@ function DuetPane({
               conn === "live" ? "bg-brand" : conn === "reconnecting" ? "animate-pulse bg-destructive" : "bg-muted-foreground"
             )}
           />
-          <span data-testid={connTestid}>{connLabel}</span>
+          <span className="grid justify-items-start">
+            {[connLabel, ...connAll.filter((l) => l !== connLabel)].map((l, i) => (
+              <span key={l} style={{ gridArea: "1 / 1", visibility: i === 0 ? undefined : "hidden" }} aria-hidden={i === 0 ? undefined : true} data-testid={i === 0 ? connTestid : undefined}>{l}</span>
+            ))}
+          </span>
         </span>
       </div>
       {children}

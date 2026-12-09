@@ -179,12 +179,17 @@ export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
       /* a press that moves the wall and not the clock is shown at once, here and on the wall (signed, straight over
          the channel); the server saves it behind, one press after another */
       const seenAt = { scene: snap.row.scene, step: snap.row.step };
-      const fast = FAST.has(a.t) ? act(snap.deck, snap.row, snap.city, a, Date.now() + offset, null, o.talkMin) : null;
+      const quick = FAST.has(a.t) ? act(snap.deck, snap.row, snap.city, a, Date.now() + offset, null, o.talkMin) : null;
+      /* moving on inside the top 3 waits for the server: it refuses while an entry in the top is waiting for a check,
+         or before the hosts have set the places, and the wall must not show a step it then takes back */
+      const to = quick ? snap.deck.find((x) => x.id === quick.row.scene) : undefined;
+      const guarded = !!quick && to?.kind === 'top3' && quick.row.step > 0 && (quick.row.scene !== snap.row.scene || quick.row.step > snap.row.step);
+      const fast = guarded ? null : quick;
       if (fast && !fast.city) {
         inflight++; movedAt = Date.now();
         set({ row: fast.row });
         void signer(id).then((f) => f?.({ a, seen: seenAt })).then((s) => { if (s && ch) void ch.send({ type: 'broadcast', event: 'stage-press', payload: s }); });
-      } else if (busy) return { ok: false, why: '' };
+      } else if (busy && !guarded) return { ok: false, why: '' };
       const mine = queue.then(async (): Promise<SendResult> => {
         busy = true;
         try {
@@ -199,7 +204,8 @@ export function createRealtimeDriver(o: RealtimeOpts): StageDriver {
         } catch { if (fast && !fast.city) inflight--; resync(); return { ok: false, why: 'Not sent. Try again.' }; } finally { busy = false; }
       });
       queue = mine.catch(() => ({ ok: false, why: '' }));
-      return fast && !fast.city ? { ok: true } : mine;
+      /* the server's answer either way: a press it refuses says why on the remote, after the wall has gone back */
+      return mine;
     },
     ask: (a, name, at) => askOf(snap.deck, snap.row, snap.city, a, name, at, Date.now() + offset),
     attach: () => {

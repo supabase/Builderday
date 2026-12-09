@@ -151,7 +151,7 @@ function CapabilityRow({
       data-testid={`stack-row-${row.id}`}
       data-state={shown ? "revealed" : "pending"}
       className={cn(
-        "flex items-center gap-6 transition-[opacity,transform] duration-[450ms]",
+        "flex items-center gap-6 transition-[opacity,transform,translate,scale] duration-[450ms]",
         "py-[calc(var(--px)*18)]",
         shown ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
       )}
@@ -179,7 +179,7 @@ function CapabilityRow({
             aria-hidden
             data-testid={`stack-mark-${row.id}`}
             className={cn(
-              "absolute inset-0 size-5 max-w-none transition-[opacity,transform] duration-500",
+              "absolute inset-0 size-5 max-w-none transition-[opacity,transform,translate,scale] duration-500",
               done ? "scale-100 opacity-100" : "scale-75 opacity-0"
             )}
             style={{ transitionTimingFunction: "var(--ease-out-expo)" }}
@@ -387,7 +387,7 @@ function ConsoleStack({
             data-testid={`stack-console-${row.id}`}
             data-state={shown ? "revealed" : "pending"}
             className={cn(
-              "absolute w-[calc(var(--px)*440)] overflow-hidden rounded-none border bg-card transition-[opacity,transform,top,left] duration-500",
+              "absolute w-[calc(var(--px)*440)] overflow-hidden rounded-none border bg-card transition-[opacity,transform,translate,scale,top,left] duration-500",
               shown && !done ? "opacity-100" : "opacity-0"
             )}
             style={{
@@ -429,7 +429,7 @@ function ConsoleStack({
         data-testid="stack-supabase-console"
         data-state={done ? "revealed" : "pending"}
         className={cn(
-          "absolute left-0 top-[calc(var(--px)*4)] z-20 flex min-h-32 w-full flex-col overflow-hidden rounded-none border border-brand bg-card transition-[opacity,transform] delay-150 duration-500",
+          "absolute left-0 top-[calc(var(--px)*4)] z-20 flex min-h-32 w-full flex-col overflow-hidden rounded-none border border-brand bg-card transition-[opacity,transform,translate,scale] delay-150 duration-500",
           done ? "scale-100 opacity-100" : "scale-90 opacity-0"
         )}
         style={{
@@ -592,7 +592,7 @@ function Expertise({
         data-testid="stack-one-team"
         data-state={done ? "revealed" : "pending"}
         className={cn(
-          "absolute left-0 top-0 flex items-center gap-3 transition-[opacity,transform] delay-150 duration-500",
+          "absolute left-0 top-0 flex items-center gap-3 transition-[opacity,transform,translate,scale] delay-150 duration-500",
           done ? "scale-100 opacity-100" : "scale-90 opacity-0"
         )}
         style={{ transitionTimingFunction: "var(--ease-out-expo)" }}
@@ -610,7 +610,7 @@ function Expertise({
           data-testid="stack-agents"
           data-state={done ? "revealed" : "pending"}
           className={cn(
-            "absolute inset-x-0 top-[calc(var(--px)*80)] flex flex-col gap-1.5 transition-[opacity,transform] duration-500",
+            "absolute inset-x-0 top-[calc(var(--px)*80)] flex flex-col gap-1.5 transition-[opacity,transform,translate,scale] duration-500",
             // In after the team; out at once, so stepping back never overlaps
             // the names fading in underneath.
             done ? "translate-y-0 opacity-100 delay-300" : "translate-y-1 opacity-0 delay-0"

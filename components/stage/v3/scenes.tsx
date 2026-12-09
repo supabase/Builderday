@@ -244,7 +244,7 @@ function Showcase(p: P) {
   return (
     <div className="v3-sc v3-show" key={e.id}>
       <Pic p={e} className="v3-pic" />
-      <div><Label>What was built · {k + 1} of {n}</Label><h1 className="v3-h">{e.name}</h1><p className="v3-b v3-dim">@{e.handle}</p>{e.pitch ? <p className="v3-b">{e.pitch}</p> : null}</div>
+      <div><Label>What was built · {k + 1} of {n}</Label><h1 className="v3-h">{e.name}</h1>{e.handle ? <p className="v3-b v3-dim">@{e.handle}</p> : null}{e.pitch ? <p className="v3-b">{e.pitch}</p> : null}</div>
     </div>
   );
 }
@@ -264,12 +264,14 @@ function Top3(p: P) {
         {talk !== null ? <div className="v3-cells v3-talk" data-over={talk < 0 ? '' : undefined}><span>{talk < 0 ? 'Time is up' : 'Demo'}</span><span className="v3-num">{talkText(talk)}</span></div> : null}
       </div>
       <ol className="v3-three-l">
-        {byArrival.map((r) => <In key={r.p.id} i={TOP3_PRESENT} as="li"><Pic p={r.p} className="v3-pic" /><span className="v3-b v3-ink">{r.p.name}</span><span className="v3-handle">@{r.p.handle}</span></In>)}
+        {byArrival.map((r) => <In key={r.p.id} i={TOP3_PRESENT} as="li"><Pic p={r.p} className="v3-pic" /><span className="v3-b v3-ink">{r.p.name}</span><span className="v3-handle">{r.p.handle ? '@' + r.p.handle : ''}</span></In>)}
       </ol>
     </div>
   );
   const place = 4 - shown, r = top[place - 1];
-  const before = [2, 3].filter((x) => x > place).map((x) => ({ x, r: top[x - 1] })).filter((o) => o.r);
+  /* the places already revealed, in the order they came (3rd, then 2nd): each new one joins at the end, so the ones on
+     the wall never move */
+  const before = [3, 2].filter((x) => x > place).map((x) => ({ x, r: top[x - 1] })).filter((o) => o.r);
   return (
     <div className="v3-sc v3-reveal" data-first={place === 1 ? '' : undefined}>
       {r ? <Reveal key={place} place={place} r={r} /> : null}
@@ -288,7 +290,7 @@ function Reveal({ place, r }: { place: number; r: Ranked }) {
         <Pic p={r.p} className="v3-pic" />
         <div>
           <h1 className={(r.p.name.length > 22 ? 'v3-h' : 'v3-d') + ' v3-rev-n'}>{r.p.name}</h1>
-          <p className="v3-b v3-dim">@{r.p.handle}</p>
+          {r.p.handle ? <p className="v3-b v3-dim">@{r.p.handle}</p> : null}
           {place === 1 && HAS_FINAL ? <span className="v3-tag">Wins {PRIZES.city.what}</span> : null}
         </div>
       </div>

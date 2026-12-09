@@ -21,6 +21,7 @@ import { V2 } from './v2/scenes';
 import { Foot, Head, V3 } from './v3/scenes';
 import { QrCut } from './v3/media';
 import { TourChapterScene } from '@/components/tour/scene';
+import { Moves } from '@/components/shared/moves';
 import { useTone } from './tone';
 import { Wall as WallCtx, useArrival, useReduced, useSecond, useSnap, useAwake } from './use';
 import { useStageKeys } from './keys';
@@ -121,7 +122,9 @@ export function StageWall({ driver, cfg, name, url, seed, content, first, keys =
   const top = !cover && !v2 && !cast && !!kind && !NO_TOP.includes(kind);
   return (
     <div className={'sw bd' + (className ? ' ' + className : '')} data-dir={dir} data-tone={tone} style={style} role="region" aria-roledescription="stage" aria-label={'Stage for ' + name + (s ? ': ' + s.title : '')}>
-      <WallCtx.Provider value={ctx}>
+      {/* the motion features the scenes' lists slide with (a reordered ranking, a new arrival, the top 3): without them
+          every m.* list on the wall cut instead of moving */}
+      <Moves><WallCtx.Provider value={ctx}>
         <DeadlineCtx.Provider value={{ deadline: snap.row.timer.deadline ?? null }}>
           {v2 ? <StageGlobe cfg={cfg} kind={kind} city={snap.city.id} reduced={reduced} off={!globe} /> : globe ? <StageGlobe cfg={cfg} kind={kind} city={snap.city.id} reduced={reduced} /> : null}
           {cover && !v2 && kind !== 'welcome' && kind !== 'video' ? (
@@ -159,7 +162,7 @@ export function StageWall({ driver, cfg, name, url, seed, content, first, keys =
           <div className="sw-lines" aria-hidden="true" />
           {snap.row.blank ? <div className="sw-blank" role="img" aria-label="The wall is blank" /> : null}
         </DeadlineCtx.Provider>
-      </WallCtx.Provider>
+      </WallCtx.Provider></Moves>
     </div>
   );
 }

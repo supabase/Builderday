@@ -1,7 +1,8 @@
 'use client';
 import { useMemo } from 'react';
 import { AnimatePresence, m } from 'motion/react';
-import { moving, wallTimes } from '@/components/shared/moves';
+import { wallTimes } from '@/components/shared/moves';
+import { useFlip } from './flip';
 import { EVENT } from '@/lib/day-data';
 import type { Project } from '@/lib/data';
 import { REACTS, productNames } from '@/lib/reactions';
@@ -134,22 +135,21 @@ function Overview({ p }: { p: P }) {
 
 function ChartView({ p }: { p: P }) {
   const hidden = isHidden(p), top = hidden ? [] : p.ranked.ranking.slice(0, EVENT.finalists);
+  const legend = useFlip<HTMLOListElement>(top.map((x) => x.p.id).join(','));
   return (
     <div className="v3-sc v3-cv">
       <div className="v3-cv-h"><p className="v3-l"><span className="v3-dot v3-dot-on" aria-hidden="true" />Votes over time</p>{p.city.build_start && p.world.phase !== 'done' ? <p className="v3-l v3-num">{clock(p.world.left)} left</p> : null}</div>
       <div className="v3-cv-b">
         <Chart p={p} wide />
         <div className="v3-cv-side">
-        <ol className="v3-cv-legend">
-          <AnimatePresence initial={false} mode="popLayout">
+        <ol className="v3-cv-legend" ref={legend}>
           {top.map((r, i) => (
-            <m.li key={r.p.id} {...moving(wallTimes(), top.map((x) => x.p.id).join(','))} style={{ ['--lane' as string]: lane(i + 1) }}>
+            <li key={r.p.id} data-k={r.p.id} style={{ ['--lane' as string]: lane(i + 1) }}>
               <Clip p={r.p} />
               <span className="v3-cv-n"><b className="v3-num">{r.tie ? '=' : i + 1}</b><Fav p={r.p} /><span>{r.p.name}</span></span>
               <span className="v3-cv-v v3-num">{r.v}<span className="v3-dim"> {r.v === 1 ? 'vote' : 'votes'}</span></span>
-            </m.li>
+            </li>
           ))}
-          </AnimatePresence>
           {hidden ? <li className="v3-cv-wait"><p className="v3-b v3-dim">The lines show at minute {EVENT.showAt}.</p></li> : null}
         </ol>
         </div>
@@ -163,20 +163,19 @@ function RankingView({ p }: { p: P }) {
   const rows = hidden
     ? p.world.arrivals.slice(0, 6).map((a) => ({ p: a.p, v: null as number | null, at: a.at as number | null, tie: false }))
     : p.ranked.ranking.slice(0, 6).map((r) => ({ p: r.p, v: r.v as number | null, at: null as number | null, tie: r.tie }));
+  const list = useFlip<HTMLOListElement>(rows.map((x) => x.p.id).join(','));
   return (
     <div className="v3-sc v3-rv">
       <div className="v3-cv-h"><p className="v3-l">{hidden ? 'Newest projects' : 'Ranking'}<span className="v3-dim">{' · ' + (hidden ? 'vote numbers at minute ' + EVENT.showAt : 'the top ' + fin + ' show their project at the end')}</span></p></div>
-      <ol className="v3-rv-l" data-hidden={hidden ? '' : undefined}>
-        <AnimatePresence initial={false} mode="popLayout">
+      <ol className="v3-rv-l" data-hidden={hidden ? '' : undefined} ref={list}>
         {rows.map((r, i) => (
-          <m.li key={r.p.id} {...moving(wallTimes(), rows.map((x) => x.p.id).join(','), false)} data-pid={r.p.id} data-cut={!hidden && i === fin - 1 ? '' : undefined} data-out={!hidden && i >= fin ? '' : undefined}>
+          <li key={r.p.id} data-k={r.p.id} data-pid={r.p.id} data-cut={!hidden && i === fin - 1 ? '' : undefined} data-out={!hidden && i >= fin ? '' : undefined}>
             {!hidden ? <span className="v3-rv-p v3-num" style={{ color: i < fin ? lane(i + 1) : undefined }}>{r.tie ? '=' : i + 1}</span> : null}
             <Clip p={r.p} />
-            <span className="v3-rv-n"><span className="v3-rv-name"><Fav p={r.p} /><span className="v3-trunc">{r.p.name}</span></span><span className="v3-rv-m">@{r.p.handle}{productNames(r.p.products).length ? ' · ' + productNames(r.p.products).join(', ') : ''}</span></span>
+            <span className="v3-rv-n"><span className="v3-rv-name"><Fav p={r.p} /><span className="v3-trunc">{r.p.name}</span></span><span className="v3-rv-m">{[r.p.handle ? '@' + r.p.handle : '', productNames(r.p.products).join(', ')].filter(Boolean).join(' · ')}</span></span>
             <span className="v3-rv-v v3-num">{r.v !== null ? r.v : r.at ? placeTime(p.city, r.at) : ''}</span>
-          </m.li>
+          </li>
         ))}
-        </AnimatePresence>
         {!rows.length ? <li className="v3-rv-0"><p className="v3-b v3-dim">No entries yet.</p></li> : null}
       </ol>
     </div>
@@ -192,7 +191,7 @@ function SpotView({ p, shot }: { p: P; shot: Shot }) {
       <div className="v3-spot-t">
         <p className="v3-l"><span className="v3-dot v3-dot-on" aria-hidden="true" />{shot.why}</p>
         <h1 className={e.name.length > 18 ? 'v3-h' : 'v3-d v3-spot-n'}>{e.name}</h1>
-        <p className="v3-handle"><Fav p={e} />@{e.handle}</p>
+        {e.handle ? <p className="v3-handle"><Fav p={e} />@{e.handle}</p> : null}
         {e.pitch ? <p className="v3-b">{e.pitch}</p> : null}
         {products.length ? <div className="v3-cells v3-spot-pr">{products.map((x) => <span key={x}>{x}</span>)}</div> : null}
         {!hidden && r ? <p className="v3-b v3-spot-vn"><b className="v3-ink v3-num">{r.v}</b> {r.v === 1 ? 'vote' : 'votes'} · <span style={{ color: k < EVENT.finalists ? lane(k + 1) : undefined }}>{ordinal(k + 1)}</span></p> : null}
@@ -272,31 +271,31 @@ function labelEnds(top: Series[], y: (v: number) => number) {
 /* the standings: the top six with the cut after the finalists; while the counts hide, the latest five in */
 function Standings({ p }: { p: P }) {
   const r = p.ranked, hidden = isHidden(p), fin = EVENT.finalists;
-  if (hidden || !r.ranking.length) {
+  const newest = hidden || !r.ranking.length, shown = r.tieNote ? 8 : 9;
+  const keys = (newest ? p.world.arrivals.slice(0, 9) : r.ranking.slice(0, shown)).map((x) => x.p.id).join(',');
+  const list = useFlip<HTMLOListElement>((newest ? 'n:' : 'r:') + keys);
+  if (newest) {
     const rows = p.world.arrivals.slice(0, 9);
     return (
       <aside className="v3-stand" aria-label="Latest entries">
         <p className="v3-l">Newest projects</p>
-        <ol className="v3-stand-pics"><AnimatePresence initial={false} mode="popLayout">{rows.map((a) => <m.li key={a.p.id} {...moving(wallTimes(), rows.map((x) => x.p.id).join(','))} data-plain=""><Clip p={a.p} /><span className="v3-stand-n"><Fav p={a.p} /><span className="v3-trunc">{a.p.name}</span></span><span className="v3-stand-v v3-num">{placeTime(p.city, a.at)}</span></m.li>)}</AnimatePresence></ol>
+        <ol className="v3-stand-pics" ref={list}>{rows.map((a) => <li key={a.p.id} data-k={a.p.id} data-plain=""><Clip p={a.p} /><span className="v3-stand-n"><Fav p={a.p} /><span className="v3-trunc">{a.p.name}</span></span><span className="v3-stand-v v3-num">{placeTime(p.city, a.at)}</span></li>)}</ol>
         {!rows.length ? <p className="v3-b v3-dim">No entries yet.</p> : null}
       </aside>
     );
   }
-  /* nine rows; eight when a tie note sits under them, so the note stays above the foot band */
-  const shown = r.tieNote ? 8 : 9;
+  /* nine rows; eight when a tie note sits under them, so the note stays above the foot band (shown, above) */
   return (
     <aside className="v3-stand" aria-label="Ranking">
       <p className="v3-l">Ranking</p>
-      <ol>
-        <AnimatePresence initial={false} mode="popLayout">
+      <ol ref={list}>
         {r.ranking.slice(0, shown).map((x, i) => (
-          <m.li key={x.p.id} {...moving(wallTimes(), r.ranking.slice(0, shown).map((y) => y.p.id).join(','))} data-lead={i === 0 ? '' : undefined} data-cut={i === fin - 1 ? '' : undefined} data-out={i >= fin ? '' : undefined}>
+          <li key={x.p.id} data-k={x.p.id} data-lead={i === 0 ? '' : undefined} data-cut={i === fin - 1 ? '' : undefined} data-out={i >= fin ? '' : undefined}>
             <span className="v3-stand-p v3-num" style={{ color: i < fin ? lane(i + 1) : undefined }}>{x.tie ? '=' : i + 1}</span>
             <span className="v3-stand-n"><Fav p={x.p} /><span className="v3-trunc">{x.p.name}</span></span>
             <span className="v3-stand-v v3-num">{x.v}</span>
-          </m.li>
+          </li>
         ))}
-        </AnimatePresence>
       </ol>
       {r.tieNote ? <p className="v3-l v3-stand-f">{r.tieNote}</p> : null}
     </aside>
