@@ -1959,11 +1959,16 @@ export function RealtimeDuet({
        told by the database, and a single shared subscription would only prove
        that one was. */
     const feeds: { unsubscribe: () => void }[] = [];
-    void createClient()
-      .auth.getSession()
-      .then(({ data }: { data: { session: { access_token: string } | null } }) => {
-        const token = data.session?.access_token;
-        if (disposed || !token) return;
+    /* The browser holds no tour sign-in of its own, so the server hands over
+       the order's customer's token (GET /api/tour/order). Without one the
+       feeds were never opened and the beat always ended in "no event". */
+    void tourFetch("/api/tour/order")
+      .then((res) => (res.ok ? (res.json() as Promise<{ token?: string }>) : null))
+      .catch(() => null)
+      .then((body) => {
+        const token = body?.token;
+        if (disposed) return;
+        if (!token) { setWalError("the live feed could not sign in"); return; }
         supabaseA.realtime.setAuth(token);
         supabaseB.realtime.setAuth(token);
         for (const [peer, which] of [
