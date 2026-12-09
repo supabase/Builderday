@@ -103,6 +103,9 @@
 .v3-needs { display: flex; flex-direction: column; gap: calc(36 * var(--px)); }
 /* a group of prizes: its label, then its rows */
 .v3-prize-g { display: flex; flex-direction: column; gap: calc(14 * var(--px)); }
+/* the prizes' place column only as wide as "2nd and 3rd", so a global prize, its Supabase and its partner's credits
+   hold one line */
+.v3-prize-g .v3-rows-3 > li { grid-template-columns: calc(110 * var(--px)) calc(330 * var(--px)) 1fr; }
 .v3-needs[data-who] .v3-rows-2 > li { padding: calc(14 * var(--px)) 0; }
 .v3-needs[data-who] .v3-rows-2 .v3-h { font-size: calc(64 * var(--px)); }
 .v3-who { display: grid; grid-template-columns: 1fr 1fr; gap: calc(64 * var(--px)); margin: 0; }
