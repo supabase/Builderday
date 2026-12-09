@@ -9,8 +9,8 @@ import { useWall } from '../use';
 
 /* A project's clip (the top-to-bottom scroll of its page, from the capture), muted and looping, on the wall. Without
    a clip it is the picture; without either, the frame with the name. Reduced motion shows the clip's first frame. */
-/* still: its picture only (beside the Reel, where the big clip is the one moving, and the small rows of the chart and
-   the ranking, too small to read a scrolling page from the room) */
+/* still: its picture only (beside the Reel, where the big clip is the one moving, and the small rows of the chart, the
+   ranking and the overview's list, too small to read a scrolling page from the room) */
 export function Clip({ p, className, still = false }: { p: Project; className?: string; still?: boolean }) {
   const { reduced } = useWall();
   if (!p.clip || still) return <Pic p={p} className={'v3-clip' + (className ? ' ' + className : '')} />;

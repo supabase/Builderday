@@ -209,7 +209,7 @@ function Overview({ p }: { p: P }) {
         {justIn ? <JustIn key="just" p={p} /> : <div key="chart" className="v3-live-sw"><Chart p={p} /></div>}
       </div>
       <div className="v3-live-r">
-        <Standings p={p} quiet={justIn} />
+        <Standings p={p} />
       </div>
     </div>
   );
@@ -331,7 +331,7 @@ function ReelView({ p, shot }: { p: P; shot: Shot }) {
           </ReelItem>
         </AnimatePresence>
       </div>
-      <div className="v3-live-r"><Standings p={p} on={e.id} /></div>
+      <div className="v3-live-r"><Standings p={p} /></div>
     </div>
   );
 }
@@ -445,9 +445,9 @@ function labelEnds(top: Series[], y: (v: number) => number, floor: number) {
 }
 
 /* the standings: the top six with the cut after the finalists; while the counts hide, the latest five in */
-/* on: the Reel beside it (owner, 2026-12-09: no selected state, the big video already says which); the list then shows
-   only pictures (the big clip is the one moving); on the overview every row plays (owner, 2026-12-09) */
-function Standings({ p, on, quiet = false }: { p: P; on?: string | number; quiet?: boolean }) {
+/* pictures only, never clips (owner, 2026-12-09: at 120 px a scrolling page cannot be read from the room); beside the
+   Reel it has no selected row either, the big video already says which */
+function Standings({ p }: { p: P }) {
   const r = p.ranked, hidden = isHidden(p), fin = EVENT.finalists;
   const newest = hidden || !r.ranking.length, shown = r.tieNote ? 8 : 9;
   const keys = (newest ? p.world.arrivals.slice(0, 9) : r.ranking.slice(0, shown)).map((x) => x.p.id).join(',');
@@ -457,7 +457,7 @@ function Standings({ p, on, quiet = false }: { p: P; on?: string | number; quiet
     return (
       <aside className="v3-stand" aria-label="Latest entries">
         <p className="v3-l">Newest projects</p>
-        <ol className="v3-stand-pics" ref={list}>{rows.map((a) => <li key={a.p.id} data-k={a.p.id} data-plain=""><Clip p={a.p} still={quiet || on !== undefined} /><span className="v3-stand-n"><Fav p={a.p} /><span className="v3-trunc">{a.p.name}</span></span><span className="v3-stand-v v3-num">{placeTime(p.city, a.at)}</span></li>)}</ol>
+        <ol className="v3-stand-pics" ref={list}>{rows.map((a) => <li key={a.p.id} data-k={a.p.id} data-plain=""><Clip p={a.p} still /><span className="v3-stand-n"><Fav p={a.p} /><span className="v3-trunc">{a.p.name}</span></span><span className="v3-stand-v v3-num">{placeTime(p.city, a.at)}</span></li>)}</ol>
         {/* nothing in yet: the list's own shape, empty, and what will fill it */}
         {!rows.length ? (
           <>
