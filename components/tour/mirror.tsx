@@ -21,6 +21,12 @@ const FRAME_STYLE: CSSProperties = { position: 'absolute', inset: 0, overflow: '
 type Pt = { k: 'down' | 'move' | 'up'; fx: number; fy: number; scene: string };
 type Frame = { scene: string; cls: string; html: string };
 type Local = { t: 'frame'; f: Frame } | { t: 'pointer'; p: Pt } | { t: 'want' };
+/* the projector's copy, in a window of this same page: the live slide's element by place and scene, and a nudge each
+   time it changes, so the copy follows within the same frame (no channel, no cleaning: it is this page's own DOM) */
+const LIVE_TOURS = new Map<string, HTMLElement>();
+const TOUR_BUS = typeof window === 'undefined' ? null : new EventTarget();
+const nudge = (key: string) => TOUR_BUS?.dispatchEvent(new CustomEvent('tour', { detail: key }));
+
 const local = (city: string) => (typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('bd-stage-' + city));
 const isPt = (m: unknown): m is Pt => {
   const p = m as Pt;
@@ -33,6 +39,8 @@ export function useSendTour(ref: RefObject<HTMLDivElement | null>, scene: string
   useEffect(() => {
     const el = ref.current;
     if (mirror || !el) return;
+    const key = city + ':' + scene;
+    LIVE_TOURS.set(key, el); nudge(key);
     const bc = local(city);
     let lastFar = '', lastNear = '', timer = 0, raf = 0, sent = 0;
     const frame = (): Frame => ({ scene, cls: el.className, html: el.innerHTML });
@@ -53,6 +61,7 @@ export function useSendTour(ref: RefObject<HTMLDivElement | null>, scene: string
       bc.postMessage({ t: 'frame', f } satisfies Local);
     };
     const changed = () => {
+      nudge(key);
       if (!raf) raf = window.requestAnimationFrame(() => near(false));
       if (!timer) timer = window.setTimeout(() => far(false), Math.max(0, GAP - (Date.now() - sent)));
     };
@@ -90,6 +99,7 @@ export function useSendTour(ref: RefObject<HTMLDivElement | null>, scene: string
       else if (e.data?.t === 'want') near(true);
     };
     return () => {
+      if (LIVE_TOURS.get(key) === el) LIVE_TOURS.delete(key);
       watch.disconnect(); window.clearTimeout(timer); window.cancelAnimationFrame(raf); window.clearInterval(beat);
       offWant?.(); offPt?.(); bc?.close();
     };
@@ -191,4 +201,24 @@ export function MirrorNote({ title }: { title: string }) {
       </div>
     </div>
   );
+}
+
+/* the projector's window: the laptop's live slide, copied as it changes (only what changed, so pictures stay put and the
+   slide's own transitions play here too) */
+export function ProjectorTour({ scene, city }: { scene: string; city: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const key = city + ':' + scene;
+    const draw = () => {
+      const from = LIVE_TOURS.get(key), to = box.current;
+      if (!from || !to) return;
+      if (to.className !== from.className) to.className = from.className;
+      morph(to, from);
+    };
+    const on = (e: Event) => { if ((e as CustomEvent<string>).detail === key) draw(); };
+    TOUR_BUS?.addEventListener('tour', on);
+    draw();
+    return () => TOUR_BUS?.removeEventListener('tour', on);
+  }, [scene, city]);
+  return <div ref={box} style={FRAME_STYLE} aria-hidden="true" />;
 }

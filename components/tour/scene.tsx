@@ -15,7 +15,7 @@ import { useTone } from '@/components/stage/tone';
 import { Moves } from '@/components/shared/moves';
 import { Wire } from './wire';
 import { useWall } from '@/components/stage/use';
-import { MirrorTour, useSendTour } from './mirror';
+import { MirrorTour, ProjectorTour, useSendTour } from './mirror';
 import './tour.css';
 
 /* A platform-tour chapter as a slide on the wall: the console's chapter frame (badge, headline, the live proof),
@@ -42,7 +42,9 @@ type Props = { s: { id: string; data: { chapter?: string }; title: string }; ste
 /* the remote's copy of the wall never runs the tour (no session, no live requests, no second Realtime order): it draws
    what the wall sends (mirror.tsx) */
 export function TourChapterScene(p: Props) {
-  return useWall().mirror ? <MirrorTour scene={p.s.id} city={p.city.id} title={chapterOf(p.s.data.chapter)?.title ?? p.s.title} /> : <TourChapterLive {...p} />;
+  const w = useWall();
+  if (w.proj) return <ProjectorTour scene={p.s.id} city={p.city.id} />;
+  return w.mirror ? <MirrorTour scene={p.s.id} city={p.city.id} title={chapterOf(p.s.data.chapter)?.title ?? p.s.title} /> : <TourChapterLive {...p} />;
 }
 
 function TourChapterLive({ s, step, city }: Props) {

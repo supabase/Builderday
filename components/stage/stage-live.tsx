@@ -98,12 +98,11 @@ const useWide = () => useSyncExternalStore(onWide, () => window.matchMedia(WIDE)
 
 /* `run` (/city/<id>/stage?remote): the stage itself runs here, beside the remote, on the laptop that feeds the projector.
    The wall is the real one (it counts as the screen, its tour slides are pressed and dragged right here, with no copy
-   and no round trip), and the projector shows a live video of it (projector.tsx). */
+   and no round trip), and the projector's window holds a second wall this page draws (projector.tsx). */
 export function RemoteLive({ city, name, first, live, event = BD_WALL, wall, run = false }: { city: string; name: string; first: number; live: Live; event?: WallEvent; wall: { cfg: StageCfg; url: string; seed: number }; run?: boolean }) {
   const [driver] = useState<StageDriver>(() => realtime(city, live));
   useEffect(() => () => driver.close(), [driver]);
   const wide = useWide() || run;
-  const wallRef = useRef<HTMLDivElement>(null);
   /* the city's entries for the host's pick, newest first (the snapshot every few seconds, as the wall reads it); with
      the wall beside it, the other cities too, as the wall reads them */
   const cityLive = useSnap(driver).city;
@@ -115,8 +114,8 @@ export function RemoteLive({ city, name, first, live, event = BD_WALL, wall, run
     <main className="sp-rm" data-wide={wide ? '' : undefined} data-run={run ? '' : undefined}>
       {run ? (
         <section className="sp-rm-wall" aria-label="The stage">
-          <ProjectorBar target={wallRef} title={name + ' stage'} />
-          <div className="sp-rm-cap" ref={wallRef}>
+          <ProjectorBar title={name + ' stage'} wall={<StageWall driver={driver} cfg={wall.cfg} name={name} url={wall.url} seed={wall.seed} content="seeded" first={first} source={source} marks={marks} event={event} framed proj />} />
+          <div className="sp-rm-cap">
             <StageWall driver={driver} cfg={wall.cfg} name={name} url={wall.url} seed={wall.seed} content="seeded" first={first} source={source} marks={marks} event={event} framed />
           </div>
         </section>
