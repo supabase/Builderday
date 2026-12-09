@@ -96,6 +96,8 @@ export function SignInBody({ o, firstRef, onSignedIn, look }: { o: SignInOpts; f
   /* same tab (SIGNIN_RETURN): the page leaves for supabase.com and signs in when it comes back; otherwise a new tab and
      this sheet waits. Either way a sign-out here on purpose no longer holds (followAgain) */
   const go = (kind: 'in' | 'up') => { setErr(''); followAgain(); if (supa.openSupabase(kind) === 'left') setLeaving(true); else setWaiting(true); };
+  /* another account: this browser signs out of supabase.com, and the sheet offers its sign-in */
+  const other = async () => { setErr(''); tried.current = ''; await supa.signOutShared(); setAcct(null); };
   const stand = (e: FormEvent) => {
     e.preventDefault();
     const t = typed.trim().toLowerCase();
@@ -154,7 +156,7 @@ export function SignInBody({ o, firstRef, onSignedIn, look }: { o: SignInOpts; f
             {err ? <button ref={setFirst} className="fm-b g w-full" type="button" disabled={busy} aria-busy={busy || undefined} onClick={() => finish(acct)}>{busy ? 'Signing in…' : 'Try again'}</button>
               : <p className="fm-wait" role="status">Signing you in…</p>}
             <ErrBox id={id + '-se'} msg={m === 'fake' ? '' : err} live />
-            <p className={FM_NOTE}>Not you? <a className="underline-link" href="https://supabase.com/dashboard/account/me" target="_blank" rel="noopener">Sign out on supabase.com<span className="sr-only"> (opens in a new tab)</span></a> first.</p>
+            <p className={FM_NOTE}>Not you? <button className="underline-link" type="button" disabled={busy} onClick={other}>Use another account</button></p>
           </>
         ) : (
           <>
