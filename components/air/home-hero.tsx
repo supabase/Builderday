@@ -82,7 +82,7 @@ export function HomeHero({ W, clock, first, href, mine }: {
       {W.picked || W.allDone ? null : (
         <div className="oa-hh-clock">
           <p className="oa-hh-ck">{fx.state === 'next' && fx.held ? <>{fx.name} <span>building starts soon</span></> : <>{fx.name} <span>{what} {inMin((fx.state === 'next' ? fx.start : fx.end) - W.now)}</span></>}</p>
-          <LeftLine clock={clock} first={first} until={fx.state === 'next' ? fx.start : fx.end} words={fx.state === 'next' ? 'until it opens' : 'left to build and vote'} />
+          {fx.state === 'next' && fx.held ? null : <LeftLine clock={clock} first={first} until={fx.state === 'next' ? fx.start : fx.end} words={fx.state === 'next' ? 'until it opens' : 'left to build and vote'} />}
         </div>
       )}
       <div className="oa-face-acts">
