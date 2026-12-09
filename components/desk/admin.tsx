@@ -94,16 +94,12 @@ export function Place({ s, c, now, act, ask }: { s: DeskState; c: DeskCity; now:
                 <li key={i} className="da-pt">
                   <div className="dk-f"><label className="dk-l" htmlFor={'dk-pt-n' + i}>Name</label><input id={'dk-pt-n' + i} className="fm-i" maxLength={60} autoComplete="off" value={pt.name} onChange={(e) => setPt(i, { name: e.target.value })} /></div>
                   <ImageField city={c.id} kind="logo" id={'dk-pt-l' + i} label="Logo" clear={false} value={pt.logo} onChange={(v) => setPt(i, { logo: v })} />
-                  <div className="dk-f">
-                    <label className="dk-l" htmlFor={'dk-pt-h' + i}>Height</label>
-                    <input id={'dk-pt-h' + i} className="fm-i" type="number" inputMode="numeric" min={12} max={48} step={1} value={pt.h ?? 32} onChange={(e) => setPt(i, { h: Number(e.target.value) })} aria-describedby="dk-pt-h-h" />
-                  </div>
                   <button type="button" className="dk-t" onClick={() => setF((o) => ({ ...o, partners: o.partners.filter((_, j) => j !== i) }))}>Remove<span className="sr-only">{' ' + (pt.name || 'partner ' + (i + 1))}</span></button>
                 </li>
               ))}
             </ol>
           ) : null}
-          {f.partners.length ? hint('dk-pt-h-h', 'Height in pixels beside the Supabase logo, which is 40.') : null}
+          {f.partners.length ? hint('dk-pt-h-h', 'Every logo is drawn as tall as the Supabase logo.') : null}
           {f.partners.length < MAX_PARTNERS ? <div className="dk-acts-row"><button type="button" className="fm-b is-quiet" onClick={() => setF((o) => ({ ...o, partners: [...o.partners, { name: '', logo: '', h: 32 }] }))}>Add a partner</button></div> : null}
         </fieldset>
         <fieldset className="da-fs">

@@ -2,8 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react';
 import type { CityWorld, Row } from '@/lib/city';
 import { CODE } from '@/lib/places';
-import { hhmm, ord } from '@/lib/format';
-import { useYourTime } from '@/components/kit/time';
+import { hhmm, inMin, ord } from '@/lib/format';
 import { Fav, Thumb } from './city';
 import { useReduced } from './parts';
 import { opener, type Open } from './tower';
@@ -109,7 +108,7 @@ function Schedule({ worlds, on, pick }: { worlds: readonly (CityWorld | null)[];
       {cs.map((w) => (
         <li key={w.city.id}>
           <button type="button" className="oa-sch-c" data-fid={w.city.id} data-s={w.state === 'next' ? (w === next ? 'next' : 'later') : live(w) ? 'live' : 'done'} data-on={w.i === on ? '' : undefined} onClick={() => pick(w.i)}
-            aria-label={w.city.name + ', ' + (w.state === 'next' ? 'opens ' + hhmm(w.x.start + w.off) + ' local' : live(w) ? 'live' : 'closed') + (w.i === on ? ', on the wheel' : '')}>
+            aria-label={w.city.name + ', ' + (w.state === 'next' ? 'opens ' + inMin(w.x.start - w.now) : live(w) ? 'live' : 'closed') + (w.i === on ? ', on the wheel' : '')}>
             <i aria-hidden="true" />{CODE[w.city.id]}
           </button>
         </li>
@@ -119,7 +118,7 @@ function Schedule({ worlds, on, pick }: { worlds: readonly (CityWorld | null)[];
 }
 
 export function Ledger({ worlds, on, lit, n, link, open, more, setMore, pick, end }: LedgerProps) {
-  const yours = useYourTime(), fid = useRef<string | null>(null);
+  const fid = useRef<string | null>(null);
   const W = worlds[on] ?? null;
   /* the control last focused or pressed in the card, so focus can follow it to the next city's card */
   const remember = (e: SyntheticEvent) => { const f = (e.target as HTMLElement).closest('[data-fid]'); fid.current = f ? f.getAttribute('data-fid') : null; };
@@ -145,7 +144,7 @@ export function Ledger({ worlds, on, lit, n, link, open, more, setMore, pick, en
   const over = (e: React.PointerEvent) => { if (e.pointerType !== 'mouse' || !fine()) return; const el = at(e.target); if (el) point(+el.dataset.peek!, el); else if (tipRef.current) leave(); };
   const focus = (e: React.FocusEvent) => { const el = at(e.target); if (el && fine() && (e.target as HTMLElement).matches(':focus-visible')) point(+el.dataset.peek!, el); };
   if (!W) return null;
-  const local = (m: number) => hhmm(m + W.off), mine = (m: number) => { const y = yours ? yours(m) : null; return y && y !== local(m) ? ' · ' + y + ' yours' : ''; };
+  const local = (m: number) => hhmm(m + W.off);
   const next = W.state === 'next', done = W.state === 'done', counts = !W.hidden && W.votesOn && !next;
   const newest = W.arrived.filter((o) => o.arrive <= W.now).sort(byNew);
   const list = next ? [] : counts ? W.ranked : newest;
@@ -153,7 +152,7 @@ export function Ledger({ worlds, on, lit, n, link, open, more, setMore, pick, en
   const headOrder = head.map((o) => o.p.id).join(','), restOrder = rest.map((o) => o.p.id).join(',');
   const lastClosed = worlds.filter((w): w is CityWorld => !!w && w.state === 'done').sort((a, b) => b.x.end - a.x.end)[0];
   const first = worlds.filter((w): w is CityWorld => !!w && w.state === 'next').sort((a, b) => a.x.start - b.x.start || a.i - b.i)[0];
-  const standing = next ? '' : done ? 'Closed ' + local(W.x.end) : W.hidden && W.showAt != null ? 'Counts at ' + local(W.showAt) : end ? end + ' left' : 'Live · ' + Math.max(0, Math.floor(W.now - W.x.start)) + '′ of ' + Math.round(W.x.end - W.x.start);
+  const standing = next ? '' : done ? 'Closed ' + local(W.x.end) : W.hidden && W.showAt != null ? 'Counts ' + inMin(W.showAt - W.now) : end ? end + ' left' : 'Live · ' + Math.max(0, Math.floor(W.now - W.x.start)) + '′ of ' + Math.round(W.x.end - W.x.start);
   const title = next ? (first === W ? 'Next up' : 'Later') : counts ? (done ? 'Final top ' + n : 'Top ' + n) : 'Latest in';
   const top = newest[0] ?? null;
   return (
@@ -165,7 +164,7 @@ export function Ledger({ worlds, on, lit, n, link, open, more, setMore, pick, en
         {next ? (
           <div className="oa-lg-soon">
             {/* held: the doors have passed and the host has not started the clock, so no start time to give */}
-            <p className="oa-lg-when">{W.x.held ? <><b>Doors open</b> · building starts soon</> : <><b>{local(W.x.start)}</b> local{mine(W.x.start)}</>}</p>
+            <p className="oa-lg-when">{W.x.held ? <><b>Doors open</b> · building starts soon</> : <><b>{inMin(W.x.start - W.now)}</b> · {local(W.x.start)} local</>}</p>
             <Schedule worlds={worlds} on={on} pick={pick} />
             {lastClosed ? <p className="oa-lg-last"><span>Last to close</span> {lastClosed.city.name}, {hhmm(lastClosed.x.end + lastClosed.off)} local{lastClosed.ranked[0] ? ' · 1st ' + lastClosed.ranked[0].p.name : ''}</p> : null}
           </div>

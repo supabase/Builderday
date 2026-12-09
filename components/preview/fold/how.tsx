@@ -453,7 +453,7 @@ const FinalArt = memo(function FinalArt({ p, cities, top, you, total, colW, fade
           const v = Math.max(smooth((p - (0.5 + (2 - r) * 0.14)) / 0.14), head * 0.14);
           return (
             <p key={x.place} className="how-gl" data-place={x.place} style={{ opacity: Math.max(v, 0.0001), transform: `translateY(${(1 - v) * 4}px)` }}>
-              <b>{['1st', '2nd', '3rd'][r]}</b><span>{x.thing}{x.spec ? <small>{x.spec.replace(/-/g, '\u2011')}</small> : null}</span><em>{credit(x.credits)}</em>
+              <b>{['1st', '2nd', '3rd'][r]}</b><span>{x.thing}{x.spec ? <small>{x.spec.replace(/-/g, '\u2011')}</small> : null}</span><em><span>{'$' + x.credits.toLocaleString('en-US')} Supabase</span>{x.partner ? <span>{'$' + x.partner.credits.toLocaleString('en-US')} {x.partner.name}</span> : null}</em>
             </p>
           );
         })}

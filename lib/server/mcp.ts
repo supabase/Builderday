@@ -155,7 +155,7 @@ async function call(w: Who, name: string, a: Record<string, unknown>, req: Reque
     if (v.state === 'published') notes.push('You are in: ' + url, 'It is called ' + (v.name || e.name) + '.');
     else if (v.state === 'held') notes.push('Your submit is in and waits for a host before it shows' + (v.note ? ': ' + v.note : '.') + ' A host will look at it with you.');
     else notes.push('Your submit is in, at ' + new Date(v.pressedAt).toISOString().slice(11, 16) + ' UTC, which is the time that counts. Its checks are still running; it shows on the page once they pass. Call status to see where it stands.');
-    notes.push('You submit once, so the entry can’t be changed: its preview stays as it was taken. You can keep building until building ends, and people who open your link see the latest version.');
+    notes.push('The entry can’t be edited: its preview stays as it was taken. You can keep building until building ends, and people who open your link see the latest version.');
     return text(notes.join(' '), false, { url, name: v.name || e.name, state: v.state, steps: v.steps });
   }
   if (name === 'status') {

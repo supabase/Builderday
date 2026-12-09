@@ -2,7 +2,7 @@
 import type { DayClock } from '@/components/board/clock';
 import type { CityWorld, Row } from '@/lib/city';
 import { CODE } from '@/lib/places';
-import { hhmm, ord, plural } from '@/lib/format';
+import { inMin, ord, plural } from '@/lib/format';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { ago, type JustIn } from '@/lib/broadcast';
 import { Picture } from '@/components/pictures/picture';
@@ -43,10 +43,9 @@ const CHART = clampChart((dayCitySaved as { chart?: Parameters<typeof clampChart
 
 /* where the city on air stands, in a few words */
 function standing(W: CityWorld): string {
-  const local = (m: number) => hhmm(m + W.off);
-  if (W.state === 'next') return 'Opens ' + local(W.x.start);
+  if (W.state === 'next') return 'Opens ' + inMin(W.x.start - W.now);
   if (W.state === 'done') return 'Closed';
-  if (W.hidden && W.showAt != null) return 'Counts at ' + local(W.showAt);
+  if (W.hidden && W.showAt != null) return 'Counts ' + inMin(W.showAt - W.now);
   return 'Live · ' + Math.max(0, Math.floor(W.now - W.x.start)) + '′ of 90';
 }
 
