@@ -39,6 +39,17 @@ function dress(win: Window, title: string) {
   d.addEventListener('click', full);
   d.addEventListener('keydown', full);
   const sign = () => { p.hidden = !!d.fullscreenElement; };
+  /* a screen a little off 16:9 (a menu bar that stays in full screen, a 16:10 panel's last rows) fills to the edges,
+     losing a sliver top and bottom or left and right; one far off keeps the whole wall with bars (5% is about 27 px of
+     a 1080 wall, inside its own margins) */
+  const fit = () => {
+    const vr = v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9, wr = win.innerWidth / Math.max(1, win.innerHeight);
+    v.style.objectFit = Math.abs(wr / vr - 1) <= 0.05 ? 'cover' : 'contain';
+  };
+  win.addEventListener('resize', fit);
+  v.addEventListener('loadedmetadata', fit);
+  v.addEventListener('resize', fit);
+  fit();
   d.addEventListener('fullscreenchange', sign);
   return { v, p };
 }
