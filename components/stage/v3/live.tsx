@@ -195,10 +195,6 @@ function Facts({ p }: { p: P }) {
     </div>
   );
 }
-/* lists play their rows' clips where a picture is big enough to read from the room (owner, 2026-12-09); each starts
-   loading this long after the one above it */
-const STAGGER_MS = 250;
-
 function Overview({ p }: { p: P }) {
   const justIn = !!p.city.build_start && p.world.phase !== 'done' && p.world.left < 300 && p.world.arrivals.length > 0;
   return (
@@ -230,7 +226,7 @@ function ChartView({ p }: { p: P }) {
         <ol className="v3-cv-legend" ref={legend}>
           {top.map((r, i) => (
             <li key={r.p.id} data-k={r.p.id} data-out={i >= EVENT.finalists ? '' : undefined} style={{ ['--lane' as string]: lane(i + 1) }}>
-              <Clip p={r.p} still={i >= EVENT.finalists} wait={i * STAGGER_MS} />
+              <Clip p={r.p} still={i >= EVENT.finalists} />
               <span className="v3-cv-n"><b className="v3-num">{r.tie ? '=' : i + 1}</b><Fav p={r.p} /><span>{r.p.name}</span></span>
               <span className="v3-cv-v v3-num">{r.v}<span className="v3-dim"> {r.v === 1 ? 'vote' : 'votes'}</span></span>
             </li>
@@ -261,7 +257,7 @@ function RankingView({ p }: { p: P }) {
       <ol className="v3-rk-top" ref={topRef} data-hidden={hidden ? '' : undefined}>
         {top.map((r, i) => (
           <li key={r.p.id} data-k={r.p.id} style={{ ['--lane' as string]: hidden ? undefined : lane(i + 1) }}>
-            <Clip p={r.p} wait={i * STAGGER_MS} />
+            <Clip p={r.p} />
             <div className="v3-rk-t">
               {!hidden ? <b className="v3-rk-p v3-num">{r.tie ? '=' : i + 1}</b> : null}
               <span className="v3-rk-n"><span className="v3-rk-name"><Fav p={r.p} /><span className="v3-trunc">{r.p.name}</span></span><span className="v3-rv-m">{r.p.handle ? '@' + r.p.handle : productNames(r.p.products).join(', ')}</span></span>
@@ -368,7 +364,7 @@ function JustIn({ p }: { p: P }) {
   return (
     <section className="v3-just" aria-label="Just in">
       <p className="v3-l">Just in</p>
-      <ol>{rows.map((a, i) => <li key={a.p.id}><Clip p={a.p} wait={i * STAGGER_MS} /><span className="v3-stand-n"><Fav p={a.p} /><span className="v3-trunc">{a.p.name}</span></span><span className="v3-stand-v v3-num">{placeTime(p.city, a.at)}</span></li>)}</ol>
+      <ol>{rows.map((a) => <li key={a.p.id}><Clip p={a.p} /><span className="v3-stand-n"><Fav p={a.p} /><span className="v3-trunc">{a.p.name}</span></span><span className="v3-stand-v v3-num">{placeTime(p.city, a.at)}</span></li>)}</ol>
     </section>
   );
 }
@@ -458,7 +454,7 @@ function Standings({ p, on, quiet = false }: { p: P; on?: string | number; quiet
     return (
       <aside className="v3-stand" aria-label="Latest entries">
         <p className="v3-l">Newest projects</p>
-        <ol className="v3-stand-pics" ref={list}>{rows.map((a, i) => <li key={a.p.id} data-k={a.p.id} data-plain=""><Clip p={a.p} still={quiet || on !== undefined} wait={i * STAGGER_MS} /><span className="v3-stand-n"><Fav p={a.p} /><span className="v3-trunc">{a.p.name}</span></span><span className="v3-stand-v v3-num">{placeTime(p.city, a.at)}</span></li>)}</ol>
+        <ol className="v3-stand-pics" ref={list}>{rows.map((a) => <li key={a.p.id} data-k={a.p.id} data-plain=""><Clip p={a.p} still={quiet || on !== undefined} /><span className="v3-stand-n"><Fav p={a.p} /><span className="v3-trunc">{a.p.name}</span></span><span className="v3-stand-v v3-num">{placeTime(p.city, a.at)}</span></li>)}</ol>
         {/* nothing in yet: the list's own shape, empty, and what will fill it */}
         {!rows.length ? (
           <>

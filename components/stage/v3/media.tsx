@@ -11,21 +11,14 @@ import { useWall } from '../use';
    a clip it is the picture; without either, the frame with the name. Reduced motion shows the clip's first frame. */
 /* still: its picture only (beside the Reel, where the big clip is the one moving, and the small rows of the chart and
    the ranking, too small to read a scrolling page from the room) */
-/* wait: ms before the video starts loading (owner, 2026-12-09: the newest list plays every row): a list of clips loads one
-   after another, each over its picture, so the wall never decodes them all in the same frame */
-export function Clip({ p, className, still = false, wait = 0 }: { p: Project; className?: string; still?: boolean; wait?: number }) {
+export function Clip({ p, className, still = false }: { p: Project; className?: string; still?: boolean }) {
   const { reduced } = useWall();
-  const [go, setGo] = useState(wait <= 0);
-  useEffect(() => {
-    if (go || still || !p.clip) return;
-    const t = setTimeout(() => setGo(true), wait);
-    return () => clearTimeout(t);
-  }, [go, still, wait, p.clip]);
   if (!p.clip || still) return <Pic p={p} className={'v3-clip' + (className ? ' ' + className : '')} />;
+  /* the picture under the video, so the frame is never empty while the video loads */
   return (
     <span className={'v3-clip' + (className ? ' ' + className : '')}>
       {p.image ? <Picture p={p} cls="st-pic-img" /> : null}
-      {go ? <Video src={p.clip} poster={p.image} reduced={reduced} /> : null}
+      <Video src={p.clip} poster={p.image} reduced={reduced} />
     </span>
   );
 }
