@@ -2095,13 +2095,16 @@ export function RealtimeDuet({
   // performance.now() as an impure call "during render" for any nested
   // function declaration it can't prove is deferred to an event handler.
   const moveTile = useCallback(
-    (id: string, clientX: number, clientY: number) => {
+    (id: string, clientX: number, clientY: number, tileEl?: HTMLElement) => {
       const rect = sceneARef.current?.getBoundingClientRect();
       if (!rect) return;
-      // Offsets put the pointer near the tile's centre; the ceilings keep a
-      // w-32 tile inside the pane.
-      const x = Math.min(70, Math.max(0, ((clientX - rect.left) / rect.width) * 100 - 14));
-      const y = Math.min(76, Math.max(0, ((clientY - rect.top) / rect.height) * 100 - 10));
+      // Offsets put the pointer near the tile's centre; the ceilings come from
+      // the tile's own size, so a card dropped low never covers the pane's
+      // footer line (a fixed 76% let a two-line card run past the board).
+      const maxX = tileEl ? Math.max(0, 100 - (tileEl.offsetWidth / rect.width) * 100) : 70;
+      const maxY = tileEl ? Math.max(0, 100 - (tileEl.offsetHeight / rect.height) * 100) : 76;
+      const x = Math.min(maxX, Math.max(0, ((clientX - rect.left) / rect.width) * 100 - 14));
+      const y = Math.min(maxY, Math.max(0, ((clientY - rect.top) / rect.height) * 100 - 10));
       setPositions((p) => ({ ...p, [id]: { x, y } }));
       if (degraded) {
         // Survival mode: mirror locally so the story survives; receipts
@@ -2189,7 +2192,7 @@ export function RealtimeDuet({
                   (e.target as HTMLElement).setPointerCapture(e.pointerId);
                 }}
                 onPointerMove={(e) => {
-                  if (heldTile === tile.id) moveTile(tile.id, e.clientX, e.clientY);
+                  if (heldTile === tile.id) moveTile(tile.id, e.clientX, e.clientY, e.currentTarget);
                 }}
                 onPointerUp={() => releaseTile(tile.id)}
                 style={{ left: `${positions[tile.id].x}%`, top: `${positions[tile.id].y}%` }}
