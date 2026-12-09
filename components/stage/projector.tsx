@@ -29,14 +29,17 @@ function dress(win: Window, title: string) {
   const v = d.createElement('video');
   v.autoplay = true; v.muted = true; v.playsInline = true;
   v.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000';
+  /* until it is full screen: a plain sign over the picture. Chrome's sharing bar and the window's own edges go only in
+     full screen (a window shorter than 16:9 shows the wall with black sides), and a click or any key is enough */
   const p = d.createElement('p');
-  p.style.cssText = 'position:fixed;left:16px;bottom:12px;margin:0;padding:6px 10px;background:#0c0d0d;border:1px solid #3a3b3b';
+  p.style.cssText = 'position:fixed;inset:0;margin:0;display:grid;place-items:center;background:rgba(0,0,0,.55);color:#f4f4f2;font:500 32px/1.3 system-ui,sans-serif;text-align:center;cursor:pointer';
   p.textContent = 'Waiting for the share…';
   d.body.append(v, p);
-  const full = () => { if (!d.fullscreenElement) void d.documentElement.requestFullscreen?.().catch(() => {}); };
+  const full = () => { if (!d.fullscreenElement) void d.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); };
   d.addEventListener('click', full);
-  d.addEventListener('keydown', (e) => { if (e.key === 'f' || e.key === 'F') full(); });
-  d.addEventListener('fullscreenchange', () => { if (d.fullscreenElement) p.hidden = true; });
+  d.addEventListener('keydown', full);
+  const sign = () => { p.hidden = !!d.fullscreenElement; };
+  d.addEventListener('fullscreenchange', sign);
   return { v, p };
 }
 
@@ -93,7 +96,7 @@ export function useProjector(target: RefObject<HTMLElement | null>, title: strin
     l.win = win;
     page.v.srcObject = l.stream;
     void page.v.play().catch(() => {});
-    page.p.textContent = placed ? 'Click for full screen' : 'Drag this window to the projector, then click it for full screen';
+    page.p.textContent = placed ? 'Click anywhere for full screen' : 'Drag this window to the projector, then click anywhere for full screen';
     window.clearInterval(l.poll);
     l.poll = window.setInterval(() => { if (win.closed) end(); }, 1000);
     setState({ t: 'on', how });
