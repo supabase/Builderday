@@ -1,6 +1,6 @@
 'use client';
 import { useMemo, type ReactNode } from 'react';
-import { AnimatePresence, m, useIsPresent } from 'motion/react';
+import { AnimatePresence, m, useIsPresent, useReducedMotion } from 'motion/react';
 import { wallTimes } from '@/components/shared/moves';
 import { useFlip } from './flip';
 import { EVENT } from '@/lib/day-data';
@@ -143,12 +143,15 @@ function leadChange(series: Series[], from: number): number | null {
    never dips to empty between views (Lapse, 2026-12-09: the old fade-out-then-in left the wall near black for a
    tenth of a second at every change) */
 function LiveView({ view, children }: { view: string; children: ReactNode }) {
-  /* the new view rises fast on the enter curve and the old one goes quickly once it is mostly covered: two different
-     layouts on top of each other read as mush, so their overlap is kept to a beat */
-  const here = useIsPresent(), t = wallTimes(), d = t.enter.duration ?? 0.42;
+  /* a push, not a dissolve (owner, 2026-12-09: the fade out, fade in between views felt off): the old view lifts a little
+     and goes quickly, the new one rises into place from just below a beat later. Both move the same way, so it reads as
+     one motion and the two layouts never sit on top of each other for long; the wall is never empty. Exit ~40% of the
+     enter, on ease-in; the entrance on the wall's enter curve. */
+  const here = useIsPresent(), t = wallTimes(), d = useReducedMotion() ? 0 : t.enter.duration ?? 0.42;
   return (
-    <m.div className="v3-live-v" data-view={view} data-out={here ? undefined : ''} initial={{ opacity: 0 }}
-      animate={{ opacity: 1, transition: { duration: d, ease: t.enter.ease } }} exit={{ opacity: 0, transition: { duration: d * 0.4, delay: d * 0.2, ease: [0.4, 0, 1, 1] } }}>
+    <m.div className="v3-live-v" data-view={view} data-out={here ? undefined : ''} initial={{ opacity: 0, y: d ? '2.5%' : 0 }}
+      animate={{ opacity: 1, y: 0, transition: { duration: d * 0.85, delay: d * 0.3, ease: t.enter.ease } }}
+      exit={{ opacity: 0, y: d ? '-1.5%' : 0, transition: { duration: d * 0.4, ease: [0.4, 0, 1, 1] } }}>
       {children}
     </m.div>
   );
@@ -157,7 +160,7 @@ function LiveView({ view, children }: { view: string; children: ReactNode }) {
 export function Live(p: P) {
   const shot = direct({ world: p.world, ranked: p.ranked, now: p.now, start: sec(p.city.build_start), set: p.live, pick: p.pick, pickAt: p.pickAt, time: (ms) => placeTime(p.city, ms) });
   const V = shot.view === 'chart' ? ChartView : shot.view === 'ranking' ? RankingView : shot.view === 'gallery' ? GalleryView : shot.view === 'reel' && shot.p ? ReelView : Overview;
-  /* views dissolve into each other in one cell (.v3-live-x), never through the empty wall (owner, 2026-12-09) */
+  /* views push into each other in one cell (.v3-live-x), never through the empty wall (owner, 2026-12-09) */
   return (
     <div className="v3-live-x">
       <AnimatePresence initial={false}>
