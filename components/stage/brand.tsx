@@ -1,4 +1,4 @@
-import { Fragment, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { BuilderLogo } from '@/components/wheel/builder-logo';
 import { EVENT } from '@/lib/day-data';
 import { at } from '@/lib/routes';
@@ -30,7 +30,8 @@ export function Cells({ items, className }: { items: (ReactNode | { v: ReactNode
 }
 
 /* Hosted by supabase × each of the place's partners, as the city covers have them. Every logo keeps its own colours
-   (owner, 2026-12-04: "same color as in figma ... only thing we can do is change size"); the band sets one height. */
+   (owner, 2026-12-04: "same color as in figma ... only thing we can do is change size"); every logo is drawn as tall as
+   the Supabase lockup (owner, 2026-12-09: all the same size), so a partner's own `h` is no longer read. */
 export function Hosted({ partners = [] }: { partners?: Partner[] }) {
   return (
     <p className="stc-hosted">
@@ -44,7 +45,7 @@ export function Hosted({ partners = [] }: { partners?: Partner[] }) {
         <Fragment key={pt.logo}>
           <span className="stc-x" aria-hidden="true">×</span>
           {/* eslint-disable-next-line @next/next/no-img-element -- a partner's logo, any address, in its own colours */}
-          <img className="stc-pt" src={pt.logo.startsWith('/') ? at(pt.logo) : pt.logo} alt={pt.name} style={{ '--h': pt.h ?? 32 } as CSSProperties} />
+          <img className="stc-pt" src={pt.logo.startsWith('/') ? at(pt.logo) : pt.logo} alt={pt.name} />
         </Fragment>
       ))}
     </p>
