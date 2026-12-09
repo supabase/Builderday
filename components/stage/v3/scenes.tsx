@@ -19,6 +19,7 @@ import { isVideoLang, langOf } from '@/lib/stage/video';
 import { SupabaseTour } from './supabase';
 import { How } from './how';
 import { Tour } from './tour';
+import { DitherPhoto } from './dither-photo';
 import './v3.css';
 import { TourChapterScene } from '@/components/tour/scene';
 
@@ -129,8 +130,7 @@ function Speaker(p: P) {
         {d.role ? <p className="v3-b v3-role">{d.role}</p> : null}
         {d.line ? <p className="v3-b v3-quote">“{d.line}”</p> : null}
       </div>
-      {/* eslint-disable-next-line @next/next/no-img-element -- a speaker's picture from the deck, any address */}
-      {d.picture ? <img className="v3-speaker-p" src={d.picture} alt="" /> : null}
+      {d.picture ? <DitherPhoto className="v3-speaker-p" src={d.picture} /> : null}
     </div>
   );
 }
