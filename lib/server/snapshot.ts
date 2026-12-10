@@ -9,6 +9,7 @@
 import { hiddenSpan, publicSnap, type CitySnap, type DaySnap, type SnapCity, type SnapEntry, type SnapStep } from '@/lib/event/snapshot';
 import { admin } from './supabase';
 import { EVENT, RUN } from '@/lib/day-data';
+import { placesShown } from '@/lib/stage/deck';
 
 /* the test run (lib/test-run.ts) is a handful of testers pressing the clock and wanting to see it at once: it keeps nothing */
 const FRESH = RUN === 'test';
@@ -150,12 +151,32 @@ async function build(ids: string[] | null, deep = true): Promise<CitySnap[]> {
     steps.set(key, k.steps.filter((_, i) => byId.has(k!.who[i])));
     k.reacts.forEach((r, id) => { const e = byId.get(id); if (e) e.reacts = { ...r }; });
   }
+  const shut = await placesShut(Array.from(new Set(Array.from(byId.values()).filter((e) => e.fin != null).map((e) => e.city))), at, cities.data || []);
   return (cities.data || []).map((c: Row) => {
     const city = cityOf(c, rules);
     const list = Array.from(byId.values()).filter((e) => e.city === city.id).map(({ city: _c, ...e }) => { void _c; return e; }).sort((a, b) => a.created - b.created || a.no - b.no);
     const st = (steps.get(city.id) || []).sort((a, b) => a[1] - b[1]);
-    return { at, city, entries: list, steps: st };
+    return { at, city, entries: list, steps: st, ...(shut.has(city.id) ? { placesShut: true } : {}) };
   });
+}
+
+/* the cities whose hosts' places wait for the stage: a top 3 scene in the deck, and the stage not yet past its last
+   reveal (on the top 3 with fewer than three out, or on a scene before it). An hour after voting closes they show
+   whatever the stage did; a city with no stage or no top 3 scene shows them at once. A read that fails shows them. */
+async function placesShut(ids: string[], at: number, rows: Row[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  const open = ids.filter((id) => { const r = rows.find((c) => c.id === id); const end = ms((r?.vote_end as string) ?? null); return !end || at < end + 60 * 60000; });
+  if (!open.length) return out;
+  const db = admin();
+  const [st, sc] = await Promise.all([db.from('stage').select('city, scene, step').in('city', open), db.from('scenes').select('id, city, kind, position, hidden').in('city', open)]);
+  if (st.error || sc.error) return out;
+  for (const id of open) {
+    const deck = (sc.data || []).filter((s) => s.city === id), top = deck.filter((s) => s.kind === 'top3' && !s.hidden).sort((a, b) => a.position - b.position)[0];
+    const row = (st.data || []).find((s) => s.city === id), cur = row?.scene ? deck.find((s) => s.id === row.scene) : null;
+    if (!top || !cur) continue;
+    if (cur.kind === 'top3' ? placesShown(Number(row!.step) || 0) < 3 : cur.position < top.position) out.add(id);
+  }
+  return out;
 }
 
 const cache = new Map<string, { at: number; snap: CitySnap }>(), last = new Map<string, CitySnap>(), lastAt = new Map<string, number>();
