@@ -8,7 +8,7 @@
 import { admin } from './supabase';
 import { dropLumaPass, ensurePass, ensurePerson, norm, type Pass } from './people';
 import { eventOfCity } from './events';
-import { guestStatus, lumaOn } from './luma';
+import { guestStatus, lumaBusy, lumaOn } from './luma';
 import { forget } from './snapshot';
 import { EVENT } from '@/lib/day-data';
 
@@ -82,10 +82,12 @@ export async function lumaCheckIns(city: CityLite, guests: { email: string; chec
 /* Sign-in found no place for this email: ask each city's Luma event about it, once, and make the place from the
    latest approved registration (registered minutes ago, the webhook not here yet). Only with LUMA_API_KEY. */
 export async function lookUpOnLuma(email: string): Promise<Pass | null> {
-  if (!lumaOn()) return null;
-  /* only this site's event: a run-through and Builder Day share the database, and a person on both lists gets this one */
-  const { data } = await admin().from('cities').select(CITY_COLS).eq('event', EVENT.id).not('luma_event_id', 'is', null);
-  const cities = (data || []) as CityLite[];
+  if (!lumaOn() || lumaBusy()) return null;
+  /* only this site's event: a run-through and Builder Day share the database, and a person on both lists gets this one;
+     a city whose voting has closed is not asked (a place there changes nothing now), which spares Luma's limit */
+  const { data } = await admin().from('cities').select('id, name, planned_start, offset_min, luma_event_id, vote_end').eq('event', EVENT.id).not('luma_event_id', 'is', null);
+  const now = Date.now();
+  const cities = ((data || []) as (CityLite & { vote_end: string | null })[]).filter((c) => !c.vote_end || Date.parse(c.vote_end) > now);
   if (!cities.length) return null;
   const found = await Promise.all(cities.map(async (c) => ({ c, g: await guestStatus(c.luma_event_id as string, email) })));
   const ok = found.filter((f) => f.g.status === 'approved').sort((a, b) => Date.parse(b.g.registeredAt || '0') - Date.parse(a.g.registeredAt || '0'));

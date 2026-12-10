@@ -15,12 +15,41 @@ export const lumaOn = () => !!process.env.LUMA_API_KEY;
 
 export type LumaGuest = { id?: string; api_id?: string; user_email?: string; email?: string; user_name?: string | null; name?: string | null; approval_status?: string; registered_at?: string | null; checked_in_at?: string | null; event_tickets?: { checked_in_at?: string | null }[] | null };
 
-async function get(path: string, q: Record<string, string>): Promise<Response> {
-  return fetch(base() + path + '?' + new URLSearchParams(q).toString(), {
-    headers: { accept: 'application/json', 'x-luma-api-key': process.env.LUMA_API_KEY || '' },
-    signal: AbortSignal.timeout(T),
-  });
+/* One gate for every call to Luma from this server instance. The key is Supabase's whole calendar, shared with other
+   tools, and on the day several cities read their lists at once, so: at most LUMA_RPS calls a second (default 3), and a
+   429 shuts the gate for Retry-After (or 30 s) for every caller here, then the call is tried again, twice at most.
+   `busy()` says the gate is shut, for callers that can skip a call (the sign-in look-up, the board's status). */
+const RPS = Math.max(1, Math.min(10, Number(process.env.LUMA_RPS) || 3));
+let next = 0, shutUntil = 0;
+export const lumaBusy = () => Date.now() < shutUntil;
+const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function turn() {
+  for (;;) {
+    const now = Date.now();
+    if (now < shutUntil) { await nap(shutUntil - now); continue; }
+    const at = Math.max(now, next);
+    next = at + Math.ceil(1000 / RPS);
+    if (at > now) await nap(at - now);
+    if (Date.now() >= shutUntil) return;
+  }
 }
+async function get(path: string, q: Record<string, string>, tries = 3): Promise<Response> {
+  for (let i = 0; ; i++) {
+    await turn();
+    const r = await fetch(base() + path + '?' + new URLSearchParams(q).toString(), {
+      headers: { accept: 'application/json', 'x-luma-api-key': process.env.LUMA_API_KEY || '' },
+      signal: AbortSignal.timeout(T),
+    });
+    if (r.status !== 429) return r;
+    const after = Number(r.headers.get('retry-after'));
+    const wait = Number.isFinite(after) && after > 0 ? Math.min(after, 120) * 1000 : 30_000;
+    shutUntil = Math.max(shutUntil, Date.now() + wait);
+    console.warn('Luma 429 on ' + path + ', waiting ' + Math.round(wait / 1000) + ' s');
+    if (i + 1 >= tries) return r;
+  }
+}
+/* the newer guest paths answer on this key; once one has, a 404 means "not a guest", not "old path" */
+let freshWorks = false;
 export const emailOf = (g: LumaGuest) => String(g.user_email || g.email || '').trim().toLowerCase();
 export const nameOf = (g: LumaGuest) => { const n = String(g.user_name || g.name || '').trim(); return n ? n.slice(0, 60) : null; };
 /* Luma keeps the check-in on each ticket (read 2026-12-10: event_tickets[].checked_in_at); the first one scanned, or the
@@ -45,6 +74,7 @@ export async function approvedGuests(eventId: string): Promise<Guest[]> {
     let r = await page(fresh, cursor);
     if (r.status === 404 && fresh && n === 0) { fresh = false; r = await page(false, ''); }
     if (!r.ok) throw fail(r);
+    if (fresh) freshWorks = true;
     const j = await r.json() as { entries?: (LumaGuest & { guest?: LumaGuest })[]; has_more?: boolean; next_cursor?: string };
     (j.entries || []).forEach((e) => { const g = guestOf(e.guest || e); if (g.email) out.push(g); });
     if (!j.has_more || !j.next_cursor) break;
@@ -59,7 +89,8 @@ export async function guestStatus(eventId: string, email: string): Promise<{ sta
   const id = email.trim().toLowerCase();
   try {
     let r = await get('/events/guests/get', { event_id: eventId, id });
-    if (r.status === 404) r = await get('/event/get-guest', { event_api_id: eventId, id });
+    if (r.ok) freshWorks = true;
+    if (r.status === 404 && !freshWorks) r = await get('/event/get-guest', { event_api_id: eventId, id });
     if (r.status === 404) return { status: 'none', name: null };
     if (!r.ok) return { status: 'unknown', name: null };
     const j = await r.json() as LumaGuest & { guest?: LumaGuest };
