@@ -5,6 +5,7 @@ import { CITIES, EPOCH, EVENT, sched } from '@/lib/day-data';
 import { VoteToasts } from '@/components/air/vote-toast';
 import { noVotesLeft, slugOf, votesLeft, type CityWorld, type Row, type Votes } from '@/lib/city';
 import { realMinute } from '@/lib/clock';
+import { serverNow } from '@/lib/server-clock';
 import { hhmm } from '@/lib/format';
 import { clampParts, partsVars, type PartsCfg } from '@/components/board/config';
 import { HeaderRow } from '@/components/board/header-row';
@@ -280,7 +281,7 @@ export function DayCity({ saved, parts, q, page, live }: {
         <DayAdmin name="day-city" storeKey="lab-day-city-saved" saveOut={saveOut} measureKey={[cfg.dir, cfg.city, cfg.worst].join('|')}
           closed={demo} tab={demo ? 'Sample day' : 'Admin'} title={demo ? W.city.name + ': sample day' : W.city.name + ': admin'} cfg={{ ...cfg, seed: day.seed }} bounds={bounds} choices={CHOICES} groups={GROUPS} set={set} moments={ms} momentIdx={cur} out={out}
           optionLabel={(_k, v) => LABELS[v] || v} railLabel={(s) => LABELS[String(s.dir)] + (s.pylon ? ', pylon' : '') + ', ' + String(s.pics ?? 'none')}
-          apply={(s) => setCfg((c) => ({ ...c, ...(s as Partial<DayCityCfg>) }))} now={demo ? undefined : () => set('t', realMinute(Date.now()))}
+          apply={(s) => setCfg((c) => ({ ...c, ...(s as Partial<DayCityCfg>) }))} now={demo ? undefined : () => set('t', realMinute(serverNow()))}
           layout={demo ? null : { modes: DIRS, mode: cfg.dir, setMode: (m) => set('dir', m), replay: () => clock.set(cfg.t) }} />
       )}
     </>

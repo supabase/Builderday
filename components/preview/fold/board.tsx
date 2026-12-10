@@ -8,6 +8,7 @@ import { flapInto, flapOpts, reducedMotion } from './flap';
 import familySaved from '@/saved/family.config.json';
 import { clampFamily, showPeople } from '@/lib/family';
 import { at, away, newTab } from '@/lib/routes';
+import { serverNow } from '@/lib/server-clock';
 const FAMILY = clampFamily(familySaved);
 
 /* Ten cities, one day: the board. Ten rows, east to west: the city (a button that makes it the visitor's city), when
@@ -179,7 +180,7 @@ export function FoldBoard({ cities, cur, nearest, pick, mode, beltSpan, beltLead
 /* the clocks mode: each city's own time now, a minute at a time */
 const tick = (f: () => void) => { const t = window.setInterval(f, 15000); return () => window.clearInterval(t); };
 function Clocks({ cities }: { cities: OurFact[] }) {
-  const now = useSyncExternalStore(tick, () => Math.floor(Date.now() / 60000) * 60000, () => 0);
+  const now = useSyncExternalStore(tick, () => Math.floor(serverNow() / 60000) * 60000, () => 0);
   return (
     <ol className="pf-clocks" aria-hidden="true" style={{ gridTemplateColumns: `repeat(${cities.length}, minmax(0, 1fr))` }}>
       {cities.map((c) => {

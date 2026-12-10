@@ -1,10 +1,11 @@
 'use client';
 import { useEffect } from 'react';
 import { realMinute } from '@/lib/clock';
+import { serverNow, onServerClock, keepServerClock } from '@/lib/server-clock';
 import type { DayClock } from '@/components/board/clock';
 
-/* The real pages' clock: it follows the real time, and after the tab has been hidden it comes back at the real time,
-   not where it stopped. A page moved by the URL (?moment=, ?m=, ?t=) or stopped (?still=1) keeps its own time. Returns
+/* The real pages' clock: it follows the real time (the server's, not the computer's: lib/server-clock.ts), and after the
+   tab has been hidden it comes back at the real time, not where it stopped. A page moved by the URL (?moment=, ?m=, ?t=) or stopped (?still=1) keeps its own time. Returns
    whether the URL moved it, so links can carry the same moment to the next page. */
 export function useRealClock(clock: DayClock, real: boolean, q: Record<string, string | undefined>): boolean {
   const moved = !!(q.moment || q.t || q.m), still = q.still === '1';
@@ -12,11 +13,12 @@ export function useRealClock(clock: DayClock, real: boolean, q: Record<string, s
     if (!real || moved || still) return;
     /* back to real time when the page wakes (it may wake long after the server drew it, as in a background tab), when it
        comes back into view, and every 15 s while it is seen, so a reveal or a close is never shown late */
-    const on = () => { if (!document.hidden) clock.set(realMinute(Date.now())); };
+    const on = () => { if (!document.hidden) clock.set(realMinute(serverNow())); };
     on();
-    const t = window.setInterval(on, 15000);
+    const off = onServerClock(on);
+    const t = window.setInterval(() => { keepServerClock(); on(); }, 15000);
     document.addEventListener('visibilitychange', on);
-    return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', on); };
+    return () => { off(); window.clearInterval(t); document.removeEventListener('visibilitychange', on); };
   }, [clock, real, moved, still]);
   return moved;
 }

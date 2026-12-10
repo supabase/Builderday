@@ -15,6 +15,7 @@ import { productNames } from '@/lib/reactions';
 import { Swap } from './swap';
 import { AnimatePresence, m } from 'motion/react';
 import { Grow, Moves, moving, rootTimes } from '@/components/shared/moves';
+import { serverNow } from '@/lib/server-clock';
 
 /* Submit: one entry per person, submitted once (owner, 2026-12-07). A new entry gets two parts under one sentence
    about the rules: from your editor first (the sentence to say), then in the browser (this form). Both run the same
@@ -25,7 +26,7 @@ import { Grow, Moves, moving, rootTimes } from '@/components/shared/moves';
    brings the step back with everything typed kept. */
 export type SubmitOpts = { city?: string; cityName?: string; deadline?: Date | string; off?: number };
 type Fields = { name: string; pitch: string; repo: string; demo: string; video: string; rules: boolean };
-const isPast = (d: Date | string) => Date.now() > new Date(d).getTime();
+const isPast = (d: Date | string) => serverNow() > new Date(d).getTime();
 
 export function SubmitSheet({ o, who, done, again, share }: { o: SubmitOpts; who: Who; done: (e: Entry | null) => void; again: () => void; share: (e: Entry) => void }) {
   const [mine] = useState(() => store.entryFor(who.handle));
@@ -142,7 +143,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
     const fields = { name: live ? '' : guess, pitch: live ? '' : pitchFrom(peek?.desc || '', 100), repo: withScheme(f.repo), demo: f.demo.trim() ? withScheme(f.demo) : '', video: f.video.trim() ? withScheme(f.video) : '', city: city || '', cityName: cityName || '', deadline: deadline ? new Date(deadline).toISOString() : '' };
     /* the same checks as the editor's way in (lib/submit.ts); the stand-in store saves */
     setFormErr('');
-    submit(fields, { now: new Date(), hasEntry: edit, off: o.off }, (d) => store.saveEntry(who.handle, d, null, true, askName ? by.trim() : undefined, again)).catch((x: Error & { field?: string }) => {
+    submit(fields, { now: new Date(serverNow()), hasEntry: edit, off: o.off }, (d) => store.saveEntry(who.handle, d, null, true, askName ? by.trim() : undefined, again)).catch((x: Error & { field?: string }) => {
       /* the server's refusal, in its own words, on the field it is about */
       busyRef.current = false; setBusy(false);
       const fld = x.field || '';
