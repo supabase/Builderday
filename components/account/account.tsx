@@ -237,7 +237,9 @@ export function AccountBody({ me, email, here, onSignOut, onSignIn, claimLook, m
         <div><dt>Check-in</dt><dd data-on={p.checkedIn ? '' : undefined}>{p.checkedIn ? 'Done' : cn.state === 'build' ? 'Not yet: check in at the door' : cn.state === 'closed' ? 'Not checked in' : 'At the door, on the day'}</dd></div>
         {p.listedAs ? <div><dt>Luma email</dt><dd>{p.listedAs}</dd></div> : null}
       </dl>
-      {me?.open && (other || !here) ? <p className={FM_P}><a className="underline-link inline-flex min-h-11 items-center" href={at('/city/' + p.city)}>Go to {p.cityName}’s page</a></p> : null}
+      {/* building now and no project yet: the way to submit, on the city's page with the form open */}
+      {me?.open && cn.state === 'build' && !me.entry ? <p className={FM_P}><a className="underline-link inline-flex min-h-11 items-center" href={at('/city/' + p.city) + '#submit'} data-close>Submit your project</a></p>
+        : me?.open && (other || !here) ? <p className={FM_P}><a className="underline-link inline-flex min-h-11 items-center" href={at('/city/' + p.city)}>Go to {p.cityName}’s page</a></p> : null}
       {MCP_ON ? <EditorFold city={p.cityName} label="Submit from your agent" url={me?.editor?.url || null} connected={!!(me?.editor && p.editorSeen)}>
         {me?.editor ? (p.editorSeen
           ? <p className="ac-st">Last heard from {clockOf(p.editorSeen)}</p>

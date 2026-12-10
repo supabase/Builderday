@@ -14,6 +14,7 @@
 import { cache } from 'react';
 import { admin, asUser } from '@/lib/server/supabase';
 import { backendOn } from '@/lib/server/env';
+import { addRefusal } from '@/lib/server/added-time';
 import { deskUser } from '@/lib/server/roles';
 import { forget } from '@/lib/server/snapshot';
 import { said } from '@/lib/server/http';
@@ -132,8 +133,9 @@ export async function drive(id: string, a: StageAction, talkMin: number, seen?: 
         if (fix.error) return { ok: false, why: 'The clock started, but the deadline could not be set. Check the desk.' };
       }
     } else if (a.t === 'add') {
-      const what = s.city.build_end && now < s.city.build_end ? 'build' : 'vote';
-      const x = await me.rpc('add_minutes', { c: id, what, mins: Math.max(1, Math.min(60, minutes(a.min * 60000))) });
+      const what = s.city.build_end && now < s.city.build_end ? 'build' : 'vote', mins = Math.max(1, Math.min(60, minutes(a.min * 60000)));
+      if (!who.super) { const no = await addRefusal(id, mins); if (no) return { ok: false, why: no }; }
+      const x = await me.rpc('add_minutes', { c: id, what, mins });
       if (x.error) return { ok: false, why: said(x.error, 'No time was added. Try again.') };
     } else if (a.t === 'close') {
       const x = await me.rpc('end_early', { c: id, what: 'vote' });

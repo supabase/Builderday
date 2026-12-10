@@ -213,6 +213,16 @@ export function DayCity({ saved, parts, q, page, live }: {
     if (pushed.current) { pushed.current = false; window.history.back(); }
     else window.history.replaceState(null, '', routes.city(Wref.current.city.id) + window.location.search);
   }, []);
+  /* #submit (the home's Submit and the account's link): the submit form opens once the page is here, while building */
+  const building = W.state === 'build' && !!forms, submitRef = useRef(submit);
+  useEffect(() => { submitRef.current = submit; });
+  useEffect(() => {
+    if (!building) return;
+    const go = () => { if (window.location.hash !== '#submit') return; window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search); submitRef.current?.(); };
+    go();
+    window.addEventListener('hashchange', go);
+    return () => window.removeEventListener('hashchange', go);
+  }, [building]);
   useEffect(() => {
     const on = () => { const slug = projectSlugIn(window.location.pathname); pushed.current = false; setOpen(slug ? rowBySlug(Wref.current, slug) : null); };
     window.addEventListener('popstate', on);
