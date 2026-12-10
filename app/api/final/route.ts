@@ -1,4 +1,6 @@
 /* GET /api/final: every closed place's finalists with the votes on them here; for someone signed in, their own votes.
+   GET /api/final?shared=1: the same list for nobody in particular (no own votes), kept two seconds at the edge, so the
+   page's refresh every few seconds costs one database read for everyone rather than one each.
    POST /api/final { city, entry (its number), on }: a vote, or taking it back; the city pages' rules (lib/server/final-vote.ts). */
 import { body, no, offline, ok, str } from '@/lib/server/http';
 import { finalBoard, finalVoter, finalVote } from '@/lib/server/final-vote';
@@ -6,8 +8,11 @@ import { finalBoard, finalVoter, finalVote } from '@/lib/server/final-vote';
 export const dynamic = 'force-dynamic';
 const NO_STORE = { headers: { 'Cache-Control': 'private, no-store' } };
 
-export async function GET() {
+const SHARED = { headers: { 'Cache-Control': 'public, max-age=0, s-maxage=2, stale-while-revalidate=4' } };
+
+export async function GET(req: Request) {
   const off = offline(); if (off) return off;
+  if (new URL(req.url).searchParams.get('shared') === '1') return ok(await finalBoard(null), SHARED);
   return ok(await finalBoard(await finalVoter()), NO_STORE);
 }
 
