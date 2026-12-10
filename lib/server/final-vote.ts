@@ -1,8 +1,8 @@
 /* final-vote.ts: the vote on the finalists (2026-12-10). /final shows every closed place's top N in one list, in a
-   city ranking's look; anyone who may vote on the city pages may vote here, with FINAL_VOTES votes, one a project.
-   The same rules as the city pages' vote (cast_vote): signed in, never your own project, and an account signed in with
-   an email code only votes with a place on a list (unless the event opens code votes). Only the finalists of a place
-   whose voting has closed take votes. The ranking helps the super admins enter the global 1st to 3rd on the desk's
+   city ranking's look; anyone signed in votes there, no place on a list needed (owner, 2026-12-10: "public for
+   anyone"), with FINAL_VOTES votes, one a project, never their own. It is open only while an admin has it open on the
+   desk's Final tab (final_vote_window: from, until; more time or an early close). Only the finalists of a place whose
+   voting has closed take votes. The ranking helps the super admins enter the global 1st to 3rd on the desk's
    Final tab, which stays by hand. The table has no policy: only the server reads and writes it. */
 import { admin, asUser } from './supabase';
 import { eventById } from './events';
@@ -20,40 +20,66 @@ export type FinalRow = {
   /* the votes on it here, whether the one asking gave one, and whether it is theirs (no vote for your own) */
   team: number; mine: boolean; own: boolean;
 };
+/* the vote's window: not opened yet, open until endsAt, or closed at endsAt; now: the server's clock, for countdowns */
+export type FinalWindow = { state: 'not' | 'open' | 'closed'; opensAt: number | null; endsAt: number | null; now: number };
 /* me: out (not signed in), ok (may vote), no (signed in, may not vote: why says what to do) */
-export type FinalBoard = { budget: number; used: number; rows: FinalRow[]; closed: number; places: number; waiting: { name: string; voteEnd: number | null }[]; me: 'out' | 'ok' | 'no'; why?: string };
+export type FinalBoard = { budget: number; used: number; rows: FinalRow[]; closed: number; places: number; waiting: { name: string; voteEnd: number | null }[]; me: 'out' | 'ok' | 'no'; why?: string; window: FinalWindow };
+
+export async function finalWindow(event: string = EVENT.id): Promise<FinalWindow> {
+  const now = Date.now();
+  const { data } = await admin().from('final_vote_window').select('opens_at, ends_at').eq('event', event).maybeSingle();
+  if (!data) return { state: 'not', opensAt: null, endsAt: null, now };
+  const a = Date.parse(data.opens_at as string), b = Date.parse(data.ends_at as string);
+  return { state: now < a ? 'not' : now < b ? 'open' : 'closed', opensAt: a, endsAt: b, now };
+}
+
+/* the desk's keys: open for some minutes from now, more minutes on an open vote, or close it now */
+export async function setFinalWindow(event: string, by: string, how: { open?: number; more?: number; close?: boolean }): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+  const db = admin(), w = await finalWindow(event), now = Date.now();
+  const mins = (n: unknown) => Math.max(1, Math.min(24 * 60, Math.round(Number(n) || 0)));
+  if (how.close) {
+    if (w.state !== 'open') return { ok: false, error: 'The vote is not open.', status: 409 };
+    await db.from('final_vote_window').update({ ends_at: new Date(now).toISOString(), set_by: by, at: new Date(now).toISOString() }).eq('event', event);
+    return { ok: true };
+  }
+  if (how.more != null) {
+    if (w.state !== 'open') return { ok: false, error: 'Open the vote first.', status: 409 };
+    await db.from('final_vote_window').update({ ends_at: new Date(w.endsAt! + mins(how.more) * 60000).toISOString(), set_by: by, at: new Date(now).toISOString() }).eq('event', event);
+    return { ok: true };
+  }
+  if (how.open != null) {
+    if (w.state === 'open') return { ok: false, error: 'The vote is already open.', status: 409 };
+    /* opening again after a close keeps the votes given so far */
+    const { error } = await db.from('final_vote_window').upsert({ event, opens_at: new Date(now).toISOString(), ends_at: new Date(now + mins(how.open) * 60000).toISOString(), set_by: by, at: new Date(now).toISOString() }, { onConflict: 'event' });
+    return error ? { ok: false, error: 'The vote did not open. Try again.', status: 500 } : { ok: true };
+  }
+  return { ok: false, error: 'Say what to do.', status: 400 };
+}
 export type Voter = { id: string; may: boolean; why?: string };
 
-/* the person asking, if signed in, and whether they may vote */
-export async function finalVoter(event: string = EVENT.id): Promise<Voter | null> {
+/* the person asking, if signed in; anyone signed in may vote here */
+export async function finalVoter(): Promise<Voter | null> {
   const sb = await asUser();
   const { data } = await sb.auth.getUser();
   const u = data.user;
   if (!u) return null;
-  const db = admin();
-  const { data: p } = await db.from('people').select('id, signed_in_via').eq('auth_user', u.id).maybeSingle();
-  if (!p) return null;
-  if (p.signed_in_via === 'supabase') return { id: p.id as string, may: true };
-  const [{ data: ev }, { count }] = await Promise.all([
-    db.from('events').select('code_votes_open').eq('id', event).maybeSingle(),
-    db.from('passes').select('id', { count: 'exact', head: true }).eq('person', p.id).eq('event', event),
-  ]);
-  if (ev?.code_votes_open || (count || 0) > 0) return { id: p.id as string, may: true };
-  return { id: p.id as string, may: false, why: 'Sign in with your Supabase account to vote.' };
+  const { data: p } = await admin().from('people').select('id').eq('auth_user', u.id).maybeSingle();
+  return p ? { id: p.id as string, may: true } : null;
 }
 
 /* every closed place's top N by its own order (the hosts' 1st to 3rd once set, else votes), with the votes here */
 export async function finalBoard(v: Voter | null, event: string = EVENT.id): Promise<FinalBoard> {
   const db = admin(), ev = await eventById(event), now = Date.now(), person = v?.id ?? null;
   const me: FinalBoard['me'] = !v ? 'out' : v.may ? 'ok' : 'no';
-  if (!ev) return { budget: FINAL_VOTES, used: 0, rows: [], closed: 0, places: 0, waiting: [], me, why: v?.why };
   const none = Promise.resolve({ data: [] as Row[] });
-  const [cityRes, entryRes, voteRes, ownRes] = await Promise.all([
+  const [window, cityRes, entryRes, voteRes, ownRes] = await Promise.all([
+    finalWindow(event),
     db.from('cities').select('id, name, vote_end').eq('event', event).order('i'),
     db.from('entries').select(ENTRY_COLS).eq('event', event).is('hidden_at', null).is('held_at', null).limit(5000),
     db.from('final_votes').select('person, entries!inner(no, city)').eq('event', event),
     person ? db.from('entries').select('no, city').eq('event', event).eq('owner', person) : none,
   ]);
+  if (!ev) return { budget: FINAL_VOTES, used: 0, rows: [], closed: 0, places: 0, waiting: [], me, why: v?.why, window };
   const cities = (cityRes.data || []) as Row[];
   const closed = cities.filter((c) => c.vote_end && Date.parse(c.vote_end as string) <= now);
   const list = ((entryRes.data || []) as Row[]).map((e) => entryOfRow(e, false));
@@ -71,7 +97,7 @@ export async function finalBoard(v: Voter | null, event: string = EVENT.id): Pro
       url: e.url, repo: e.repo, products: e.products ?? [], place: i + 1, votes: rankValue(e, ev.f), team: t?.n || 0, mine: !!t?.mine, own: own.has(k) };
   }));
   const waiting = cities.filter((c) => !closed.includes(c)).map((c) => ({ name: c.name as string, voteEnd: c.vote_end ? Date.parse(c.vote_end as string) : null }));
-  return { budget: FINAL_VOTES, used, rows, closed: closed.length, places: cities.length, waiting, me, why: v?.why };
+  return { budget: FINAL_VOTES, used, rows, closed: closed.length, places: cities.length, waiting, me, why: v?.why, window };
 }
 
 /* a vote, or taking it back (always allowed). The finalist must be one now: its place closed and in its top N */
@@ -79,6 +105,8 @@ export async function finalVote(v: Voter, city: string, no: number, on: boolean,
   const db = admin();
   const { data: e } = await db.from('entries').select('id, event, owner').eq('city', city).eq('no', no).maybeSingle();
   if (!e || e.event !== event) return { ok: false, error: 'That project is not in this event.', status: 404 };
+  const w = await finalWindow(event);
+  if (w.state !== 'open') return { ok: false, error: w.state === 'not' ? 'The vote on the finalists has not opened yet.' : 'The vote on the finalists has closed.', status: 409 };
   if (!on) {
     await db.from('final_votes').delete().eq('event', event).eq('entry', e.id).eq('person', v.id);
     return { ok: true };
