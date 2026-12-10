@@ -20,15 +20,15 @@ export type DeskGuest = { person: string; email: string; name: string; source: '
 export type DeskDeleted = { id: string; no: number | null; name: string; by: string; votes: number; at: number };
 export type DeskEntry = {
   no: number; slug: string; name: string; pitch: string; url: string; repo: string; picture: string | null; pictureFrom: string | null; via: string;
-  by: string; byEmail: string; flags: string[]; hidden: boolean;
+  by: string; byEmail: string; hidden: boolean;
   /* held: not public yet (waiting on its first check, or on a host); finalRank: the host's 1st to 3rd once voting has closed */
   held: boolean; fin: number | null; created: number; votes: number; scout: number;
   /* the scouts' scores: their sum over every scout and criterion, and how many scouts scored */
   scoreSum: number; scoreN: number; reached: number; city: string;
   /* the host's order inside a tie at the top, once voting has closed (1 first); null or absent: not placed */
   tie?: number | null;
-  /* what the outside world says about it (lib/server/checks.ts), and its votes without the flagged ones */
-  check?: DeskCheck | null; votesClean?: number;
+  /* what the outside world says about it (lib/server/checks.ts) */
+  check?: DeskCheck | null;
   /* the page's scroll clip, its icon and the Supabase products it called (the capture) */
   clip?: string | null; favicon?: string | null; products?: string[];
   /* pending: the latest submit while it is checked or waits for a host (an edit of a shown entry keeps the shown
@@ -101,22 +101,6 @@ export type DeskState = {
 type DeskPick = { place: number; no: number; name: string; city: string; at: number };
 
 export type ImportPreview = { fresh: number; already: number; elsewhere: number; bad: number; badList: string[]; skipped: number; repeats: number };
-
-/* the flags, in words for the desk */
-export const FLAG_WORDS: Record<string, string> = {
-  'one-address': 'Many new voters from one address in a minute',
-  'new-accounts': 'Votes from supabase.com accounts made that day',
-  'single-votes': 'Most voters voted for this project only',
-  'throwaway': 'Votes from throwaway email domains',
-  'plus-copies': 'Votes from +tag copies of one address',
-  'fork': 'A fork of an older repository',
-  'push': 'One push carries most of the code',
-  'dates': 'Commit dates from before the start',
-  'demo': 'The live link did not answer',
-  'supabase': 'No sign of Supabase in the repository',
-  'no-repo': 'No repository given',
-  'key': 'The builder’s editor line was in the repository (replaced; they were told)',
-};
 
 /* the host's one next thing, in order through the day */
 export type Next = { key: string; label: string; hint: string };

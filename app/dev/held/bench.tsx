@@ -13,7 +13,7 @@ const sheet = (ids: string[]): EntryCheck => { const w = builderWords(ids); retu
 const NOW = Date.now(), START = NOW - 70 * 60000;
 const CITY = { id: 'london', name: 'London', offset: 0, buildMin: 90, buildStart: START, buildEnd: null } as unknown as DeskCity;
 const entry = (ids: string[], said: string): DeskEntry => ({
-  no: 7, name: 'Tide Table', by: 'Ana', votes: 4, votesClean: 4,
+  no: 7, name: 'Tide Table', by: 'Ana', votes: 4,
   check: { score: 0.5, standing: 'check', signals: ids.map((id) => ({ id, w: 0.5, say: builderWords([id]).reasons[0] || id })), notes: [], pushes: [], commits: [], checkedAt: NOW - 120000, swept: false,
     review: null, reviewNote: '', reviewBy: '', reviewAt: null, builderNote: said, steps: stepsFor(ids) },
 } as unknown as DeskEntry);

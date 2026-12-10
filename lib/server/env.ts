@@ -44,7 +44,7 @@ export function isSuperAdmin(email: string | null | undefined): boolean {
   return at > 0 && (superAdmins().indexOf(e) >= 0 || superDomains().indexOf(e.slice(at + 1)) >= 0);
 }
 
-/* the caller's address, for the stuffing flags; behind the host's proxy it is the first forwarded one */
+/* the caller's address, kept with each vote; behind the host's proxy it is the first forwarded one */
 export function ipOf(req: Request): string | null {
   const f = req.headers.get('x-forwarded-for');
   const ip = (f ? f.split(',')[0] : req.headers.get('x-real-ip') || '').trim();
