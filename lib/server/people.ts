@@ -5,6 +5,7 @@ import { makeKey, readKey } from './keys';
 import { isSuperAdmin } from './env';
 import { EVENT } from '@/lib/day-data';
 import { eventOfCity } from './events';
+import { cut, wellFormed } from '@/lib/forms';
 
 export type Person = { id: string; email: string; name: string | null; auth_user: string | null };
 export type Pass = {
@@ -33,10 +34,10 @@ export async function ensurePerson(email: string, name?: string | null, ip?: str
   const db = admin(), e = norm(email);
   const found = await personByEmail(e);
   if (found) {
-    if (name && !found.name) { await db.from('people').update({ name: name.slice(0, 60) }).eq('id', found.id); found.name = name.slice(0, 60); }
+    if (name && !found.name) { found.name = cut(wellFormed(name), 60); await db.from('people').update({ name: found.name }).eq('id', found.id); }
     return found;
   }
-  const { data, error } = await db.from('people').insert({ email: e, name: name ? name.slice(0, 60) : null, first_ip: ip || null }).select('id, email, name, auth_user').single();
+  const { data, error } = await db.from('people').insert({ email: e, name: name ? cut(wellFormed(name), 60) : null, first_ip: ip || null }).select('id, email, name, auth_user').single();
   if (error) { const again = await personByEmail(e); if (again) return again; throw new Error(error.message); }
   return data as Person;
 }

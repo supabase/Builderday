@@ -20,7 +20,7 @@ import { checkLink, repoFacts, shareImageUrl } from './entries';
 import { boardRow } from './sub-board';
 import { captureOn, readOnce, readersUp, workersAlive, mergePage, Busy, type CapOut } from './capture';
 import { verify, type Draft } from '@/lib/submit';
-import { slugOf, entryName } from '@/lib/forms';
+import { slugOf, entryName, wellFormed } from '@/lib/forms';
 
 export const STEPS = ['link', 'repo', 'capture', 'checks', 'publish'] as const;
 export type StepId = (typeof STEPS)[number];
@@ -134,12 +134,12 @@ async function work(id: string): Promise<'later' | 'wait' | void> {
   const c = s.cities as Row, inp = s.input as Input, steps = { ...(s.steps as Record<StepId, Step>) };
   const draft: DraftRow = { ...((s.draft as DraftRow) || {}) };
   /* each step's state is written as it changes, with the draft so far, so a reload or another function picks up there */
-  const save = async (more: Row = {}) => { await db.from('submissions').update({ steps, draft, updated_at: new Date().toISOString(), ...more }).eq('id', id).eq('state', 'checking'); };
+  const save = async (more: Row = {}) => { const w = await db.from('submissions').update({ steps, draft: clean(draft), updated_at: new Date().toISOString(), ...more }).eq('id', id).eq('state', 'checking'); if (w.error) console.error('submission save', id, w.error.message); };
   const set = (k: StepId, st: StepState, say?: string) => { steps[k] = say ? { s: st, say } : { s: st }; };
   const refuse = async (error: string, field: string, k: StepId) => {
     (Object.keys(steps) as StepId[]).forEach((x) => { if (steps[x].s === 'run') steps[x] = { s: 'wait' }; });
     set(k, 'fail', error);
-    await db.from('submissions').update({ steps, draft, state: 'refused', error, field, done_at: new Date().toISOString(), ...(s.first ? { entry: null } : {}) }).eq('id', id).eq('state', 'checking');
+    await db.from('submissions').update({ steps, draft: clean(draft), state: 'refused', error, field, done_at: new Date().toISOString(), ...(s.first ? { entry: null } : {}) }).eq('id', id).eq('state', 'checking');
     /* a first entry that was never shown goes with it, so the person starts clean */
     if (s.first && s.entry) await db.from('entries').delete().eq('id', s.entry as string).not('held_at', 'is', null);
   };
@@ -261,7 +261,7 @@ async function finish(id: string, steps: Record<StepId, Step>, draft: DraftRow):
   const { data: s } = await db.from('submissions').select('id, state, entry, first, city, input, steps').eq('id', id).single();
   if (!s || s.state !== 'checking') return;
   const inp = s.input as Input;
-  const save = async (more: Row = {}) => { await db.from('submissions').update({ steps, draft, updated_at: new Date().toISOString(), ...more }).eq('id', id).eq('state', 'checking'); };
+  const save = async (more: Row = {}) => { const w = await db.from('submissions').update({ steps, draft: clean(draft), updated_at: new Date().toISOString(), ...more }).eq('id', id).eq('state', 'checking'); if (w.error) console.error('submission save', id, w.error.message); };
 
   /* the picture when the capture gave none: the upload, the one already shown (asked to keep), or the page's share image */
   if (inp.upload) { draft.picture = inp.upload; draft.picture_from = 'upload'; }
@@ -292,15 +292,30 @@ async function finish(id: string, steps: Record<StepId, Step>, draft: DraftRow):
     steps.publish = { s: 'warn', say: 'Waiting for a host' };
     /* a first entry takes the version, still held, so the hosts see what it is; an edit keeps the shown one */
     if (s.first) await db.from('entries').update({ ...entryFields(draft), updated_at: new Date().toISOString() }).eq('id', s.entry as string);
-    await db.from('submissions').update({ steps, draft, state: 'held', note, done_at: new Date().toISOString() }).eq('id', id).eq('state', 'checking');
+    await db.from('submissions').update({ steps, draft: clean(draft), state: 'held', note, done_at: new Date().toISOString() }).eq('id', id).eq('state', 'checking');
     forget(s.city as string);
     return;
   }
   steps.checks = { s: 'ok' };
-  await publish(id, steps, draft);
+  const p = await publish(id, steps, draft);
+  /* it could not be written into the entry: kept for a host (Show it on the desk), never tried again and again with the
+     sheet standing still */
+  if (!p.ok && p.error !== 'That submit is no longer waiting.') {
+    steps.publish = { s: 'warn', say: 'Waiting for a host' };
+    await db.from('submissions').update({ steps, draft: clean(draft), state: 'held', note: 'It could not be shown by itself: ' + (p.error || 'unknown'), done_at: new Date().toISOString() }).eq('id', id).eq('state', 'checking');
+    forget(s.city as string);
+  }
 }
 
-const entryFields = (d: DraftRow) => ({
+/* every string in a draft without half an emoji, so a write never fails on text taken from someone's page */
+function clean<T>(v: T): T {
+  if (typeof v === 'string') return wellFormed(v) as T;
+  if (Array.isArray(v)) return v.map(clean) as T;
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)])) as T;
+  return v;
+}
+
+const entryFields = (d: DraftRow) => clean({
   name: d.name, pitch: d.pitch ?? '', url: d.url, repo: d.repo ?? null, video: d.video ?? null, flags: d.flags || [],
   picture: d.picture ?? null, picture_from: d.picture_from ?? null, favicon: d.favicon ?? null, clip: d.clip ?? null, clip_ms: d.clip_ms ?? null,
   products: d.products || [], capture: d.capture ?? null, ...(d.capture === 'done' ? { captured_at: new Date().toISOString() } : {}),
@@ -321,7 +336,7 @@ export async function publish(id: string, steps: Record<StepId, Step> | null, dr
   if (w.error) { console.error('publish', id, w.error.message); return { ok: false, error: 'It could not be shown. Try again.' }; }
   st.publish = { s: 'ok', say: o.by ? 'Shown by a host' : undefined };
   if (st.checks.s === 'wait' || st.checks.s === 'run') st.checks = { s: 'ok' };
-  await db.from('submissions').update({ steps: st, draft: d, state: 'published', note: o.by ? 'Shown by ' + o.by : s.note, done_at: new Date().toISOString(), lease: null }).eq('id', id);
+  await db.from('submissions').update({ steps: st, draft: clean(d), state: 'published', note: o.by ? 'Shown by ' + o.by : s.note, done_at: new Date().toISOString(), lease: null }).eq('id', id);
   forget(s.city as string);
   return { ok: true };
 }

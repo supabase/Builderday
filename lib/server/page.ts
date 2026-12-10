@@ -1,9 +1,9 @@
 /* page.ts: a preview page's own title, description and icon, read once (guarded: public addresses, five seconds, 1 MB).
    The entry's name and pitch come from here: the page should say what it is. */
-import { nameFrom, pitchFrom } from '@/lib/forms';
+import { nameFrom, pitchFrom, cut, wellFormed } from '@/lib/forms';
 import { guarded } from './entries';
 
-const unent = (s: string) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&#(\d+);/g, (_m, n: string) => String.fromCharCode(+n)).replace(/\s+/g, ' ').trim();
+const unent = (s: string) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&#(x[0-9a-f]+|\d+);/gi, (_m, n: string) => { const c = n[0] === 'x' || n[0] === 'X' ? parseInt(n.slice(1), 16) : +n; return c > 0 && c <= 0x10ffff && (c < 0xd800 || c > 0xdfff) ? String.fromCodePoint(c) : ''; }).replace(/\s+/g, ' ').trim();
 
 export type PageFacts = { found: boolean; title: string; description: string; icon: string; final: string };
 
@@ -20,7 +20,7 @@ export async function pageFacts(url: string): Promise<PageFacts> {
   const best = links.sort((a, b) => score(b) - score(a))[0]?.match(/href=["']([^"']+)["']/i)?.[1];
   let icon = ''; try { icon = new URL(best ? unent(best) : '/favicon.ico', page.final).toString(); } catch {}
   if (!/^https?:/.test(icon)) icon = '';
-  return { found: true, title: title.slice(0, 120), description: description.slice(0, 300), icon, final: page.final };
+  return { found: true, title: cut(wellFormed(title), 120), description: cut(wellFormed(description), 300), icon, final: page.final };
 }
 
 /* the entry's name and pitch from the page: the title before its " | Site" tail, the description cut at a word. With
