@@ -30,7 +30,7 @@ export const FAQ: Group[] = [
   },
   {
     id: 'submitting', title: 'Submitting', items: [
-      { q: 'What do I submit?', a: ['A working app, deployed. Two links: the public URL where your app runs (like my-app.vercel.app), and its public GitHub repo.', 'Not a video, slides or a design file. The platform records the video for you.'] },
+      { q: 'What do I submit?', a: ['A functional app, deployed. Two links: the public URL where your app runs (like my-app.vercel.app), and its public GitHub repo.', 'Not a video, slides or a design file. The platform records the video for you.'] },
       { q: 'Where do I submit?', a: ['On the Builder Day platform, at [supabase.com/builderday](/). You sign in with your Supabase account.'] },
       { q: 'Can I submit from my AI agent?', when: 'mcp', a: ['Yes. You can install the Builder Day MCP from the [Get ready](/#ready) section on the site, and then submit from Claude, Codex or whichever agent you use. It is optional, and you can set it up days before.'] },
       { q: 'Do I have to check in to take part?', a: ['To submit a project, yes. Checking in at the door is what allows you to submit. You can vote without checking in.'] },

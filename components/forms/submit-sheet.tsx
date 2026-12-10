@@ -213,7 +213,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
         {/* a removed entry stays removed: breaking the rules can't be undone by sending another project */}
         {live && mine!.check?.standing !== 'removed' ? <DeleteEntry name={mine!.name} cityName={cityName} onDeleted={() => { if (openRef.current) onDeleted(); }} onRoom={() => toRoom('Not deleted. Get checked in first.')} /> : null}
       </> : <>
-      <p className={FM_P}>Deploy your app first. Paste where it runs and its GitHub repo. We fill in the rest.</p>
+      <p className={FM_P}>Submit a functional app, deployed. Paste where it runs and its GitHub repo. We fill in the rest.</p>
       <p className={FM_NOTE + ' mt-3'}><b className="font-medium text-ink">Submit when your page explains your project.</b> Your entry can’t be edited: we take your preview then, and it doesn’t change. You can keep building until minute 90.</p>
       <form ref={formRef} className={FM_FORM} noValidate onSubmit={onSubmit}>
         {askName ? (
@@ -223,7 +223,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
             <ErrBox id={id + '-e-by'} msg={byErr} /></div>
         ) : null}
         {field('demo', 'Your deployed app', <input {...attrs('demo')} {...text('demo')} onBlur={() => { onBlurField('demo'); peekAt(f.demo); }} onPaste={(e) => { const v = e.clipboardData.getData('text'); window.setTimeout(() => peekAt(v), 0); }} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://my-app.vercel.app" enterKeyHint="next" />,
-          <small>Live, public link</small>)}
+          <small>Working, live, public</small>)}
         {/* always there, a line tall, so the field under it never moves while the page is read */}
         <p className="fm-peek" role="status" hidden={!!err.demo}>
           {peek?.busy ? <span className="text-ink-3">Reading the page…</span> : !peek ? <span className="text-ink-3">We take its title, description, a screenshot and a scroll video.</span> : <>

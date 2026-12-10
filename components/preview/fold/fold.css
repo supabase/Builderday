@@ -101,19 +101,19 @@
 }
 .pf-cell:not([aria-current]):active { background-color: color-mix(in oklch, var(--pf-ink) 14%, var(--wh-paper)); --pf-bg-ms: 0s; }
 .pf-reg { gap: 10px; padding-left: 8px; }
-/* the lead action (Submit while the city builds): filled in the main action's green, so the header's top right is where
-   to look, and never mistaken for the lit section cell beside it (that one is ink) */
-.pf-reg[data-lead] { color: #0b0c0c; border-color: var(--green, #3ecf8e); font-weight: 500; }
+/* the lead action (Submit while the city builds): filled like the hero's key, so the header's top right is where to look,
+   and set apart from the section cells by a gap, so it is never read as the lit section beside it */
+.pf-reg[data-lead] { color: #0b0c0c; border-color: var(--pf-ink); font-weight: 500; margin-left: 8px; margin-right: 8px; }
 /* the docked globe shows through a clear cell; a filled key would cover it, so the key goes without it */
 .pf-reg[data-lead] { padding-left: var(--pf-cell-pad); padding-right: var(--pf-cell-pad); }
 .pf-reg[data-lead] .pf-reg-lens { display: none; }
-.pf-reg[data-lead]::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--green, #3ecf8e); transition: background-color var(--pf-bg-ms) var(--ease-out); }
+.pf-reg[data-lead]::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--pf-ink); transition: background-color var(--pf-bg-ms) var(--ease-out); }
 @media (hover: hover) and (pointer: fine) {
   .pf-reg[data-lead]:hover { background-color: transparent; }
-  .pf-reg[data-lead]:hover::before { background-color: color-mix(in oklch, var(--green, #3ecf8e) 88%, black); --pf-bg-ms: var(--pf-hover-in, 100ms); }
+  .pf-reg[data-lead]:hover::before { background-color: color-mix(in oklch, var(--pf-ink) 86%, black); --pf-bg-ms: var(--pf-hover-in, 100ms); }
 }
 .pf-reg[data-lead]:active { background-color: transparent; }
-.pf-reg[data-lead]:active::before { background-color: color-mix(in oklch, var(--green, #3ecf8e) 80%, black); --pf-bg-ms: 0s; }
+.pf-reg[data-lead]:active::before { background-color: color-mix(in oklch, var(--pf-ink) 76%, black); --pf-bg-ms: 0s; }
 /* the docked globe is drawn by the wheel under the header: the cell is clear so the header's hole shows it */
 .pf[data-glass='fixed'][data-small='glass'] .pf-reg { background: transparent; }
 .pf-reg-lens { position: relative; flex: none; width: var(--pf-dock); height: var(--pf-dock); border-radius: 50%; }
