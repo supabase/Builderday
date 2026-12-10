@@ -96,6 +96,8 @@ export type DeskState = {
   teamUsed?: number;
   /* whether the vote on /final is open (Final tab): open until the winners are published */
   finalWindow?: { state: 'open' | 'closed'; closedAt: number | null };
+  /* who runs the final (Final tab, for them): base = named in the code, always there */
+  finalPickers?: { email: string; base: boolean }[];
   mail: 'resend' | 'outbox'; devCodes: boolean;
   /* true when the server holds a Luma key: the Guests screen offers Sync from Luma for a city with its event set */
   luma: boolean;

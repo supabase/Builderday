@@ -53,7 +53,8 @@ function tabsFor(s: DeskState): { place: Tab[]; event: Tab[] } {
     ...(s.city && !many ? [] : [{ id: 'overview', label: 'Overview' }]),
     { id: 'switches', label: 'Switches' },
     /* the site's own event keeps its final with one place too: the internal run is a copy of the day */
-    ...(ev?.f.finalOn && (many || ev.id === EVENT.id) ? [{ id: 'final', label: 'Final' }] : []),
+    /* the final is run by its own people only (Final tab: the vote's ranking, the winners, who runs it) */
+    ...(ev?.f.finalOn && (many || ev.id === EVENT.id) && s.can.pick ? [{ id: 'final', label: 'Final' }] : []),
     { id: 'places', label: 'Places' }, { id: 'people', label: 'People' }, { id: 'format', label: 'Format' }, { id: 'log', label: 'Log' },
   ] : s.overview.length ? [{ id: 'overview', label: 'Overview' }] : [];
   if (!s.city) return { place: [], event: admin };

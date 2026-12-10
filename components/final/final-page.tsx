@@ -12,11 +12,13 @@ import { clampWheel } from '@/components/wheel/config';
 import wheelSaved from '@/saved/wheel.config.json';
 import { AirShell } from '@/components/air/shell';
 import { useForms } from '@/components/forms/forms-provider';
+import { useMe } from '@/components/forms/store';
+import { isStaff, STAFF_DOMAINS } from '@/lib/signin';
 import { Bar, Count } from '@/components/air/parts';
 import { Clip, Fav, Thumb } from '@/components/air/city';
 import { Sheet, FM_H, FM_P, useSheetId } from '@/components/forms/sheet';
 import { withScheme } from '@/lib/forms';
-import { Cells, Chip, FAMILY } from '@/components/kit/kit';
+import { Cells, Chip, FAMILY, Key } from '@/components/kit/kit';
 import { productNames } from '@/lib/reactions';
 import { ord } from '@/lib/format';
 import { at, routes } from '@/lib/routes';
@@ -214,5 +216,35 @@ function FinalPassBody({ r, p, open, full, busy, said, vote }: { r: FinalRow; p:
       </div>
       {r.products.length ? <p className="oa-built">Built with {productNames(r.products).join(', ')}</p> : null}
     </div>
+  );
+}
+
+/* /final for anyone not signed in with a Supabase account: the same page, its header and heading, with the site's own
+   Supabase sign-in in place of the list. Signed in with another account, it says so and offers another one. The list
+   never reaches this page (the server keeps it for Supabase accounts). */
+export function FinalLocked() {
+  const forms = useForms(), me = useMe(), [busy, setBusy] = useState(false);
+  const other = !!me && !isStaff(me.email), team = '@' + (STAFF_DOMAINS[0] || 'supabase.io');
+  const go = async (again: boolean) => {
+    if (!forms || busy) return;
+    setBusy(true);
+    try {
+      if (again) await forms.signOut();
+      const who = await forms.signIn();
+      if (who) { location.reload(); return; }
+    } finally { setBusy(false); }
+  };
+  return (
+    <AirShell plain home={at('/')} wheel={WHEEL} parts={[{ id: 'finalists', label: 'Finalists' }]} action={{ words: 'Every place', short: 'Home', href: at('/') }} near={{ lat: 51.5, lon: -0.1 }} label={'The finalists, ' + EVENT.name}>
+      <section id="finalists" className="pf-part oa-part tf" aria-labelledby="tf-h">
+        <div className="oa-rank-main">
+          <h2 id="tf-h" className="pf-h">The finalists</h2>
+          <p className="pf-lede">{other ? <>You’re signed in as {me!.email}. The Supabase team’s vote is for {team} accounts.</> : <>The Supabase team’s vote on every city’s top 3. Sign in with your {team} account to see it.</>}</p>
+          <div className="tf-lock">
+            <Key onClick={() => go(other)} disabled={busy}>{busy ? 'Signing in…' : other ? 'Use your Supabase account' : 'Sign in with Supabase'}</Key>
+          </div>
+        </div>
+      </section>
+    </AirShell>
   );
 }
