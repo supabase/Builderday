@@ -14,6 +14,7 @@ import { bootstrapSuper, ensurePerson, norm, passOf, type Person } from './peopl
 import { siteUrl } from './env';
 import { RESEND_S } from '@/lib/forms';
 import { lookUpOnLuma } from './registrations';
+import { after } from 'next/server';
 import { platformUser } from './platform';
 import { RUN } from '@/lib/day-data';
 import { isPersona } from '@/lib/test-run';
@@ -98,7 +99,11 @@ async function afterSignIn(email: string, authId: string, via: 'supabase' | 'cod
   p.auth_user = authId;
   const [, pass] = await Promise.all([bootstrapSuper(p), lookUp ? passOf(p.id) : null]);
   /* no place yet: the webhook may not have arrived for someone who registered minutes ago, so ask Luma once */
-  if (lookUp && !pass) { try { await lookUpOnLuma(p.email); } catch (e) { console.error('Luma look-up failed:', e instanceof Error ? e.message : e); } }
+  /* after the answer: Luma is rate limited (one key for the whole calendar), so sign-in never waits on it */
+  if (lookUp && !pass) {
+    const look = () => lookUpOnLuma(p.email).then(() => undefined, (e) => { console.error('Luma look-up failed:', e instanceof Error ? e.message : e); });
+    try { after(look); } catch { void look(); }
+  }
   return p;
 }
 
