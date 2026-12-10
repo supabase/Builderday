@@ -4,3 +4,8 @@
 .tf-win { margin: 20px 0 0; display: flex; align-items: center; gap: 10px; font: 500 14px/1.4 var(--oa-mono); color: var(--pf-muted); }
 .tf-win[data-state='open'] { color: var(--pf-ink); }
 .tf-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--oa-green); }
+.tf-of { display: inline-block; min-width: 3ch; text-align: left; }
+/* a Vote key that cannot vote right now (no votes left, or the vote is not open): still focusable and pressable, so the
+   press can say why in the line above the list; drawn like a disabled key */
+.tf .oa-vb[data-off], .tf .oa-vote[data-off] { color: var(--pf-muted); cursor: default; }
+.tf .oa-vb[data-off] .oa-n { color: var(--pf-muted); }

@@ -14,6 +14,9 @@ import { EVENT } from '@/lib/day-data';
 import { productNames } from '@/lib/reactions';
 import { at as at0 } from '@/lib/routes';
 import { useSecond } from './today';
+import { m } from 'motion/react';
+import { rootTimes } from '@/components/shared/moves';
+import { countdown } from '@/components/final/window';
 import { ord } from '@/lib/format';
 import { Sec, Status, usePress, useUnsaved, IconGo, More, type Ask } from './parts';
 import { dayText } from './events';
@@ -489,11 +492,15 @@ function TeamVote({ s, now, act, ask }: { s: DeskState; now: number; act: DeskAc
   const cityName = (id: string) => s.cities.find((x) => x.id === id)?.name || id;
   /* a press on 1st, 2nd or 3rd shows at once (the row rises to the top in its place) and the server catches up; a press
      on the place it already holds clears it. Nothing reaches the site before Publish, so no question first */
-  const [mine, setMine] = useState<{ key: string; place: number } | null>(null);
+  const [mine, setMine] = useState<Readonly<Record<string, number>>>({});
   const picks = useMemo(() => {
-    if (!mine) return s.picks;
-    const [city, no] = mine.key.split(':'), rest = s.picks.filter((p) => !(p.city === city && p.no === Number(no)) && p.place !== mine.place);
-    return mine.place ? rest.concat([{ place: mine.place, no: Number(no), city, name: '', at: 0 }]) : rest;
+    let out = s.picks;
+    Object.entries(mine).forEach(([key, place]) => {
+      const [city, no] = key.split(':');
+      out = out.filter((p) => !(p.city === city && p.no === Number(no)) && p.place !== place);
+      if (place) out = out.concat([{ place, no: Number(no), city, name: '', at: 0 }]);
+    });
+    return out;
   }, [s.picks, mine]);
   const placeOf = (city: string, no: number) => picks.find((p) => p.city === city && p.no === no)?.place;
   const byVotes = s.finalists.filter((e) => closed.has(e.city))
@@ -504,19 +511,19 @@ function TeamVote({ s, now, act, ask }: { s: DeskState; now: number; act: DeskAc
   const used = s.teamUsed || 0, left = Math.max(0, FINAL_VOTES - used), waiting = s.cities.length - closed.size;
   const pick = (e: { city: string; no: number; name: string }, p: number, has: number | undefined) => {
     const k = e.city + ':' + e.no, clear = has === p;
-    setMine({ key: k, place: clear ? 0 : p });
+    setMine((m) => ({ ...m, [k]: clear ? 0 : p }));
     void run('tp:' + k, clear ? 'pick.clear' : 'pick.set', clear ? { event: ev.id, place: p } : { city: e.city, no: e.no, place: p },
       () => clear ? e.name + ' is no longer global ' + PLACE_WORD[p - 1] + '.' : e.name + ' is global ' + PLACE_WORD[p - 1] + (shown ? ', on the site now.' : '. Publish to show it on the site.'))
-      .then(() => setMine(null));
+      .then(() => setMine((m) => { const n = { ...m }; delete n[k]; return n; }));
   };
   /* the window, counted down by the desk's clock (a tick a second) */
   const t = useSecond(now), w = s.finalWindow, open = !!w && w.state === 'open' && w.endsAt != null && t < w.endsAt;
   const left_ms = open && w?.endsAt ? w.endsAt - t : 0;
-  const winText = !w || w.state === 'not' ? 'Not open yet' : open ? 'Open · ' + clock(left_ms) + ' left' : 'Closed';
+  const winText = !w || w.state === 'not' ? (w?.opensAt ? 'Scheduled' : 'Not open yet') : open ? 'Open · ' + countdown(left_ms) + ' left' : 'Closed';
   return (
     <Sec title="Votes on the finalists" id="dk-fin-tv" aside={<span className="de-tnum" aria-live="off">{winText}</span>}>
       <p className="dk-note">Anyone signed in gives up to {FINAL_VOTES} votes to the finalists, one a project, on <a href={at0('/final')} target="_blank" rel="noopener noreferrer">the finalists’ page<span className="sr-only"> (opens in a new tab)</span></a>, while it is open. The ranking helps decide the global 1st, 2nd and 3rd; you can enter any finalist as 1st, 2nd or 3rd whatever the votes, and nothing shows on the site until you publish below.{waiting > 0 ? ' Finalists show here once their place’s voting closes (' + waiting + (waiting === 1 ? ' place' : ' places') + ' to go).' : ''}</p>
-      <VoteTimes w={w} t={t} open={open} ready={list.length > 0} busy={busy === 'win'} ask={ask}
+      <VoteTimes key={(w?.state || 'none') + ':' + (w?.endsAt || 0)} w={w} t={t} open={open} ready={list.length > 0} busy={busy === 'win'} ask={ask}
         send={(p, done) => run('win', 'finalvote.window', { event: ev.id, ...p }, () => done)} />
       <Status said={said} k="win" />
       {list.length ? (
@@ -524,7 +531,7 @@ function TeamVote({ s, now, act, ask }: { s: DeskState; now: number; act: DeskAc
           {list.map((e) => {
             const k = 'tv:' + e.city + ':' + e.no, n = e.team || 0, full = !e.mine && left === 0, has = placeOf(e.city, e.no), pk = 'tp:' + e.city + ':' + e.no, r = voteRank.get(e.city + ':' + e.no) || 0;
             return (
-              <li key={e.city + e.no} className="dk-row de-fin de-tv-row" onPointerEnter={(ev) => { if (ev.pointerType !== 'touch') clipPlay(ev.currentTarget, true); }} onPointerLeave={(ev) => clipPlay(ev.currentTarget, false)}>
+              <m.li key={e.city + e.no} layout="position" transition={rootTimes().move} className="dk-row de-fin de-tv-row" onPointerEnter={(ev) => { if (ev.pointerType !== 'touch') clipPlay(ev.currentTarget, true); }} onPointerLeave={(ev) => clipPlay(ev.currentTarget, false)}>
                 <FinPic e={e} />
                 <div className="dk-who">
                   <span className="de-tv-head"><span className="de-place" aria-label={n ? ord(r) + ' by votes' : 'No votes yet'}>{n ? ord(r) : '–'}</span><b>{e.name}</b></span>
@@ -535,7 +542,7 @@ function TeamVote({ s, now, act, ask }: { s: DeskState; now: number; act: DeskAc
                   <Status said={said} k={k} /><Status said={said} k={pk} />
                 </div>
                 <div className="dk-acts dk-podium de-tv-acts">
-                  <button type="button" className="dk-t" aria-pressed={!!e.mine} disabled={busy === k || full || !open} title={!open ? 'The vote is not open' : full ? 'Take back one of your votes first' : undefined}
+                  <button type="button" className="dk-t" aria-pressed={!!e.mine} disabled={busy === k} aria-disabled={full || !open || undefined}
                     aria-label={(e.mine ? 'Take back your vote for ' : 'Vote for ') + e.name}
                     onClick={() => run(k, 'team.vote', { city: e.city, no: e.no, on: !e.mine }, () => e.mine ? 'Vote taken back.' : 'Voted for ' + e.name + '.')}>
                     {e.mine ? 'Voted' : 'Vote'}
@@ -548,7 +555,7 @@ function TeamVote({ s, now, act, ask }: { s: DeskState; now: number; act: DeskAc
                     ))}
                   </span>
                 </div>
-              </li>
+              </m.li>
             );
           })}
         </ol>
@@ -580,7 +587,10 @@ function VoteTimes({ w, t, open, ready, busy, ask, send }: {
       if (opens < t - 60000) { setErr('That start has passed. Leave it empty to open now.'); return; }
     }
     const base = open ? t : opens ?? t, ends = when(to, base);
-    const words = open ? 'Close the vote at ' + hm(ends) + ' instead?' : opens ? 'Schedule the vote from ' + hm(opens) + ' to ' + hm(ends) + '?' : 'Open the vote now until ' + hm(ends) + '?';
+    /* on an open vote a time already gone today is a slip, not tomorrow: say so instead of closing in a day */
+    if (open) { const [h, mi] = to.split(':').map(Number), d = new Date(t); d.setHours(h, mi, 0, 0); if (d.getTime() <= t) { setErr('That time has passed. Use Close now to end it.'); return; } }
+    const next = new Date(ends).toDateString() !== new Date(t).toDateString() ? ' tomorrow' : '';
+    const words = open ? 'Close the vote at ' + hm(ends) + next + ' instead?' : opens ? 'Schedule the vote from ' + hm(opens) + ' to ' + hm(ends) + next + '?' : 'Open the vote now until ' + hm(ends) + next + '?';
     ask({ title: words, text: open ? 'The countdown on the site moves with it.' : 'Anyone signed in can vote on the finalists’ page while it is open, and the home page shows the time left.' + (w && w.state === 'closed' ? ' Votes given before stay.' : ''),
       yes: open ? 'Save' : opens ? 'Schedule' : 'Open now',
       run: () => { setEdit(false); send({ opens, ends }, open ? 'It now closes at ' + hm(ends) + '.' : opens ? 'Scheduled for ' + hm(opens) + ' to ' + hm(ends) + '.' : 'The vote is open until ' + hm(ends) + '.'); } });
@@ -618,7 +628,6 @@ function VoteTimes({ w, t, open, ready, busy, ask, send }: {
     </form>
   );
 }
-const clock = (ms: number) => { const t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, x = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(x).padStart(2, '0'); };
 /* a finalist's page: its picture, and its scroll clip playing while a mouse is over the row (never under reduced motion;
    leaving rewinds it), so the Supabase team can tell the projects apart before entering a place */
 type Fin = DeskState['finalists'][number];
