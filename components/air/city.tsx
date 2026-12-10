@@ -663,7 +663,7 @@ export function Thumb({ p, cls }: { p: Row['p']; cls: string }) {
 /* the clip: the page scrolled top to bottom, shown as its still until asked for. A mouse plays it on hover and leaving
    puts the still back; a tap, Enter or Space plays and stops it (the only way under reduced motion, which never plays on
    hover). No clip: the picture alone. */
-function Clip({ o, fill, small }: { o: Row; fill?: boolean; small?: boolean }) {
+export function Clip({ o, fill, small }: { o: Pick<Row, 'p'>; fill?: boolean; small?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null), [on, setOn] = useState(false);
   const cls = fill ? ' is-fill' : small ? ' is-small' : '';
   if (!o.p.clip) return <span className={'oa-pass-pic' + cls}><Picture p={o.p} cls="oa-pass-img" /></span>;

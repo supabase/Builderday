@@ -13,7 +13,9 @@ import wheelSaved from '@/saved/wheel.config.json';
 import { AirShell } from '@/components/air/shell';
 import { useForms } from '@/components/forms/forms-provider';
 import { Bar, Count } from '@/components/air/parts';
-import { Fav, Thumb } from '@/components/air/city';
+import { Clip, Fav, Thumb } from '@/components/air/city';
+import { Sheet, FM_H, FM_P, useSheetId } from '@/components/forms/sheet';
+import { withScheme } from '@/lib/forms';
 import { Cells, Chip, FAMILY } from '@/components/kit/kit';
 import { productNames } from '@/lib/reactions';
 import { ord } from '@/lib/format';
@@ -45,6 +47,8 @@ export function FinalPage({ initial }: { initial: FinalBoard }) {
   const [order, setOrder] = useState<'ranked' | 'city' | 'mine'>('ranked'), [q, setQ] = useState('');
   const [said, setSaid] = useState(''), [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const pending = useRef(0), forms = useForms();
+  /* the project open in its sheet, by its key, so the sheet follows the board's fresh counts */
+  const [openKey, setOpenKey] = useState<string | null>(null);
 
   /* read again while in view; a read that lands during a press is dropped (the press's own answer wins) */
   useEffect(() => {
@@ -119,7 +123,7 @@ export function FinalPage({ initial }: { initial: FinalBoard }) {
       <section id="finalists" className="pf-part oa-part tf" aria-labelledby="tf-h">
         <div className="oa-rank-main">
           <h2 id="tf-h" className="pf-h">The finalists</h2>
-          <p className="pf-lede">The top 3 of every place. Anyone signed in can vote for up to {board.budget}, one vote a project; the votes help {EVENT.pickers} pick the global 1st, 2nd and 3rd.{waiting ? ' A place’s top 3 join once its voting closes.' : ''}</p>
+          <p className="pf-lede">Every city’s top 3 in one list. Vote for your three favourites. The Supabase team picks the winners.</p>
           <Cells className="tf-cells" label="Vote status" cells={[
             { k: 'Final vote', v: <Chip s={win.open ? 'open' : win.state === 'not' ? 'soon' : 'done'} word={win.open ? 'Open' : win.state === 'not' ? 'Not open yet' : 'Closed'} /> },
             win.open ? { k: 'Closes in', v: countdown(win.left), live: true }
@@ -155,7 +159,7 @@ export function FinalPage({ initial }: { initial: FinalBoard }) {
                     <span className="oa-place">{place ? ord(place).padStart(4, ' ') : '   –'}{r.mine ? <><i aria-hidden="true">[+]</i><span className="sr-only">, your vote</span></> : null}</span>
                     <Thumb p={p} cls="oa-pic" />
                     <span className="oa-row-n">
-                      <a href={routes.project(r.city, r.slug)} target="_blank" rel="noopener noreferrer" title={r.name}><Fav p={p} />{r.name}<span className="sr-only"> (opens in a new tab)</span></a>
+                      <button type="button" onClick={() => setOpenKey(k)} aria-haspopup="dialog" title={r.name}><Fav p={p} />{r.name}</button>
                       {r.pitch ? <span className="oa-row-p">{r.pitch}</span> : null}
                       <span className="oa-row-m">{ord(r.place)} in {r.cityName} · {r.votes} {r.votes === 1 ? 'vote' : 'votes'}{r.by ? ' · ' + r.by : ''}{r.products.length ? <span className="oa-row-s"><span aria-hidden="true">{' · '}</span><span className="sr-only">, uses </span>{tagLine(r.products)}</span> : null}</span>
                     </span>
@@ -176,6 +180,41 @@ export function FinalPage({ initial }: { initial: FinalBoard }) {
         </div>
       </section>
       </Moves>
+      {(() => { const r = openKey ? board.rows.find((x) => keyOf(x) === openKey) : null; return r ? <FinalPass r={r} p={project(r)} open={win.open} full={!r.mine && left === 0 && board.me === 'ok'} busy={busy.has(openKey!)} said={said} vote={() => vote(r)} close={() => setOpenKey(null)} /> : null; })()}
     </AirShell>
+  );
+}
+
+/* a finalist's sheet, over this page: the site's project sheet (the poster look: the clip as the cover), with the vote
+   here in place of the city's, its place and votes in its city, the demo and the code */
+function FinalPass({ r, p, open, full, busy, said, vote, close }: { r: FinalRow; p: Project; open: boolean; full: boolean; busy: boolean; said: string; vote: () => void; close: () => void }) {
+  return (
+    <Sheet wide label={r.cityName} cover={<Clip o={{ p }} fill />} onDone={close}>
+      <FinalPassBody r={r} p={p} open={open} full={full} busy={busy} said={said} vote={vote} />
+    </Sheet>
+  );
+}
+function FinalPassBody({ r, p, open, full, busy, said, vote }: { r: FinalRow; p: Project; open: boolean; full: boolean; busy: boolean; said: string; vote: () => void }) {
+  const id = useSheetId(), off = full || !open;
+  return (
+    <div className="oa-pass" data-look="poster">
+      <h2 id={id ? id + '-h' : undefined} className={FM_H + ' oa-pass-h'} tabIndex={-1}><Fav p={p} />{r.name}</h2>
+      <p className="oa-by">{ord(r.place)} in {r.cityName} · {r.votes} {r.votes === 1 ? 'vote' : 'votes'}{r.by ? ' · by ' + r.by : ''}</p>
+      {r.pitch ? <p className={FM_P + ' oa-pass-p'}>{r.pitch}</p> : null}
+      <div className="oa-pv-row">
+        {r.own ? <button type="button" className="oa-pv" disabled aria-label={'Vote for ' + r.name + ', your own project'}><span aria-hidden="true">Vote</span><span className="oa-pv-n oa-tab" aria-hidden="true">{r.team}</span></button>
+          : <Toggle className="oa-pv" pressed={r.mine} disabled={busy} aria-disabled={off || undefined} data-off={off ? '' : undefined} onPressedChange={vote} aria-label={(r.mine ? 'Take back your vote for ' : 'Vote for ') + r.name + ', ' + r.team + (r.team === 1 ? ' vote' : ' votes')}>
+              <span className="oa-kw" aria-hidden="true"><span data-on={r.mine ? undefined : ''}>Vote</span><span data-on={r.mine ? '' : undefined}>Voted</span></span><span className="oa-pv-n oa-tab" aria-hidden="true">{r.team}</span>
+            </Toggle>}
+        <span className="oa-pv-side">{r.own ? 'Your project' : !open ? 'The final vote is not open' : r.team === 1 ? '1 vote in the final' : r.team + ' votes in the final'}</span>
+      </div>
+      {said ? <p className="oa-pv-side tf-pass-said" role="status">{said}</p> : null}
+      <div className="oa-pass-links">
+        {r.url ? <a className="oa-link" href={withScheme(r.url)} target="_blank" rel="noopener">Open the demo<span aria-hidden="true"> ↗</span><span className="sr-only"> (opens in a new tab)</span></a> : null}
+        {r.repo ? <a className="oa-link" href={withScheme(r.repo)} target="_blank" rel="noopener">See the code<span aria-hidden="true"> ↗</span><span className="sr-only"> (opens in a new tab)</span></a> : null}
+        <a className="oa-link" href={routes.project(r.city, r.slug)}>See it in {r.cityName}</a>
+      </div>
+      {r.products.length ? <p className="oa-built">Built with {productNames(r.products).join(', ')}</p> : null}
+    </div>
   );
 }
