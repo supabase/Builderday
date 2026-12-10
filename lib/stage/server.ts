@@ -116,7 +116,7 @@ export async function drive(id: string, a: StageAction, talkMin: number, seen?: 
     if (!t.closed) return { ok: false, why: 'Voting is still open. Call up the top 3 once it closes.' };
     /* who demos is not known while the last place in the top is a tie: the host settles it on the desk's Entries */
     if (t.cutTie.length) return { ok: false, why: 'Settle the tie for 3rd on the desk’s Entries first: ' + t.cutTie.map((e) => '#' + e.no + ' ' + e.name).join(', ') + ' are level on votes.' };
-    if (r.row.step >= TOP3_REVEAL && t.closed && t.top.length && !t.ordered) return { ok: false, why: 'Set 1st, 2nd and 3rd on the desk’s Entries first. The wall reveals them in that order.' };
+    if (r.row.step >= TOP3_REVEAL && t.closed && t.top.length && !t.ordered) return { ok: false, why: 'Set 1st, 2nd and 3rd on the desk’s Entries first. The wall reveals third, then first, then second.' };
   }
   const me = await asUser();
   let city = s.city;

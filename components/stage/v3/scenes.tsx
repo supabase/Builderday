@@ -4,7 +4,7 @@ import { CITIES, EVENT, HAS_FINAL, PICK_WHEN } from '@/lib/day-data';
 import { CODE } from '@/lib/places';
 import { PRIZES, PRIZE_SHEET, credits } from '@/lib/prizes';
 import { sayIt, MCP_ON } from '@/lib/hackday-server';
-import { PARTS, TOP3_DECIDE, TOP3_PRESENT, editorOf, placesShown } from '@/lib/stage/deck';
+import { PARTS, TOP3_DECIDE, TOP3_PRESENT, editorOf, placesOut } from '@/lib/stage/deck';
 import { placeTime } from '@/lib/stage/rows';
 import type { Other, Ranked } from '@/lib/stage/world';
 import type { LiveView, SceneKind } from '@/lib/stage/types';
@@ -256,7 +256,7 @@ function Showcase(p: P) {
 /* the end of the night: the three called up (in the order they came in: the hosts decide the places), the hosts
    deciding, then third, second, first, each the place first and the project after a held beat */
 function Top3(p: P) {
-  const top = p.world.ranking.slice(0, EVENT.finalists), shown = placesShown(p.step);
+  const top = p.world.ranking.slice(0, EVENT.finalists);
   const talk = talkLeft(p.talkEnds, p.now);
   if (!top.length) return <OneLine top="The top 3" line="No entries in this city yet." />;
   if (p.step < TOP3_PRESENT) return <OneLine top={p.world.phase === 'done' ? 'Voting has closed.' : 'Voting closes soon.'} line="The top 3." />;
@@ -272,10 +272,10 @@ function Top3(p: P) {
       </ol>
     </div>
   );
-  const place = 4 - shown, r = top[place - 1];
-  /* the places already revealed, in the order they came (3rd, then 2nd): each new one joins at the end, so the ones on
+  const out = placesOut(p.step), place = out[out.length - 1], r = top[place - 1];
+  /* the places already revealed, in the order they came (3rd, then 1st): each new one joins at the end, so the ones on
      the wall never move */
-  const before = [3, 2].filter((x) => x > place).map((x) => ({ x, r: top[x - 1] })).filter((o) => o.r);
+  const before = out.slice(0, -1).map((x) => ({ x, r: top[x - 1] })).filter((o) => o.r);
   return (
     <div className="v3-sc v3-reveal" data-first={place === 1 ? '' : undefined}>
       {r ? <Reveal key={place} place={place} r={r} /> : null}

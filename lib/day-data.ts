@@ -126,7 +126,8 @@ export const SCHED: SchedCfg = { schedule: 'luma', startHour: 18, buildMin: 90, 
    pub: the minute voting opens, for everyone. jud: the minute scouts may vote. Absent, from EVENT. */
 /* held: the doors (the Luma start) have passed and the host has not started the clock yet; start is then pushed to just
    after now, so the city still reads "next", and the pages say building starts soon instead of printing that minute */
-export type CitySched = { city: City; start: number; buildEnd: number; end: number; show?: number | null; pub?: number; jud?: number; held?: boolean };
+/* doors: before the host starts the clock, the planned start (Luma's, the doors), which start is pushed past once held */
+export type CitySched = { city: City; start: number; buildEnd: number; end: number; show?: number | null; pub?: number; jud?: number; held?: boolean; doors?: number };
 /* the minute voting opens in a city */
 export function publicMin(x: { start: number; pub?: number }): number { return x.pub !== undefined ? x.pub : x.start + (EVENT.publicAt ?? 0); }
 /* the minute scouts may vote in a city */
@@ -373,7 +374,7 @@ export function frozenOrder(sd: SeedCity, x: CitySched, m: number): Top[] {
 type CityStateName = 'next' | 'build' | 'vote' | 'done';
 export type CityState = {
   i: number; id: string; name: string; city: City; start: number; buildEnd: number; end: number; entries: number; list: TopEntry[]; sd: SeedCity;
-  state: CityStateName; held?: boolean;
+  state: CityStateName; held?: boolean; doors?: number;
   /* closed, and the hosts have not set 1st to 3rd yet (live days only): the top 3 stand in vote order with no places */
   unplaced?: boolean; wait?: number; f?: number; n?: number; left?: number; lead?: { p: Project; v: number };
   /* the counts and order are hidden (from the start until showAt): top is the order entries came in, with no counts;

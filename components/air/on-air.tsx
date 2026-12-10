@@ -94,7 +94,8 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
     const early = live && x.publicAt != null && W.now < x.publicAt && mine !== x.id;
     const words = (live ? (early ? AIR_VERBS.live : AIR_VERBS.vote) : x.state === 'next' ? AIR_VERBS.next : AIR_VERBS.done) + ' ' + x.name;
     return { id: x.id, name: x.name, code: CODE[x.id], lat, lon, status: STATUS[x.state], label: stubWord(x), words, action: words,
-      session: `${hhmm(x.start + o)}–${hhmm(x.end + o)} ${zoneText(o / 60)}`, count: '', href: href(x.id), opens: undefined };
+      /* before the host starts the clock only the doors are known (building starts at the host's word, so no end yet) */
+      session: x.state === 'next' ? `doors ${hhmm((x.doors ?? x.start) + o)} ${zoneText(o / 60)}` : `${hhmm(x.start + o)}–${hhmm(x.end + o)} ${zoneText(o / 60)}`, count: '', href: href(x.id), opens: undefined };
   }), [W, href, mine]);
 
   /* a turn the director did not ask for (a drag, the mouse wheel, a key) is the visitor's: the director pauses */

@@ -44,7 +44,9 @@ export type SnapStep = [no: number, at: number, n: number, scout: 0 | 1];
    the counts are shown */
 /* cast: while hidden, when each vote so far landed (ms), for no entry in particular: the tape shows votes coming in
    without a count for any entry */
-export type CitySnap = { at: number; stale?: boolean; city: SnapCity; entries: SnapEntry[]; steps: SnapStep[]; hidden?: { from: number; until: number } | null; cast?: number[] };
+/* placesShut: the hosts have set 1st to 3rd but the stage has not revealed all three yet; the pages keep the vote order
+   till then (the wall reads the places, it reveals them) */
+export type CitySnap = { at: number; stale?: boolean; city: SnapCity; entries: SnapEntry[]; steps: SnapStep[]; hidden?: { from: number; until: number } | null; cast?: number[]; placesShut?: boolean };
 /* the pick, once a super admin has entered the Supabase team's choice */
 /* picks: the global 1st to 3rd once published (pick is the 1st, which the home has always drawn) */
 export type DaySnap = { at: number; stale?: boolean; cities: CitySnap[]; pick: { city: string; no: number } | null; picks?: { place: number; city: string; no: number }[] };
