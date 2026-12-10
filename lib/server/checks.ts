@@ -21,7 +21,7 @@ type Row = Record<string, unknown>;
    talks); it also covers a machine's clock running a little off */
 const MIN = 60000, EARLY = 15 * MIN, FIRST = 15 * MIN, BIG = 80_000;
 /* the version of the tool list the commits were last sorted by; raise it when lib/event/tools.ts learns a new tool */
-const COMMIT_RULES = 2;
+const COMMIT_RULES = 3;
 const ms = (v: unknown) => (v ? new Date(v as string).getTime() : NaN);
 const day = (t: number) => new Date(t).toISOString().slice(0, 10);
 
@@ -233,7 +233,11 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
   twins.slice(0, 3).forEach((x) => add('same', 'Same ' + (r0 && normRepo((x.repo as string) || '') === r0 ? 'repository' : 'app link') + ' as #' + x.no + ' ' + x.name + ' (' + ((x.cities as unknown as Row)?.name || x.city) + ').', at('/city/' + x.city + '/p/' + x.slug)));
 
   /* ---- the score, and the host's decision ---- */
-  const signals = out.filter((s) => s.w > 0), notes = out.filter((s) => s.w <= 0);
+  /* one reason once: a run with nothing new on GitHub keeps the last run's GitHub reasons, and the page's reasons (no
+     Supabase) are among them, so they were written again on every run and weighed twice, then three times */
+  const seen = new Set<string>();
+  const uniq = out.filter((s) => { const k = s.id + '\u0000' + s.say; if (seen.has(k)) return false; seen.add(k); return true; });
+  const signals = uniq.filter((s) => s.w > 0), notes = uniq.filter((s) => s.w <= 0);
   const score = scoreOf(signals);
   const row: Row = { entry: id, score, signals, notes, pushes, commits, head, page, gh_etag: ghRead ? etag : null, checked_at: new Date(now).toISOString() };
   if (o.sweep) row.swept_at = new Date(now).toISOString();

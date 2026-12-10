@@ -84,13 +84,48 @@ export type Sorted = {
 };
 /* me: the owner's and the pushers' GitHub logins, lowercase; from: the start less the early margin; fork: a fork's
    older commits are its parent's and are not counted */
+/* an author with no GitHub login (their git email is not on their account) whose name or email still says they are one
+   of these logins: the email GitHub gives (12345+login@users.noreply.github.com), the name or the email's local part
+   spelled as the login (owner, 2026-12-10: "andreusxcarvalho" in andreusxcarvalho/supacity was "someone else"), or a
+   word of the name in the login ("Sharukh Shaikh" for shaikhsharukh, "shubham" for shubham000000) */
+const squash = (v: string) => v.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
+export function namesLogin(a: Author, me: Set<string>): boolean {
+  const name = clean(a.name), email = clean(a.email).toLowerCase();
+  const nr = email.match(/^(?:\d+\+)?([^@]+)@users\.noreply\.github\.com$/);
+  if (nr && me.has(nr[1])) return true;
+  const local = email.split('@')[0] || '';
+  const whole = [squash(name), squash(local)].filter((v) => v.length >= 3);
+  const words = [...name.split(/[\s._-]+/), ...local.split(/[._+-]+/)].map(squash).filter((v) => v.length >= 4);
+  for (const l of me) {
+    const L = squash(l);
+    if (L.length < 3) continue;
+    if (whole.some((w) => w === L || (w.length >= 4 && (L.includes(w) || w.includes(L))))) return true;
+    if (words.some((w) => L.includes(w))) return true;
+  }
+  return false;
+}
+
+/* a second account of the builder's, named after the first (misolove-gsuda beside misolove) */
+export function altLogin(login: string, me: Set<string>): boolean {
+  const l = squash(login);
+  return l.length >= 5 && [...me].some((m) => { const M = squash(m); return M.length >= 5 && (l.includes(M) || M.includes(l)); });
+}
+
 export function sortCommits(list: Commit[], me: Set<string>, from: number, fork = false): Sorted {
   const ms = (v?: string) => (v ? new Date(v).getTime() : NaN);
   /* an email is the builder's once GitHub has tied it to one of their logins in this history */
   const mineEmail = new Set<string>();
   list.forEach((x) => { if (x.author?.login && me.has(x.author.login.toLowerCase()) && x.commit.author?.email) mineEmail.add(x.commit.author.email.toLowerCase()); });
-  const isMine = (x: Commit) => (x.author?.login ? me.has(x.author.login.toLowerCase()) : mineEmail.has((x.commit.author?.email || '').toLowerCase()));
   const toolFor = (x: Commit) => toolOf({ login: x.author?.login, name: x.commit.author?.name, email: x.commit.author?.email });
+  const key = (x: Commit) => (x.commit.author?.email || x.commit.author?.name || '').toLowerCase();
+  const known = (x: Commit) => (x.author?.login ? me.has(x.author.login.toLowerCase()) || altLogin(x.author.login, me)
+    : mineEmail.has((x.commit.author?.email || '').toLowerCase()) || namesLogin({ name: x.commit.author?.name, email: x.commit.author?.email }, me));
+  /* the day's commits carry no sign of the builder at all and come from one author with no GitHub login: that author is
+     the builder (every push was theirs, and Builder Day is solo) */
+  const day = list.filter((x) => ms(x.commit.author?.date) >= from && !toolFor(x));
+  const strangers = new Set(day.filter((x) => !x.author?.login && !known(x)).map(key).filter(Boolean));
+  const sole = !day.some(known) && !day.some((x) => x.author?.login) && strangers.size === 1 ? [...strangers][0] : null;
+  const isMine = (x: Commit) => known(x) || (!x.author?.login && sole !== null && key(x) === sole);
   const out: Sorted = { marks: [], ownOld: 0, foreignOld: 0, firstOld: Infinity, foreignBy: [], others: [], tools: [] };
   const foreignBy = new Set<string>(), others = new Set<string>(), tools = new Map<string, number>();
   list.forEach((x) => {
