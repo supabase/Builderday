@@ -128,6 +128,11 @@
   .de-fin-links a:hover { text-decoration-color: currentColor; }
   @media (max-width: 559px) { .de-fin { grid-template-columns: 72px minmax(0, 1fr); } .de-fin-pic { width: 72px; } .dk-row.de-fin:not(.has-pic) > .dk-acts { grid-column: 1 / -1; grid-row: auto; justify-content: flex-start; } }
   @media (prefers-reduced-motion: reduce) { .de-fin-pic > video { display: none; } }
+  .de-tv-head { display: flex; align-items: baseline; gap: var(--s-2); }
+  .de-tv-head .de-place { min-width: 2ch; }
+  .de-tv-n { font-size: var(--t-sm); }
+  .de-tv .dk-podium .dk-t { min-width: 76px; }
+  .de-tv .dk-podium .dk-t:disabled:not([aria-pressed='true']) { color: var(--c-ink-3); box-shadow: inset 0 0 0 1px var(--c-line); cursor: not-allowed; }
   .de-none { margin: var(--s-7) 0 0; padding: var(--s-3) var(--s-4); border-radius: var(--dk-r); box-shadow: inset 0 0 0 1px var(--c-line); font-size: var(--t-sm); color: var(--c-ink-2); text-wrap: pretty; }
   .de-none b { color: var(--c-ink); font-weight: var(--w-medium); }
 

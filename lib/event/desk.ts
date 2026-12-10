@@ -57,7 +57,11 @@ export type DeskEvent = {
 /* one place on the event's overview; entries, votes and leader come only with the standings (null and undefined until then) */
 type DeskPlace = { id: string; listed: number; inRoom: number; entries: number | null; votes: number | null; leader?: string | null; editors: number };
 /* a finalist: the top N of a place, by the event's format */
-type DeskFinalist = { no: number; name: string; city: string; by: string; value: number; place: number; picture: string | null; url: string; repo: string; clip: string | null; products: string[] };
+type DeskFinalist = { no: number; name: string; city: string; by: string; value: number; place: number; picture: string | null; url: string; repo: string; clip: string | null; products: string[];
+  /* the Supabase team's vote (Final tab, an admin's read): its count, who gave it, and whether the one looking did */
+  team?: number; voters?: string[]; mine?: boolean };
+/* how many finalists each member of the Supabase team may vote for, one vote a project */
+export const TEAM_VOTES = 3;
 export type DeskOutbox = { id: string; to: string; template: string; city: string | null; status: string; error: string; at: number; link: string; code: string };
 export type DeskLog = { id: number; what: string; city: string | null; target: string; at: number; who: string };
 export type DeskScout = { id: string; email: string; name: string | null; signedIn: boolean; budget: number };
@@ -88,6 +92,8 @@ export type DeskState = {
   people: DeskPerson[]; outbox: DeskOutbox[]; log: DeskLog[];
   /* the Supabase team's global 1st to 3rd, and when they went on the site (null: not yet) */
   picks: DeskPick[]; picksShown: number | null;
+  /* the one looking's own team votes on the finalists: how many they have given (Final tab, an admin's read) */
+  teamUsed?: number;
   mail: 'resend' | 'outbox'; devCodes: boolean;
   /* true when the server holds a Luma key: the Guests screen offers Sync from Luma for a city with its event set */
   luma: boolean;

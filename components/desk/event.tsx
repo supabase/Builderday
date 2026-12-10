@@ -8,10 +8,12 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
 import { NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup, NumberInputIncrement } from '@ui-sdk/react/number-input';
-import { clockText, type DeskAct, type DeskState } from '@/lib/event/desk';
+import { clockText, TEAM_VOTES, type DeskAct, type DeskState } from '@/lib/event/desk';
 import { formatLine, formatProblem, rankUnit, type Format } from '@/lib/event/format';
 import { EVENT } from '@/lib/day-data';
 import { productNames } from '@/lib/reactions';
+import { at } from '@/lib/routes';
+import { ord } from '@/lib/format';
 import { Sec, Status, usePress, useUnsaved, IconGo, More, type Ask } from './parts';
 import { dayText } from './events';
 import './event.css';
@@ -415,6 +417,7 @@ export function Final({ s, now, act, ask }: { s: DeskState; now: number; act: De
   const without = cities.filter((c) => !s.finalists.some((x) => x.city === c.id));
   return (
     <>
+      {!loading ? <TeamVote s={s} now={now} act={act} /> : null}
       <Sec title="Global winners" id="dk-fin-w" aside={shown ? 'On the site' : s.picks.length ? 'Not on the site yet' : 'Not entered'}>
         <p className="dk-note">{cap(ev.f.pickers || 'the pickers')} choose the global 1st, 2nd and 3rd from the {ev.f.finalists * s.cities.length} finalists. Enter them below as they are decided; the site shows them only once you publish.</p>
         <ol className="dk-list de-wins">
@@ -473,6 +476,50 @@ export function Final({ s, now, act, ask }: { s: DeskState; now: number; act: De
         </>
       )}
     </>
+  );
+}
+/* The Supabase team's own vote (2026-12-10): everyone who sees the whole event votes for up to TEAM_VOTES finalists, one
+   vote a project, once their place's voting has closed; the list ranks them by those votes, with who gave them. It
+   guides the global 1st to 3rd below, which stay entered by hand. Nothing here reaches the site. */
+function TeamVote({ s, now, act }: { s: DeskState; now: number; act: DeskAct }) {
+  const { busy, said, run } = usePress(act);
+  const closed = new Set(s.cities.filter((c) => c.voteEnd != null && now >= c.voteEnd).map((c) => c.id));
+  const cityName = (id: string) => s.cities.find((x) => x.id === id)?.name || id;
+  const list = s.finalists.filter((e) => closed.has(e.city))
+    .sort((a, b) => (b.team || 0) - (a.team || 0) || a.place - b.place || b.value - a.value || a.name.localeCompare(b.name));
+  const used = s.teamUsed || 0, left = Math.max(0, TEAM_VOTES - used), waiting = s.cities.length - closed.size;
+  /* a shared place for a tie: 1, 2, 2, 4 */
+  const rank = list.map((e) => list.findIndex((x) => (x.team || 0) === (e.team || 0)) + 1);
+  return (
+    <Sec title="Team vote" id="dk-fin-tv" aside={left === 1 ? '1 vote left' : left + ' votes left'}>
+      <p className="dk-note">Everyone on the Supabase team votes for up to {TEAM_VOTES} finalists, one vote a project. The ranking helps decide the global 1st, 2nd and 3rd; only the team sees it, here and on <a href={at('/final')} target="_blank" rel="noopener noreferrer">the finalists’ page<span className="sr-only"> (opens in a new tab)</span></a>.{waiting > 0 ? ' Finalists show here once their place’s voting closes (' + waiting + (waiting === 1 ? ' place' : ' places') + ' to go).' : ''}</p>
+      {list.length ? (
+        <ol className="dk-list de-tv">
+          {list.map((e, i) => {
+            const k = 'tv:' + e.city + ':' + e.no, n = e.team || 0, full = !e.mine && left === 0;
+            return (
+              <li key={e.city + e.no} className="dk-row de-fin de-tv-row" onPointerEnter={(ev) => { if (ev.pointerType !== 'touch') clipPlay(ev.currentTarget, true); }} onPointerLeave={(ev) => clipPlay(ev.currentTarget, false)}>
+                <FinPic e={e} />
+                <div className="dk-who">
+                  <span className="de-tv-head"><span className="de-place" aria-label={'Ranked ' + rank[i]}>{n ? ord(rank[i]) : '–'}</span><b>{e.name}</b></span>
+                  <span>{['First', 'Second', 'Third'][e.place - 1] || e.place + 'th'} in {cityName(e.city)} · {e.by || 'No name'}</span>
+                  <span className="de-tv-n"><span className="de-tnum">{n}</span> {n === 1 ? 'team vote' : 'team votes'}{n ? <span className="dk-dim"> · {(e.voters || []).join(', ')}</span> : null}</span>
+                  <FinLinks e={e} />
+                  <Status said={said} k={k} />
+                </div>
+                <div className="dk-acts dk-podium">
+                  <button type="button" className="dk-t" aria-pressed={!!e.mine} disabled={busy === k || full} title={full ? 'Take back one of your votes first' : undefined}
+                    aria-label={(e.mine ? 'Take back your vote for ' : 'Vote for ') + e.name}
+                    onClick={() => run(k, 'team.vote', { city: e.city, no: e.no, on: !e.mine }, () => e.mine ? 'Vote taken back.' : 'Voted for ' + e.name + '.')}>
+                    {e.mine ? 'Voted' : 'Vote'}
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      ) : <p className="de-none">No place has closed its voting yet.</p>}
+    </Sec>
   );
 }
 /* a finalist's page: its picture, and its scroll clip playing while a mouse is over the row (never under reduced motion;

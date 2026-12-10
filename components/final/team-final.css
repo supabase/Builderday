@@ -1,0 +1,3 @@
+/* /final: the city ranking's printout (air.css) with its first part clear of the header */
+.tf { padding-top: calc(var(--pf-hdr) + clamp(24px, 6svh, 64px)); }
+.tf-said:empty { display: none; }
