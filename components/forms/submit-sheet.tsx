@@ -2,14 +2,14 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { CHECKS, cityLabel, atCity, entryName, nameFrom, pitchFrom, withScheme, notAnApp, type FieldName } from '@/lib/forms';
 import { defaultTitle } from '@/lib/event/checks';
-import { emit, meNow, store, useSubmission, type Entry, type EntryCheck, type StepId, type Submission } from './store';
+import { emit, meNow, store, useMe, useSubmission, type Entry, type EntryCheck, type StepId, type Submission } from './store';
 import { FM_ACT, FM_DONE, FM_F, FM_FORM, FM_H, FM_L, FM_NOTE, FM_P, FM_T, ErrBox, Sheet, token, useSheet } from './sheet';
 import { useForms } from './forms-provider';
 import { EditorFold } from './editor-fold';
 import type { Who } from './sign-in-sheet';
 import { SERVER, MCP_ON } from '@/lib/hackday-server';
 import { submit } from '@/lib/submit';
-import { NOT_SAVED, checkInStep, notListedAnywhere } from '@/lib/event/rule';
+import { NOT_SAVED, checkInStep, notListedAnywhere, onOtherAccount } from '@/lib/event/rule';
 import { at, routes } from '@/lib/routes';
 import { productNames } from '@/lib/reactions';
 import { Swap } from './swap';
@@ -296,12 +296,12 @@ export function CheckBox({ c }: { c: EntryCheck }) {
 }
 
 export function NotListedView() {
-  const { id, close } = useSheet(), h = useRef<HTMLHeadingElement>(null), forms = useForms();
+  const { id, close } = useSheet(), h = useRef<HTMLHeadingElement>(null), forms = useForms(), there = useMe()?.elsewhere;
   useEffect(() => { h.current?.focus({ preventScroll: true }); }, []);
   return (
     <>
       <h2 ref={h} className={FM_H} id={id + '-h'} tabIndex={-1}>You can’t submit yet</h2>
-      <p className={FM_P}>{notListedAnywhere}</p>
+      <p className={FM_P}>{there ? onOtherAccount(there.cityName, there.account, !there.canMove) : notListedAnywhere}</p>
       <div className={FM_DONE}><div className={FM_ACT}>
         {forms ? <button className="fm-b g" type="button" onClick={() => { close(); window.setTimeout(() => forms.account(), token('--dur-panel-exit') + 20); }}>Open your account</button> : null}
         <button className="fm-b" type="button" data-close>Done</button>

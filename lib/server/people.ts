@@ -52,6 +52,27 @@ export async function passByListEmail(email: string, event: string = EVENT_ID): 
   return data as Pass | null;
 }
 
+/* The place listed under this person's own address, when another account holds it: they signed in elsewhere, added
+   this address there with a code ("Registered with another email?"), then signed in here with it. holder: that
+   account's address; built: that account has an entry in the event, so the place stays with it. */
+export type Elsewhere = { pass: Pass; holder: string; built: boolean };
+export async function placeElsewhere(p: Person, event: string = EVENT_ID): Promise<Elsewhere | null> {
+  const found = await passByListEmail(p.email, event);
+  if (!found || found.person === p.id) return null;
+  const db = admin();
+  const [{ data: h }, { count }] = await Promise.all([
+    db.from('people').select('email').eq('id', found.person).maybeSingle(),
+    db.from('entries').select('id', { count: 'exact', head: true }).eq('owner', found.person).eq('event', event),
+  ]);
+  return { pass: found, holder: (h?.email as string) || '', built: (count || 0) > 0 };
+}
+/* bo…12@gmail.com: enough for its owner to know the account, not the whole address */
+export function maskEmail(e: string): string {
+  const [u, d] = e.split('@');
+  if (!d) return e;
+  return (u.length > 4 ? u.slice(0, 2) + '…' + u.slice(-2) : u.slice(0, 1) + '…') + '@' + d;
+}
+
 /* Luma's facts about a registration, when the place comes from Luma */
 export type LumaFacts = { guestId?: string | null; status?: string | null; registeredAt?: string | null };
 export type Ensured = { pass: Pass; made: boolean; moved: string | null; kept?: 'later' | 'checked-in' | 'held' };

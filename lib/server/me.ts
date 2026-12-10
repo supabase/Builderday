@@ -3,7 +3,7 @@
 import { SERVER } from '@/lib/hackday-server';
 import { admin } from './supabase';
 import { siteUrl } from './env';
-import { EVENT_ID, deskRoles, editorKeyFor, passOf, rolesOf, type Person, type Role } from './people';
+import { EVENT_ID, deskRoles, editorKeyFor, maskEmail, passOf, placeElsewhere, rolesOf, type Person, type Role } from './people';
 import { dayGate } from './gate';
 import { eventById } from './events';
 import { latestOf, type SubmissionView } from './submit-job';
@@ -26,6 +26,9 @@ export type Me = {
      listedAs: the address the place is listed under, when it is not the one signed in (a claimed place) */
   pass: { city: string; cityName: string; source: string; checkedIn: boolean; editorSeen: string | null; listedAs: string | null; start: string; offset: number; buildStart?: string; buildEnd?: string } | null;
   roles: Role[];
+  /* no place here, but the place under this address is on another account of theirs (claimed there): its city, that
+     account's address masked, and whether it may move here (that account has no entry) */
+  elsewhere?: { city: string; cityName: string; account: string; canMove: boolean } | null;
   entry: MyEntry | null;
   /* the latest submit while it is being checked, waits for a host, or was just refused (submit-job.ts) */
   submission: SubmissionView | null;
@@ -85,7 +88,14 @@ export async function meOf(p: Person, req?: Request): Promise<Me> {
     db.from('votes').select('n, kind, entries(no, city, event)').eq('person', p.id),
     dayGate(), latestOf(p.id, EVENT_ID),
   ]);
-  let passOut: Me['pass'] = null;
+  let passOut: Me['pass'] = null, elsewhere: Me['elsewhere'] = null;
+  if (!pass) {
+    const there = await placeElsewhere(p);
+    if (there) {
+      const { data: c } = await db.from('cities').select('name').eq('id', there.pass.city).maybeSingle();
+      elsewhere = { city: there.pass.city, cityName: (c?.name as string) || there.pass.city, account: maskEmail(there.holder), canMove: !there.built };
+    }
+  }
   if (pass) {
     const { data: c } = await db.from('cities').select('name, planned_start, offset_min, build_start, build_end').eq('id', pass.city).single();
     passOut = { city: pass.city, cityName: c?.name || pass.city, source: pass.source, checkedIn: !!pass.checked_in_at, editorSeen: pass.editor_seen_at,
@@ -115,7 +125,7 @@ export async function meOf(p: Person, req?: Request): Promise<Me> {
   /* the editor server's base: the one set, else the site's own (it answers at /api/mcp wherever the backend is on) */
   const mcp = SERVER.url || siteUrl(req) + '/api/mcp';
   return {
-    signedIn: true, email: p.email, name: p.name, pass: passOut, roles: deskRoles(roles), entry, submission,
+    signedIn: true, email: p.email, name: p.name, pass: passOut, roles: deskRoles(roles), elsewhere, entry, submission,
     votes: mine, scouting, scoutsIn,
     editor: pass && mcp ? { url: mcp + '/' + editorKeyFor(pass) } : null,
     open: gate.open,
