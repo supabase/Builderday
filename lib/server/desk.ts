@@ -23,7 +23,7 @@ import { dayGate, forgetGate } from './gate';
 import { replaceEditorKey } from './repo-key';
 import { applyGuest, lumaCheckIns, type CityLite } from './registrations';
 import type { DeskState, DeskGuest, DeskEntry, DeskCity, DeskPerson, DeskOutbox, DeskLog, DeskScene, DeskEvent } from '@/lib/event/desk';
-import { finalVote } from './final-vote';
+import { finalVote, finalWindow, setFinalWindow } from './final-vote';
 import { events, eventById, forgetEvents, placeEvents as placeMap } from './events';
 import { makeEvent, makePlace, removePlace, offsetIn, zoneOK } from './places';
 import { calendarEvents } from './luma';
@@ -123,7 +123,7 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
   const seesAll = isAdmin || scope === 'all';
   const none = Promise.resolve({ data: null as Row[] | null, count: null as number | null });
 
-  const [cityRes, gate, supers, counts, evEntries, roleRes, outRes, logRes, pickRes, jvRes, scRes, placeEntries, scoresRes, scouting, guestRes, sceneRes, evCounts, stageRes, teamRes] = await Promise.all([
+  const [cityRes, gate, supers, counts, evEntries, roleRes, outRes, logRes, pickRes, jvRes, scRes, placeEntries, scoresRes, scouting, guestRes, sceneRes, evCounts, stageRes, fwRes, teamRes] = await Promise.all([
     db.from('cities').select('*').order('i'),
     d.super && evId === EVENT.id ? dayGate(Date.now(), true) : Promise.resolve(null),
     d.super ? db.from('roles').select('id, role, event, city, budget, people!roles_person_fkey(id, email, name, auth_user)').eq('role', 'super').order('created_at') : none,
@@ -144,6 +144,7 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
     d.super && all.length > 1 ? paged((a, b) => db.from('passes').select('event').order('id').range(a, b)) : none,
     cur && host ? db.from('stage').select('scene').eq('city', cur).maybeSingle() : none,
     /* the votes on the finalists from /final, for the Final tab */
+    isAdmin && ev?.f.finalOn && slices.indexOf('standings') >= 0 ? finalWindow(evId!) : null,
     isAdmin && ev?.f.finalOn && slices.indexOf('standings') >= 0 ? db.from('final_votes').select('person, entries!inner(no, city), people!final_votes_person_fkey(name, email)').eq('event', evId!).order('at') : none,
   ]);
 
@@ -214,6 +215,7 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
       state.finalists = state.finalists.map((f) => { const x = per.get(f.city + ':' + f.no); return { ...f, team: x?.n || 0, voters: x?.who || [], mine: !!x?.mine }; });
       state.teamUsed = tv.filter((v) => v.person === d.person.id).length;
     }
+    if (fwRes) state.finalWindow = fwRes;
   }
   if (!cur) return state;
 
@@ -294,7 +296,7 @@ const NEEDS: Record<string, Need> = {
   'scene.add': 'host', 'scene.update': 'host', 'scene.move': 'host', 'scene.remove': 'host',
   'scout.vote': 'scout-or-host', 'scout.score': 'scout-or-host',
   'import.all': 'admin', 'clock.end': 'super', 'city.update': 'admin', 'role.add': 'admin', 'role.remove': 'admin', 'role.again': 'admin', 'scout.add': 'host', 'scout.remove': 'host', 'host.add': 'host', 'host.remove': 'host', 'switch': 'admin',
-  'pick.set': 'admin', 'pick.clear': 'admin', 'team.vote': 'admin', 'picks.show': 'admin', 'outbox.retry': 'admin', 'event.update': 'admin', 'place.add': 'admin', 'place.remove': 'admin', 'luma.events': 'admin',
+  'pick.set': 'admin', 'pick.clear': 'admin', 'team.vote': 'admin', 'finalvote.window': 'admin', 'picks.show': 'admin', 'outbox.retry': 'admin', 'event.update': 'admin', 'place.add': 'admin', 'place.remove': 'admin', 'luma.events': 'admin',
   'gate.set': 'super', 'event.create': 'super', 'event.archive': 'super',
 };
 
@@ -731,6 +733,12 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
        of a place whose voting has closed. Taking a vote back is always allowed. Nothing about it reaches the site */
     case 'team.vote': {
       const r = await finalVote({ id: d.person.id, may: true }, city!, Number(a.no), a.on !== false, event!);
+      return r.ok ? { ok: true } : r;
+    }
+    /* the vote's window on /final: open for a.open minutes, a.more minutes on, or a.close */
+    case 'finalvote.window': {
+      const r = await setFinalWindow(event!, d.person.id, { open: a.open as number | undefined, more: a.more as number | undefined, close: a.close === true });
+      if (r.ok) await log(d, a.close ? 'close the final vote' : a.more != null ? 'add time to the final vote' : 'open the final vote', null, null, { open: a.open, more: a.more }, event);
       return r.ok ? { ok: true } : r;
     }
     case 'pick.clear': {

@@ -94,6 +94,8 @@ export type DeskState = {
   picks: DeskPick[]; picksShown: number | null;
   /* the one looking's own team votes on the finalists: how many they have given (Final tab, an admin's read) */
   teamUsed?: number;
+  /* when the vote on /final is open (Final tab): not yet, open until endsAt, or closed */
+  finalWindow?: { state: 'not' | 'open' | 'closed'; opensAt: number | null; endsAt: number | null; now: number };
   mail: 'resend' | 'outbox'; devCodes: boolean;
   /* true when the server holds a Luma key: the Guests screen offers Sync from Luma for a city with its event set */
   luma: boolean;

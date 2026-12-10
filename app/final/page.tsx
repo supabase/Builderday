@@ -13,6 +13,6 @@ export const dynamic = 'force-dynamic';
 
 export default async function Page() {
   const board = backendOn() ? await finalBoard(await finalVoter())
-    : { budget: FINAL_VOTES, used: 0, rows: [], closed: 0, places: 0, waiting: [], me: 'out' as const };
+    : { budget: FINAL_VOTES, used: 0, rows: [], closed: 0, places: 0, waiting: [], me: 'out' as const, window: { state: 'not' as const, opensAt: null, endsAt: null, now: 0 } };
   return <FormsProvider live={backendOn()} signin={fold.signin === 'on'}><FinalPage initial={board} /></FormsProvider>;
 }
