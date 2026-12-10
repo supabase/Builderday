@@ -1,9 +1,9 @@
 'use client';
-/* /final: the Supabase team's vote on the finalists (2026-12-10). The same printout as a city's ranking (the row, the
-   picture with its clip on hover, the count over the Vote key) with every closed place's top 3 in one list, ranked by
-   the team's votes. Everyone signed in with a team email has TEAM_VOTES votes, one a project; a press is drawn at once
-   and put back if the server refuses it. The list reads again every few seconds while the page is in view, so the
-   counts follow the rest of the team. The global 1st to 3rd stay the super admins' to enter on the desk (Final tab). */
+/* /final: the vote on the finalists (2026-12-10). The same printout as a city's ranking (the row, the picture with its
+   clip on hover, the count over the Vote key) with every closed place's top 3 in one list, ranked by the votes here.
+   Anyone who may vote on the city pages has FINAL_VOTES votes, one a project; signed out, a press opens the sign-in
+   first. A press is drawn at once and put back if the server refuses it. The list reads again every few seconds while
+   the page is in view. The global 1st to 3rd stay the super admins' to enter on the desk (Final tab). */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from '@ui-sdk/react/segmented-control';
 import { Input, InputClear, InputGroup } from '@ui-sdk/react/input';
@@ -11,6 +11,7 @@ import { Toggle } from '@ui-sdk/react/toggle';
 import { clampWheel } from '@/components/wheel/config';
 import wheelSaved from '@/saved/wheel.config.json';
 import { AirShell } from '@/components/air/shell';
+import { useForms } from '@/components/forms/forms-provider';
 import { Bar, Count } from '@/components/air/parts';
 import { Fav, Thumb } from '@/components/air/city';
 import { FAMILY } from '@/components/kit/kit';
@@ -19,30 +20,30 @@ import { ord } from '@/lib/format';
 import { at, routes } from '@/lib/routes';
 import { EVENT } from '@/lib/day-data';
 import type { Project } from '@/lib/data';
-import type { TeamBoard, TeamRow } from '@/lib/server/team-vote';
+import type { FinalBoard, FinalRow } from '@/lib/server/final-vote';
 import { m } from 'motion/react';
 import { Moves, rootTimes } from '@/components/shared/moves';
 import '@/components/day/rank-view.css';
-import './team-final.css';
+import './final-page.css';
 
 const WHEEL = clampWheel(wheelSaved);
 const EVERY = 5000;
 const tagLine = (keys: readonly string[]) => productNames(keys).map((n) => n.replace(/ /g, ' ')).join(' · ');
 const keyOf = (r: { city: string; no: number }) => r.city + ':' + r.no;
 
-async function call(init?: RequestInit): Promise<{ board?: TeamBoard; error?: string }> {
+async function call(init?: RequestInit): Promise<{ board?: FinalBoard; error?: string }> {
   try {
     const r = await fetch(at('/api/final'), { cache: 'no-store', credentials: 'same-origin', ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) } });
-    const j = await r.json().catch(() => null) as (TeamBoard & { error?: string }) | null;
+    const j = await r.json().catch(() => null) as (FinalBoard & { error?: string }) | null;
     return r.ok && j ? { board: j } : { error: j?.error || 'That did not go through. Try again.' };
   } catch { return { error: 'No connection. Try again in a moment.' }; }
 }
 
-export function TeamFinal({ initial }: { initial: TeamBoard }) {
+export function FinalPage({ initial }: { initial: FinalBoard }) {
   const [board, setBoard] = useState(initial);
   const [order, setOrder] = useState<'ranked' | 'city' | 'mine'>('ranked'), [q, setQ] = useState('');
   const [said, setSaid] = useState(''), [busy, setBusy] = useState<string | null>(null);
-  const pending = useRef(0);
+  const pending = useRef(0), forms = useForms();
 
   /* read again while in view; a read that lands during a press is dropped (the press's own answer wins) */
   useEffect(() => {
@@ -55,9 +56,20 @@ export function TeamFinal({ initial }: { initial: TeamBoard }) {
   }, []);
 
   const left = Math.max(0, board.budget - board.used);
-  const vote = useCallback(async (r: TeamRow) => {
+  const vote = useCallback(async (r: FinalRow) => {
     const k = keyOf(r), on = !r.mine;
-    if (on && left === 0) { setSaid('You have given all ' + board.budget + ' of your votes. Take one back to vote for ' + r.name + '.'); return; }
+    /* signed out: the sign-in first (the same sheet as a city's Vote key), then the press goes on with the new board */
+    if (board.me === 'out') {
+      if (!forms) return;
+      const who = await forms.signIn();
+      if (!who) return;
+      const fresh = await call();
+      if (!fresh.board) { setSaid(fresh.error || 'Try again.'); return; }
+      setBoard(fresh.board);
+      const again = fresh.board.rows.find((x) => keyOf(x) === k);
+      if (fresh.board.me !== 'ok' || !again || again.mine || again.own || fresh.board.used >= fresh.board.budget) { if (fresh.board.why) setSaid(fresh.board.why); return; }
+    } else if (board.me === 'no') { setSaid(board.why || 'You can’t vote here.'); return; }
+    if (on && left === 0) { setSaid('You have used all ' + board.budget + ' of your votes. Take one back to vote for ' + r.name + '.'); return; }
     setSaid(''); setBusy(k); pending.current++;
     const was = board;
     setBoard((b) => ({ ...b, used: b.used + (on ? 1 : -1), rows: b.rows.map((x) => keyOf(x) === k ? { ...x, mine: on, team: x.team + (on ? 1 : -1) } : x) }));
@@ -65,7 +77,7 @@ export function TeamFinal({ initial }: { initial: TeamBoard }) {
     pending.current--; setBusy(null);
     if (res.board) setBoard(res.board);
     else { setBoard(was); setSaid(res.error || 'Your vote was not saved. Try again.'); }
-  }, [board, left]);
+  }, [board, left, forms]);
 
   /* places shared on a tie (1st, 2nd, 2nd, 4th), by the team's votes; nobody placed before a vote */
   const placed = useMemo(() => {
@@ -85,16 +97,16 @@ export function TeamFinal({ initial }: { initial: TeamBoard }) {
   /* rows glide to their new places when votes move them; not when the reader searches or picks an order */
   const glide = q.trim() || order !== 'ranked' ? false : rows.map(keyOf).join(',');
   const ids = useMemo(() => new Map(board.rows.map((r, i) => [keyOf(r), i + 1])), [board.rows]);
-  const project = (r: TeamRow): Project => ({ id: ids.get(keyOf(r)) || 0, name: r.name, pitch: r.pitch, handle: r.by, repo: r.repo, demo: r.url, image: r.picture ?? undefined, favicon: r.favicon ?? undefined, clip: r.clip ?? undefined, slug: r.slug, products: r.products });
+  const project = (r: FinalRow): Project => ({ id: ids.get(keyOf(r)) || 0, name: r.name, pitch: r.pitch, handle: r.by, repo: r.repo, demo: r.url, image: r.picture ?? undefined, favicon: r.favicon ?? undefined, clip: r.clip ?? undefined, slug: r.slug, products: r.products });
   const waiting = board.waiting.length;
 
   return (
-    <AirShell plain home={at('/')} wheel={WHEEL} parts={[{ id: 'finalists', label: 'Finalists' }]} action={{ words: 'Open the desk', short: 'Desk', href: at('/desk') }} near={{ lat: 51.5, lon: -0.1 }} label={'The finalists, ' + EVENT.name}>
+    <AirShell plain home={at('/')} wheel={WHEEL} parts={[{ id: 'finalists', label: 'Finalists' }]} action={{ words: 'Every place', short: 'Home', href: at('/') }} near={{ lat: 51.5, lon: -0.1 }} label={'The finalists, ' + EVENT.name}>
       <Moves>
       <section id="finalists" className="pf-part oa-part tf" aria-labelledby="tf-h">
         <div className="oa-rank-main">
           <h2 id="tf-h" className="pf-h">The finalists</h2>
-          <p className="pf-lede">Only the Supabase team sees this page. Vote for up to {board.budget} finalists, one vote a project. The ranking helps {EVENT.pickers} pick the global 1st, 2nd and 3rd.{waiting ? ' A place’s top 3 show here once its voting closes: ' + board.closed + ' of ' + board.places + ' places so far.' : ''}</p>
+          <p className="pf-lede">The top 3 of every place. Vote for up to {board.budget}, one vote a project; the votes help {EVENT.pickers} pick the global 1st, 2nd and 3rd.{waiting ? ' A place’s top 3 show here once its voting closes: ' + board.closed + ' of ' + board.places + ' places so far.' : ''}</p>
           <div className="oa-tools">
             <div className="oa-ctrl">
               <SegmentedControl className="oa-seg" aria-label="Order" value={order} onValueChange={(v) => { if (v) setOrder(v as typeof order); }}>
@@ -108,14 +120,14 @@ export function TeamFinal({ initial }: { initial: TeamBoard }) {
                 <InputClear className="oa-search-x" aria-label="Clear search"><span aria-hidden="true">{'×'}</span></InputClear>
               </InputGroup>
             </div>
-            <p className="oa-vleft" aria-live="polite">{left === 1 ? '1 vote left' : left + ' votes left'}</p>
+            <p className="oa-vleft" aria-live="polite">{board.me === 'ok' ? (left === 1 ? '1 vote left' : left + ' votes left') : board.me === 'no' ? board.why : 'Sign in to vote.'}</p>
           </div>
           <p className="oa-empty tf-said" role="status">{said}</p>
           {!board.rows.length ? <p className="oa-empty">No place has closed its voting yet. Its top 3 show up here when it does.</p>
-            : !rows.length ? <p className="oa-empty">{order === 'mine' && !q.trim() ? 'You have not voted yet.' : <>No finalists match “{q.trim()}”.</>}</p> : (
+            : !rows.length ? <p className="oa-empty">{order === 'mine' && !q.trim() ? (board.me === 'ok' ? 'You have not voted yet.' : 'Sign in to vote.') : <>No finalists match “{q.trim()}”.</>}</p> : (
             <ol className="oa-rank" aria-label="Finalists, ranked by the team's votes" style={{ ['--oa-step' as string]: '0ms' } as CSSProperties}>
               {rows.map((r) => {
-                const k = keyOf(r), p = project(r), place = placed.at.get(k) || 0, full = !r.mine && left === 0;
+                const k = keyOf(r), p = project(r), place = placed.at.get(k) || 0, full = !r.mine && left === 0 && board.me === 'ok';
                 const count = <Count v={r.team} />;
                 const label = (r.mine ? 'Take back your vote for ' : 'Vote for ') + r.name;
                 return (
@@ -131,7 +143,10 @@ export function TeamFinal({ initial }: { initial: TeamBoard }) {
                     <Bar v={r.team} scale={top} cells={12} mode="hatch" />
                     {FAMILY.voteBox === 'joined' ? null : count}
                     <span className="oa-d" />
-                    {FAMILY.voteBox === 'joined'
+                    {r.own ? (FAMILY.voteBox === 'joined'
+                      ? <button type="button" className="oa-vb" disabled title="Your own project: you cannot vote for it" aria-label={'Vote for ' + r.name + ', your own project'}>{count}<span className="oa-vb-k" aria-hidden="true">Vote</span></button>
+                      : <button type="button" className="oa-vote" disabled title="Your own project: you cannot vote for it" aria-label={'Vote for ' + r.name + ', your own project'}>Vote</button>)
+                    : FAMILY.voteBox === 'joined'
                       ? <Toggle className="oa-vb" pressed={r.mine} disabled={busy === k || full} title={full ? 'Take back one of your votes first' : undefined} onPressedChange={() => vote(r)} aria-label={label}>{count}<span className="oa-vb-k oa-kw" aria-hidden="true"><span data-on={r.mine ? undefined : ''}>Vote</span><span data-on={r.mine ? '' : undefined}>Voted</span></span></Toggle>
                       : <Toggle className="oa-vote" pressed={r.mine} disabled={busy === k || full} title={full ? 'Take back one of your votes first' : undefined} onPressedChange={() => vote(r)} aria-label={label}>{r.mine ? 'Voted' : 'Vote'}</Toggle>}
                   </m.li>

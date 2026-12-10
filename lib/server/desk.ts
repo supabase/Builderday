@@ -23,7 +23,7 @@ import { dayGate, forgetGate } from './gate';
 import { replaceEditorKey } from './repo-key';
 import { applyGuest, lumaCheckIns, type CityLite } from './registrations';
 import type { DeskState, DeskGuest, DeskEntry, DeskCity, DeskPerson, DeskOutbox, DeskLog, DeskScene, DeskEvent } from '@/lib/event/desk';
-import { teamVote } from './team-vote';
+import { finalVote } from './final-vote';
 import { events, eventById, forgetEvents, placeEvents as placeMap } from './events';
 import { makeEvent, makePlace, removePlace, offsetIn, zoneOK } from './places';
 import { calendarEvents } from './luma';
@@ -143,8 +143,8 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
     cur && host ? db.from('scenes').select('id, position, kind, title, data, notes, hidden, event').eq('city', cur).order('position') : none,
     d.super && all.length > 1 ? paged((a, b) => db.from('passes').select('event').order('id').range(a, b)) : none,
     cur && host ? db.from('stage').select('scene').eq('city', cur).maybeSingle() : none,
-    /* the Supabase team's votes on the finalists, for the Final tab */
-    isAdmin && ev?.f.finalOn && slices.indexOf('standings') >= 0 ? db.from('team_votes').select('person, entries!inner(no, city), people!team_votes_person_fkey(name, email)').eq('event', evId!).order('at') : none,
+    /* the votes on the finalists from /final, for the Final tab */
+    isAdmin && ev?.f.finalOn && slices.indexOf('standings') >= 0 ? db.from('final_votes').select('person, entries!inner(no, city), people!final_votes_person_fkey(name, email)').eq('event', evId!).order('at') : none,
   ]);
 
   const allCities = (cityRes.data || []) as Row[];
@@ -727,10 +727,10 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       forget(); forgetEvents(); await log(d, 'enter global ' + ['1st', '2nd', '3rd'][place - 1], city, e.id, { name: e.name, place });
       return { ok: true };
     }
-    /* the Supabase team's own vote (2026-12-10): up to TEAM_VOTES finalists each, one vote a project, on the finalists
+    /* the vote on the finalists (2026-12-10, also on /final): up to FINAL_VOTES finalists each, one vote a project, on the finalists
        of a place whose voting has closed. Taking a vote back is always allowed. Nothing about it reaches the site */
     case 'team.vote': {
-      const r = await teamVote(d.person.id, city!, Number(a.no), a.on !== false, event!);
+      const r = await finalVote({ id: d.person.id, may: true }, city!, Number(a.no), a.on !== false, event!);
       return r.ok ? { ok: true } : r;
     }
     case 'pick.clear': {
