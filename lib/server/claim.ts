@@ -9,7 +9,7 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { admin } from './supabase';
 import { need } from './env';
-import { EVENT_ID, norm, passByListEmail, passOf, rolesOf, type Person, type Role } from './people';
+import { EVENT_ID, norm, passByListEmail, passOf, placeElsewhere, rolesOf, type Person, type Role } from './people';
 import { send } from './mail';
 import { nameOfCity } from './room';
 import { RESEND_S } from '@/lib/forms';
@@ -121,4 +121,19 @@ export async function claimVerify(p: Person, email: string, code: string): Promi
   await db.from('claims').update({ used_at: new Date().toISOString() }).eq('id', c.id);
   await db.from('log').insert({ who: p.id, what: 'claimed what was under another email', city: place?.city || null, target: place?.person || listed?.id || null, data: { replaced, roles: roles.map((r) => r.role + (r.city ? ':' + r.city : '')) } });
   return { ok: true, city: place?.city || null, cityName: place ? await nameOfCity(place.city) : null, replaced, roles: words };
+}
+
+/* The other way: signed in with the address a place is listed under, while another account of theirs holds it (it was
+   claimed there). Signing in with that address proves the inbox, as the code did, so no code is sent. Refused when that
+   account has an entry in the event: the place stays with the project. The check-in moves with the place. */
+export async function takeBack(p: Person): Promise<Claimed> {
+  const db = admin();
+  const [there, held] = await Promise.all([placeElsewhere(p), passOf(p.id)]);
+  if (held) return { ok: false, status: 409, error: 'This account has a place already.' };
+  if (!there) return { ok: false, status: 409, error: 'There is no place under your email on another account.' };
+  if (there.built) return { ok: false, status: 409, error: 'Your project is on the other account, so the place stays there. Sign in with that account.' };
+  const { data, error } = await db.from('passes').update({ person: p.id, claimed_at: null }).eq('id', there.pass.id).eq('person', there.pass.person).select('id');
+  if (error || !data?.length) return { ok: false, status: 500, error: 'The place did not move. Try again in a moment.' };
+  await db.from('log').insert({ who: p.id, what: 'moved their place back to the address it is listed under', city: there.pass.city, target: there.pass.person });
+  return { ok: true, city: there.pass.city, cityName: await nameOfCity(there.pass.city), replaced: null, roles: null };
 }

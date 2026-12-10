@@ -192,6 +192,16 @@ export function AccountBody({ me, email, here, onSignOut, onSignIn, claimLook, m
 
   /* no place: before the day, how to submit; on the day, two parts (submit, vote). The agent line waits for a place. */
   const lumaAt = <>We look for your Luma registration under <b className="font-medium text-ink">{who}</b>.</>;
+  /* the place under this address sits on their other account: say which, and let it move here */
+  const there = me?.elsewhere || null;
+  if (!p && there) return (
+    <>
+      <h2 id={hid} className={FM_H} tabIndex={-1}>Your place is on another account</h2>
+      <Elsewhere there={there} onClaimed={onClaimed} />
+      {me ? <ScoutFacts me={me} here={here} /> : null}
+      {Out}
+    </>
+  );
   const claim = (ask?: string) => (store.isLive() || claimLook ? <Claim look={claimLook} onClaimed={onClaimed} ask={ask} /> : <p className={FM_NOTE + ' mt-6'}>This site has no lists yet.</p>);
   if (!p && me?.open) return (
     <>
@@ -252,6 +262,33 @@ export function AccountBody({ me, email, here, onSignOut, onSignIn, claimLook, m
   );
 }
 
+
+/* the place listed under the address signed in, held by another account of theirs (they added this address there
+   with a code): which account, and a key that moves it here unless that account has a project */
+function Elsewhere({ there, onClaimed }: { there: NonNullable<Me['elsewhere']>; onClaimed?: (m: Moved) => void }) {
+  const [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const move = () => {
+    if (busy) return;
+    setBusy(true); setErr('');
+    store.claimBack().then((r) => {
+      setBusy(false);
+      if (!r.ok) { setErr(r.error); return; }
+      if (onClaimed && r.data.cityName) onClaimed({ cityName: r.data.cityName });
+    });
+  };
+  return (
+    <>
+      <p className={FM_P}>Your {there.cityName} place is on your other account, <b className="font-medium text-ink">{there.account}</b>, where you added this email.</p>
+      {there.canMove
+        ? <>
+          <p className={FM_P}>Sign in with that account to submit, or move the place here.</p>
+          <div className={FM_FORM}><button className="fm-b g w-full" type="button" onClick={move} disabled={busy}>{busy ? 'Moving…' : 'Move my place here'}</button></div>
+        </>
+        : <p className={FM_P}>Your project is on that account too. Sign in with it to change your project.</p>}
+      {err ? <p className={FM_NOTE} role="alert">{err}</p> : null}
+    </>
+  );
+}
 
 /* "Registered with another email?": the other address (Luma's, or the one a desk added as host, admin or scout) gets six
    digits; typed here, that email's place and roles join this Supabase account. The same answer whether or not anything

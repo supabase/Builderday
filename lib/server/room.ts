@@ -3,9 +3,9 @@
    delete an entry. The check-in is kept on the pass for the day. Both ways in (the web form and the editor server) go
    through mayBuild, from lib/server/entries.ts; the pages only ask. There is no room code any more (owner, 2026-11-25). */
 import { admin } from './supabase';
-import { EVENT_ID, PASS_COLS, passOf, type Pass, type Person } from './people';
+import { EVENT_ID, PASS_COLS, maskEmail, passOf, placeElsewhere, type Pass, type Person } from './people';
 import { eventById } from './events';
-import { notInRoom, notListed, notListedAnywhere } from '@/lib/event/rule';
+import { notInRoom, notListed, notListedAnywhere, onOtherAccount } from '@/lib/event/rule';
 
 /* a host marks the pass as in the room; the first check-in is the one kept */
 export async function checkIn(pass: Pass, by: string): Promise<Pass> {
@@ -32,7 +32,12 @@ export type Gate = { ok: true; pass: Pass } | { ok: false; status: number; error
 /* known: the person's pass when the caller read it already (null: not listed), so the press asks nothing twice */
 export async function mayBuild(p: Person, city: string | null, event: string = EVENT_ID, known?: Pass | null): Promise<Gate> {
   const pass = known !== undefined ? known : await passOf(p.id, event);
-  if (!pass) return { ok: false, status: 403, field: 'list', error: city ? notListed(await nameOfCity(city)) : notListedAnywhere };
+  if (!pass) {
+    /* signed in with the Luma address whose place another account of theirs claimed: say where it is */
+    const there = await placeElsewhere(p, event);
+    if (there) return { ok: false, status: 403, field: 'list', error: onOtherAccount(await nameOfCity(there.pass.city), maskEmail(there.holder), there.built) };
+    return { ok: false, status: 403, field: 'list', error: city ? notListed(await nameOfCity(city)) : notListedAnywhere };
+  }
   if (city && pass.city !== city) return { ok: false, status: 403, field: 'list', error: notListed(await nameOfCity(city)) };
   if (!pass.checked_in_at && (await eventById(event))?.f.roomCode !== false) return { ok: false, status: 403, field: 'room', city: pass.city, error: notInRoom(await nameOfCity(pass.city)) };
   return { ok: true, pass };

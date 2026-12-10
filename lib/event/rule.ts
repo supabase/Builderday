@@ -7,6 +7,8 @@ export const HOW_TO_SUBMIT = 'To submit, sign in with your Supabase account, be 
 
 /* refusals */
 export const notListed = (city: string) => 'You can vote, but only people on ' + city + '’s list can submit. Registered on Luma with another email? Add it in your account, or ask a host at the door.';
+/* the place under the address signed in sits on the person's other account (they added this address there) */
+export const onOtherAccount = (city: string, account: string, built: boolean) => 'Your ' + city + ' place is on your other account, ' + account + '. ' + (built ? 'Your project is there too: sign in with that account to change it.' : 'Sign in with that account to submit, or move the place here in your account.');
 export const notListedAnywhere = 'Only people registered on Luma can submit. You can still vote. Registered with another email? Add it in your account.';
 export const notInRoom = (city: string) => 'You’re on ' + city + '’s list. To submit, get checked in by a host at the door.';
 

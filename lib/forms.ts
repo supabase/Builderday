@@ -47,13 +47,18 @@ export const CHECKS: Record<FieldName, (v: string | boolean) => string> = {
    description cut at a word. A page with no title gets a number instead ("Entry 12": the twelfth in its city), never
    the repository's name. Pure, for the form's line and the server's save alike. */
 export function nameFrom(title: string): string {
-  const t = title.trim(), first = t.split(/\s[|·–—-]\s/)[0].trim();
-  return (first || t).slice(0, 40).trim();
+  const t = wellFormed(title).trim(), first = t.split(/\s[|·–—-]\s/)[0].trim();
+  return cut(first || t, 40).trim();
 }
 export const entryName = (n: number) => 'Entry ' + n;
 export function pitchFrom(desc: string, max: number): string {
-  const d = desc.trim(); return d.length > max ? d.slice(0, max - 1).replace(/\s+\S*$/, '') + '…' : d;
+  const d = wellFormed(desc).trim(); return [...d].length > max ? cut(d, max - 1).replace(/\s+\S*$/, '') + '…' : d;
 }
+/* text from someone's page, cut by whole characters: slice() counts halves of an emoji, and half an emoji left at the
+   end is text the database refuses as JSON (a title ending in 👑 at character 40 did that) */
+export const cut = (s: string, n: number) => [...s].slice(0, n).join('');
+/* half an emoji (a lone surrogate) anywhere in the text: dropped */
+export const wellFormed = (s: string) => s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
 
 /* ---------------- share ---------------- */
 export type ShareProject = { name: string; pitch?: string; handle?: string; city?: string; cityName?: string; slug?: string; url?: string; rank?: number | null; votes?: number | null; picture?: string | null };

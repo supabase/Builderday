@@ -5,6 +5,7 @@ import { makeKey, readKey } from './keys';
 import { isSuperAdmin } from './env';
 import { EVENT } from '@/lib/day-data';
 import { eventOfCity } from './events';
+import { cut, wellFormed } from '@/lib/forms';
 
 export type Person = { id: string; email: string; name: string | null; auth_user: string | null };
 export type Pass = {
@@ -33,10 +34,10 @@ export async function ensurePerson(email: string, name?: string | null, ip?: str
   const db = admin(), e = norm(email);
   const found = await personByEmail(e);
   if (found) {
-    if (name && !found.name) { await db.from('people').update({ name: name.slice(0, 60) }).eq('id', found.id); found.name = name.slice(0, 60); }
+    if (name && !found.name) { found.name = cut(wellFormed(name), 60); await db.from('people').update({ name: found.name }).eq('id', found.id); }
     return found;
   }
-  const { data, error } = await db.from('people').insert({ email: e, name: name ? name.slice(0, 60) : null, first_ip: ip || null }).select('id, email, name, auth_user').single();
+  const { data, error } = await db.from('people').insert({ email: e, name: name ? cut(wellFormed(name), 60) : null, first_ip: ip || null }).select('id, email, name, auth_user').single();
   if (error) { const again = await personByEmail(e); if (again) return again; throw new Error(error.message); }
   return data as Person;
 }
@@ -49,6 +50,27 @@ export async function passOf(person: string, event: string = EVENT_ID): Promise<
 export async function passByListEmail(email: string, event: string = EVENT_ID): Promise<Pass | null> {
   const { data } = await admin().from('passes').select(PASS_COLS).eq('event', event).eq('list_email', norm(email)).maybeSingle();
   return data as Pass | null;
+}
+
+/* The place listed under this person's own address, when another account holds it: they signed in elsewhere, added
+   this address there with a code ("Registered with another email?"), then signed in here with it. holder: that
+   account's address; built: that account has an entry in the event, so the place stays with it. */
+export type Elsewhere = { pass: Pass; holder: string; built: boolean };
+export async function placeElsewhere(p: Person, event: string = EVENT_ID): Promise<Elsewhere | null> {
+  const found = await passByListEmail(p.email, event);
+  if (!found || found.person === p.id) return null;
+  const db = admin();
+  const [{ data: h }, { count }] = await Promise.all([
+    db.from('people').select('email').eq('id', found.person).maybeSingle(),
+    db.from('entries').select('id', { count: 'exact', head: true }).eq('owner', found.person).eq('event', event),
+  ]);
+  return { pass: found, holder: (h?.email as string) || '', built: (count || 0) > 0 };
+}
+/* bo…12@gmail.com: enough for its owner to know the account, not the whole address */
+export function maskEmail(e: string): string {
+  const [u, d] = e.split('@');
+  if (!d) return e;
+  return (u.length > 4 ? u.slice(0, 2) + '…' + u.slice(-2) : u.slice(0, 1) + '…') + '@' + d;
 }
 
 /* Luma's facts about a registration, when the place comes from Luma */
