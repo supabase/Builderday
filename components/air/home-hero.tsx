@@ -22,7 +22,7 @@ const ink = (xs: HomeCity[]) => and(xs.map((x) => <b key={x.id}>{x.name}</b>));
 /* the news, one or two sentences true now, cities in ink and the rest dimmed */
 function homeNews(W: HomeWorld): ReactNode {
   const next = W.cs.filter((x) => x.state === 'next').sort((a, b) => a.start - b.start)[0];
-  const at = (x: HomeCity) => inMin(x.start - W.now);
+  const at = (x: HomeCity) => x.held ? 'once its host starts the clock' : inMin(x.start - W.now);
   if (W.picked) return <><b>{W.final.p.name}</b> wins {EVENT.short}.</>;
   if (W.allDone) return <>All {W.cs.length} cities are closed. <b>{W.cs.length * EVENT.finalists} projects</b> are in the final.</>;
   if (W.live.length) {

@@ -76,7 +76,7 @@ export function defaultDeck(city: string, sample = false): SceneRow[] {
     sc(city, p(), 'questions', 'Questions?', 'Then go to Live and start the clock.'),
     sc(city, p(), 'building', 'Live', BUILD_NOTES),
     sc(city, p(), 'showcase', 'What was built', 'Off by default. The entries in turn: picture, name, who built it, the pitch.', {}, true),
-    sc(city, p(), 'top3', 'The top 3', 'Call the three up; start the talk timer as each demos. The judges pick the winner and tell the host, who sets 1st, 2nd and 3rd on the desk; one press per place reveals them, third first.'),
+    sc(city, p(), 'top3', 'The top 3', 'Call the three up; start the talk timer as each demos. The judges pick the winner and tell the host, who sets 1st, 2nd and 3rd on the desk; one press per place reveals them: third, then first, then second.'),
     HAS_FINAL
       ? sc(city, p(), 'final', 'The final', 'Where to watch the final.')
       : sc(city, p(), 'final', 'The winner', 'Names the 1st once voting has closed.'),
@@ -110,10 +110,14 @@ export const TOUR_STEPS: { cap: string; sub: string; sel: string; n?: number }[]
 ];
 
 /* The end of the night (votes pick the three, the hosts set the places): what each step of the top 3 shows, and how
-   many places are revealed at a step (third first) */
-export const TOP3_STEPS = ['Three closed places', 'Call up the three to demo', 'Enter the judges’ choice', 'Reveal third', 'Reveal second', 'Reveal first'];
+   many places are revealed at a step. Third, then first, then second: the room knows the three, so whichever place
+   comes last is the one left over; the winner comes while two still stand, second follows */
+export const TOP3_STEPS = ['Three closed places', 'Call up the three to demo', 'Enter the judges’ choice', 'Reveal third', 'Reveal first', 'Reveal second'];
 export const TOP3_PRESENT = 1, TOP3_DECIDE = 2, TOP3_REVEAL = 3;
+export const REVEAL_ORDER = [3, 1, 2];
 export const placesShown = (step: number) => Math.max(0, Math.min(3, step - TOP3_REVEAL + 1));
+/* the places on the wall at a step, in the order they came */
+export const placesOut = (step: number) => REVEAL_ORDER.slice(0, placesShown(step));
 /* a scene of a kind the wall no longer draws is left out wherever it is still stored: the tombola (removed 2026-12-04)
    and voting (folded into Live the same day: building and voting are one block); the old Supabase and rules slides
    (the question, the needs, say, the deadline, the rules), folded into the Supabase tour and How it works */

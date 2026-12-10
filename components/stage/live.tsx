@@ -2,7 +2,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CITIES, EVENT, HAS_FINAL, PICKERS, PICK_WHEN } from '@/lib/day-data';
 import { CODE } from '@/lib/places';
-import { TO_VOTE, placesShown } from '@/lib/stage/deck';
+import { TO_VOTE, placesOut } from '@/lib/stage/deck';
 import type { Ranked, World } from '@/lib/stage/world';
 import { unlock } from '@/components/wheel/click';
 import { Door, In, Num, Others, Pic, Countdown, Words, mmss, bare, talkLeft, talkText } from './parts';
@@ -249,7 +249,7 @@ export function Showcase({ world, now, url, show }: LiveProps) {
 /* 16. The top 3: three closed places, then third, second, first, one press each; a talk timer the host can start */
 export function Top3({ step, world, now, talkEnds }: LiveProps) {
   const { ev } = useWall();
-  const top = world.ranking.slice(0, EVENT.finalists), shown = placesShown(step);
+  const top = world.ranking.slice(0, EVENT.finalists), out = placesOut(step);
   /* what the places are and what first wins: Builder Day's as always; another event's from its format */
   const apart = !ev.bd && ev.decide === 'apart', scouted = !ev.bd && ev.decide === 'scouts';
   const prize = ev.bd ? ev.placePrize || null : apart ? null : ev.placePrize || null;
@@ -263,7 +263,7 @@ export function Top3({ step, world, now, talkEnds }: LiveProps) {
       {prize ? <p className="st-b st-g" data-g="">1st wins {prize}.</p> : null}
     </div>
   );
-  const open = (place: number) => shown >= 4 - place; /* third opens first */
+  const open = (place: number) => out.includes(place); /* third, then first, then second */
   const talk = talkLeft(talkEnds, now);
   return (
     <div className="st-sc st-top3">
@@ -292,7 +292,7 @@ export function Top3({ step, world, now, talkEnds }: LiveProps) {
         </ol>
       )}
       {/* a tie at third is said when third opens: who reached the count first keeps the place */}
-      {shown >= 1 && world.tieNote ? <p className="st-l st-2">{world.tieNote}</p> : null}
+      {out.length >= 1 && world.tieNote ? <p className="st-l st-2">{world.tieNote}</p> : null}
       {apart ? <p className="st-l st-2">The scouts pick the winner.</p> : null}
     </div>
   );

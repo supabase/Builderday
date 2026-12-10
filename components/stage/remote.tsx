@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { TOP3_STEPS, nextWords, stepsOf, visible } from '@/lib/stage/deck';
+import { REVEAL_ORDER, TOP3_STEPS, nextWords, stepsOf, visible } from '@/lib/stage/deck';
 import { started } from '@/lib/stage/act';
 import type { StageDriver } from '@/lib/stage/driver';
 import { BOARD_VIEWS, LIVE_VIEWS, type StageAction } from '@/lib/stage/types';
@@ -254,17 +254,17 @@ export function StageRemote({ driver, name, first, event = BD_WALL, boards = isC
   );
 }
 
-/* Top 3 on the remote: the three the host is about to call up, in the order they come (third first), with what each
+/* Top 3 on the remote: the three the host is about to call up, in the order they come (third, first, second), with what each
    built and its demo to open, so the host can find them in the room and check the demo works before they go on */
 /* the desk opens in a new tab, so the stage (and the projector's window it feeds) stays where it is */
 function ComingUp({ top, city }: { top: TopEntry[] | null; city: string }) {
   const set = !!top?.length && top.every((e) => e.place !== null);
   return (
     <section className="rm-up" aria-label="Coming up">
-      <p className="rm-up-h">{!top ? 'Reading the top 3…' : !top.length ? 'No entries yet.' : set ? 'Coming up, third first' : 'Top 3 by votes. Set 1st to 3rd on the desk before the reveal.'}</p>
+      <p className="rm-up-h">{!top ? 'Reading the top 3…' : !top.length ? 'No entries yet.' : set ? 'Coming up: third, then first, then second' : 'Top 3 by votes. Set 1st to 3rd on the desk before the reveal.'}</p>
       {top?.length ? (
         <ol>
-          {top.slice().reverse().map((e, i) => (
+          {(set ? top.slice().sort((a, b) => REVEAL_ORDER.indexOf(a.place!) - REVEAL_ORDER.indexOf(b.place!)) : top.slice().reverse()).map((e, i) => (
             <li key={e.id}>
               {/* eslint-disable-next-line @next/next/no-img-element -- an entry's picture, any address */}
               {e.picture ? <img src={e.picture} alt="" /> : <span className="rm-up-pic" aria-hidden="true" />}
