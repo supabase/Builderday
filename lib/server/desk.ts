@@ -12,7 +12,6 @@ import { nudgeStage } from './stage-nudge';
 import { captureEntry, captureOn } from './capture';
 import { publish } from './submit-job';
 import { checkEntry, setHeld } from './checks';
-import { placeStuffing, stuffing, VOTE_COLS, type Stuffed } from './votes-check';
 import { deskCheck } from './check-view';
 import { waiting, standingOf } from '@/lib/event/checks';
 import type { Parsed } from '@/lib/luma';
@@ -54,8 +53,6 @@ function cityOf(r: Row): DeskCity {
   };
 }
 
-/* signs of stuffing: lib/server/votes-check.ts (shared with the stage's hold before the top 3) */
-
 /* the role words for the desk ("Host, London", "Scout, every place") */
 function roleWords(d: Desk, ev: string, names: Map<string, string>): string {
   if (d.super) return 'Super admin';
@@ -65,14 +62,13 @@ function roleWords(d: Desk, ev: string, names: Map<string, string>): string {
 }
 
 const ENTRY_COLS = 'id, no, city, slug, name, pitch, url, repo, picture, picture_from, clip, favicon, products, via, flags, hidden_at, held_at, final_rank, created_at, tie_rank, with_names, people!entries_owner_fkey(name, email), tally(votes, scout_votes, score_sum, score_n, reached_at), entry_checks(score, signals, notes, pushes, commits, checked_at, swept_at, review, review_sig, review_note, review_at, builder_note, people!entry_checks_review_by_fkey(name, email))';
-function entryOfRow(e: Row, host: boolean, stuffed?: Map<string, Stuffed>): DeskEntry {
-  const st = stuffed?.get(e.id as string);
+function entryOfRow(e: Row, host: boolean): DeskEntry {
   const t = (Array.isArray(e.tally) ? e.tally[0] : e.tally) as Row | null, p = e.people as Row | null;
   return { no: e.no as number, slug: e.slug as string, name: e.name as string, pitch: e.pitch as string, url: (e.url as string) || '', repo: (e.repo as string) || '', picture: (e.picture as string) || null,
     pictureFrom: (e.picture_from as string) || null, via: e.via as string, by: (e.with_names as string) || (p?.name as string) || '', byEmail: host ? String(p?.email || '') : '', city: e.city as string,
-    flags: st?.flags || [], hidden: !!e.hidden_at, held: !!e.held_at, fin: e.final_rank == null ? null : Number(e.final_rank), created: ms(e.created_at)!, votes: (t?.votes as number) || 0, scout: (t?.scout_votes as number) || 0,
+    hidden: !!e.hidden_at, held: !!e.held_at, fin: e.final_rank == null ? null : Number(e.final_rank), created: ms(e.created_at)!, votes: (t?.votes as number) || 0, scout: (t?.scout_votes as number) || 0,
     scoreSum: (t?.score_sum as number) || 0, scoreN: (t?.score_n as number) || 0, reached: ms(t?.reached_at) || ms(e.created_at)!, tie: e.tie_rank == null ? null : Number(e.tie_rank),
-    check: deskCheck(e.entry_checks, st), votesClean: st ? st.total - st.flagged : undefined,
+    check: deskCheck(e.entry_checks),
     clip: (e.clip as string) || null, favicon: (e.favicon as string) || null, products: (e.products as string[]) || [] };
 }
 
@@ -126,7 +122,7 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
   const seesAll = isAdmin || scope === 'all';
   const none = Promise.resolve({ data: null as Row[] | null, count: null as number | null });
 
-  const [cityRes, gate, supers, counts, evEntries, roleRes, outRes, logRes, pickRes, jvRes, scRes, placeEntries, votesRes, scoresRes, scouting, guestRes, sceneRes, evCounts, stageRes] = await Promise.all([
+  const [cityRes, gate, supers, counts, evEntries, roleRes, outRes, logRes, pickRes, jvRes, scRes, placeEntries, scoresRes, scouting, guestRes, sceneRes, evCounts, stageRes] = await Promise.all([
     db.from('cities').select('*').order('i'),
     d.super && evId === EVENT.id ? dayGate(Date.now(), true) : Promise.resolve(null),
     d.super ? db.from('roles').select('id, role, event, city, budget, people!roles_person_fkey(id, email, name, auth_user)').eq('role', 'super').order('created_at') : none,
@@ -139,7 +135,6 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
     isAdmin ? db.from('votes').select('person, n, entries!inner(event)').eq('kind', 'scout').eq('entries.event', evId!) : none,
     isAdmin && ev?.f.scouting === 'scores' ? db.from('scores').select('scout, entry, entries!inner(event)').eq('entries.event', evId!) : none,
     cur && (host || scout) ? db.from('entries').select(ENTRY_COLS).eq('city', cur).order('created_at', { ascending: false }) : none,
-    cur && (host || scout) && slices.indexOf('votes') >= 0 ? paged((a, b) => db.from('votes').select(VOTE_COLS).eq('entries.city', cur).eq('kind', 'public').order('id').range(a, b)) : none,
     cur && scout && ev?.f.scouting === 'scores' ? db.from('scores').select('criterion, score, entries!inner(no, city)').eq('scout', d.person.id).eq('entries.city', cur) : none,
     /* where votes and scouts decide together, a scout votes on the city page like anyone: no votes here */
     cur && scout && ev?.f.scouting !== 'scores' && ev?.f.decide !== 'both' ? asUser().then((sb) => sb.rpc('my_scouting', { c: cur })) : none,
@@ -208,8 +203,7 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
 
   /* the place */
   if (host || scout) {
-    const stuffed = slices.indexOf('votes') >= 0 ? stuffing((votesRes.data || []) as Row[]) : undefined;
-    state.entries = ((placeEntries.data || []) as Row[]).map((e) => entryOfRow(e, host, stuffed)).filter((e) => host || !e.held);
+    state.entries = ((placeEntries.data || []) as Row[]).map((e) => entryOfRow(e, host)).filter((e) => host || !e.held);
     /* the submits still being checked or kept for a host, on their entries */
     if (host) {
       const { data: subs } = await db.from('submissions').select('id, entry, state, note, draft').eq('city', cur).in('state', ['checking', 'held']);
@@ -508,9 +502,8 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
         forget(city!); await log(d, 'remove entry', city, e.id as string, { note });
         return { ok: true };
       }
-      /* cleared: the reasons seen now, the votes' among them, never come back */
+      /* cleared: the reasons seen now never come back */
       const ids = ((ck?.signals as { id: string }[]) || []).map((x) => x.id);
-      if ((await placeStuffing(city!)).get(e.id as string)?.signal) ids.push('votes');
       await db.from('entry_checks').upsert({ entry: e.id as string, review: 'cleared', review_sig: ids, review_note: note || null, review_by: d.person.id, review_at: at }, { onConflict: 'entry' });
       await release(e.id as string, d.person.name || d.person.email);
       forget(city!); await log(d, 'clear entry', city, e.id as string, note ? { note } : undefined);
@@ -892,8 +885,8 @@ export async function topWaiting(city: string): Promise<{ no: number; name: stri
   const { data: c } = await db.from('cities').select('event').eq('id', city).maybeSingle();
   const f = c ? (await eventById(c.event as string))?.f : null;
   if (!f) return [];
-  const [{ data: rows }, st] = await Promise.all([db.from('entries').select(ENTRY_COLS).eq('city', city).is('hidden_at', null), placeStuffing(city)]);
-  const list = ((rows || []) as Row[]).map((e) => entryOfRow(e, false, st));
+  const { data: rows } = await db.from('entries').select(ENTRY_COLS).eq('city', city).is('hidden_at', null);
+  const list = ((rows || []) as Row[]).map((e) => entryOfRow(e, false));
   /* the top as the hosts order it (held entries count, as in topByVotes), so a host's hold stops the call-up rather than
      quietly moving the next entry up */
   return byVotes(list, f).slice(0, f.finalists).filter((e) => e.held || (e.check && waiting(e.check.standing))).map((e) => ({ no: e.no, name: e.name }));
@@ -909,8 +902,8 @@ export async function topByVotes(city: string): Promise<{ top: DeskEntry[]; clos
   const { data: c } = await db.from('cities').select('event, vote_end').eq('id', city).maybeSingle();
   const f = c ? (await eventById(c.event as string))?.f : null;
   if (!c || !f) return { top: [], closed: false, ordered: false, cutTie: [] };
-  const [{ data: rows }, st] = await Promise.all([db.from('entries').select(ENTRY_COLS).eq('city', city).is('hidden_at', null), placeStuffing(city)]);
-  const list = ((rows || []) as Row[]).map((e) => entryOfRow(e, false, st));
+  const { data: rows } = await db.from('entries').select(ENTRY_COLS).eq('city', city).is('hidden_at', null);
+  const list = ((rows || []) as Row[]).map((e) => entryOfRow(e, false));
   const all = byVotes(list, f), top = all.slice(0, f.finalists);
   const closed = !!c.vote_end && new Date(c.vote_end as string).getTime() <= Date.now();
   const at = new Map(list.map((e) => [e.no, e.fin]));

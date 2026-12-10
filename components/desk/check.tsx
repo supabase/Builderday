@@ -82,7 +82,6 @@ export function CheckPanel({ e, c, now, act, host, open: startOpen }: { e: DeskE
             <div>
               {k.signals.length ? <ul className="dl-ck-why">{k.signals.map((s, i) => <li key={s.id + i}><span>{s.say}</span>{s.link ? <Look href={s.link} /> : null}</li>)}</ul> : <p className="dl-ck-quiet">The checks found nothing to look at.</p>}
               {k.notes.length ? <ul className="dl-ck-why is-notes">{k.notes.map((s, i) => <li key={s.id + i}><span>{s.say}</span>{s.link ? <Look href={s.link} /> : null}</li>)}</ul> : null}
-              {e.votesClean != null && e.votesClean !== e.votes ? <p className="dl-ck-quiet"><b className="dl-n">{e.votes}</b> votes, <b className="dl-n">{e.votesClean}</b> without the flagged ones</p> : null}
             </div>
           </section>
           {c.buildStart != null && (k.pushes.length || k.commits.length) ? <section className="dl-ck-row"><h4>Pushes</h4><Timeline e={e} c={c} /></section> : null}

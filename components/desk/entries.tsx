@@ -5,7 +5,7 @@
    format: votes, scouts' votes, or the scouts' average score. Once voting has closed, a tie for a place at the top is
    shown first, and a host puts it in order (Ties). */
 import { useMemo, useState } from 'react';
-import { FLAG_WORDS, type DeskAct, type DeskCity, type DeskEntry, type DeskState } from '@/lib/event/desk';
+import { type DeskAct, type DeskCity, type DeskEntry, type DeskState } from '@/lib/event/desk';
 import { BUILDER_DAY, maxScore, meanScore, publicVotes, rankValue, ranked, topTies, type Format } from '@/lib/event/format';
 import { ago, IconOut, More, Seg, Status, usePress } from './parts';
 import { Toolbar, ToolbarButton } from '@ui-sdk/react/toolbar';
@@ -233,7 +233,6 @@ export function Entries({ s, c, now, act }: { s: DeskState; c: DeskCity; now: nu
                     </div>
                   ) : null}
                 </div>
-                {e.flags.length ? <ul className="dk-flags dl-flags" aria-label="Signs on the votes">{e.flags.map((fl) => <li key={fl}>{FLAG_WORDS[fl] || fl}</li>)}</ul> : null}
                 {e.check ? <CheckPanel e={e} c={c} now={now} act={act} host={s.can.host} open={toCheck(e)} /> : null}
                 {budget && !e.hidden ? (
                   <div className="dl-scout">
