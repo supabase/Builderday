@@ -4,10 +4,11 @@ import parts from '@/saved/parts.config.json';
 import type { PartsCfg } from '@/components/board/config';
 import { DayHome, type DayHomeCfg } from '@/components/day/day-home';
 import { pageMeta } from '@/lib/meta';
+import { cityCardOf, cityStart } from '@/lib/card/city-card';
 import { flatQuery as flat } from '@/components/day/day';
 import { backendOn } from '@/lib/server/env';
 import { pageSnaps } from '@/lib/server/snapshot';
-import { EVENT, CITY_COUNT, CITY_WORD, CITY_WORD_CAP, FINALIST_COUNT, CITY_NOUN } from '@/lib/day-data';
+import { EVENT, CITIES, CITY_COUNT, CITY_WORD, CITY_WORD_CAP, FINALIST_COUNT, CITY_NOUN } from '@/lib/day-data';
 import { FormsProvider } from '@/components/forms/forms-provider';
 import { demoRobots, isDemo } from '@/lib/demo';
 
@@ -17,7 +18,12 @@ const META = pageMeta(
 );
 /* the sample day (?demo) is never indexed */
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Q> }) {
-  return isDemo(await searchParams) ? { ...META, robots: demoRobots } : META;
+  const q = await searchParams;
+  if (isDemo(q)) return { ...META, robots: demoRobots };
+  /* a link to one city (/?city=<i>) shares that city's card, as before the day (app/preview/page.tsx) */
+  const raw = typeof q.city === 'string' ? q.city : '', i = raw ? Number(raw) : NaN, c = Number.isInteger(i) ? CITIES.find((x) => x.i === i) : undefined;
+  if (!c) return META;
+  return pageMeta(c.name + ' · ' + EVENT.name, EVENT.name + ' in ' + c.name + ', live: what was built and the votes.', cityCardOf(c.id, c.name, await cityStart(c.id)));
 }
 
 /* Dynamic: the first frame is drawn at the real time of the request (or the moment the URL asks for: ?moment=, ?m=,

@@ -57,6 +57,12 @@ function testerIn(req: NextRequest): boolean {
 }
 /* in a run, the pages anyone may open: the team sign-in itself, the dev server's stand-in, the code email's link */
 const OPEN_IN_RUN = /^\/(?:team|dev\/sign-in|in\/confirm|try\/in)(?:\/|$)/;
+/* in a run, what a link preview may read without a team sign-in: every share image, and a project's own page for the
+   sites' link fetchers (X, Slack and the rest), the home, a city and a project, so a link shared from a run shows its card
+   as on the day. A project's description carries no votes (app/city/[city]/p/[slug]) */
+const SHARE_IMAGE = /\/opengraph-image$/, PROJECT_PAGE = /^\/(?:city\/[^/]+(?:\/p\/[^/]+)?)?\/?$/;
+const LINK_FETCHER = /Twitterbot|facebookexternalhit|Facebot|Slackbot|Slack-ImgProxy|LinkedInBot|Discordbot|WhatsApp|TelegramBot|Applebot|redditbot|Embedly|Iframely|Pinterestbot|SkypeUriPreview|bluesky|Mastodon/i;
+const openToPreview = (req: NextRequest, path: string) => SHARE_IMAGE.test(path) || (PROJECT_PAGE.test(path) && LINK_FETCHER.test(req.headers.get('user-agent') || ''));
 
 /* the time this step took and where it ran, as Server-Timing on the answer (read in the browser's network panel) */
 type Steps = string[];
@@ -86,7 +92,7 @@ async function route(req: NextRequest, steps: Steps): Promise<NextResponse> {
   }
 
   let read: Read | null = null;
-  if (RUN && !OPEN_IN_RUN.test(url.pathname)) {
+  if (RUN && !OPEN_IN_RUN.test(url.pathname) && !openToPreview(req, url.pathname)) {
     read = await timed(steps, 'session', () => signedIn(req));
     /* the test run: a tester who chose No account (signed out on purpose) still passes, by their own signed cookie */
     const tester = RUN === 'test' && !read.user && testerIn(req);
