@@ -13,7 +13,7 @@ import { forget } from './snapshot';
 import { EVENT } from '@/lib/day-data';
 
 export type CityLite = { id: string; name: string; planned_start: string; offset_min: number; luma_event_id?: string | null };
-export type Registration = { email: string; name?: string | null; id?: string | null; status: string; registeredAt?: string | null };
+export type Registration = { email: string; name?: string | null; id?: string | null; status: string; registeredAt?: string | null; checkedInAt?: string | null };
 export type Applied = 'made' | 'updated' | 'moved' | 'kept-later' | 'kept-held' | 'kept-checked-in' | 'gone' | 'stays-checked-in' | 'none';
 
 const CITY_COLS = 'id, name, planned_start, offset_min, luma_event_id';
@@ -55,7 +55,28 @@ export async function applyGuest(city: CityLite, g: Registration, how: 'hook' | 
   if (r.made) await say('on the list from Luma', p.id);
   if (r.moved) await say('moved from ' + r.moved + ' (later Luma registration)', p.id);
   if (r.made || r.moved) forget(city.id);
+  if (g.checkedInAt) await lumaCheckIns(city, [{ email, checkedInAt: g.checkedInAt }], how, opts.by || null);
   return { result, pass: r.pass };
+}
+
+/* Checked in at Luma's door (its app scans the ticket): checked in here too, at Luma's time, as a host's check-in
+   (submit opens for them). Only a place on this city's list that is not checked in yet; Luma taking a check-in back
+   changes nothing here (a host may have checked them in). Returns how many were checked in. */
+export async function lumaCheckIns(city: CityLite, guests: { email: string; checkedInAt?: string | null }[], how: 'hook' | 'sync' | 'check', by: string | null = null): Promise<number> {
+  const at = new Map(guests.filter((g) => g.checkedInAt && !isNaN(Date.parse(g.checkedInAt))).map((g) => [norm(g.email), g.checkedInAt as string]));
+  if (!at.size) return 0;
+  const db = admin(), emails = Array.from(at.keys());
+  let n = 0;
+  for (let i = 0; i < emails.length; i += 200) {
+    const { data } = await db.from('passes').select('id, list_email, person').eq('city', city.id).in('list_email', emails.slice(i, i + 200)).is('checked_in_at', null);
+    for (const p of data || []) {
+      const t = at.get(p.list_email as string)!;
+      const { data: done } = await db.from('passes').update({ checked_in_at: new Date(t).toISOString(), checked_in_how: 'host', checked_in_by: null }).eq('id', p.id).is('checked_in_at', null).select('id').maybeSingle();
+      if (done) { n++; await db.from('log').insert({ who: by, what: 'checked in on Luma', city: city.id, target: p.person, data: { how, at: t } }); }
+    }
+  }
+  if (n) forget(city.id);
+  return n;
 }
 
 /* Sign-in found no place for this email: ask each city's Luma event about it, once, and make the place from the

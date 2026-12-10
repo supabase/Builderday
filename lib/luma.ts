@@ -24,5 +24,6 @@ export const LUMA_LIVE = true;
 export const lumaHref = (city?: string) => (LUMA_LIVE && city && EVENT_PAGE[city] ? LUMA + EVENT_PAGE[city] : (BASE || '/') + '#cities');
 /* ---------------- the guest list ----------------
    A city's guests, as the sync reads them from its Luma event (lib/server/luma.ts), and the list the desk imports. */
-export type Guest = { email: string; name: string | null; id?: string | null; registeredAt?: string | null };
+/* checkedInAt: when Luma's door checked them in (their first ticket scanned), if it has */
+export type Guest = { email: string; name: string | null; id?: string | null; registeredAt?: string | null; checkedInAt?: string | null };
 export type Parsed = { guests: Guest[]; bad: string[]; skipped: number; repeats: number };

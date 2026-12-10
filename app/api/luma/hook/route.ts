@@ -6,8 +6,9 @@
    No email goes out: the person signs in with Supabase and finds their place. */
 import { offline } from '@/lib/server/http';
 import { admin } from '@/lib/server/supabase';
-import { applyGuest, cityByLumaEvent } from '@/lib/server/registrations';
-import { emailOf, nameOf, verifyHook, type LumaGuest } from '@/lib/server/luma';
+import { after } from 'next/server';
+import { applyGuest, cityByLumaEvent, lumaCheckIns } from '@/lib/server/registrations';
+import { checkedInOf, emailOf, guestStatus, nameOf, verifyHook, type LumaGuest } from '@/lib/server/luma';
 
 export const dynamic = 'force-dynamic';
 const plain = (status: number, text = '') => new Response(text, { status, headers: { 'cache-control': 'no-store' } });
@@ -33,7 +34,14 @@ export async function POST(req: Request) {
     eventId ? cityByLumaEvent(eventId) : null,
   ]);
   if (seen && seen.length) return plain(200);
-  if (city) await applyGuest(city, { email: emailOf(g), name: nameOf(g), id: g.id || g.api_id || null, status: String(g.approval_status || ''), registeredAt: g.registered_at || null }, 'hook');
+  const inAt = checkedInOf(g);
+  if (city) await applyGuest(city, { email: emailOf(g), name: nameOf(g), id: g.id || g.api_id || null, status: String(g.approval_status || ''), registeredAt: g.registered_at || null, checkedInAt: inAt ?? null }, 'hook');
+  /* an update that does not say whether they are checked in (a check-in at Luma's door is an update): ask Luma for the
+     guest once, after answering, since Luma wants its answer inside five seconds */
+  if (city && msg.type === 'guest.updated' && inAt === undefined && emailOf(g)) {
+    const c = city, email = emailOf(g);
+    after(async () => { try { const s = await guestStatus(eventId, email); if (s.checkedInAt) await lumaCheckIns(c, [{ email, checkedInAt: s.checkedInAt }], 'hook'); } catch (e) { console.error('Luma check-in look-up failed:', e instanceof Error ? e.message : e); } });
+  }
   await db.from('log').insert({ what: 'luma hook', city: city?.id || null, target: hookId, data: { type: msg.type, event: eventId.slice(0, 80), status: g.approval_status || null, known: !!city } });
   return plain(200);
 }
