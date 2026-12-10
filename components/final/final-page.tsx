@@ -120,10 +120,10 @@ export function FinalPage({ initial }: { initial: FinalBoard }) {
         <div className="oa-rank-main">
           <h2 id="tf-h" className="pf-h">The finalists</h2>
           <p className="pf-lede">The top 3 of every place. Anyone signed in can vote for up to {board.budget}, one vote a project; the votes help {EVENT.pickers} pick the global 1st, 2nd and 3rd.{waiting ? ' A place’s top 3 join once its voting closes.' : ''}</p>
-          <Cells className="tf-cells" label="The final vote" cells={[
+          <Cells className="tf-cells" label="Vote status" cells={[
             { k: 'Final vote', v: <Chip s={win.open ? 'open' : win.state === 'not' ? 'soon' : 'done'} word={win.open ? 'Open' : win.state === 'not' ? 'Not open yet' : 'Closed'} /> },
             win.open ? { k: 'Closes in', v: countdown(win.left), live: true }
-              : win.state === 'not' ? { k: 'Opens at', v: opensAt ? opensAt + ' your time' : 'Not set yet' } : { k: 'Votes', v: 'Counted' },
+              : win.state === 'not' ? { k: 'Opens at', v: board.window.opensAt == null ? 'Not set yet' : opensAt ? opensAt + ' your time' : '\u00a0' } : { k: 'Votes', v: 'Counted' },
             { k: 'Votes left', v: board.me === 'ok' ? (win.open ? String(left) : '–') : 'Sign in to vote' },
             { k: 'Finalists', v: board.rows.length + (waiting ? ' so far' : '') },
           ]} />
