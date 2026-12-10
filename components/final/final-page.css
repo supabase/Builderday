@@ -14,3 +14,5 @@
 .oa-pv[data-off] { color: var(--pf-muted); cursor: default; }
 .tf-pass-said { margin: 8px 0 0; }
 .tf-lock { margin-top: 28px; }
+/* a phone: the kit's cells stand two by two; an odd last one takes the whole row instead of leaving a gap */
+@media (max-width: 640px) { .tf .tf-cells > div:last-child:nth-child(odd) { grid-column: 1 / -1; } }
