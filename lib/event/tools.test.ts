@@ -189,3 +189,35 @@ test('a second account named after the builder’s login is theirs; a short or u
   const t = sortCommits([c('adam', 'Adam', 'a@x.com', 5), c('ada', 'Ada', 'ada@x.com', 6)], ME, START - EARLY);
   assert.deepEqual(t.others, ['adam']);
 });
+
+/* one person's laptop and GitHub account, flagged as two people on the day (2026-12-10) */
+test('an unlinked commit that shares an address with the builder’s is theirs (jngyoo/parsel)', () => {
+  const s = sortCommits([
+    c('jngyoo', 'jngyoo', 'ujin.jg@gmail.com', 5),
+    c(null, 'jngyoo', 'jeong-yujin@jeong-yujin-ui-MacBookAir-2.local', 9),
+    c(null, '정유진', 'jeong-yujin@jeong-yujin-ui-MacBookAir-2.local', 12),
+  ], new Set(['jngyoo']), START - EARLY);
+  assert.deepEqual(s.others, []);
+});
+
+test('an unlinked commit with the builder’s name on another address is theirs (w3njun/armchair-var)', () => {
+  const s = sortCommits([c('w3njun', 'Xavier Liew', 'liewxavier@gmail.com', 5), c(null, 'Xavier Liew', 'liewxavier@outlook.com', 9)], new Set(['w3njun']), START - EARLY);
+  assert.deepEqual(s.others, []);
+});
+
+test('an unlinked name inside the builder’s address is theirs (letstakeabreak/room-select-star)', () => {
+  const s = sortCommits([c('letstakeabreak', 'Aaron Ko', 'kogibeom12@gmail.com', 5), c(null, 'gibeom', 'gibeom@example.com', 9)], new Set(['letstakeabreak']), START - EARLY);
+  assert.deepEqual(s.others, []);
+});
+
+test('GitHub’s bare noreply address is no login (sofyan985/dr-dr)', () => {
+  const s = sortCommits([c('noreply', 'Dot Media', 'noreply@users.noreply.github.com', 5)], new Set(['sofyan985']), START - EARLY);
+  assert.deepEqual(s.others, []);
+});
+
+test('nothing shared with the builder stays someone else', () => {
+  const s = sortCommits([c('fr0zen3301', 'X', 'rikudosanin@icloud.com', 5), c(null, 'Khamidullo', 'obukisan17@gmail.com', 9)], new Set(['fr0zen3301']), START - EARLY);
+  assert.deepEqual(s.others, ['Khamidullo']);
+  const t = sortCommits([c('ada', 'Ada', 'ada@x.com', 5), c(null, 'Bob', 'bob@x.com', 9), c(null, 'Ada', 'ada@home.com', 10)], ME, START - EARLY);
+  assert.deepEqual(t.others, ['Bob']);
+});

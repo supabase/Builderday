@@ -22,7 +22,7 @@ type Row = Record<string, unknown>;
 const MIN = 60000, EARLY = 15 * MIN, FIRST = 15 * MIN, BIG = 80_000;
 /* the version of the rules a stored check was made by (the tool list in lib/event/tools.ts, who counts as the builder,
    the grace after the close); raise it when they change, and the reasons they made are read again once */
-const COMMIT_RULES = 4;
+const COMMIT_RULES = 5;
 const ms = (v: unknown) => (v ? new Date(v as string).getTime() : NaN);
 const day = (t: number) => new Date(t).toISOString().slice(0, 10);
 

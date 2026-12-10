@@ -111,21 +111,48 @@ export function altLogin(login: string, me: Set<string>): boolean {
   return l.length >= 5 && [...me].some((m) => { const M = squash(m); return M.length >= 5 && (l.includes(M) || M.includes(l)); });
 }
 
+/* GitHub ties a bare noreply@users.noreply.github.com to an unrelated account named noreply: that is no login */
+const loginOf = (x: Commit) => { const l = x.author?.login; return l && !/^noreply$/i.test(l) ? l : null; };
+
 export function sortCommits(list: Commit[], me: Set<string>, from: number, fork = false): Sorted {
   const ms = (v?: string) => (v ? new Date(v).getTime() : NaN);
-  /* an email is the builder's once GitHub has tied it to one of their logins in this history */
-  const mineEmail = new Set<string>();
-  list.forEach((x) => { if (x.author?.login && me.has(x.author.login.toLowerCase()) && x.commit.author?.email) mineEmail.add(x.commit.author.email.toLowerCase()); });
-  const toolFor = (x: Commit) => toolOf({ login: x.author?.login, name: x.commit.author?.name, email: x.commit.author?.email });
+  const toolFor = (x: Commit) => toolOf({ login: loginOf(x), name: x.commit.author?.name, email: x.commit.author?.email });
   const key = (x: Commit) => (x.commit.author?.email || x.commit.author?.name || '').toLowerCase();
-  const known = (x: Commit) => (x.author?.login ? me.has(x.author.login.toLowerCase()) || altLogin(x.author.login, me)
-    : mineEmail.has((x.commit.author?.email || '').toLowerCase()) || namesLogin({ name: x.commit.author?.name, email: x.commit.author?.email }, me));
+  const emailOf = (x: Commit) => clean(x.commit.author?.email).toLowerCase();
+  const nameOf = (x: Commit) => squash(clean(x.commit.author?.name));
+  const localOf = (x: Commit) => squash(emailOf(x).split('@')[0] || '');
+  /* the builder's identities in this history: their logins' commits, and every unlinked commit that shares an email or a
+     name with one of those, or whose name sits inside one of their names or addresses (owner, 2026-12-10: one person's
+     laptop and GitHub account flagged as two people: "jngyoo" and "정유진" on one address, "Xavier Liew" with a second
+     address, "gibeom" beside kogibeom12@gmail.com) */
+  const emails = new Set<string>(), names = new Set<string>(), locals = new Set<string>();
+  const take = (x: Commit) => {
+    const e = emailOf(x), n = nameOf(x), l = localOf(x);
+    if (e) emails.add(e);
+    if (n.length >= 4) names.add(n);
+    if (l.length >= 4 && !/^(noreply|\d+\w*)$/.test(l)) locals.add(l);
+  };
+  const byLogin = (x: Commit) => { const l = loginOf(x); return !!l && (me.has(l.toLowerCase()) || altLogin(l, me)); };
+  const chained = (x: Commit) => {
+    const e = emailOf(x), n = nameOf(x), l = localOf(x);
+    if (e && emails.has(e)) return true;
+    if (n.length >= 4 && names.has(n)) return true;
+    const inside = (w: string) => w.length >= 5 && [...names, ...locals].some((k) => k.includes(w));
+    return inside(n) || (!/^(noreply|\d+\w*)$/.test(l) && inside(l));
+  };
+  const mineSet = new Set<Commit>();
+  list.forEach((x) => { if (byLogin(x) || (!loginOf(x) && namesLogin({ name: x.commit.author?.name, email: x.commit.author?.email }, me))) { mineSet.add(x); take(x); } });
+  for (let grew = true; grew;) {
+    grew = false;
+    list.forEach((x) => { if (!mineSet.has(x) && !loginOf(x) && !toolFor(x) && chained(x)) { mineSet.add(x); take(x); grew = true; } });
+  }
+  const known = (x: Commit) => mineSet.has(x);
   /* the day's commits carry no sign of the builder at all and come from one author with no GitHub login: that author is
      the builder (every push was theirs, and Builder Day is solo) */
   const day = list.filter((x) => ms(x.commit.author?.date) >= from && !toolFor(x));
-  const strangers = new Set(day.filter((x) => !x.author?.login && !known(x)).map(key).filter(Boolean));
-  const sole = !day.some(known) && !day.some((x) => x.author?.login) && strangers.size === 1 ? [...strangers][0] : null;
-  const isMine = (x: Commit) => known(x) || (!x.author?.login && sole !== null && key(x) === sole);
+  const strangers = new Set(day.filter((x) => !loginOf(x) && !known(x)).map(key).filter(Boolean));
+  const sole = !day.some(known) && !day.some((x) => loginOf(x)) && strangers.size === 1 ? [...strangers][0] : null;
+  const isMine = (x: Commit) => known(x) || (!loginOf(x) && sole !== null && key(x) === sole);
   const out: Sorted = { marks: [], ownOld: 0, foreignOld: 0, firstOld: Infinity, foreignBy: [], others: [], tools: [] };
   const foreignBy = new Set<string>(), others = new Set<string>(), tools = new Map<string, number>();
   list.forEach((x) => {
@@ -133,7 +160,7 @@ export function sortCommits(list: Commit[], me: Set<string>, from: number, fork 
     if (!Number.isFinite(t)) return;
     const mine = isMine(x), tool = mine ? null : toolFor(x);
     out.marks.push({ at: t, mine: mine || tool !== null });
-    const who = x.author?.login || x.commit.author?.name || x.commit.author?.email || 'someone';
+    const who = loginOf(x) || x.commit.author?.name || x.commit.author?.email || 'someone';
     if (t < from) {
       if (fork) return;
       if (mine) { out.ownOld++; out.firstOld = Math.min(out.firstOld, t); }
