@@ -16,7 +16,9 @@ import { clockText } from '@/lib/event/desk';
 import { at } from '@/lib/routes';
 
 type Row = Record<string, unknown>;
-const MIN = 60000, SKEW = 2 * MIN, FIRST = 15 * MIN, BIG = 80_000;
+/* EARLY: a commit or a fork up to 15 minutes before the start is fine (owner, 2026-12-10: setting up while the host
+   talks); it also covers a machine's clock running a little off */
+const MIN = 60000, EARLY = 15 * MIN, FIRST = 15 * MIN, BIG = 80_000;
 const ms = (v: unknown) => (v ? new Date(v as string).getTime() : NaN);
 const day = (t: number) => new Date(t).toISOString().slice(0, 10);
 
@@ -117,7 +119,7 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
         /* where it came from */
         if (g.fork && g.parent) {
           const pc = ms(g.parent.created_at);
-          if (pc < start) add('fork-old', 'A fork of ' + g.parent.full_name + ', made on ' + day(pc) + '.', g.parent.html_url);
+          if (pc < start - EARLY) add('fork-old', 'A fork of ' + g.parent.full_name + ', made on ' + day(pc) + '.', g.parent.html_url);
           else add('fork', 'A fork of ' + g.parent.full_name + ' (made today).', g.parent.html_url);
         }
         const tp = g.template_repository;
@@ -138,14 +140,14 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
         list.forEach((x) => {
           const t = ms(x.commit.author?.date), who = x.author?.login || x.commit.author?.name || x.commit.author?.email || 'someone';
           if (!Number.isFinite(t)) return;
-          if (t < start - SKEW) {
+          if (t < start - EARLY) {
             if (g.fork) return;   /* a fork's older commits are its parent's: the fork reason covers them */
             if (isMine(x)) { ownOld++; firstOld = Math.min(firstOld, t); }
             else if (!byTool(x)) { foreignOld++; foreignBy.add(who); firstOld = Math.min(firstOld, t); }
           } else if (!isMine(x) && !byTool(x)) others.add(who);
         });
         const commitsAt = 'https://github.com/' + rn.owner + '/' + rn.name + '/commits';
-        if (ownOld) add('old-commits', ownOld + (ownOld === 1 ? ' commit is' : ' commits are') + ' dated before the start (the first ' + day(firstOld) + ').', commitsAt);
+        if (ownOld) add('old-commits', ownOld + (ownOld === 1 ? ' commit is' : ' commits are') + ' dated more than 15 minutes before the start (the first ' + day(firstOld) + ').', commitsAt);
         else if (foreignOld) add('other-history', 'The history starts with ' + foreignOld + ' older commit' + (foreignOld === 1 ? '' : 's') + ' by ' + [...foreignBy].slice(0, 3).join(', ') + ', from ' + day(firstOld) + '.', commitsAt);
         if (others.size) add('others', 'Commits by someone else: ' + [...others].slice(0, 4).join(', ') + '.', commitsAt);
 
