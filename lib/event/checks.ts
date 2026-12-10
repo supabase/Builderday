@@ -8,7 +8,7 @@
 export type SignalId =
   | 'old-commits' | 'other-history' | 'big-first' | 'fork-old' | 'own-template' | 'others' | 'late-push' | 'force'
   | 'gone' | 'elsewhere' | 'archived' | 'no-supabase' | 'no-supabase-repo' | 'same';
-type NoteId = 'template' | 'supabase-old' | 'key' | 'demo' | 'no-deploys' | 'unchecked' | 'fork' | 'tools';
+type NoteId = 'template' | 'supabase-old' | 'key' | 'demo' | 'no-deploys' | 'unchecked' | 'fork' | 'tools' | 'late-close';
 
 /* one reason: its weight, the words for the hosts, and where to look */
 export type Signal = { id: SignalId | NoteId; w: number; say: string; link?: string };
@@ -21,6 +21,15 @@ export const WEIGHT: Record<SignalId, number> = {
   'late-push': 0.35, force: 0.25, gone: 0.6, elsewhere: 0.45, archived: 0.8, 'no-supabase': 0.5, 'no-supabase-repo': 0.3,
   same: 0.7,
 };
+
+/* pushes after building closed: up to a minute is a clock's drift and says nothing; up to five minutes is the last
+   commit pushed in the rush and is only noted for the hosts; later is a reason (owner, 2026-12-10: all nine late pushes
+   on the day came 2 to 5 minutes after the close, and hosts cleared them) */
+export const LATE_DRIFT = 60_000, LATE_GRACE = 5 * 60_000;
+export function latePushes(times: number[], end: number): { grace: number[]; late: number[] } {
+  if (!Number.isFinite(end)) return { grace: [], late: [] };
+  return { grace: times.filter((t) => t > end + LATE_DRIFT && t <= end + LATE_GRACE), late: times.filter((t) => t > end + LATE_GRACE) };
+}
 
 const CHECK_AT = 0.3, LIKELY_AT = 0.7;
 type Tier = 'clear' | 'check' | 'likely';

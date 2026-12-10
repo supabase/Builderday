@@ -136,3 +136,88 @@ test('commits without a date are skipped', () => {
   const s = sortCommits([{ author: { login: 'bob' }, commit: { author: { name: 'Bob', email: 'bob@example.com' } } }], ME, START - EARLY);
   assert.deepEqual(s, { marks: [], ownOld: 0, foreignOld: 0, firstOld: Infinity, foreignBy: [], others: [], tools: [] });
 });
+
+/* authors with no GitHub login (a git email not on their account), as on the day */
+test('no login, the name is the owner’s login: the builder (andreusxcarvalho/supacity)', () => {
+  const me = new Set(['andreusxcarvalho']);
+  const list = [1, 8, 15, 20, 25].map((m) => c(null, 'andreusxcarvalho', 'andreus8376@gmail.com', m));
+  const s = sortCommits(list, me, START - EARLY);
+  assert.deepEqual(s.others, []);
+  assert.ok(s.marks.every((m) => m.mine));
+});
+
+test('no login, the name spelled another way still names the login', () => {
+  const cases: [string, string, string][] = [
+    ['shaikhsharukh', 'Sharukh Shaikh', 'sharukh@mail.com'],
+    ['shubham000000', 'shubham', 's@x.com'],
+    ['misolove', 'misolove-gsuda', 'm@x.com'],
+    ['johnjheejin', 'Heejin Jeong', 'hj@x.com'],
+    ['ada', 'A', '123+ada@users.noreply.github.com'],
+    ['lovelace', 'A L', 'lovelace@work.com'],
+  ];
+  for (const [login, name, email] of cases) {
+    const s = sortCommits([c(null, name, email, 5), c('stranger', 'Stranger', 'st@x.com', 9)], new Set([login]), START - EARLY);
+    assert.deepEqual(s.others, ['stranger'], login + ' / ' + name);
+  }
+});
+
+test('no login and nothing like the builder, but the only author of the day: the builder', () => {
+  const s = sortCommits([c(null, 'Weng Siong', 'ws@mail.com', 5), c(null, 'Weng Siong', 'ws@mail.com', 30)], new Set(['dylon-chan']), START - EARLY);
+  assert.deepEqual(s.others, []);
+});
+
+test('the only-author rule never covers a second person or a known one', () => {
+  /* two unlinked authors: neither is known to be the builder */
+  const two = sortCommits([c(null, 'Weng Siong', 'ws@mail.com', 5), c(null, 'Bob', 'bob@mail.com', 9)], new Set(['dylon-chan']), START - EARLY);
+  assert.deepEqual(two.others.sort(), ['Bob', 'Weng Siong']);
+  /* the builder commits by login too: an unlinked stranger stays someone else */
+  const known = sortCommits([c('ada', 'Ada', 'ada@x.com', 5), c(null, 'Bob', 'bob@mail.com', 9)], ME, START - EARLY);
+  assert.deepEqual(known.others, ['Bob']);
+  /* someone with their own GitHub login is never the builder */
+  const linked = sortCommits([c('muhammadhassan253', 'M H', 'mh@x.com', 5)], new Set(['ayazahmad01']), START - EARLY);
+  assert.deepEqual(linked.others, ['muhammadhassan253']);
+});
+
+test('short or generic words do not match a login', () => {
+  const s = sortCommits([c(null, 'Bob', 'me@x.com', 5), c('ada', 'Ada', 'ada@x.com', 6)], new Set(['ada', 'bobby-tables']), START - EARLY);
+  assert.deepEqual(s.others, ['Bob']);
+});
+
+test('a second account named after the builder’s login is theirs; a short or unlike one is not', () => {
+  const s = sortCommits([c('misolove-gsuda', 'HyuckJae Lee', 'h@x.com', 5)], new Set(['misolove']), START - EARLY);
+  assert.deepEqual(s.others, []);
+  const t = sortCommits([c('adam', 'Adam', 'a@x.com', 5), c('ada', 'Ada', 'ada@x.com', 6)], ME, START - EARLY);
+  assert.deepEqual(t.others, ['adam']);
+});
+
+/* one person's laptop and GitHub account, flagged as two people on the day (2026-12-10) */
+test('an unlinked commit that shares an address with the builder’s is theirs (jngyoo/parsel)', () => {
+  const s = sortCommits([
+    c('jngyoo', 'jngyoo', 'ujin.jg@gmail.com', 5),
+    c(null, 'jngyoo', 'jeong-yujin@jeong-yujin-ui-MacBookAir-2.local', 9),
+    c(null, '정유진', 'jeong-yujin@jeong-yujin-ui-MacBookAir-2.local', 12),
+  ], new Set(['jngyoo']), START - EARLY);
+  assert.deepEqual(s.others, []);
+});
+
+test('an unlinked commit with the builder’s name on another address is theirs (w3njun/armchair-var)', () => {
+  const s = sortCommits([c('w3njun', 'Xavier Liew', 'liewxavier@gmail.com', 5), c(null, 'Xavier Liew', 'liewxavier@outlook.com', 9)], new Set(['w3njun']), START - EARLY);
+  assert.deepEqual(s.others, []);
+});
+
+test('an unlinked name inside the builder’s address is theirs (letstakeabreak/room-select-star)', () => {
+  const s = sortCommits([c('letstakeabreak', 'Aaron Ko', 'kogibeom12@gmail.com', 5), c(null, 'gibeom', 'gibeom@example.com', 9)], new Set(['letstakeabreak']), START - EARLY);
+  assert.deepEqual(s.others, []);
+});
+
+test('GitHub’s bare noreply address is no login (sofyan985/dr-dr)', () => {
+  const s = sortCommits([c('noreply', 'Dot Media', 'noreply@users.noreply.github.com', 5)], new Set(['sofyan985']), START - EARLY);
+  assert.deepEqual(s.others, []);
+});
+
+test('nothing shared with the builder stays someone else', () => {
+  const s = sortCommits([c('fr0zen3301', 'X', 'rikudosanin@icloud.com', 5), c(null, 'Khamidullo', 'obukisan17@gmail.com', 9)], new Set(['fr0zen3301']), START - EARLY);
+  assert.deepEqual(s.others, ['Khamidullo']);
+  const t = sortCommits([c('ada', 'Ada', 'ada@x.com', 5), c(null, 'Bob', 'bob@x.com', 9), c(null, 'Ada', 'ada@home.com', 10)], ME, START - EARLY);
+  assert.deepEqual(t.others, ['Bob']);
+});

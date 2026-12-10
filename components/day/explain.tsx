@@ -38,7 +38,7 @@ const H = ({ level, id, children }: { level: 2 | 3; id: string; children: string
 export function HowItWorks({ f, compact = false, id = 'how', scope, day, level = 2, speed, onClock, strip }: { f: ExplainFacts; compact?: boolean; id?: string; scope?: ScopeCfg; day?: DayFinal; level?: 2 | 3; speed?: number; onClock?: (c: LineClock | null) => void; strip?: React.ReactNode }) {
   const cfg = scope ?? SAVED, top = EVENT.finalists, F = facts(f, day), fin = F.finalists ?? top * CITIES.length, layout = cfg.layout;
   const steps = [
-    { scene: 'build' as const, k: 'Build', t: f.buildMin + ' minutes to build', p: 'Build something new with Supabase. Submit it ' + (MCP_ON ? 'in your browser or from your agent.' : 'on your city’s page.') },
+    { scene: 'build' as const, k: 'Build', t: f.buildMin + ' minutes to build', p: 'Build a functional app with Supabase and deploy it. Submit its link ' + (MCP_ON ? 'in your browser or from your agent.' : 'on your city’s page.') },
     { scene: 'vote' as const, k: 'Vote', t: 'Get votes', p: 'Voting opens at ' + (EVENT.publicAt ? 'minute ' + EVENT.publicAt : 'the start') + '. The counts show from minute ' + (EVENT.showAt ?? 0) + ', when the scouts join. Everything closes at ' + (f.buildMin + SCHED.voteAfter) + '.' },
     { scene: 'final' as const, k: 'Final', t: fin + ' finalists, 3 winners', p: 'The top ' + top + ' by votes in each city demo on stage, and the judges pick the winner of the city. All ' + top + ' go to the global final. ' + cap(EVENT.pickers) + ' picks the global 1st, 2nd and 3rd.' },
   ];

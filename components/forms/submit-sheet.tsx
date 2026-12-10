@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { CHECKS, cityLabel, atCity, entryName, nameFrom, pitchFrom, withScheme, type FieldName } from '@/lib/forms';
+import { CHECKS, cityLabel, atCity, entryName, nameFrom, pitchFrom, withScheme, notAnApp, type FieldName } from '@/lib/forms';
 import { defaultTitle } from '@/lib/event/checks';
 import { emit, meNow, store, useSubmission, type Entry, type EntryCheck, type StepId, type Submission } from './store';
 import { FM_ACT, FM_DONE, FM_F, FM_FORM, FM_H, FM_L, FM_NOTE, FM_P, FM_T, ErrBox, Sheet, token, useSheet } from './sheet';
@@ -110,7 +110,9 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
   const [peek, setPeek] = useState<Peek | null>(look?.peek ?? null), asked = useRef('');
   const peekAt = async (raw: string) => {
     const url = withScheme(raw.trim());
-    if (!url || CHECKS.demo(url)) { asked.current = ''; if (peek) setPeek(null); return; }
+    if (!url || CHECKS.demo(url)) { asked.current = ''; if (peek) setPeek(null);
+      /* a repo, a video or a doc pasted as the app: say so now, not only on blur */
+      const why = url ? notAnApp(url) : ''; if (why) setErr((e) => ({ ...e, demo: why })); return; }
     if (!live || peek?.url === url) return;
     asked.current = url; setPeek({ url, icon: '', title: '', desc: '', busy: true });
     try {
@@ -211,7 +213,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
         {/* a removed entry stays removed: breaking the rules can't be undone by sending another project */}
         {live && mine!.check?.standing !== 'removed' ? <DeleteEntry name={mine!.name} cityName={cityName} onDeleted={() => { if (openRef.current) onDeleted(); }} onRoom={() => toRoom('Not deleted. Get checked in first.')} /> : null}
       </> : <>
-      <p className={FM_P}>Two links are all we need. We fill in the rest.</p>
+      <p className={FM_P}>Submit a functional app, deployed. Paste where it runs and its GitHub repo. We fill in the rest.</p>
       <p className={FM_NOTE + ' mt-3'}><b className="font-medium text-ink">Submit when your page explains your project.</b> Your entry can’t be edited: we take your preview then, and it doesn’t change. You can keep building until minute 90.</p>
       <form ref={formRef} className={FM_FORM} noValidate onSubmit={onSubmit}>
         {askName ? (
@@ -220,8 +222,8 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
               onChange={(e) => { setBy(e.target.value); if (byErr && e.target.value.trim()) setByErr(''); }} />
             <ErrBox id={id + '-e-by'} msg={byErr} /></div>
         ) : null}
-        {field('demo', 'Link to your app', <input {...attrs('demo')} {...text('demo')} onBlur={() => { onBlurField('demo'); peekAt(f.demo); }} onPaste={(e) => { const v = e.clipboardData.getData('text'); window.setTimeout(() => peekAt(v), 0); }} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://your-app.com" enterKeyHint="next" />,
-          <small>A public address that anyone can open</small>)}
+        {field('demo', 'Your deployed app', <input {...attrs('demo')} {...text('demo')} onBlur={() => { onBlurField('demo'); peekAt(f.demo); }} onPaste={(e) => { const v = e.clipboardData.getData('text'); window.setTimeout(() => peekAt(v), 0); }} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://my-app.vercel.app" enterKeyHint="next" />,
+          <small>Working, live, public</small>)}
         {/* always there, a line tall, so the field under it never moves while the page is read */}
         <p className="fm-peek" role="status" hidden={!!err.demo}>
           {peek?.busy ? <span className="text-ink-3">Reading the page…</span> : !peek ? <span className="text-ink-3">We take its title, description, a screenshot and a scroll video.</span> : <>

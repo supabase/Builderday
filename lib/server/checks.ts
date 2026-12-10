@@ -11,7 +11,7 @@ import { admin } from './supabase';
 import { allRows } from './all-rows';
 import { captureEntry } from './capture';
 import { gh, ghRaw, repoName, githubLimited, repoSnap, type RepoRecord, type RepoCommit } from './github';
-import { WEIGHT, scoreOf, standingOf, waiting, type Review, type Push, type CommitMark, type Signal, type SignalId } from '@/lib/event/checks';
+import { WEIGHT, latePushes, scoreOf, standingOf, waiting, type Review, type Push, type CommitMark, type Signal, type SignalId } from '@/lib/event/checks';
 import { clockText } from '@/lib/event/desk';
 import { sortCommits } from '@/lib/event/tools';
 import { at } from '@/lib/routes';
@@ -20,13 +20,14 @@ type Row = Record<string, unknown>;
 /* EARLY: a commit or a fork up to 15 minutes before the start is fine (owner, 2026-12-10: setting up while the host
    talks); it also covers a machine's clock running a little off */
 const MIN = 60000, EARLY = 15 * MIN, FIRST = 15 * MIN, BIG = 80_000;
-/* the version of the tool list the commits were last sorted by; raise it when lib/event/tools.ts learns a new tool */
-const COMMIT_RULES = 2;
+/* the version of the rules a stored check was made by (the tool list in lib/event/tools.ts, who counts as the builder,
+   the grace after the close); raise it when they change, and the reasons they made are read again once */
+const COMMIT_RULES = 5;
 const ms = (v: unknown) => (v ? new Date(v as string).getTime() : NaN);
 const day = (t: number) => new Date(t).toISOString().slice(0, 10);
 
 /* the reasons that come from GitHub; kept as they were when nothing new reached GitHub since the last run */
-const GH: string[] = ['old-commits', 'other-history', 'big-first', 'fork-old', 'own-template', 'others', 'late-push', 'force', 'elsewhere', 'no-supabase', 'no-supabase-repo', 'template', 'no-deploys', 'fork', 'tools'];
+const GH: string[] = ['old-commits', 'other-history', 'big-first', 'fork-old', 'own-template', 'others', 'late-push', 'force', 'elsewhere', 'no-supabase', 'no-supabase-repo', 'template', 'no-deploys', 'fork', 'tools', 'late-close'];
 
 /* code a person wrote, by its file; lockfiles, builds, pictures and fonts never count */
 const SOURCE = /\.(tsx?|jsx?|mjs|cjs|vue|svelte|astro|py|rb|go|rs|java|kt|swift|dart|php|cs|sql|css|scss|html)$/i;
@@ -100,9 +101,9 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
     const A = await gh<Act[]>(base + '/activity?per_page=100&direction=asc', { etag: o.force ? null : ((prev.gh_etag as string) || null) });
     const acts = (A?.json || []).filter((a) => /^(push|force_push|branch_creation)$/.test(a.activity_type));
     const newest = acts.length ? String(acts[acts.length - 1].id) : null;
-    /* a reason about who committed, found by an older list of tools (lib/event/tools.ts), is read again once: it may have
+    /* a reason about who committed or a late push, found by older rules, is read again once: it may have
        been a coding agent the list did not know yet (owner, 2026-12-10: Claude Code's own commits were "someone else") */
-    const staleWho = page.commitRules !== COMMIT_RULES && prevSignals.some((s) => s.id === 'others' || s.id === 'other-history');
+    const staleWho = page.commitRules !== COMMIT_RULES && prevSignals.some((s) => s.id === 'others' || s.id === 'other-history' || s.id === 'late-push');
     const same = !o.force && !staleWho && !!prev.checked_at && (A?.status === 304 || (!!A?.json && newest === head));
     /* the record, the commits and the newest deploy in one GraphQL query (its own allowance); REST when it cannot be asked */
     const Q = same ? null : await repoSnap(rn.owner, rn.name);
@@ -157,8 +158,10 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
         }
         const forced = acts.filter((a) => a.activity_type === 'force_push' && ms(a.timestamp) >= start && (!Number.isFinite(end) || ms(a.timestamp) <= end));
         if (forced.length) add('force', 'History rewritten (force push) at minute ' + forced.map((a) => minute(ms(a.timestamp))).join(', ') + '.', 'https://github.com/' + rn.owner + '/' + rn.name + '/activity');
-        const late = Number.isFinite(end) ? acts.filter((a) => ms(a.timestamp) > end + MIN) : [];
-        if (late.length) add('late-push', 'Pushed ' + late.length + (late.length === 1 ? ' time' : ' times') + ' after building closed, the last at ' + hhmm(ms(late[late.length - 1].timestamp)) + '.', 'https://github.com/' + rn.owner + '/' + rn.name + '/activity');
+        const pushed = latePushes(acts.map((a) => ms(a.timestamp)), end), activity = 'https://github.com/' + rn.owner + '/' + rn.name + '/activity';
+        const times = (t: number[]) => t.length + (t.length === 1 ? ' time' : ' times');
+        if (pushed.late.length) add('late-push', 'Pushed ' + times(pushed.late) + ' more than 5 minutes after building closed, the last at ' + hhmm(pushed.late[pushed.late.length - 1]) + '.', activity);
+        else if (pushed.grace.length) add('late-close', 'Pushed ' + times(pushed.grace) + ' within 5 minutes of the close, the last at ' + hhmm(pushed.grace[pushed.grace.length - 1]) + ' (the rush; the screenshot from the close is what counts).', activity);
 
         /* the deploys Vercel and Netlify write back: did one go to the submitted preview? */
         let host = ''; try { host = new URL(e.url as string).hostname.toLowerCase(); } catch {}
@@ -233,7 +236,11 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
   twins.slice(0, 3).forEach((x) => add('same', 'Same ' + (r0 && normRepo((x.repo as string) || '') === r0 ? 'repository' : 'app link') + ' as #' + x.no + ' ' + x.name + ' (' + ((x.cities as unknown as Row)?.name || x.city) + ').', at('/city/' + x.city + '/p/' + x.slug)));
 
   /* ---- the score, and the host's decision ---- */
-  const signals = out.filter((s) => s.w > 0), notes = out.filter((s) => s.w <= 0);
+  /* one reason once: a run with nothing new on GitHub keeps the last run's GitHub reasons, and the page's reasons (no
+     Supabase) are among them, so they were written again on every run and weighed twice, then three times */
+  const seen = new Set<string>();
+  const uniq = out.filter((s) => { const k = s.id + '\u0000' + s.say; if (seen.has(k)) return false; seen.add(k); return true; });
+  const signals = uniq.filter((s) => s.w > 0), notes = uniq.filter((s) => s.w <= 0);
   const score = scoreOf(signals);
   const row: Row = { entry: id, score, signals, notes, pushes, commits, head, page, gh_etag: ghRead ? etag : null, checked_at: new Date(now).toISOString() };
   if (o.sweep) row.swept_at = new Date(now).toISOString();
