@@ -1,7 +1,7 @@
 /* the home page's call to the final vote (final-call.tsx), in the kit's parts: a strip of cells (the state, the time
    left), the primary key, a quiet ×; one height (the kit's cell height), shared borders, the page's own ground.
    Enter: rises 8 px and fades in on the panel token and the enter curve; exit: sinks and fades on the shorter exit
-   token; visibility waits for the exit so it can be seen leaving. data-still: there at load, no entrance. */
+   token; visibility waits for the exit so it can be seen leaving. */
 .fc {
   --fc-h: var(--k-cell-h, 56px);
   position: fixed; z-index: 60; left: 50%; bottom: max(16px, env(safe-area-inset-bottom));
@@ -12,23 +12,20 @@
   transition: translate var(--dur-panel-exit, 200ms) var(--ease-exit, ease-out), opacity var(--dur-panel-exit, 200ms) var(--ease-exit, ease-out), visibility 0s linear var(--dur-panel-exit, 200ms);
 }
 .fc[data-on] {
-  translate: -50% 0; opacity: 1; visibility: visible; will-change: translate, opacity;
+  translate: -50% 0; opacity: 1; visibility: visible;
   transition: translate var(--dur-panel, 280ms) var(--ease-out, ease-out), opacity var(--dur-panel, 280ms) var(--ease-out, ease-out), visibility 0s;
 }
-.fc[data-still] { transition: none; }
 
 /* the cells: the kit's strip, one row, its own height */
 .fc .fc-cells { grid-template-columns: max-content max-content; --k-cell-h: var(--fc-h); }
 .fc .fc-cells dt { white-space: nowrap; }
-.fc .fc-cells dd { min-width: 5ch; }
+.fc .fc-cells dd { min-width: 7ch; }
 .fc .fc-cells > div { padding: 0 16px; }
-.fc .fc-cells dd { font-size: 15px; }
 .fc .fc-cells .k-chip { height: auto; padding: 0; border: 0; background: none; }
-.fc .fc-cells .k-chip[data-open] { color: var(--k-green); }
 
 /* the key: the kit's primary, as tall as the cells, its left edge on the cells' last line */
 .fc .fc-go { height: var(--fc-h); margin-left: -1px; padding: 0 22px; font-size: 15px; }
-.fc .fc-go::after { content: '→'; margin-left: 2px; transition: translate var(--dur-hover, 140ms) var(--ease-out, ease-out); }
+.fc .fc-go::after { content: '→' / ''; margin-left: 2px; transition: translate var(--dur-hover, 140ms) var(--ease-out, ease-out); }
 @media (hover: hover) and (pointer: fine) { .fc .fc-go:hover::after { translate: 3px 0; } }
 
 /* put away: a cell of its own, quiet until pointed at */

@@ -4,7 +4,7 @@
 /* the vote's state as the kit's cells, as on a city's first screen; green only on the open chip */
 .tf .tf-cells { margin-top: 28px; }
 .tf .tf-cells .k-chip { height: auto; padding: 0; border: 0; background: none; }
-.tf .tf-cells .k-chip[data-open] { color: var(--k-green); }
+.tf .tf-cells dd { min-width: 8ch; }
 .tf .tf-cells + .oa-tools { margin-top: 24px; }
 .tf-of { display: inline-block; min-width: 3ch; text-align: left; }
 /* a Vote key that cannot vote right now (no votes left, or the vote is not open): still focusable and pressable, so the
