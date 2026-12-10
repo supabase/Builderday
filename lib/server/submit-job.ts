@@ -302,7 +302,7 @@ async function finish(id: string, steps: Record<StepId, Step>, draft: DraftRow):
      sheet standing still */
   if (!p.ok && p.error !== 'That submit is no longer waiting.') {
     steps.publish = { s: 'warn', say: 'Waiting for a host' };
-    await db.from('submissions').update({ steps, draft: clean(draft), state: 'held', note: 'It could not be shown by itself: ' + (p.error || 'unknown'), done_at: new Date().toISOString() }).eq('id', id).eq('state', 'checking');
+    await db.from('submissions').update({ steps, draft: clean(draft), state: 'held', note: 'It could not be shown by itself. Press Show it to try again.', done_at: new Date().toISOString() }).eq('id', id).eq('state', 'checking');
     forget(s.city as string);
   }
 }
