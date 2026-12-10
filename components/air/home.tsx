@@ -147,7 +147,7 @@ export function AirHome({ W, day, clock, first, bm, href, cfg, air, wheel, live,
     const said = x.state === 'next' ? (x.held ? 'building starts soon' : `opens ${inMin(x.start - W.now)}`)
       : x.state === 'build' ? `${v.word.toLowerCase()} · ${mmss(leftOf(x, W.now))} left${lead ? ' · ' + lead.p.name + ' leads' : ''}`
       : x.state === 'vote' ? `last votes · ${mmss(leftOf(x, W.now))} left${lead && !v.hidden ? ' · ' + lead.p.name + ' leads' : ''}`
-      : x.top.length ? `finalists in · 1st ${x.top[0].p.name}` : 'closed, no entries';
+      : x.top.length ? (x.unplaced ? 'top 3 in · the judges are choosing' : `finalists in · 1st ${x.top[0].p.name}`) : 'closed, no entries';
     return { lat, lon, code: CODE[x.id], name: x.name, href: href(x.id), mark: MARK[v.s], said };
   }), [W, views, href]);
   const tourKey = useMemo(() => {
@@ -358,17 +358,18 @@ function FinalGrid({ W, href, wait, onOpen }: { W: HomeWorld; href: (id: string)
   const head = (x: HomeCity, meta: ReactNode) => <p className="oa-fin-h"><span className="oa-code">{CODE[x.id]}</span> <a href={at(href(x.id))}>{x.name}</a> <span className="oa-muted">{meta}</span></p>;
   const doneRow = (x: HomeCity) => (
     <li key={x.id} className="oa-fin-c" data-s="done">
-      {head(x, <>closed {local(x)} local</>)}
+      {head(x, <>closed {local(x)} local{x.unplaced && x.top.length ? ' · the judges are choosing' : ''}</>)}
       {x.top.length ? (
         <ol className="oa-fin-r">
-          {x.top.map((t) => {
+          {/* until the hosts set 1st to 3rd, no places: the three in the order they came in, as the stage calls them up */}
+          {(x.unplaced ? x.top.slice().sort((a, b) => (a.r.arrived ?? a.r.af) - (b.r.arrived ?? b.r.af)) : x.top).map((t) => {
             const placed = W.podium?.find((k) => k.city.i === x.i && k.p.id === t.p.id), picked = placed ? true : W.picked && W.final.city.i === x.i && W.final.p.id === t.p.id;
             return (
               <li key={t.p.id} data-picked={picked ? '' : undefined}>
                 <a href={projectVia(href(x.id), x.id, slugOf(t.p))} onClick={pressOpen(onOpen, x.id, t.p.id)} aria-haspopup={onOpen ? 'dialog' : undefined}>
                   <Picture p={t.p} cls="oa-just-pic" />
                   <span className="oa-just-n">{picked ? <b className="oa-fin-pick">{placed ? 'Global ' + ord(placed.place) : 'Picked'} · </b> : null}{t.p.name}</span>
-                  <span className="oa-just-k">{ord(t.place)} · {plural(t.v, 'vote')} · @{t.p.handle}</span>
+                  <span className="oa-just-k">{x.unplaced ? 'Top 3' : ord(t.place)} · {plural(t.v, 'vote')} · @{t.p.handle}</span>
                 </a>
               </li>
             );

@@ -19,7 +19,7 @@ import { Announcer, Pick, Toasts, unsavedNow, useAsk } from './parts';
 import { Today, useSecond, left } from './today';
 import type { DeskCity } from '@/lib/event/desk';
 import { Guests } from './guests';
-import { Scouts } from './scouts';
+import { Hosts, Scouts } from './scouts';
 import { Entries } from './entries';
 import { Deck } from './deck';
 import { CheckIn } from './door';
@@ -41,7 +41,7 @@ const Final = dynamic(() => import('./event').then((m) => m.Final));
 const LAZY = new Set(['place', 'log', 'people', 'switches', 'overview', 'places', 'format', 'final', 'events']);
 
 type Tab = { id: string; label: string };
-const HOST: Tab[] = [{ id: 'today', label: 'Today' }, { id: 'door', label: 'Check-in' }, { id: 'guests', label: 'Guests' }, { id: 'entries', label: 'Entries' }, { id: 'stage', label: 'Stage' }, { id: 'scouts', label: 'Scouts' }];
+const HOST: Tab[] = [{ id: 'today', label: 'Today' }, { id: 'door', label: 'Check-in' }, { id: 'guests', label: 'Guests' }, { id: 'entries', label: 'Entries' }, { id: 'stage', label: 'Stage' }, { id: 'scouts', label: 'Hosts and scouts' }];
 /* an admin who hosts nowhere sees a place's day and entries; scouts have no desk (2026-12-07) */
 const ADMIN: Tab[] = [{ id: 'today', label: 'Today' }, { id: 'entries', label: 'Entries' }];
 
@@ -144,7 +144,7 @@ export function Desk({ s, act, now, onGo, onTab, onSignOut, tab: tab0, live }: {
                               : !c ? <p className="dk-p">{s.cities.length ? 'Choose a place above.' : 'This event has no places yet.'}</p>
                                 : tab === 'today' ? <Today s={s} c={c} now={now} act={act} ask={ask} go={toTab} />
                                   : tab === 'guests' ? <Guests s={s} c={c} now={now} act={act} ask={ask} />
-                                  : tab === 'scouts' ? <Scouts s={s} c={c} act={act} ask={ask} />
+                                  : tab === 'scouts' ? <><Hosts s={s} c={c} act={act} ask={ask} /><Scouts s={s} c={c} act={act} ask={ask} /></>
                                     : tab === 'entries' ? <Entries s={s} c={c} now={now} act={act} />
                                       : tab === 'stage' ? <Deck s={s} c={c} act={act} ask={ask} />
                                         : tab === 'door' ? <CheckIn s={s} c={c} now={now} act={act} />

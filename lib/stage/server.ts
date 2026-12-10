@@ -101,7 +101,7 @@ export async function drive(id: string, a: StageAction, talkMin: number, seen?: 
   if (!s) return { ok: false, why: 'The stage cannot be read right now. Try again.' };
   /* a press that moves on from where the wall is (Next, Back, one project on): refused when the wall has moved since the
      remote showed it, so two remotes or a double tap never move it twice */
-  if (seen && (a.t === 'next' || a.t === 'back' || a.t === 'show') && (s.row.scene !== seen.scene || s.row.step !== seen.step))
+  if (seen && (a.t === 'next' || a.t === 'back' || a.t === 'to' || a.t === 'show') && (s.row.scene !== seen.scene || s.row.step !== seen.step))
     return { ok: false, why: 'The wall moved on before this press. Look, then press again.' };
   const now = Date.now(), r = act(s.deck, s.row, s.city, a, now, who.person, talkMin);
   if (!r) return { ok: false, why: 'Nothing to do here.' };
@@ -114,6 +114,8 @@ export async function drive(id: string, a: StageAction, talkMin: number, seen?: 
     const t = await topByVotes(id);
     /* the top 3 are known only once voting has closed: nothing is called up or revealed before */
     if (!t.closed) return { ok: false, why: 'Voting is still open. Call up the top 3 once it closes.' };
+    /* who demos is not known while the last place in the top is a tie: the host settles it on the desk's Entries */
+    if (t.cutTie.length) return { ok: false, why: 'Settle the tie for 3rd on the desk’s Entries first: ' + t.cutTie.map((e) => '#' + e.no + ' ' + e.name).join(', ') + ' are level on votes.' };
     if (r.row.step >= TOP3_REVEAL && t.closed && t.top.length && !t.ordered) return { ok: false, why: 'Set 1st, 2nd and 3rd on the desk’s Entries first. The wall reveals them in that order.' };
   }
   const me = await asUser();

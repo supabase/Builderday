@@ -1,5 +1,6 @@
 'use client';
 import { lumaHref } from '@/lib/luma';
+import { withScheme } from '@/lib/forms';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { WheelCfg } from '@/components/wheel/config';
 import { useSecond, type DayClock } from '@/components/board/clock';
@@ -377,8 +378,8 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
         {gate.can && !hidden ? <p className="oa-key" aria-hidden="true">+N = votes in the last 10 min</p> : null}
         <VotesLeft W={W} />
       </div>
-      {W.state === 'done' && W.ranked.some((o) => o.tie === 'open') ? <p className="oa-told">A tie on votes decides a top-{EVENT.finalists} place. The host settles it here soon.</p>
-        : W.state === 'done' && W.ranked.some((o) => o.tie === 'settled') ? <p className="oa-rule">A tie on votes for a top-{EVENT.finalists} place was settled by the host.</p> : null}
+      {/* an open tie is the hosts' to settle before the demos (the stage and the desk wait for it): nothing about it here */}
+      {W.state === 'done' && W.ranked.some((o) => o.tie === 'settled') ? <p className="oa-rule">A tie on votes for a top-{EVENT.finalists} place was settled by the host.</p> : null}
       {podium ? <Podium mode={podium} rows={rows.slice(0, 3)} W={W} before={before} voting={gate.can} vote={vote} show={show} pick={pick} /> : null}
       <p className="oa-empty" role="status" hidden={!(filtered && shown.length === 0 && W.arrived.length > 0)}>{filtered && shown.length === 0 ? (order === 'mine' && !q.trim() ? <>You have no votes in {W.city.name} yet.</> : <>No entries match “{q.trim()}”.</>) : null}</p>
       {W.arrived.length === 0 ? <p className="oa-empty">No entries yet. They show up here as they come in.</p> : (
@@ -550,8 +551,8 @@ export function PassBody({ o, W, vote, hidden, reacts, more, look = 'poster' }: 
       {look === 'ticket' ? <Clip o={o} /> : null}
       {gone ? null : <PassVote o={o} W={W} vote={vote} hidden={hidden} big={look === 'ticket'} />}
       <div className="oa-pass-links">
-        {o.p.demo ? <a className="oa-link" href={o.p.demo} target="_blank" rel="noopener">Open the demo<span aria-hidden="true"> ↗</span><span className="sr-only"> (opens in a new tab)</span></a> : null}
-        {o.p.repo ? <a className="oa-link" href={o.p.repo} target="_blank" rel="noopener">See the code<span aria-hidden="true"> ↗</span><span className="sr-only"> (opens in a new tab)</span></a> : null}
+        {o.p.demo ? <a className="oa-link" href={withScheme(o.p.demo)} target="_blank" rel="noopener">Open the demo<span aria-hidden="true"> ↗</span><span className="sr-only"> (opens in a new tab)</span></a> : null}
+        {o.p.repo ? <a className="oa-link" href={withScheme(o.p.repo)} target="_blank" rel="noopener">See the code<span aria-hidden="true"> ↗</span><span className="sr-only"> (opens in a new tab)</span></a> : null}
         <button type="button" className="oa-link" aria-live="polite" onClick={copy}>{copied == null ? 'Copy link' : copied ? 'Link copied' : 'Copy failed'}</button>
         {more ? <a className="oa-link" href={at(more.href)}>{more.words}</a> : null}
       </div>

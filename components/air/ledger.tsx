@@ -166,7 +166,7 @@ export function Ledger({ worlds, on, lit, n, link, open, more, setMore, pick, en
             {/* held: the doors have passed and the host has not started the clock, so no start time to give */}
             <p className="oa-lg-when">{W.x.held ? <><b>Doors open</b> · building starts soon</> : <><b>{inMin(W.x.start - W.now)}</b> · {local(W.x.start)} local</>}</p>
             <Schedule worlds={worlds} on={on} pick={pick} />
-            {lastClosed ? <p className="oa-lg-last"><span>Last to close</span> {lastClosed.city.name}, {hhmm(lastClosed.x.end + lastClosed.off)} local{lastClosed.ranked[0] ? ' · 1st ' + lastClosed.ranked[0].p.name : ''}</p> : null}
+            {lastClosed ? <p className="oa-lg-last"><span>Last to close</span> {lastClosed.city.name}, {hhmm(lastClosed.x.end + lastClosed.off)} local{lastClosed.ranked[0] ? (lastClosed.unplaced ? ' · the judges are choosing' : ' · 1st ' + lastClosed.ranked[0].p.name) : ''}</p> : null}
           </div>
         ) : (
           <>
