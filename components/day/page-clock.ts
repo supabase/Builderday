@@ -1,7 +1,7 @@
 'use client';
 import { useEffect } from 'react';
 import { realMinute } from '@/lib/clock';
-import { serverNow, onServerClock, keepServerClock } from '@/lib/server-clock';
+import { serverNow, serverClockKnown, onServerClock, keepServerClock } from '@/lib/server-clock';
 import type { DayClock } from '@/components/board/clock';
 
 /* The real pages' clock: it follows the real time (the server's, not the computer's: lib/server-clock.ts), and after the
@@ -13,7 +13,8 @@ export function useRealClock(clock: DayClock, real: boolean, q: Record<string, s
     if (!real || moved || still) return;
     /* back to real time when the page wakes (it may wake long after the server drew it, as in a background tab), when it
        comes back into view, and every 15 s while it is seen, so a reveal or a close is never shown late */
-    const on = () => { if (!document.hidden) clock.set(realMinute(serverNow())); };
+    /* not before the server's time is known: until then the clock runs on from the minute the server drew */
+    const on = () => { if (!document.hidden && serverClockKnown()) clock.set(realMinute(serverNow())); };
     on();
     const off = onServerClock(on);
     const t = window.setInterval(() => { keepServerClock(); on(); }, 15000);
