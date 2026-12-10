@@ -34,9 +34,16 @@ const EVERY = 5000;
 const tagLine = (keys: readonly string[]) => productNames(keys).map((n) => n.replace(/ /g, ' ')).join(' · ');
 const keyOf = (r: { city: string; no: number }) => r.city + ':' + r.no;
 
-async function call(init?: RequestInit): Promise<{ board?: FinalBoard; error?: string }> {
+/* the shared list (everyone's same answer, cached a moment at the edge) with this reader's own votes from their last
+   personal read laid over it */
+function withMine(own: FinalBoard, shared: FinalBoard): FinalBoard {
+  const by = new Map(own.rows.map((r) => [keyOf(r), r]));
+  return { ...shared, me: own.me, why: own.why, used: own.used, rows: shared.rows.map((r) => { const m = by.get(keyOf(r)); return { ...r, mine: !!m?.mine, own: !!m?.own }; }) };
+}
+
+async function call(init?: RequestInit, shared = false): Promise<{ board?: FinalBoard; error?: string }> {
   try {
-    const r = await fetch(at('/api/final'), { cache: 'no-store', credentials: 'same-origin', ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) } });
+    const r = await fetch(at('/api/final' + (shared ? '?shared=1' : '')), { cache: 'no-store', credentials: 'same-origin', ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) } });
     const j = await r.json().catch(() => null) as (FinalBoard & { error?: string }) | null;
     return r.ok && j ? { board: j } : { error: j?.error || 'That did not go through. Try again.' };
   } catch { return { error: 'No connection. Try again in a moment.' }; }
@@ -53,7 +60,8 @@ export function FinalPage({ initial }: { initial: FinalBoard }) {
   /* read again while in view; a read that lands during a press is dropped (the press's own answer wins) */
   useEffect(() => {
     let on = true;
-    const read = async () => { if (document.hidden || pending.current) return; const r = await call(); if (on && r.board && !pending.current) setBoard(r.board); };
+    /* the refresh reads the shared list only; this reader's own votes come with the page, a vote and a sign-in */
+    const read = async () => { if (document.hidden || pending.current) return; const r = await call(undefined, true); if (on && r.board && !pending.current) setBoard((b) => withMine(b, r.board!)); };
     const t = window.setInterval(read, EVERY);
     const vis = () => { if (!document.hidden) void read(); };
     document.addEventListener('visibilitychange', vis);

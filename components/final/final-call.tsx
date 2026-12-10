@@ -3,7 +3,8 @@
    an admin on the desk's Final tab). It stays for as long as the vote is open: nothing puts it away.
    One card on the page's ground: the cities' open mark and the words, the time left under them, the way in as the
    kit's key set inside the card (never its edge), and a hairline along the foot that shortens as the time runs out.
-   It asks the server every 20 s and counts down on the server's clock.
+   It asks the server every 5 s (an answer kept 2 s at the edge, the same for everyone) and counts down on the
+   server's clock, so a change on the desk shows within a few seconds.
    Motion (emil-animations): it is never in the first paint (it waits for the server's answer), so it rises in (a short
    travel and a fade, the panel token on the enter curve) and leaves quicker and quieter when the vote closes. The time
    line moves at one speed (linear, a second's step a second). Under reduced motion nothing travels. */
@@ -14,7 +15,7 @@ import { countdown, useWindow } from './window';
 import { Key } from '@/components/kit/kit';
 import './final-call.css';
 
-const EVERY = 20000;
+const EVERY = 5000;
 
 export function FinalCall() {
   const [w, setW] = useState<FinalWindow | null>(null);
@@ -37,7 +38,8 @@ export function FinalCall() {
   }, []);
   const win = useWindow(w);
   const span = w?.endsAt != null && w.opensAt != null ? Math.max(1, w.endsAt - w.opensAt) : 1;
-  const share = win.open ? Math.min(1, Math.max(0, win.left / span)) : 0;
+  /* full until the vote opens, so the line never grows in as the card arrives */
+  const share = win.open ? Math.min(1, Math.max(0, win.left / span)) : 1;
 
   return (
     <aside className="fc" data-on={win.open ? '' : undefined} aria-label="The final vote" aria-hidden={win.open ? undefined : true} inert={!win.open}>
