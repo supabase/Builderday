@@ -8,7 +8,7 @@
 export type SignalId =
   | 'old-commits' | 'other-history' | 'big-first' | 'fork-old' | 'own-template' | 'others' | 'late-push' | 'force'
   | 'gone' | 'elsewhere' | 'archived' | 'no-supabase' | 'no-supabase-repo' | 'same' | 'votes';
-type NoteId = 'template' | 'supabase-old' | 'key' | 'demo' | 'no-deploys' | 'unchecked' | 'fork';
+type NoteId = 'template' | 'supabase-old' | 'key' | 'demo' | 'no-deploys' | 'unchecked' | 'fork' | 'tools';
 
 /* one reason: its weight, the words for the hosts, and where to look */
 export type Signal = { id: SignalId | NoteId; w: number; say: string; link?: string };
