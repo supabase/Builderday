@@ -102,7 +102,7 @@ export function onAir(W: HomeWorld, events: AirEvent[], sec: number, cfg: Pick<D
 
 /* the stub's word for a city */
 export function stubWord(c: HomeCity): string {
-  return c.state === 'next' ? 'Opens soon' : c.state === 'build' || c.state === 'vote' ? 'Live' : 'Closed';
+  return c.state === 'next' ? (c.held ? 'Building soon' : 'Opens soon') : c.state === 'build' || c.state === 'vote' ? 'Live' : 'Closed';
 }
 
 /* ---- the desk: the director as it runs, one second at a time ---- */

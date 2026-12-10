@@ -43,7 +43,7 @@ function schedOf(c: SnapCity, nowMin: number): Omit<CitySched, 'city'> {
   /* a start without its ends (a row set by hand) keeps the planned length, rather than reading as closed long ago */
   if (c.buildStart != null) { const start = minOf(c.buildStart), be = c.buildEnd != null ? minOf(c.buildEnd) : start + c.buildMin; return { start, buildEnd: be, end: c.voteEnd != null ? minOf(c.voteEnd) : be + c.voteAfter, ...hide(start) }; }
   const held = minOf(c.planned) <= nowMin, start = held ? Math.ceil(nowMin) + 1 : minOf(c.planned);
-  return { start, buildEnd: start + c.buildMin, end: start + c.buildMin + c.voteAfter, ...hide(start), ...(held ? { held } : {}) };
+  return { start, buildEnd: start + c.buildMin, end: start + c.buildMin + c.voteAfter, ...hide(start), ...(held ? { held } : {}), doors: minOf(c.planned) };
 }
 /* The minutes at which a started city's page changes state: the start, voting and scouts opening, the counts shown,
    building's end and the close. The board's minute moves on its tick (30 s), but crosses these the moment they pass
@@ -136,7 +136,7 @@ function liveState(L: LiveCity, city: CitySched['city'], nowMin: number): HomeCi
   const { x, ranked, byNo } = L, N = L.snap.entries.length;
   const top: Top[] = nowMin < x.start ? [] : ranked.slice(0, EVENT.finalists).map((e, k) => ({ p: byNo.get(e.no)!.p, v: e.votes, j: e.scout, r: byNo.get(e.no)!, place: k + 1 }));
   const o: CityState = { i: city.i, id: city.id, name: city.name, city, start: x.start, buildEnd: x.buildEnd, end: x.end, entries: N, list: L.sd.list, sd: L.sd, state: 'done', top };
-  if (nowMin < x.start) { o.state = 'next'; o.wait = x.start - nowMin; if (x.held) o.held = true; }
+  if (nowMin < x.start) { o.state = 'next'; o.wait = x.start - nowMin; if (x.held) o.held = true; if (x.doors != null) o.doors = x.doors; }
   else if (nowMin < x.buildEnd) { o.state = 'build'; o.f = (nowMin - x.start) / (x.buildEnd - x.start); o.n = N; o.left = x.buildEnd - nowMin; }
   else if (nowMin < x.end) { o.state = 'vote'; o.f = (nowMin - x.buildEnd) / (x.end - x.buildEnd); o.n = N; o.left = x.end - nowMin; }
   else { o.state = 'done'; o.n = N; if (ranked.length && !ranked.slice(0, EVENT.finalists).every((e) => e.fin != null)) o.unplaced = true; }

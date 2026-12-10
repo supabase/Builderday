@@ -77,11 +77,11 @@ export function sentence(W: HomeWorld): string {
   if (W.picked) return PICKERS + ' picked ' + W.final.p.name + ', ' + ord(W.final.place) + ' in ' + W.final.city.name + '.';
   if (W.allDone) return 'All ' + total + ' finalists are in. ' + PICKERS + ' announces the global 1st, 2nd and 3rd ' + PICK_WHEN + '.';
   const next = W.cs.filter((x) => x.state === 'next').sort((a, b) => a.start - b.start)[0];
-  if (!W.live.length && !W.done.length) return next.name + ' opens first, in ' + dur(next.wait!) + '.';
+  if (!W.live.length && !W.done.length) return next.held ? next.name + '’s doors are open; building starts soon.' : next.name + ' opens first, in ' + dur(next.wait!) + '.';
   const live = W.live;
   let s = live.length === 1 ? live[0].name + ' is live.' : live.length === 2 ? live[0].name + ' and ' + live[1].name + ' are live.' : live.length ? names(live) + ' are live.' : '';
   if (n) s += (s ? ' ' : '') + n + ' of ' + total + ' finalists are in.';
-  else if (next && !live.length) s += ' ' + next.name + ' opens in ' + dur(next.wait!) + '.';
+  else if (next && !live.length) s += ' ' + (next.held ? next.name + '’s doors are open; building starts soon.' : next.name + ' opens in ' + dur(next.wait!) + '.');
   return s.trim();
 }
 function names(l: HomeCity[]): string { return l.length > 3 ? l.length + ' cities' : l.slice(0, -1).map((x) => x.name).join(', ') + ' and ' + l[l.length - 1].name; }

@@ -176,7 +176,7 @@ export function AirHome({ W, day, clock, first, bm, href, cfg, air, wheel, live,
   const now1 = W.picked ? (podiumLine(W) || `${PICKERS} picked ${W.final.p.name}, from ${W.final.city.name}.`)
     : W.allDone ? 'Every city has closed. The final is next.'
     : live0 ? liveSentence(W.live)
-    : nextUp ? `${nextUp.name} opens first, ${inMin(nextUp.start - W.now)}.` : '';
+    : nextUp ? (nextUp.held ? `${nextUp.name}’s doors are open; building starts soon.` : `${nextUp.name} opens first, ${inMin(nextUp.start - W.now)}.`) : '';
 
   const finalUp = cfg.order === 'live' && (W.picked || W.allDone);
   const order: string[] = cfg.order === 'live' && W.picked ? ['final', 'cities', 'how', 'prizes', 'questions'] : finalUp ? ['cities', 'final', 'how', 'prizes', 'questions'] : ['cities', 'final', 'how', 'prizes', 'questions'];
