@@ -11,3 +11,5 @@
    press can say why in the line above the list; drawn like a disabled key */
 .tf .oa-vb[data-off], .tf .oa-vote[data-off] { color: var(--pf-muted); cursor: default; }
 .tf .oa-vb[data-off] .oa-n { color: var(--pf-muted); }
+.oa-pv[data-off] { color: var(--pf-muted); cursor: default; }
+.tf-pass-said { margin: 8px 0 0; }
