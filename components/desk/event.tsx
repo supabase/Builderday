@@ -13,10 +13,8 @@ import { formatLine, formatProblem, rankUnit, type Format } from '@/lib/event/fo
 import { EVENT } from '@/lib/day-data';
 import { productNames } from '@/lib/reactions';
 import { at as at0 } from '@/lib/routes';
-import { useSecond } from './today';
 import { m } from 'motion/react';
 import { rootTimes } from '@/components/shared/moves';
-import { countdown } from '@/components/final/window';
 import { ord } from '@/lib/format';
 import { Sec, Status, usePress, useUnsaved, IconGo, More, type Ask } from './parts';
 import { dayText } from './events';
@@ -421,9 +419,9 @@ export function Final({ s, now, act, ask }: { s: DeskState; now: number; act: De
   const without = cities.filter((c) => !s.finalists.some((x) => x.city === c.id));
   return (
     <>
-      {!loading ? <TeamVote s={s} now={now} act={act} ask={ask} /> : null}
+      {!loading ? <TeamVote s={s} now={now} act={act} /> : null}
       <Sec title="Global winners" id="dk-fin-w" aside={shown ? 'On the site' : s.picks.length ? 'Not on the site yet' : 'Not entered'}>
-        <p className="dk-note">{cap(ev.f.pickers || 'the pickers')} choose the global 1st, 2nd and 3rd from the {ev.f.finalists * s.cities.length} finalists. Enter them below as they are decided; the site shows them only once you publish.</p>
+        <p className="dk-note">{s.can.pick ? 'Enter the global 1st, 2nd and 3rd from the ' + ev.f.finalists * s.cities.length + ' finalists; the site shows them, and the vote closes, once you publish.' : 'Jonny, Tomás and Dion pick the global 1st, 2nd and 3rd; the site shows them once they publish.'}</p>
         <ol className="dk-list de-wins">
           {[1, 2, 3].map((n) => {
             const p = at(n);
@@ -431,17 +429,17 @@ export function Final({ s, now, act, ask }: { s: DeskState; now: number; act: De
               <li key={n} className="dk-row">
                 <div className="dk-who de-win"><span className="de-place">{PLACE_WORD[n - 1]}</span><span><b>{p ? p.name : <span className="dk-dim">Not entered yet</span>}</b>{p ? <span className="de-sub">From {cityName(p.city)}</span> : null}</span>
                   <Status said={said} k={'clr' + n} /></div>
-                {p ? <div className="dk-acts"><More label={'More for ' + PLACE_WORD[n - 1]} items={[{ label: 'Clear ' + PLACE_WORD[n - 1], danger: true, off: busy === 'clr' + n, run: () => ask({ title: 'Clear ' + PLACE_WORD[n - 1] + '?', text: p.name + ' is no longer ' + PLACE_WORD[n - 1] + (shown ? ', on the desk and on the site.' : '.'), yes: 'Clear', danger: true, run: () => run('clr' + n, 'pick.clear', { event: ev.id, place: n }, () => PLACE_WORD[n - 1] + ' is cleared.') }) }]} /></div> : null}
+                {p && s.can.pick ? <div className="dk-acts"><More label={'More for ' + PLACE_WORD[n - 1]} items={[{ label: 'Clear ' + PLACE_WORD[n - 1], danger: true, off: busy === 'clr' + n, run: () => ask({ title: 'Clear ' + PLACE_WORD[n - 1] + '?', text: p.name + ' is no longer ' + PLACE_WORD[n - 1] + (shown ? ', on the desk and on the site.' : '.'), yes: 'Clear', danger: true, run: () => run('clr' + n, 'pick.clear', { event: ev.id, place: n }, () => PLACE_WORD[n - 1] + ' is cleared.') }) }]} /></div> : null}
               </li>
             );
           })}
         </ol>
-        <div className="dk-acts-row de-pub">
+        {s.can.pick ? <div className="dk-acts-row de-pub">
           {shown
             ? <button type="button" className="fm-b" disabled={busy === 'pub'} onClick={() => ask({ title: 'Take the winners off the site?', text: 'The site goes back to saying the winners are being picked.', yes: 'Take them off', danger: true, run: () => run('pub', 'picks.show', { event: ev.id, on: false }, () => 'The winners are off the site.') })}>Take off the site</button>
             : <button type="button" className="fm-b is-go" disabled={busy === 'pub' || !s.picks.length} aria-describedby={!s.picks.length ? 'de-pub-why' : undefined} onClick={() => ask({ title: 'Publish the winners?', text: s.picks.slice().sort((a, b) => a.place - b.place).map((p) => PLACE_WORD[p.place - 1] + ': ' + p.name).join(', ') + '. They show on the site for everyone from this moment.', yes: 'Publish', run: () => run('pub', 'picks.show', { event: ev.id, on: true }, () => 'The winners are on the site.') })}>Publish on the site</button>}
           {!shown && !s.picks.length ? <p className="dk-hint" id="de-pub-why">Enter at least one winner first.</p> : null}
-        </div>
+        </div> : <p className="dk-hint">Jonny, Tomás and Dion enter and publish the winners.</p>}
         <Status said={said} k="pub" />
       </Sec>
       {loading ? <p className="dk-note" aria-busy="true">Reading the finalists…</p> : (
@@ -461,14 +459,14 @@ export function Final({ s, now, act, ask }: { s: DeskState; now: number; act: De
                           <FinLinks e={e} />
                           {has ? <div className="dk-marks"><span className="is-on">Global {PLACE_WORD[has - 1]}{shown ? '' : ' · not published'}</span></div> : null}
                           <Status said={said} k={k} /></div>
-                        <div className={'dk-acts dk-podium de-podium' + (closed ? '' : ' is-wait')} role="group" aria-label={'Enter ' + e.name + ' as'} aria-describedby={closed ? undefined : why}>
+                        {s.can.pick ? <div className={'dk-acts dk-podium de-podium' + (closed ? '' : ' is-wait')} role="group" aria-label={'Enter ' + e.name + ' as'} aria-describedby={closed ? undefined : why}>
                           {[1, 2, 3].map((n) => {
                             const taken = at(n);
                             return <button key={n} type="button" className="dk-t" aria-pressed={has === n} disabled={busy === k || !closed || has === n}
                               onClick={() => ask({ title: 'Enter ' + e.name + ' as global ' + PLACE_WORD[n - 1] + '?', text: (taken ? 'It replaces ' + taken.name + '. ' : '') + (has ? 'It moves from ' + PLACE_WORD[has - 1] + '. ' : '') + (shown ? 'The site shows it at once.' : 'The site shows it once you publish.'), yes: 'Enter as ' + PLACE_WORD[n - 1],
                                 run: () => run(k, 'pick.set', { city: c.id, no: e.no, place: n }, () => e.name + ' is global ' + PLACE_WORD[n - 1] + '.') })}>{PLACE_WORD[n - 1]}</button>;
                           })}
-                        </div>
+                        </div> : null}
                       </li>
                     );
                   })}
@@ -485,7 +483,7 @@ export function Final({ s, now, act, ask }: { s: DeskState; now: number; act: De
 /* The vote on the finalists (2026-12-10): anyone who may vote on the city pages votes for up to FINAL_VOTES finalists on
    /final, one vote a project, once their place's voting has closed; here the admins see that ranking with who gave the
    votes, and may vote too. It guides the global 1st to 3rd below, which stay entered by hand. */
-function TeamVote({ s, now, act, ask }: { s: DeskState; now: number; act: DeskAct; ask: (a: Ask) => void }) {
+function TeamVote({ s, now, act }: { s: DeskState; now: number; act: DeskAct }) {
   const { busy, said, run } = usePress(act);
   const ev = evOf(s), shown = s.picksShown != null;
   const closed = new Set(s.cities.filter((c) => c.voteEnd != null && now >= c.voteEnd).map((c) => c.id));
@@ -516,16 +514,12 @@ function TeamVote({ s, now, act, ask }: { s: DeskState; now: number; act: DeskAc
       () => clear ? e.name + ' is no longer global ' + PLACE_WORD[p - 1] + '.' : e.name + ' is global ' + PLACE_WORD[p - 1] + (shown ? ', on the site now.' : '. Publish to show it on the site.'))
       .then(() => setMine((m) => { const n = { ...m }; delete n[k]; return n; }));
   };
-  /* the window, counted down by the desk's clock (a tick a second) */
-  const t = useSecond(now), w = s.finalWindow, open = !!w && w.state === 'open' && w.endsAt != null && t < w.endsAt;
-  const left_ms = open && w?.endsAt ? w.endsAt - t : 0;
-  const winText = !w || w.state === 'not' ? (w?.opensAt ? 'Scheduled' : 'Not open yet') : open ? 'Open · ' + countdown(left_ms) + ' left' : 'Closed';
+  /* the vote is open until the winners are published; only the people running the final pick and publish */
+  const open = !shown, pickOk = !!s.can.pick;
+  const winText = open ? 'Open until you publish' : 'Closed: the winners are published';
   return (
     <Sec title="Votes on the finalists" id="dk-fin-tv" aside={<span className="de-tnum" aria-live="off">{winText}</span>}>
-      <p className="dk-note">People vote on <a href={at0('/final')} target="_blank" rel="noopener noreferrer">the finalists’ page<span className="sr-only"> (opens in a new tab)</span></a> while it’s open, {FINAL_VOTES} votes each. Enter any finalist as 1st, 2nd or 3rd; the site shows them only once you publish.{waiting > 0 ? ' ' + waiting + (waiting === 1 ? ' place is' : ' places are') + ' still voting.' : ''}</p>
-      <VoteTimes key={(w?.state || 'none') + ':' + (w?.endsAt || 0)} w={w} t={t} open={open} ready={list.length > 0} busy={busy === 'win'} ask={ask}
-        send={(p, done) => run('win', 'finalvote.window', { event: ev.id, ...p }, () => done)} />
-      <Status said={said} k="win" />
+      <p className="dk-note">The Supabase team votes on <a href={at0('/final')} target="_blank" rel="noopener noreferrer">the finalists’ page<span className="sr-only"> (opens in a new tab)</span></a>, {FINAL_VOTES} votes each, until the winners are published.{pickOk ? ' Enter any finalist as 1st, 2nd or 3rd; the site shows them once you publish.' : ' Jonny, Tomás and Dion pick the winners.'}{waiting > 0 ? ' ' + waiting + (waiting === 1 ? ' place is' : ' places are') + ' still voting.' : ''}</p>
       {list.length ? (
         <ol className="dk-list de-tv">
           {list.map((e) => {
@@ -547,13 +541,13 @@ function TeamVote({ s, now, act, ask }: { s: DeskState; now: number; act: DeskAc
                     onClick={() => run(k, 'team.vote', { city: e.city, no: e.no, on: !e.mine }, () => e.mine ? 'Vote taken back.' : 'Voted for ' + e.name + '.')}>
                     {e.mine ? 'Voted' : 'Vote'}
                   </button>
-                  <span className="de-tv-pick" role="group" aria-label={'Enter ' + e.name + ' as'}>
+                  {pickOk ? <span className="de-tv-pick" role="group" aria-label={'Enter ' + e.name + ' as'}>
                     {[1, 2, 3].map((p) => (
                       <button key={p} type="button" className="dk-t" aria-pressed={has === p} disabled={busy === pk}
                         aria-label={(has === p ? 'Clear ' : 'Enter as ') + 'global ' + PLACE_WORD[p - 1] + ': ' + e.name}
                         onClick={() => pick(e, p, has)}>{PLACE_WORD[p - 1]}</button>
                     ))}
-                  </span>
+                  </span> : null}
                 </div>
               </m.li>
             );
@@ -561,71 +555,6 @@ function TeamVote({ s, now, act, ask }: { s: DeskState; now: number; act: DeskAc
         </ol>
       ) : <p className="de-none">No place has closed its voting yet.</p>}
     </Sec>
-  );
-}
-/* the vote's times. Not open: Opens (empty = now) and Closes, in the admin's own time, with two quick ends; scheduled: the
-   times, Change and Cancel; open: Closes can move, 15 more minutes, Close now. A time earlier than the start is the
-   next day (23:30 to 00:30) */
-function VoteTimes({ w, t, open, ready, busy, ask, send }: {
-  w: DeskState['finalWindow']; t: number; open: boolean; ready: boolean; busy: boolean; ask: (a: Ask) => void;
-  send: (p: Record<string, unknown>, done: string) => void;
-}) {
-  const hm = (x: number) => { const d = new Date(x); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
-  const later = (m: number) => hm(Math.ceil((t + m * 60000) / 300000) * 300000);
-  const scheduled = !!w && w.state === 'not' && w.opensAt != null && w.opensAt > t;
-  const [edit, setEdit] = useState(false), [from, setFrom] = useState(''), [to, setTo] = useState(() => open && w?.endsAt ? hm(w.endsAt) : later(30));
-  const [err, setErr] = useState('');
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g, ' ');
-  /* "hh:mm" today in the browser's zone, as ms; on or before `after`, the next day */
-  const when = (v: string, after: number) => { const [h, m] = v.split(':').map(Number); const d = new Date(t); d.setHours(h, m, 0, 0); let x = d.getTime(); if (x <= after) x += 86400000; return x; };
-  const submit = (e: FormEvent) => {
-    e.preventDefault(); setErr('');
-    if (!/^\d\d:\d\d$/.test(to)) { setErr('Give the time it closes.'); return; }
-    let opens: number | null = null;
-    if (!open && from) {
-      const [h, m] = from.split(':').map(Number), d = new Date(t); d.setHours(h, m, 0, 0); opens = d.getTime();
-      if (opens < t - 60000) { setErr('That start has passed. Leave it empty to open now.'); return; }
-    }
-    const base = open ? t : opens ?? t, ends = when(to, base);
-    /* on an open vote a time already gone today is a slip, not tomorrow: say so instead of closing in a day */
-    if (open) { const [h, mi] = to.split(':').map(Number), d = new Date(t); d.setHours(h, mi, 0, 0); if (d.getTime() <= t) { setErr('That time has passed. Use Close now to end it.'); return; } }
-    const next = new Date(ends).toDateString() !== new Date(t).toDateString() ? ' tomorrow' : '';
-    const words = open ? 'Close the vote at ' + hm(ends) + next + ' instead?' : opens ? 'Schedule the vote from ' + hm(opens) + ' to ' + hm(ends) + next + '?' : 'Open the vote now until ' + hm(ends) + next + '?';
-    ask({ title: words, text: open ? 'The countdown on the site moves with it.' : 'Anyone signed in can vote on the finalists’ page while it is open, and the home page shows the time left.' + (w && w.state === 'closed' ? ' Votes given before stay.' : ''),
-      yes: open ? 'Save' : opens ? 'Schedule' : 'Open now',
-      run: () => { setEdit(false); send({ opens, ends }, open ? 'It now closes at ' + hm(ends) + '.' : opens ? 'Scheduled for ' + hm(opens) + ' to ' + hm(ends) + '.' : 'The vote is open until ' + hm(ends) + '.'); } });
-  };
-  if (scheduled && !edit) return (
-    <div className="de-vt">
-      <p className="de-vt-now">Opens at <b className="de-tnum">{hm(w!.opensAt!)}</b>, closes at <b className="de-tnum">{hm(w!.endsAt!)}</b> <span className="dk-dim">({zone} time)</span></p>
-      <div className="dk-acts-row">
-        <button type="button" className="fm-b" disabled={busy} onClick={() => { setFrom(hm(w!.opensAt!)); setTo(hm(w!.endsAt!)); setEdit(true); }}>Change</button>
-        <button type="button" className="fm-b" disabled={busy} onClick={() => ask({ title: 'Cancel the scheduled vote?', text: 'Nothing opens at ' + hm(w!.opensAt!) + '. You can set new times after.', yes: 'Cancel it', danger: true, run: () => send({ cancel: true }, 'The scheduled vote is cancelled.') })}>Cancel it</button>
-      </div>
-    </div>
-  );
-  return (
-    <form className="de-vt" noValidate onSubmit={submit}>
-      {open ? <p className="de-vt-now">Closes at <b className="de-tnum">{w?.endsAt ? hm(w.endsAt) : ''}</b></p> : null}
-      <div className="de-vt-f">
-        {!open ? (
-          <div className="dk-f"><label className="dk-l" htmlFor="de-vt-a">Opens</label>
-            <input id="de-vt-a" className="fm-i" type="time" value={from} onChange={(e) => { setFrom(e.target.value); setErr(''); }} aria-describedby="de-vt-h" /></div>
-        ) : null}
-        <div className="dk-f"><label className="dk-l" htmlFor="de-vt-b">{open ? 'New close' : 'Closes'}</label>
-          <input id="de-vt-b" className="fm-i" type="time" required value={to} onChange={(e) => { setTo(e.target.value); setErr(''); }} aria-describedby="de-vt-h" aria-invalid={err ? true : undefined} /></div>
-        <div className="de-vt-q" role="group" aria-label="Quick close times">
-          {[30, 60].map((m) => <button key={m} type="button" className="dk-t" onClick={() => { const b = !open && from ? when(from, t - 86400000) : open && w?.endsAt ? w.endsAt : t; setTo(hm(Math.ceil((b + m * 60000) / 300000) * 300000)); setErr(''); }}>{(open ? '+' : 'Then ') + (m === 60 ? '1 hour' : m + ' min')}</button>)}
-        </div>
-      </div>
-      <p className="dk-hint" id="de-vt-h">{open ? 'Your time, ' + zone + '.' : 'Your time, ' + zone + '. Leave Opens empty to open now.'}{!ready && !open ? ' Finalists show once a place’s voting closes.' : ''}</p>
-      {err ? <p className="dk-status is-error" role="alert">{err}</p> : null}
-      <div className="dk-acts-row">
-        <button type="submit" className="fm-b is-go" disabled={busy || (!ready && !open)}>{open ? 'Save' : from ? 'Schedule' : w && w.state === 'closed' ? 'Open again' : 'Open now'}</button>
-        {open ? <button type="button" className="fm-b" disabled={busy} onClick={() => ask({ title: 'Close the vote now?', text: 'Nobody can vote or take a vote back after this. The votes so far stay, and you can open it again.', yes: 'Close the vote', danger: true, run: () => send({ close: true }, 'The vote is closed.') })}>Close now</button> : null}
-        {edit ? <button type="button" className="fm-b" onClick={() => setEdit(false)}>Keep as it was</button> : null}
-      </div>
-    </form>
   );
 }
 /* a finalist's page: its picture, and its scroll clip playing while a mouse is over the row (never under reduced motion;
@@ -657,4 +586,3 @@ function FinLinks({ e }: { e: Fin }) {
     </span>
   );
 }
-const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);

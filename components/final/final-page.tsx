@@ -23,7 +23,7 @@ import { at, routes } from '@/lib/routes';
 import { EVENT } from '@/lib/day-data';
 import type { Project } from '@/lib/data';
 import type { FinalBoard, FinalRow } from '@/lib/server/final-vote';
-import { countdown, useLocalTime, useWindow } from './window';
+import { useWindow } from './window';
 import { m } from 'motion/react';
 import { Moves, rootTimes } from '@/components/shared/moves';
 import '@/components/day/rank-view.css';
@@ -34,16 +34,9 @@ const EVERY = 5000;
 const tagLine = (keys: readonly string[]) => productNames(keys).map((n) => n.replace(/ /g, ' ')).join(' · ');
 const keyOf = (r: { city: string; no: number }) => r.city + ':' + r.no;
 
-/* the shared list (everyone's same answer, cached a moment at the edge) with this reader's own votes from their last
-   personal read laid over it */
-function withMine(own: FinalBoard, shared: FinalBoard): FinalBoard {
-  const by = new Map(own.rows.map((r) => [keyOf(r), r]));
-  return { ...shared, me: own.me, why: own.why, used: own.used, rows: shared.rows.map((r) => { const m = by.get(keyOf(r)); return { ...r, mine: !!m?.mine, own: !!m?.own }; }) };
-}
-
-async function call(init?: RequestInit, shared = false): Promise<{ board?: FinalBoard; error?: string }> {
+async function call(init?: RequestInit): Promise<{ board?: FinalBoard; error?: string }> {
   try {
-    const r = await fetch(at('/api/final' + (shared ? '?shared=1' : '')), { cache: 'no-store', credentials: 'same-origin', ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) } });
+    const r = await fetch(at('/api/final'), { cache: 'no-store', credentials: 'same-origin', ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) } });
     const j = await r.json().catch(() => null) as (FinalBoard & { error?: string }) | null;
     return r.ok && j ? { board: j } : { error: j?.error || 'That did not go through. Try again.' };
   } catch { return { error: 'No connection. Try again in a moment.' }; }
@@ -60,18 +53,17 @@ export function FinalPage({ initial }: { initial: FinalBoard }) {
   /* read again while in view; a read that lands during a press is dropped (the press's own answer wins) */
   useEffect(() => {
     let on = true;
-    /* the refresh reads the shared list only; this reader's own votes come with the page, a vote and a sign-in */
-    const read = async () => { if (document.hidden || pending.current) return; const r = await call(undefined, true); if (on && r.board && !pending.current) setBoard((b) => withMine(b, r.board!)); };
+    const read = async () => { if (document.hidden || pending.current) return; const r = await call(); if (on && r.board && !pending.current) setBoard(r.board); };
     const t = window.setInterval(read, EVERY);
     const vis = () => { if (!document.hidden) void read(); };
     document.addEventListener('visibilitychange', vis);
     return () => { on = false; window.clearInterval(t); document.removeEventListener('visibilitychange', vis); };
   }, []);
 
-  const left = Math.max(0, board.budget - board.used), win = useWindow(board.window), opensAt = useLocalTime(board.window.opensAt);
+  const left = Math.max(0, board.budget - board.used), win = useWindow(board.window);
   const vote = useCallback(async (r: FinalRow) => {
     const k = keyOf(r), on = !r.mine;
-    if (!win.open) { setSaid(win.state === 'not' ? 'The vote has not opened yet.' : 'The vote has closed.'); return; }
+    if (!win.open) { setSaid('The vote has closed: the winners are published.'); return; }
     /* signed out: the sign-in first (the same sheet as a city's Vote key), then the press goes on with the new board */
     if (board.me === 'out') {
       if (!forms) return;
@@ -99,7 +91,7 @@ export function FinalPage({ initial }: { initial: FinalBoard }) {
     pending.current--; setBusy((s) => { const n = new Set(s); n.delete(k); return n; });
     if (res.board) { if (!pending.current) setBoard(res.board); }
     else { setBoard((b) => flip(b, -1)); setSaid(res.error || 'Your vote was not saved. Try again.'); }
-  }, [board, left, forms, win.open, win.state, busy]);
+  }, [board, left, forms, win.open, busy]);
   /* a line about an earlier press clears once the vote opens or closes */
   const [seenState, setSeenState] = useState(win.state);
   if (seenState !== win.state) { setSeenState(win.state); setSaid(''); }
@@ -131,12 +123,10 @@ export function FinalPage({ initial }: { initial: FinalBoard }) {
       <section id="finalists" className="pf-part oa-part tf" aria-labelledby="tf-h">
         <div className="oa-rank-main">
           <h2 id="tf-h" className="pf-h">The finalists</h2>
-          <p className="pf-lede">Every city’s top 3 in one list. Vote for your three favourites. The Supabase team picks the winners.</p>
+          <p className="pf-lede">Every city’s top 3 in one list. Vote for your three favourites until the winners are published.</p>
           <Cells className="tf-cells" label="Vote status" cells={[
-            { k: 'Final vote', v: <Chip s={win.open ? 'open' : win.state === 'not' ? 'soon' : 'done'} word={win.open ? 'Open' : win.state === 'not' ? 'Not open yet' : 'Closed'} /> },
-            win.open ? { k: 'Closes in', v: countdown(win.left), live: true }
-              : win.state === 'not' ? { k: 'Opens at', v: board.window.opensAt == null ? 'Not set yet' : opensAt ? opensAt + ' your time' : '\u00a0' } : { k: 'Votes', v: 'Counted' },
-            { k: 'Votes left', v: board.me === 'ok' ? (win.open ? String(left) : '–') : 'Sign in to vote' },
+            { k: 'Final vote', v: <Chip s={win.open ? 'open' : 'done'} word={win.open ? 'Open' : 'Closed'} /> },
+            { k: 'Votes left', v: win.open ? String(left) : '–' },
             { k: 'Finalists', v: board.rows.length + (waiting ? ' so far' : '') },
           ]} />
           <div className="oa-tools">
@@ -214,7 +204,7 @@ function FinalPassBody({ r, p, open, full, busy, said, vote }: { r: FinalRow; p:
           : <Toggle className="oa-pv" pressed={r.mine} disabled={busy} aria-disabled={off || undefined} data-off={off ? '' : undefined} onPressedChange={vote} aria-label={(r.mine ? 'Take back your vote for ' : 'Vote for ') + r.name + ', ' + r.team + (r.team === 1 ? ' vote' : ' votes')}>
               <span className="oa-kw" aria-hidden="true"><span data-on={r.mine ? undefined : ''}>Vote</span><span data-on={r.mine ? '' : undefined}>Voted</span></span><span className="oa-pv-n oa-tab" aria-hidden="true">{r.team}</span>
             </Toggle>}
-        <span className="oa-pv-side">{r.own ? 'Your project' : !open ? 'The final vote is not open' : r.team === 1 ? '1 vote in the final' : r.team + ' votes in the final'}</span>
+        <span className="oa-pv-side">{r.own ? 'Your project' : !open ? 'The vote has closed' : r.team === 1 ? '1 vote in the final' : r.team + ' votes in the final'}</span>
       </div>
       {said ? <p className="oa-pv-side tf-pass-said" role="status">{said}</p> : null}
       <div className="oa-pass-links">

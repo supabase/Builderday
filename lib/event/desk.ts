@@ -71,7 +71,7 @@ export type DeskState = {
   me: { email: string; name: string | null; super: boolean; roles: { role: RoleKind; event: string | null; city: string | null; budget: number }[] };
   /* the events this person sees, the one open (null: the list of events) and the place open in it (null: the event) */
   events: DeskEvent[]; event: string | null;
-  city: string | null; cities: DeskCity[]; can: { host: boolean; scout: boolean; super: boolean; admin: boolean; test?: boolean };
+  city: string | null; cities: DeskCity[]; can: { host: boolean; scout: boolean; super: boolean; admin: boolean; test?: boolean; pick?: boolean };
   /* the event's places at a glance (the event's Overview) and its finalists (Final) */
   overview: DeskPlace[]; finalists: DeskFinalist[];
   /* a scout's own scouting in this place: a budget (used, and per project) or their scores per project and criterion */
@@ -94,8 +94,8 @@ export type DeskState = {
   picks: DeskPick[]; picksShown: number | null;
   /* the one looking's own team votes on the finalists: how many they have given (Final tab, an admin's read) */
   teamUsed?: number;
-  /* when the vote on /final is open (Final tab): not yet, open until endsAt, or closed */
-  finalWindow?: { state: 'not' | 'open' | 'closed'; opensAt: number | null; endsAt: number | null; now: number };
+  /* whether the vote on /final is open (Final tab): open until the winners are published */
+  finalWindow?: { state: 'open' | 'closed'; closedAt: number | null };
   mail: 'resend' | 'outbox'; devCodes: boolean;
   /* true when the server holds a Luma key: the Guests screen offers Sync from Luma for a city with its event set */
   luma: boolean;

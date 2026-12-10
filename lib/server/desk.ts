@@ -23,7 +23,8 @@ import { dayGate, forgetGate } from './gate';
 import { replaceEditorKey } from './repo-key';
 import { applyGuest, lumaCheckIns, type CityLite } from './registrations';
 import type { DeskState, DeskGuest, DeskEntry, DeskCity, DeskPerson, DeskOutbox, DeskLog, DeskScene, DeskEvent } from '@/lib/event/desk';
-import { finalVote, finalWindow, setFinalWindow } from './final-vote';
+import { finalVote, finalWindow, isPicker } from './final-vote';
+import { isStaff } from '@/lib/signin';
 import { events, eventById, forgetEvents, placeEvents as placeMap } from './events';
 import { makeEvent, makePlace, removePlace, offsetIn, zoneOK } from './places';
 import { calendarEvents } from './luma';
@@ -167,7 +168,7 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
   const n = (r: Row | undefined, k: string) => Number(r?.[k] || 0);
   const state: DeskState = {
     me: { email: d.person.email, name: d.person.name, super: d.super, roles: d.roles.map((r) => ({ role: r.role, event: r.event, city: r.city, budget: r.budget })) },
-    events: list, event: evId, city: cur, cities: mine, can: { host, scout, super: d.super, admin: isAdmin,
+    events: list, event: evId, city: cur, cities: mine, can: { host, scout, super: d.super, admin: isAdmin, pick: isPicker(d.person.email),
       /* Builder Day's hosts and admins may open the test run (lib/test-run.ts); not from a run-through's own desk */
       test: !RUN && (d.super || d.roles.some((r) => (r.role === 'admin' || r.role === 'host') && r.event === EVENT.id)) },
     overview: [], finalists: [], scouting: null, supers: ((supers.data || []) as Row[]).map((r) => personOf(r, new Map())),
@@ -296,7 +297,7 @@ const NEEDS: Record<string, Need> = {
   'scene.add': 'host', 'scene.update': 'host', 'scene.move': 'host', 'scene.remove': 'host',
   'scout.vote': 'scout-or-host', 'scout.score': 'scout-or-host',
   'import.all': 'admin', 'clock.end': 'super', 'city.update': 'admin', 'role.add': 'admin', 'role.remove': 'admin', 'role.again': 'admin', 'scout.add': 'host', 'scout.remove': 'host', 'host.add': 'host', 'host.remove': 'host', 'switch': 'admin',
-  'pick.set': 'admin', 'pick.clear': 'admin', 'team.vote': 'admin', 'finalvote.window': 'admin', 'picks.show': 'admin', 'outbox.retry': 'admin', 'event.update': 'admin', 'place.add': 'admin', 'place.remove': 'admin', 'luma.events': 'admin',
+  'pick.set': 'admin', 'pick.clear': 'admin', 'team.vote': 'admin', 'picks.show': 'admin', 'outbox.retry': 'admin', 'event.update': 'admin', 'place.add': 'admin', 'place.remove': 'admin', 'luma.events': 'admin',
   'gate.set': 'super', 'event.create': 'super', 'event.archive': 'super',
 };
 
@@ -338,6 +339,9 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
   if ((needNow === 'host' || needNow === 'scout-or-host') && !city) return { ok: false, error: 'Choose a place first.', status: 400 };
   if (!allowed(d, needNow, event, city)) return { ok: false, error: needNow === 'super' ? 'Only a super admin can do that.' : needNow === 'admin' ? 'Only an admin of this event can do that.' : 'Only a host for this place can do that.', status: 403 };
   const evRec = event ? await eventById(event) : null;
+  /* the final is run by its named pickers only (final-vote.ts FINAL_PICKERS); its vote is the Supabase team's */
+  if (['pick.set', 'pick.clear', 'picks.show'].includes(a.action) && !isPicker(d.person.email)) return { ok: false, error: 'Only the people running the final can do that.', status: 403 };
+  if (a.action === 'team.vote' && !isStaff(d.person.email)) return { ok: false, error: 'The vote on the finalists is for Supabase accounts.', status: 403 };
 
   switch (a.action) {
     case 'import.preview':
@@ -733,13 +737,6 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
        of a place whose voting has closed. Taking a vote back is always allowed. Nothing about it reaches the site */
     case 'team.vote': {
       const r = await finalVote({ id: d.person.id, may: true }, city!, Number(a.no), a.on !== false, event!);
-      return r.ok ? { ok: true } : r;
-    }
-    /* the vote's window on /final: open for a.open minutes, a.more minutes on, or a.close */
-    case 'finalvote.window': {
-      const set = a.ends != null ? { opens: a.opens == null || a.opens === '' ? null : Number(a.opens), ends: Number(a.ends) } : undefined;
-      const r = await setFinalWindow(event!, d.person.id, { set, more: a.more as number | undefined, close: a.close === true, cancel: a.cancel === true });
-      if (r.ok) await log(d, a.close ? 'close the final vote' : a.cancel ? 'cancel the final vote' : a.more != null ? 'add time to the final vote' : 'set the final vote times', null, null, { opens: a.opens, ends: a.ends, more: a.more }, event);
       return r.ok ? { ok: true } : r;
     }
     case 'pick.clear': {
