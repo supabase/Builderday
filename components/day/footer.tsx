@@ -46,10 +46,10 @@ export function lastLine(W: HomeWorld): string {
     const build = W.live.filter((x) => x.state === 'build').map((x) => x.name), last = W.live.filter((x) => x.state === 'vote' && x.entries).map((x) => x.name);
     const said = (build.length ? listOf(build) + (build.length === 1 ? ' is' : ' are') + ' building now. ' : '') + (last.length ? listOf(last) + (last.length === 1 ? ' is in its' : ' are in their') + ' last votes. ' : '');
     const n = W.live.length, open = said || (n === 1 ? W.live[0].name + ' is open now. ' : NUM[n] + ' cities are open now: ' + listOf(W.live.map((x) => x.name)) + '. ');
-    return open + (next ? next.name + ' opens next, ' + at + '.' : 'It is the last city of the day.');
+    return open + (next ? (next.held ? next.name + '’s doors are open; building starts soon.' : next.name + ' opens next, ' + at + '.') : 'It is the last city of the day.');
   }
-  if (!W.done.length) return 'The day has not started. ' + (next ? next.name : CITIES[0].name) + ' opens first, ' + at + '.';
-  return (CITIES.length === 1 ? CITIES[0].name + (W.done.length ? ' has closed. ' : ' is still to close. ') : W.done.length + ' of ' + CITIES.length + ' cities have closed. ') + (next ? next.name + ' opens next, ' + at + '.' : '');
+  if (!W.done.length) return next?.held ? next.name + '’s doors are open; building starts soon.' : 'The day has not started. ' + (next ? next.name : CITIES[0].name) + ' opens first, ' + at + '.';
+  return (CITIES.length === 1 ? CITIES[0].name + (W.done.length ? ' has closed. ' : ' is still to close. ') : W.done.length + ' of ' + CITIES.length + ' cities have closed. ') + (next ? (next.held ? next.name + '’s doors are open; building starts soon.' : next.name + ' opens next, ' + at + '.') : '');
 }
 
 /* true once the page has loaded in a browser: the local times wait for it */
