@@ -30,6 +30,8 @@ const TOOL = /\[bot\]|\bbot\b|cursor|\bv0\b|lovable|bolt|replit|jules|github-act
 /* code a person wrote, by its file; lockfiles, builds, pictures and fonts never count */
 const SOURCE = /\.(tsx?|jsx?|mjs|cjs|vue|svelte|astro|py|rb|go|rs|java|kt|swift|dart|php|cs|sql|css|scss|html)$/i;
 const NOT_SOURCE = /(^|\/)(node_modules|dist|build|out|\.next|\.nuxt|\.svelte-kit|vendor|public|static|assets|coverage)\/|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?)$|\.min\.(js|css)$/i;
+/* a page's own source, where a script link or a client file names Supabase */
+const PAGE_SRC = /\.(html?|jsx?|tsx?|mjs|vue|svelte|astro|py)$/i;
 const MANIFEST = /(^|\/)(package\.json|requirements\.txt|pyproject\.toml|go\.mod|Cargo\.toml|pubspec\.yaml|Gemfile|composer\.json|Package\.swift|deno\.json)$/;
 /* platforms whose bare address says nothing (the Wayback Machine has them from years ago) */
 const PLATFORM = /^(vercel\.app|netlify\.app|github\.io|pages\.dev|onrender\.com|railway\.app|fly\.dev|replit\.app|lovable\.app|bolt\.new|web\.app|firebaseapp\.com|herokuapp\.com|surge\.sh)$/i;
@@ -190,10 +192,15 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
         const L = (e.products as string[] | null)?.length ? null : await gh<{ tree?: { path: string; type: string }[] }>(base + '/git/trees/HEAD?recursive=1');
         const paths = (L?.json?.tree || []).map((f) => f.path).filter((p) => !/(^|\/)node_modules\//.test(p));
         if (L?.json) {
-          repoUses = paths.some((p) => /(^|\/)supabase\/(config\.toml|migrations\/|functions\/)/.test(p));
+          /* its folder, or a file named after it (supabase-config.js, supabaseClient.ts) */
+          repoUses = paths.some((p) => /(^|\/)supabase\/(config\.toml|migrations\/|functions\/)/.test(p) || /supabase/i.test(p.split('/').pop() || ''));
           if (!repoUses) {
-            const files = paths.filter((p) => MANIFEST.test(p)).sort((a, b) => a.split('/').length - b.split('/').length).slice(0, 4);
-            for (const f of files) { const t = await ghRaw(rn.owner, rn.name, g.default_branch || 'main', f); if (t && /supabase/i.test(t)) { repoUses = true; break; } }
+            const depth = (a: string, b: string) => a.split('/').length - b.split('/').length;
+            const files = paths.filter((p) => MANIFEST.test(p)).sort(depth).slice(0, 4);
+            /* a page that loads Supabase from a script link has no package (owner, 2026-12-10: plain HTML and JS projects
+               were flagged): a few of its own pages and scripts near the top are read too */
+            const pages = paths.filter((p) => PAGE_SRC.test(p) && !/\.min\./.test(p) && !/(^|\/)(dist|build|out|\.next|vendor|coverage)\//.test(p) && p.split('/').length <= 3).sort(depth).slice(0, 6);
+            for (const f of [...files, ...pages]) { const t = await ghRaw(rn.owner, rn.name, g.default_branch || 'main', f); if (t && /supabase/i.test(t)) { repoUses = true; break; } }
           }
         }
       } else add('unchecked', 'GitHub’s push log could not be read at ' + hhmm(now) + '.');
