@@ -20,15 +20,15 @@ export type DeskGuest = { person: string; email: string; name: string; source: '
 export type DeskDeleted = { id: string; no: number | null; name: string; by: string; votes: number; at: number };
 export type DeskEntry = {
   no: number; slug: string; name: string; pitch: string; url: string; repo: string; picture: string | null; pictureFrom: string | null; via: string;
-  by: string; byEmail: string; flags: string[]; hidden: boolean;
+  by: string; byEmail: string; hidden: boolean;
   /* held: not public yet (waiting on its first check, or on a host); finalRank: the host's 1st to 3rd once voting has closed */
   held: boolean; fin: number | null; created: number; votes: number; scout: number;
   /* the scouts' scores: their sum over every scout and criterion, and how many scouts scored */
   scoreSum: number; scoreN: number; reached: number; city: string;
   /* the host's order inside a tie at the top, once voting has closed (1 first); null or absent: not placed */
   tie?: number | null;
-  /* what the outside world says about it (lib/server/checks.ts), and its votes without the flagged ones */
-  check?: DeskCheck | null; votesClean?: number;
+  /* what the outside world says about it (lib/server/checks.ts) */
+  check?: DeskCheck | null;
   /* the page's scroll clip, its icon and the Supabase products it called (the capture) */
   clip?: string | null; favicon?: string | null; products?: string[];
   /* pending: the latest submit while it is checked or waits for a host (an edit of a shown entry keeps the shown
@@ -57,7 +57,11 @@ export type DeskEvent = {
 /* one place on the event's overview; entries, votes and leader come only with the standings (null and undefined until then) */
 type DeskPlace = { id: string; listed: number; inRoom: number; entries: number | null; votes: number | null; leader?: string | null; editors: number };
 /* a finalist: the top N of a place, by the event's format */
-type DeskFinalist = { no: number; name: string; city: string; by: string; value: number; place: number; picture: string | null; url: string; repo: string; clip: string | null; products: string[] };
+type DeskFinalist = { no: number; name: string; city: string; by: string; value: number; place: number; picture: string | null; url: string; repo: string; clip: string | null; products: string[];
+  /* the Supabase team's vote (Final tab, an admin's read): its count, who gave it, and whether the one looking did */
+  team?: number; voters?: string[]; mine?: boolean };
+/* how many finalists each member of the Supabase team may vote for, one vote a project */
+export const TEAM_VOTES = 3;
 export type DeskOutbox = { id: string; to: string; template: string; city: string | null; status: string; error: string; at: number; link: string; code: string };
 export type DeskLog = { id: number; what: string; city: string | null; target: string; at: number; who: string };
 export type DeskScout = { id: string; email: string; name: string | null; signedIn: boolean; budget: number };
@@ -88,6 +92,8 @@ export type DeskState = {
   people: DeskPerson[]; outbox: DeskOutbox[]; log: DeskLog[];
   /* the Supabase team's global 1st to 3rd, and when they went on the site (null: not yet) */
   picks: DeskPick[]; picksShown: number | null;
+  /* the one looking's own team votes on the finalists: how many they have given (Final tab, an admin's read) */
+  teamUsed?: number;
   mail: 'resend' | 'outbox'; devCodes: boolean;
   /* true when the server holds a Luma key: the Guests screen offers Sync from Luma for a city with its event set */
   luma: boolean;
@@ -101,22 +107,6 @@ export type DeskState = {
 type DeskPick = { place: number; no: number; name: string; city: string; at: number };
 
 export type ImportPreview = { fresh: number; already: number; elsewhere: number; bad: number; badList: string[]; skipped: number; repeats: number };
-
-/* the flags, in words for the desk */
-export const FLAG_WORDS: Record<string, string> = {
-  'one-address': 'Many new voters from one address in a minute',
-  'new-accounts': 'Votes from supabase.com accounts made that day',
-  'single-votes': 'Most voters voted for this project only',
-  'throwaway': 'Votes from throwaway email domains',
-  'plus-copies': 'Votes from +tag copies of one address',
-  'fork': 'A fork of an older repository',
-  'push': 'One push carries most of the code',
-  'dates': 'Commit dates from before the start',
-  'demo': 'The live link did not answer',
-  'supabase': 'No sign of Supabase in the repository',
-  'no-repo': 'No repository given',
-  'key': 'The builder’s editor line was in the repository (replaced; they were told)',
-};
 
 /* the host's one next thing, in order through the day */
 export type Next = { key: string; label: string; hint: string };

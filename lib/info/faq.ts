@@ -30,11 +30,11 @@ export const FAQ: Group[] = [
   },
   {
     id: 'submitting', title: 'Submitting', items: [
+      { q: 'What do I submit?', a: ['A functional app, deployed. Two links: the public URL where your app runs (like my-app.vercel.app), and its public GitHub repo.', 'Not a video, slides or a design file. The platform records the video for you.'] },
       { q: 'Where do I submit?', a: ['On the Builder Day platform, at [supabase.com/builderday](/). You sign in with your Supabase account.'] },
       { q: 'Can I submit from my AI agent?', when: 'mcp', a: ['Yes. You can install the Builder Day MCP from the [Get ready](/#ready) section on the site, and then submit from Claude, Codex or whichever agent you use. It is optional, and you can set it up days before.'] },
       { q: 'Do I have to check in to take part?', a: ['To submit a project, yes. Checking in at the door is what allows you to submit. You can vote without checking in.'] },
       { q: 'What if my Supabase email is different from the one I registered with?', a: ['You connect them once. Your account page has a link for this: enter the email you used on Luma, we send you a six digit code, and you enter it. That email is then saved as your second email. You still sign in with Supabase every time, but now the platform knows who you are.', 'This only works with an email that is registered for one of the cities. If it is not, the page tells you right away instead of sending a code. Your host can also add you by hand on the day.'] },
-      { q: 'What do I submit?', a: ['Three things: the public URL of your project, your GitHub repo, and your Supabase account connected, with the Supabase project you used.'] },
       { q: 'Can I submit a localhost URL?', a: ['No, your project has to be online. If you have never done this, ask your AI tool to deploy it to Vercel or Netlify, and ask a co-host for help.'] },
       { q: 'Can my repo be private?', a: ['No, it has to be public. We cannot check a private repo, so we cannot accept one.'] },
       { q: 'Do I need a demo video or slides?', a: ['No. The platform records a video of your site automatically.'] },
@@ -50,6 +50,7 @@ export const FAQ: Group[] = [
       { q: 'Who can vote?', a: ['You, and everyone else in the room. A few of them are scouts, and their votes count for more.'] },
       { q: 'How does voting work?', a: ['You get up to 10 votes. You can give only one vote to each project, so you choose up to 10 different projects, and each of your votes is worth 1 point.', '10 is a maximum, not a task. Use as many as you want.'] },
       { q: 'Can I vote for my own project?', a: ['No. The platform does not let you.'] },
+      { q: 'Can I ask people to vote for my project?', a: ['You can share your project as much as you want, but do not pressure people to vote. Asking for votes seat by seat, trading votes, or asking someone to show who they voted for is not allowed.', 'Hosts can remove projects that break this rule.'] },
       { q: 'Who are the scouts?', a: ['A small group of invited people in each city. They vote like everyone else: up to 10 votes, one per project. The only difference is that each of their votes is worth 5 points.', 'We do not say who they are, and your host will not tell you.'] },
       { q: 'Why are there scouts?', a: ['So that the best projects reach the top 3, whoever built them.', 'Scouts look at every project, not only the ones people are talking about. From minute 60, when the leaderboard is on the big screen, they go through the projects that are not in the top 10.', 'So if you are not in the top 10 at minute 60, you are not out. A few scout votes move a project a long way.'] },
       { q: 'Do the judges vote?', a: ['No. The judges do not vote on the leaderboard. They hear the top 3 pitch and pick the city winner.'] },

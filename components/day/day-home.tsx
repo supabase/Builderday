@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { nowOf, sched } from '@/lib/day-data';
 import { moments as homeMoments, pageVars, DEF as HOME_DEF, type HomeCfg } from '@/lib/home';
 import { realMinute } from '@/lib/clock';
+import { serverNow } from '@/lib/server-clock';
 import { FRAME } from '@/components/shared/page-parts';
 import { hhmm } from '@/lib/format';
 import { clampParts, partsVars, type PartsCfg } from '@/components/board/config';
@@ -224,7 +225,7 @@ export function DayHome({ saved, parts, q, page, live }: {
         <DayAdmin name="day-home" storeKey="lab-day-home-saved" saveOut={saveOut} measureKey={[cfg.dir, cfg.hero, cfg.worst, cfg.final, cfg.fastext].join('|')}
           closed={demo} tab={demo ? 'Sample day' : 'Admin'} title={demo ? 'Home: sample day' : 'Home: admin'} cfg={{ ...cfg, seed: day.seed }} bounds={bounds} choices={CHOICES} groups={GROUPS} set={set} moments={ms} momentIdx={cur} out={out}
           optionLabel={(k, v) => (k === 'mix' ? MIXL[v] : k === 'gMode' ? GML[v] : k === 'list' ? LISTL[v] : LABELS[v]) || v} railLabel={(s) => LABELS[String(s.dir)] + ', ' + String(s.final)}
-          apply={(s) => setCfg((c) => ({ ...c, ...(s as Partial<DayHomeCfg>) }))} now={demo ? undefined : () => { setPin(null); set('t', realMinute(Date.now())); }}
+          apply={(s) => setCfg((c) => ({ ...c, ...(s as Partial<DayHomeCfg>) }))} now={demo ? undefined : () => { setPin(null); set('t', realMinute(serverNow())); }}
           layout={demo ? null : { modes: DIRS, mode: cfg.dir, setMode: (m) => set('dir', m), replay: () => clock.set(cfg.t) }}>
           {cfg.dir === 'mix' && cfg.hero !== 'news' ? <Scenes day={day} now={bm} pin={pin} onAir={onAirE} go={(m, p) => { setPin(p); set('t', m); }} /> : null}
         </DayAdmin>

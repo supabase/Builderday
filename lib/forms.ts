@@ -11,6 +11,16 @@ export function emailOK(v: string): boolean { return /^[^\s@]+@[^\s@]+\.[^\s@]{2
 export function withScheme(v: string): string { v = String(v).trim(); return v && !/^[a-z][a-z0-9+.-]*:\/\//i.test(v) ? 'https://' + v : v; }
 export function urlOK(v: string): boolean { try { const u = new URL(withScheme(v)); return (u.protocol === 'https:' || u.protocol === 'http:') && /\.[a-z]{2,}$/i.test(u.hostname); } catch { return false; } }
 export function githubOK(v: string): boolean { try { const u = new URL(withScheme(v)); return /^(www\.)?github\.com$/i.test(u.hostname) && /^\/[\w.-]+\/[\w.-]+/.test(u.pathname); } catch { return false; } }
+/* the app link must be where the app runs: people paste their repo, a video or a doc there instead. The reason, or '' */
+export function notAnApp(v: string): string {
+  let u: URL; try { u = new URL(withScheme(v)); } catch { return ''; }
+  const h = u.hostname.toLowerCase().replace(/^www\./, '');
+  if (/^(localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\])$/.test(h)) return 'A localhost link only works on your computer. Deploy your app and paste its public link.';
+  if (h === 'github.com' || h === 'gitlab.com' || h === 'bitbucket.org') return 'That is your code. Paste the link where your app runs, like https://my-app.vercel.app. The repo goes in the next field.';
+  if (/(^|\.)(youtube\.com|youtu\.be|loom\.com|vimeo\.com)$/.test(h)) return 'That is a video. Paste the link where your app runs, like https://my-app.vercel.app. We record the video for you.';
+  if (/(^|\.)(docs\.google\.com|drive\.google\.com|figma\.com|canva\.com|notion\.so|notion\.site)$/.test(h)) return 'That is a document or a design. Paste the link where your app runs, like https://my-app.vercel.app.';
+  return '';
+}
 /* a time in the city's own clock with UTC beside it, as the page around the sheet says it; UTC alone without an offset */
 export function atCity(d: Date | string | number, off?: number): string {
   const x = d instanceof Date ? d : new Date(d); if (isNaN(x.getTime()) || off == null || off === 0) return utc(d);
@@ -29,7 +39,7 @@ export const CHECKS: Record<FieldName, (v: string | boolean) => string> = {
   name: (v) => String(v).trim() ? '' : 'Add a project name.',
   pitch: (v) => String(v).trim() ? '' : 'Add a one-line pitch. Say what it does in one sentence.',
   repo: (v) => !String(v).trim() ? 'Add the link to the GitHub repo.' : githubOK(String(v)) ? '' : 'Use the GitHub link to the repo, like https://github.com/you/project.',
-  demo: (v) => !String(v).trim() ? 'Add the link where your project runs, so people can try it.' : urlOK(String(v)) ? '' : 'Check the link to your app. Use a full address, like https://my-app.vercel.app.',
+  demo: (v) => !String(v).trim() ? 'Add the link where your project runs, so people can try it.' : !urlOK(String(v)) && !notAnApp(String(v)) ? 'Check the link to your app. Use a full address, like https://my-app.vercel.app.' : notAnApp(String(v)),
   video: (v) => !String(v).trim() || urlOK(String(v)) ? '' : 'Check the video link. Use a full address, like https://youtu.be/abc123.',
   rules: (v) => v ? '' : 'Tick the box to submit.',
 };
@@ -37,13 +47,18 @@ export const CHECKS: Record<FieldName, (v: string | boolean) => string> = {
    description cut at a word. A page with no title gets a number instead ("Entry 12": the twelfth in its city), never
    the repository's name. Pure, for the form's line and the server's save alike. */
 export function nameFrom(title: string): string {
-  const t = title.trim(), first = t.split(/\s[|·–—-]\s/)[0].trim();
-  return (first || t).slice(0, 40).trim();
+  const t = wellFormed(title).trim(), first = t.split(/\s[|·–—-]\s/)[0].trim();
+  return cut(first || t, 40).trim();
 }
 export const entryName = (n: number) => 'Entry ' + n;
 export function pitchFrom(desc: string, max: number): string {
-  const d = desc.trim(); return d.length > max ? d.slice(0, max - 1).replace(/\s+\S*$/, '') + '…' : d;
+  const d = wellFormed(desc).trim(); return [...d].length > max ? cut(d, max - 1).replace(/\s+\S*$/, '') + '…' : d;
 }
+/* text from someone's page, cut by whole characters: slice() counts halves of an emoji, and half an emoji left at the
+   end is text the database refuses as JSON (a title ending in 👑 at character 40 did that) */
+export const cut = (s: string, n: number) => [...s].slice(0, n).join('');
+/* half an emoji (a lone surrogate) anywhere in the text: dropped */
+export const wellFormed = (s: string) => s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
 
 /* ---------------- share ---------------- */
 export type ShareProject = { name: string; pitch?: string; handle?: string; city?: string; cityName?: string; slug?: string; url?: string; rank?: number | null; votes?: number | null; picture?: string | null };

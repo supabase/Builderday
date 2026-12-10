@@ -5,6 +5,7 @@ import { CITIES, EPOCH, EVENT, sched } from '@/lib/day-data';
 import { VoteToasts } from '@/components/air/vote-toast';
 import { noVotesLeft, slugOf, votesLeft, type CityWorld, type Row, type Votes } from '@/lib/city';
 import { realMinute } from '@/lib/clock';
+import { serverNow } from '@/lib/server-clock';
 import { hhmm } from '@/lib/format';
 import { clampParts, partsVars, type PartsCfg } from '@/components/board/config';
 import { HeaderRow } from '@/components/board/header-row';
@@ -16,7 +17,7 @@ import { cityAt, cityWord, homeAt, wireItems, CODE, type Day } from '@/component
 import type { HomeWorld } from '@/lib/home';
 import { useForms } from '@/components/forms/forms-provider';
 import type { VoteSide } from '@/components/air/city';
-import { sayVote, store, useScouted, useScouting, useVotes } from '@/components/forms/store';
+import { sayVote, store, useMe, useScouted, useScouting, useVotes } from '@/components/forms/store';
 import { YouLine } from '@/components/forms/you-line';
 import { liveCityWorld, liveHome, marksOf, useSnapshots } from '@/lib/source';
 import type { CitySnap, DaySnap } from '@/lib/event/snapshot';
@@ -115,7 +116,7 @@ export function DayCity({ saved, parts, q, page, live }: {
   const GROUPS: Group[] = [
     { name: 'Vote chart (hero) and podium', knobs: [{ k: 'ch_mode', kind: 'select', label: 'Chart' }, { k: 'ch_look', kind: 'select', label: 'Lines look' }, { k: 'ch_ghost', kind: 'range', label: 'Hidden minutes’ ink (calm)' }, { k: 'ch_dot', kind: 'range', label: 'Dot size (calm)' }, { k: 'ch_ease', kind: 'range', label: 'Minutes between points (how)' }, { k: 'ch_tape', kind: 'select', label: 'While counts hide: vote tape' }, { k: 'ch_tapeLines', kind: 'range', label: 'Tape lines' }, { k: 'ch_podium', kind: 'select', label: 'Ranking’s top 3' }, { k: 'ch_chips', kind: 'select', label: 'Top 3 line ends as cards' }, { k: 'ch_hover', kind: 'select', label: 'Pointing at a line' }, { k: 'ch_readout', kind: 'select', label: 'Readout at the minute' }, { k: 'ch_rest', kind: 'select', label: 'Lines past the top' }, { k: 'ch_snap', kind: 'range', label: 'Snap to a line, rows' }, { k: 'ch_fade', kind: 'range', label: 'Other lines while one is picked' }, { k: 'ch_pre', kind: 'select', label: 'Before the city opens' }, { k: 'ch_n', kind: 'range', label: 'Entries shown' }, { k: 'ch_nPhone', kind: 'range', label: 'Entries on a phone' }, { k: 'ch_full', kind: 'range', label: 'Lines at full ink' }, { k: 'ch_dim', kind: 'range', label: 'The rest’s ink' }, { k: 'ch_span', kind: 'select', label: 'Time span' }, { k: 'ch_tail', kind: 'range', label: 'Hidden minutes kept (auto)' }, { k: 'ch_from', kind: 'range', label: 'First minute drawn (fixed)' }, { k: 'ch_cell', kind: 'range', label: 'Cell size' }, { k: 'ch_hatch', kind: 'range', label: 'Hidden minutes hatch' }, { k: 'ch_turn', kind: 'range', label: 'Columns a place change takes' }, { k: 'ch_strip', kind: 'range', label: 'Arrivals strip rows' }, { k: 'ch_label', kind: 'select', label: 'Labels' }, { k: 'ch_print', kind: 'range', label: 'First print, ms' }] },
     { name: 'Time', knobs: [{ k: 't', kind: 'range', label: 'Time' }, { k: 'live', kind: 'toggle', label: 'Clock runs' }, { k: 'speed', kind: 'range', label: 'Seconds a second' }, { k: 'worst', kind: 'toggle', label: 'Worst content' }] },
-    { name: 'On air (Facing)', knobs: [{ k: 'bars', kind: 'select', label: 'Vote bars' }, { k: 'top', kind: 'select', label: 'Top three' }, { k: 'cut', kind: 'select', label: 'The cut' }, { k: 'trail', kind: 'select', label: 'Trail after a move' }, { k: 'gauge', kind: 'select', label: 'Votes to the final, on 4th' }, { k: 'you', kind: 'select', label: 'Your own row' }, { k: 'rowsFirst', kind: 'range', label: 'Rows before “Print all”' }] },
+    { name: 'On air (Facing)', knobs: [{ k: 'bars', kind: 'select', label: 'Vote bars' }, { k: 'top', kind: 'select', label: 'Top three' }, { k: 'cut', kind: 'select', label: 'The cut' }, { k: 'trail', kind: 'select', label: 'Trail after a move' }, { k: 'gauge', kind: 'select', label: 'Votes to the final, on 4th' }, { k: 'you', kind: 'select', label: 'Your own row' }, { k: 'rowsFirst', kind: 'range', label: 'Rows before “Show all”' }] },
     { name: 'Direction', knobs: [{ k: 'dir', kind: 'select', label: 'First screen' }, { k: 'pylon', kind: 'toggle', label: 'Pylon' }, { k: 'spark', kind: 'toggle', label: 'A spark per board row' }, { k: 'rows', kind: 'range', label: 'Rows before “Show all”' }, { k: 'how', kind: 'toggle', label: 'How it works and the prize block' }] },
     { name: 'Pictures', knobs: [{ k: 'pics', kind: 'select', label: 'Pictures' }, { k: 'thumbW', kind: 'range', label: 'Picture width (rows, strip)' }, { k: 'picRows', kind: 'range', label: 'Rows with a picture' }, { k: 'cols', kind: 'range', label: 'Monitors across (multiviewer)' }, { k: 'tally', kind: 'toggle', label: 'Tally lamps' }, { k: 'dim', kind: 'range', label: 'Picture brightness at rest' }] },
   ];
@@ -152,9 +153,12 @@ export function DayCity({ saved, parts, q, page, live }: {
   const forms = useForms(), voteKey = cfg.city + ':' + day.seed, voted = useVotes(voteKey);
   /* a scout's own votes in this city (several may go on one project), and their budget; none for anyone else */
   const scouted = useScouted(voteKey), scouting = useScouting(cfg.city);
+  /* a scout here, where scouts use the same Vote key (Builder Day): the database counts their vote at the scout weight,
+     so their press shows that much at once instead of 1 */
+  const me = useMe(), scoutHere = !!me?.scoutsIn?.some((c) => c === cfg.city || c === '*');
   const [more, setMore] = useState(false);
-  /* a press: [+1 or -1, the count the snapshot had when you pressed]. It stays until a snapshot's count has moved past
-     that (a snapshot read that started before the vote was written carries a newer stamp and the old count, and the
+  /* a press: [+w or -w (w is 1, or the scout weight for a scout), the count the snapshot had when you pressed]. It
+     stays until a snapshot's count has moved past that (a snapshot read that started before the vote was written carries a newer stamp and the old count, and the
      browser's clock is not the server's), or until your vote is no longer what the press said (a refused vote) */
   const [presses, setPresses] = useState<Record<string, [number, number]>>({});
   const adj = useMemo(() => {
@@ -189,10 +193,11 @@ export function DayCity({ saved, parts, q, page, live }: {
   const side: VoteSide = { left, budget, scout: scouting ? { on: scoutOn, left: Math.max(0, scouting.budget - scouting.used), budget: scouting.budget, weight: W.scoutWeight, from: hhmm(W.scoutAt + W.off), per: scouted, step: jstep } : null };
   const vote = (id: number) => {
     if (!W.voting) return;
+    const w = scoutHere && W.scoutOpen ? W.scoutWeight : 1;
     const mine = store.votes(voteKey);
-    if (mine[id]) { const n = { ...mine }; delete n[id]; setPresses((o) => ({ ...o, [id]: [-1, countNow(id)] })); store.setVotes(voteKey, n); step(P.sound === 'steps'); return; }
+    if (mine[id]) { const n = { ...mine }; delete n[id]; setPresses((o) => ({ ...o, [id]: [-w, countNow(id)] })); store.setVotes(voteKey, n); step(P.sound === 'steps'); return; }
     if (budget != null && votesLeft(W, mine, budget) === 0) { sayVote(noVotesLeft(budget, W.city.name)); return; }
-    (forms ? forms.ensureVoter() : Promise.resolve(true)).then((ok) => { if (ok) { setPresses((o) => ({ ...o, [id]: [1, countNow(id)] })); store.setVotes(voteKey, { ...store.votes(voteKey), [id]: 1 }); step(P.sound === 'steps'); } });
+    (forms ? forms.ensureVoter() : Promise.resolve(true)).then((ok) => { if (ok) { setPresses((o) => ({ ...o, [id]: [w, countNow(id)] })); store.setVotes(voteKey, { ...store.votes(voteKey), [id]: 1 }); step(P.sound === 'steps'); } });
   };
   /* reactions: the same sign-in as a vote; counts hidden with the vote counts */
   const ensure = useCallback(() => (forms ? forms.ensureVoter() : Promise.resolve(true)), [forms]);
@@ -280,7 +285,7 @@ export function DayCity({ saved, parts, q, page, live }: {
         <DayAdmin name="day-city" storeKey="lab-day-city-saved" saveOut={saveOut} measureKey={[cfg.dir, cfg.city, cfg.worst].join('|')}
           closed={demo} tab={demo ? 'Sample day' : 'Admin'} title={demo ? W.city.name + ': sample day' : W.city.name + ': admin'} cfg={{ ...cfg, seed: day.seed }} bounds={bounds} choices={CHOICES} groups={GROUPS} set={set} moments={ms} momentIdx={cur} out={out}
           optionLabel={(_k, v) => LABELS[v] || v} railLabel={(s) => LABELS[String(s.dir)] + (s.pylon ? ', pylon' : '') + ', ' + String(s.pics ?? 'none')}
-          apply={(s) => setCfg((c) => ({ ...c, ...(s as Partial<DayCityCfg>) }))} now={demo ? undefined : () => set('t', realMinute(Date.now()))}
+          apply={(s) => setCfg((c) => ({ ...c, ...(s as Partial<DayCityCfg>) }))} now={demo ? undefined : () => set('t', realMinute(serverNow()))}
           layout={demo ? null : { modes: DIRS, mode: cfg.dir, setMode: (m) => set('dir', m), replay: () => clock.set(cfg.t) }} />
       )}
     </>

@@ -18,6 +18,8 @@ export type Me = {
   signedIn: true; email: string; name: string | null;
   pass: { city: string; cityName: string; source: string; checkedIn: boolean; editorSeen?: string | null; listedAs?: string | null; start?: string; offset?: number; buildStart?: string; buildEnd?: string } | null;
   roles: { id: string; role: 'super' | 'host' | 'scout'; city: string | null; budget: number }[];
+  /* no place here, but the place under this address is on another account of theirs (lib/server/me.ts) */
+  elsewhere?: { city: string; cityName: string; account: string; canMove: boolean } | null;
   entry: (Entry & { no: number; url: string; pictureFrom: string | null; hidden: boolean }) | null;
   votes: Record<string, number[]>;
   scouting: Record<string, { budget: number; used: number; per: Record<string, number> }>;
@@ -204,6 +206,10 @@ const live = {
   claimVerify(email: string, code: string): Promise<Result<{ claimed: boolean; city: string | null; cityName: string | null; replaced: string | null; roles: string | null }>> {
     return call<{ claimed: boolean; city: string | null; cityName: string | null; replaced: string | null; roles: string | null }>('/api/auth/claim/verify', 'POST', { email, code }).then(async (r) => { if (r.ok) await loadMe(); return r; });
   },
+  /* the place under this address, held by another account of theirs, moves here */
+  claimBack(): Promise<Result<{ claimed: boolean; city: string | null; cityName: string | null }>> {
+    return call<{ claimed: boolean; city: string | null; cityName: string | null }>('/api/auth/claim/back', 'POST').then(async (r) => { if (r.ok) await loadMe(); return r; });
+  },
   /* signing out here signs this browser out of supabase.com too, when the session came from it, so the next Sign in
      can be another account; out-of still holds this browser back from that login until Sign in is pressed */
   signOut() {
@@ -362,7 +368,7 @@ export function useSubmission(): Submission | null { return useSyncExternalStore
 /* the first /api/me has answered (always true for the stand-in) */
 export function meLoaded(): boolean { return !liveOn() || loaded; }
 /* every method goes to the driver in use */
-type Store = Driver & { deleteEntry: typeof live.deleteEntry; noteEntry: typeof live.noteEntry; claim: typeof live.claim; claimVerify: typeof live.claimVerify };
+type Store = Driver & { deleteEntry: typeof live.deleteEntry; noteEntry: typeof live.noteEntry; claim: typeof live.claim; claimVerify: typeof live.claimVerify; claimBack: typeof live.claimBack };
 export const store: Store = new Proxy({} as Store, {
   get: (_t, k: string) => { const d = driver as unknown as Record<string, unknown>; const v = d[k]; return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(d) : v; },
 });

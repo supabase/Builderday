@@ -7,8 +7,8 @@
 
 export type SignalId =
   | 'old-commits' | 'other-history' | 'big-first' | 'fork-old' | 'own-template' | 'others' | 'late-push' | 'force'
-  | 'gone' | 'elsewhere' | 'archived' | 'no-supabase' | 'no-supabase-repo' | 'same' | 'votes';
-type NoteId = 'template' | 'supabase-old' | 'key' | 'demo' | 'no-deploys' | 'unchecked' | 'fork';
+  | 'gone' | 'elsewhere' | 'archived' | 'no-supabase' | 'no-supabase-repo' | 'same';
+type NoteId = 'template' | 'supabase-old' | 'key' | 'demo' | 'no-deploys' | 'unchecked' | 'fork' | 'tools' | 'late-close';
 
 /* one reason: its weight, the words for the hosts, and where to look */
 export type Signal = { id: SignalId | NoteId; w: number; say: string; link?: string };
@@ -19,8 +19,17 @@ export type CommitMark = { at: number; mine: boolean };
 export const WEIGHT: Record<SignalId, number> = {
   'old-commits': 0.6, 'other-history': 0.2, 'big-first': 0.35, 'fork-old': 0.6, 'own-template': 0.5, others: 0.4,
   'late-push': 0.35, force: 0.25, gone: 0.6, elsewhere: 0.45, archived: 0.8, 'no-supabase': 0.5, 'no-supabase-repo': 0.3,
-  same: 0.7, votes: 0.4,
+  same: 0.7,
 };
+
+/* pushes after building closed: up to a minute is a clock's drift and says nothing; up to five minutes is the last
+   commit pushed in the rush and is only noted for the hosts; later is a reason (owner, 2026-12-10: all nine late pushes
+   on the day came 2 to 5 minutes after the close, and hosts cleared them) */
+export const LATE_DRIFT = 60_000, LATE_GRACE = 5 * 60_000;
+export function latePushes(times: number[], end: number): { grace: number[]; late: number[] } {
+  if (!Number.isFinite(end)) return { grace: [], late: [] };
+  return { grace: times.filter((t) => t > end + LATE_DRIFT && t <= end + LATE_GRACE), late: times.filter((t) => t > end + LATE_GRACE) };
+}
 
 const CHECK_AT = 0.3, LIKELY_AT = 0.7;
 type Tier = 'clear' | 'check' | 'likely';
@@ -62,7 +71,6 @@ const STEP: Partial<Record<SignalId, string[]>> = {
   elsewhere: [DASH], archived: [DASH, 'Open the Wayback Machine link: was this app there before today?'],
   'no-supabase': [SUPA], 'no-supabase-repo': [SUPA],
   same: ['Find both builders: whose project is it?'],
-  votes: ['Compare the two counts: with and without the flagged voters.'],
 };
 export function stepsFor(ids: string[]): string[] {
   const out: string[] = [];
@@ -87,7 +95,6 @@ const TELL: Partial<Record<SignalId, string>> = {
   'no-supabase': 'We saw no Supabase in your page or your repository.',
   'no-supabase-repo': 'We found no Supabase package in your repository.',
   same: 'Another entry has the same repository or app link.',
-  votes: 'Some votes on your entry need a look.',
 };
 /* what to have open when the host comes, for each reason; nothing when there is nothing to show */
 const HAVE: Partial<Record<SignalId, string>> = {

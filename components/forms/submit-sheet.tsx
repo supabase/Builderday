@@ -1,20 +1,21 @@
 'use client';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { CHECKS, cityLabel, atCity, entryName, nameFrom, pitchFrom, withScheme, type FieldName } from '@/lib/forms';
+import { CHECKS, cityLabel, atCity, entryName, nameFrom, pitchFrom, withScheme, notAnApp, type FieldName } from '@/lib/forms';
 import { defaultTitle } from '@/lib/event/checks';
-import { emit, meNow, store, useSubmission, type Entry, type EntryCheck, type StepId, type Submission } from './store';
+import { emit, meNow, store, useMe, useSubmission, type Entry, type EntryCheck, type StepId, type Submission } from './store';
 import { FM_ACT, FM_DONE, FM_F, FM_FORM, FM_H, FM_L, FM_NOTE, FM_P, FM_T, ErrBox, Sheet, token, useSheet } from './sheet';
 import { useForms } from './forms-provider';
 import { EditorFold } from './editor-fold';
 import type { Who } from './sign-in-sheet';
 import { SERVER, MCP_ON } from '@/lib/hackday-server';
 import { submit } from '@/lib/submit';
-import { NOT_SAVED, checkInStep, notListedAnywhere } from '@/lib/event/rule';
+import { NOT_SAVED, checkInStep, notListedAnywhere, onOtherAccount } from '@/lib/event/rule';
 import { at, routes } from '@/lib/routes';
 import { productNames } from '@/lib/reactions';
 import { Swap } from './swap';
 import { AnimatePresence, m } from 'motion/react';
 import { Grow, Moves, moving, rootTimes } from '@/components/shared/moves';
+import { serverNow } from '@/lib/server-clock';
 
 /* Submit: one entry per person, submitted once (owner, 2026-12-07). A new entry gets two parts under one sentence
    about the rules: from your editor first (the sentence to say), then in the browser (this form). Both run the same
@@ -25,7 +26,7 @@ import { Grow, Moves, moving, rootTimes } from '@/components/shared/moves';
    brings the step back with everything typed kept. */
 export type SubmitOpts = { city?: string; cityName?: string; deadline?: Date | string; off?: number };
 type Fields = { name: string; pitch: string; repo: string; demo: string; video: string; rules: boolean };
-const isPast = (d: Date | string) => Date.now() > new Date(d).getTime();
+const isPast = (d: Date | string) => serverNow() > new Date(d).getTime();
 
 export function SubmitSheet({ o, who, done, again, share }: { o: SubmitOpts; who: Who; done: (e: Entry | null) => void; again: () => void; share: (e: Entry) => void }) {
   const [mine] = useState(() => store.entryFor(who.handle));
@@ -110,7 +111,9 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
   const [peek, setPeek] = useState<Peek | null>(look?.peek ?? null), asked = useRef('');
   const peekAt = async (raw: string) => {
     const url = withScheme(raw.trim());
-    if (!url || CHECKS.demo(url)) { asked.current = ''; if (peek) setPeek(null); return; }
+    if (!url || CHECKS.demo(url)) { asked.current = ''; if (peek) setPeek(null);
+      /* a repo, a video or a doc pasted as the app: say so now, not only on blur */
+      const why = url ? notAnApp(url) : ''; if (why) setErr((e) => ({ ...e, demo: why })); return; }
     if (!live || peek?.url === url) return;
     asked.current = url; setPeek({ url, icon: '', title: '', desc: '', busy: true });
     try {
@@ -140,7 +143,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
     const fields = { name: live ? '' : guess, pitch: live ? '' : pitchFrom(peek?.desc || '', 100), repo: withScheme(f.repo), demo: f.demo.trim() ? withScheme(f.demo) : '', video: f.video.trim() ? withScheme(f.video) : '', city: city || '', cityName: cityName || '', deadline: deadline ? new Date(deadline).toISOString() : '' };
     /* the same checks as the editor's way in (lib/submit.ts); the stand-in store saves */
     setFormErr('');
-    submit(fields, { now: new Date(), hasEntry: edit, off: o.off }, (d) => store.saveEntry(who.handle, d, null, true, askName ? by.trim() : undefined, again)).catch((x: Error & { field?: string }) => {
+    submit(fields, { now: new Date(serverNow()), hasEntry: edit, off: o.off }, (d) => store.saveEntry(who.handle, d, null, true, askName ? by.trim() : undefined, again)).catch((x: Error & { field?: string }) => {
       /* the server's refusal, in its own words, on the field it is about */
       busyRef.current = false; setBusy(false);
       const fld = x.field || '';
@@ -211,7 +214,7 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
         {/* a removed entry stays removed: breaking the rules can't be undone by sending another project */}
         {live && mine!.check?.standing !== 'removed' ? <DeleteEntry name={mine!.name} cityName={cityName} onDeleted={() => { if (openRef.current) onDeleted(); }} onRoom={() => toRoom('Not deleted. Get checked in first.')} /> : null}
       </> : <>
-      <p className={FM_P}>Two links are all we need. We fill in the rest.</p>
+      <p className={FM_P}>Submit a functional app, deployed. Paste where it runs and its GitHub repo. We fill in the rest.</p>
       <p className={FM_NOTE + ' mt-3'}><b className="font-medium text-ink">Submit when your page explains your project.</b> Your entry can’t be edited: we take your preview then, and it doesn’t change. You can keep building until minute 90.</p>
       <form ref={formRef} className={FM_FORM} noValidate onSubmit={onSubmit}>
         {askName ? (
@@ -220,8 +223,8 @@ export function SubmitForm({ o, who, mine, cityName, demoRef, roomRef, needRoom,
               onChange={(e) => { setBy(e.target.value); if (byErr && e.target.value.trim()) setByErr(''); }} />
             <ErrBox id={id + '-e-by'} msg={byErr} /></div>
         ) : null}
-        {field('demo', 'Link to your app', <input {...attrs('demo')} {...text('demo')} onBlur={() => { onBlurField('demo'); peekAt(f.demo); }} onPaste={(e) => { const v = e.clipboardData.getData('text'); window.setTimeout(() => peekAt(v), 0); }} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://your-app.com" enterKeyHint="next" />,
-          <small>A public address that anyone can open</small>)}
+        {field('demo', 'Your deployed app', <input {...attrs('demo')} {...text('demo')} onBlur={() => { onBlurField('demo'); peekAt(f.demo); }} onPaste={(e) => { const v = e.clipboardData.getData('text'); window.setTimeout(() => peekAt(v), 0); }} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://my-app.vercel.app" enterKeyHint="next" />,
+          <small>Working, live, public</small>)}
         {/* always there, a line tall, so the field under it never moves while the page is read */}
         <p className="fm-peek" role="status" hidden={!!err.demo}>
           {peek?.busy ? <span className="text-ink-3">Reading the page…</span> : !peek ? <span className="text-ink-3">We take its title, description, a screenshot and a scroll video.</span> : <>
@@ -293,12 +296,12 @@ export function CheckBox({ c }: { c: EntryCheck }) {
 }
 
 export function NotListedView() {
-  const { id, close } = useSheet(), h = useRef<HTMLHeadingElement>(null), forms = useForms();
+  const { id, close } = useSheet(), h = useRef<HTMLHeadingElement>(null), forms = useForms(), there = useMe()?.elsewhere;
   useEffect(() => { h.current?.focus({ preventScroll: true }); }, []);
   return (
     <>
       <h2 ref={h} className={FM_H} id={id + '-h'} tabIndex={-1}>You can’t submit yet</h2>
-      <p className={FM_P}>{notListedAnywhere}</p>
+      <p className={FM_P}>{there ? onOtherAccount(there.cityName, there.account, !there.canMove) : notListedAnywhere}</p>
       <div className={FM_DONE}><div className={FM_ACT}>
         {forms ? <button className="fm-b g" type="button" onClick={() => { close(); window.setTimeout(() => forms.account(), token('--dur-panel-exit') + 20); }}>Open your account</button> : null}
         <button className="fm-b" type="button" data-close>Done</button>

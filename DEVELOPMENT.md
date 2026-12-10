@@ -52,6 +52,12 @@ Things that only work, or only differ, on the local stack:
 
 ### Tests
 
+The unit tests (pure code in `lib/event/`, such as which commits a coding agent made, `tools.test.ts`):
+
+```bash
+npm test
+```
+
 The database tests (pgTAP, in `supabase/tests/database/`):
 
 ```bash
