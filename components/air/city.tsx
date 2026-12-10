@@ -57,7 +57,7 @@ import { Moves, rootTimes } from '@/components/shared/moves';
      one action; the text globe on the right facing this city, its [+] in green.
    - The results page: the entries as a printout (place, picture, name and maker, the vote bar in hatch, the count,
      the change in 10 minutes, the vote key), the cut under 3rd as the globe's dotted equator, the first rows then
-     "Print all" on a press. A row moves by whole rows on the tick and leaves a trail that decays.
+     "Show all" on a press. A row moves by whole rows on the tick and leaves a trail that decays.
    - Votes hidden until minute 60 (the model's W.hidden, from the start until W.showAt): the counts print the
      placeholder, the bars dim, the entries stand in the order they came; one rule line says when the counts appear.
      At showAt, the reveal: counts print from the bottom up, the rows take their places, the top 3 print [3]; from then
@@ -405,7 +405,7 @@ function Results({ W, W10, bm, vote, show, pick, air, cfg, hidden, replay, chart
           })}
         </ol>
       )}
-      {!all && !filtered && rest.length > shown.length ? <Key kind="second" className="oa-more" onClick={() => setAll(true)}>Print all {rows.length}</Key> : null}
+      {!all && !filtered && rest.length > shown.length ? <Key kind="second" className="oa-more" onClick={() => setAll(true)}>Show all {rows.length} projects</Key> : null}
       {y ? <Dock show={dock && W.state !== 'done'} text={dockText} onPress={() => youRow.current?.scrollIntoView({ block: 'center' })} /> : null}
     </>
   );
