@@ -21,7 +21,7 @@ import { mailDriver } from './mail';
 import { devMail, siteUrl } from './env';
 import { dayGate, forgetGate } from './gate';
 import { replaceEditorKey } from './repo-key';
-import { applyGuest, type CityLite } from './registrations';
+import { applyGuest, lumaCheckIns, type CityLite } from './registrations';
 import type { DeskState, DeskGuest, DeskEntry, DeskCity, DeskPerson, DeskOutbox, DeskLog, DeskScene, DeskEvent } from '@/lib/event/desk';
 import { events, eventById, forgetEvents, placeEvents as placeMap } from './events';
 import { makeEvent, makePlace, removePlace, offsetIn, zoneOK } from './places';
@@ -358,7 +358,9 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
         if (kept === 'held') await log(d, 'second registration under another email; place kept', city, p.id);
         if (made) added++;
       }
-      await log(d, 'import guests', city, null, { added, ...preview });
+      /* who Luma's door already checked in, checked in here too */
+      const inRoom = await lumaCheckIns({ id: city! } as CityLite, parsed.guests, 'sync', d.person.id);
+      await log(d, 'import guests', city, null, { added, inRoom, ...preview });
       return { ok: true, added, preview };
     }
     case 'guest.add': {
@@ -413,6 +415,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
             const r = await applyGuest(cr, { email: g.email, name: g.name, id: g.id, status: 'approved', registeredAt: g.registeredAt }, 'sync', { by: d.person.id });
             if (r.result === 'made' || r.result === 'moved') added++;
           }
+          await lumaCheckIns(cr, guests, 'sync', d.person.id);
           per.push({ city: cr.name, added });
         } catch (e) { per.push({ city: cr.name, added: 0, error: e instanceof Error ? e.message : 'Luma did not answer.' }); }
       }
