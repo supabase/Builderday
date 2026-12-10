@@ -8,7 +8,7 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
 import { NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup, NumberInputIncrement } from '@ui-sdk/react/number-input';
-import { clockText, TEAM_VOTES, type DeskAct, type DeskState } from '@/lib/event/desk';
+import { clockText, FINAL_VOTES, type DeskAct, type DeskState } from '@/lib/event/desk';
 import { formatLine, formatProblem, rankUnit, type Format } from '@/lib/event/format';
 import { EVENT } from '@/lib/day-data';
 import { productNames } from '@/lib/reactions';
@@ -478,21 +478,21 @@ export function Final({ s, now, act, ask }: { s: DeskState; now: number; act: De
     </>
   );
 }
-/* The Supabase team's own vote (2026-12-10): everyone who sees the whole event votes for up to TEAM_VOTES finalists, one
-   vote a project, once their place's voting has closed; the list ranks them by those votes, with who gave them. It
-   guides the global 1st to 3rd below, which stay entered by hand. Nothing here reaches the site. */
+/* The vote on the finalists (2026-12-10): anyone who may vote on the city pages votes for up to FINAL_VOTES finalists on
+   /final, one vote a project, once their place's voting has closed; here the admins see that ranking with who gave the
+   votes, and may vote too. It guides the global 1st to 3rd below, which stay entered by hand. */
 function TeamVote({ s, now, act }: { s: DeskState; now: number; act: DeskAct }) {
   const { busy, said, run } = usePress(act);
   const closed = new Set(s.cities.filter((c) => c.voteEnd != null && now >= c.voteEnd).map((c) => c.id));
   const cityName = (id: string) => s.cities.find((x) => x.id === id)?.name || id;
   const list = s.finalists.filter((e) => closed.has(e.city))
     .sort((a, b) => (b.team || 0) - (a.team || 0) || a.place - b.place || b.value - a.value || a.name.localeCompare(b.name));
-  const used = s.teamUsed || 0, left = Math.max(0, TEAM_VOTES - used), waiting = s.cities.length - closed.size;
+  const used = s.teamUsed || 0, left = Math.max(0, FINAL_VOTES - used), waiting = s.cities.length - closed.size;
   /* a shared place for a tie: 1, 2, 2, 4 */
   const rank = list.map((e) => list.findIndex((x) => (x.team || 0) === (e.team || 0)) + 1);
   return (
-    <Sec title="Team vote" id="dk-fin-tv" aside={left === 1 ? '1 vote left' : left + ' votes left'}>
-      <p className="dk-note">Everyone on the Supabase team votes for up to {TEAM_VOTES} finalists, one vote a project. The ranking helps decide the global 1st, 2nd and 3rd; only the team sees it, here and on <a href={at('/final')} target="_blank" rel="noopener noreferrer">the finalists’ page<span className="sr-only"> (opens in a new tab)</span></a>.{waiting > 0 ? ' Finalists show here once their place’s voting closes (' + waiting + (waiting === 1 ? ' place' : ' places') + ' to go).' : ''}</p>
+    <Sec title="Votes on the finalists" id="dk-fin-tv" aside={left === 1 ? '1 vote left' : left + ' votes left'}>
+      <p className="dk-note">Anyone who can vote today gives up to {FINAL_VOTES} votes to the finalists, one a project, on <a href={at('/final')} target="_blank" rel="noopener noreferrer">the finalists’ page<span className="sr-only"> (opens in a new tab)</span></a>. The ranking helps decide the global 1st, 2nd and 3rd below.{waiting > 0 ? ' Finalists show here once their place’s voting closes (' + waiting + (waiting === 1 ? ' place' : ' places') + ' to go).' : ''}</p>
       {list.length ? (
         <ol className="dk-list de-tv">
           {list.map((e, i) => {
@@ -503,7 +503,7 @@ function TeamVote({ s, now, act }: { s: DeskState; now: number; act: DeskAct }) 
                 <div className="dk-who">
                   <span className="de-tv-head"><span className="de-place" aria-label={'Ranked ' + rank[i]}>{n ? ord(rank[i]) : '–'}</span><b>{e.name}</b></span>
                   <span>{['First', 'Second', 'Third'][e.place - 1] || e.place + 'th'} in {cityName(e.city)} · {e.by || 'No name'}</span>
-                  <span className="de-tv-n"><span className="de-tnum">{n}</span> {n === 1 ? 'team vote' : 'team votes'}{n ? <span className="dk-dim"> · {(e.voters || []).join(', ')}</span> : null}</span>
+                  <span className="de-tv-n"><span className="de-tnum">{n}</span> {n === 1 ? 'vote' : 'votes'}{n ? <span className="dk-dim"> · {(e.voters || []).slice(0, 6).join(', ')}{n > 6 ? ' and ' + (n - 6) + ' more' : ''}</span> : null}</span>
                   <FinLinks e={e} />
                   <Status said={said} k={k} />
                 </div>

@@ -61,7 +61,7 @@ type DeskFinalist = { no: number; name: string; city: string; by: string; value:
   /* the Supabase team's vote (Final tab, an admin's read): its count, who gave it, and whether the one looking did */
   team?: number; voters?: string[]; mine?: boolean };
 /* how many finalists each member of the Supabase team may vote for, one vote a project */
-export const TEAM_VOTES = 3;
+export const FINAL_VOTES = 3;
 export type DeskOutbox = { id: string; to: string; template: string; city: string | null; status: string; error: string; at: number; link: string; code: string };
 export type DeskLog = { id: number; what: string; city: string | null; target: string; at: number; who: string };
 export type DeskScout = { id: string; email: string; name: string | null; signedIn: boolean; budget: number };
