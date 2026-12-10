@@ -67,7 +67,8 @@ export const HERO = clampHero(heroSaved as Partial<HeroCfg>);
 const VERBS = ['Register for', 'Waitlist for', 'Sold out in', 'Coming to'];
 /* the day's verbs, picked to set about as wide as the preview's ("Register for"), so the ticket keeps one size and one
    type size from the preview through the day: Live now in (building), Vote now in, Coming to (starts later), See top 3 in */
-export const AIR_VERBS = { live: 'Live now in', vote: 'Vote now in', next: 'Coming to', done: 'See top 3 in' } as const;
+/* submit: to a builder in their own city while it builds (they can submit there, not only vote) */
+export const AIR_VERBS = { live: 'Live now in', vote: 'Vote now in', next: 'Coming to', done: 'See top 3 in', submit: 'Submit in' } as const;
 const SLOT = [...VERBS, ...Object.values(AIR_VERBS).filter((v) => !VERBS.includes(v))];
 function regWords(status: WheelStatus, name: string) {
   return `${status === 'sold' ? VERBS[2] : status === 'full' ? VERBS[1] : status === 'soon' ? VERBS[3] : VERBS[0]} ${name}`;

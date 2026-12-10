@@ -2,6 +2,7 @@
    The guest list holds emails, so it is only ever read here, by the server, after the role check. */
 import { admin, asUser } from './supabase';
 import { allRows } from './all-rows';
+import { addRefusal } from './added-time';
 import { allowed, type Desk, type Need } from './roles';
 import { EVENT_ID, ensurePass, ensurePerson, norm, passOf } from './people';
 import { checkIn, uncheck } from './room';
@@ -529,6 +530,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
     case 'clock.add':
     case 'clock.end': {
       /* the clock goes through the database functions as the person, so their rules hold here too */
+      if (a.action === 'clock.add' && !d.super) { const no = await addRefusal(city!, Math.trunc(Number(a.mins) || 5)); if (no) return { ok: false, error: no, status: 409 }; }
       const sb = await asUser();
       const r = a.action === 'clock.start' ? await sb.rpc('start_building', { c: city })
         : a.action === 'clock.add' ? await sb.rpc('add_minutes', { c: city, what: a.what === 'vote' ? 'vote' : 'build', mins: Math.trunc(Number(a.mins) || 5) })

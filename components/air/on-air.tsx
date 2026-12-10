@@ -38,8 +38,8 @@ const hms = (s: number) => {
   return (d ? d + 'd ' : '') + [Math.floor(t / 3600) % 24, Math.floor(t / 60) % 60, t % 60].map((n) => String(n).padStart(2, '0')).join(':');
 };
 
-export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, onEvent, pin, tower, hold = false }: {
-  W: HomeWorld; clock: DayClock; first: number; href: (id: string) => string; wheel: WheelCfg; director: DirectorCfg; mine?: string | null;
+export function OnAir({ W, clock, first, href, wheel, director, mine, submitIn, onShown, onEvent, pin, tower, hold = false }: {
+  W: HomeWorld; clock: DayClock; first: number; href: (id: string) => string; wheel: WheelCfg; director: DirectorCfg; mine?: string | null; submitIn?: string | null;
   /* the city the wheel shows (its ticket's), so the header's action can act on the same one */
   onShown?: (i: number) => void;
   /* the admin: what is on air (for the panel), and an event held on air (the panel's scenes) */
@@ -92,11 +92,13 @@ export function OnAir({ W, clock, first, href, wheel, director, mine, onShown, o
   const cities: WheelFact[] = useMemo(() => W.cs.map((x) => {
     const [lat, lon] = PLACE[x.id], o = x.city.offset, live = x.state === 'build' || x.state === 'vote';
     const early = live && x.publicAt != null && W.now < x.publicAt && mine !== x.id;
-    const words = (live ? (early ? AIR_VERBS.live : AIR_VERBS.vote) : x.state === 'next' ? AIR_VERBS.next : AIR_VERBS.done) + ' ' + x.name;
+    /* a builder's own city while it builds: Submit, and the link opens the submit form on its page */
+    const sub = x.state === 'build' && submitIn === x.id;
+    const words = (sub ? AIR_VERBS.submit : live ? (early ? AIR_VERBS.live : AIR_VERBS.vote) : x.state === 'next' ? AIR_VERBS.next : AIR_VERBS.done) + ' ' + x.name;
     return { id: x.id, name: x.name, code: CODE[x.id], lat, lon, status: STATUS[x.state], label: stubWord(x), words, action: words,
       /* before the host starts the clock only the doors are known (building starts at the host's word, so no end yet) */
-      session: x.state === 'next' ? `doors ${hhmm((x.doors ?? x.start) + o)} ${zoneText(o / 60)}` : `${hhmm(x.start + o)}–${hhmm(x.end + o)} ${zoneText(o / 60)}`, count: '', href: href(x.id), opens: undefined };
-  }), [W, href, mine]);
+      session: x.state === 'next' ? `doors ${hhmm((x.doors ?? x.start) + o)} ${zoneText(o / 60)}` : `${hhmm(x.start + o)}–${hhmm(x.end + o)} ${zoneText(o / 60)}`, count: '', href: href(x.id) + (sub ? '#submit' : ''), opens: undefined };
+  }), [W, href, mine, submitIn]);
 
   /* a turn the director did not ask for (a drag, the mouse wheel, a key) is the visitor's: the director pauses */
   const targetRef = useRef(target);

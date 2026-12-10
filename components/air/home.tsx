@@ -163,6 +163,8 @@ export function AirHome({ W, day, clock, first, bm, href, cfg, air, wheel, live,
     const mine = me?.pass?.city === x.id;
     /* before the public may vote, only the city's own builders get Vote; everyone else watches */
     if ((x.state === 'build' || x.state === 'vote') && !mine && x.publicAt != null && W.now < x.publicAt) return { words: 'Watch ' + x.name, short: 'Watch ' + CODE[x.id], href: href(x.id) };
+    /* a builder in their own city, before they have a project: Submit, on its page with the form open */
+    if (x.state === 'build' && mine && !me?.entry) return { words: 'Submit in ' + x.name, short: 'Submit ' + CODE[x.id], href: href(x.id) + '#submit' };
     if (x.state === 'build' || x.state === 'vote') return { words: 'Vote in ' + x.name, short: 'Vote ' + CODE[x.id], href: href(x.id) };
     if (x.state === 'next') return mine ? { words: 'Your place in ' + x.name, short: 'You · ' + CODE[x.id], href: href(x.id) } : { words: 'Watch ' + x.name, short: 'Watch ' + CODE[x.id], href: href(x.id) };
     return { words: 'See ' + x.name + '’s finalists', short: 'Final ' + CODE[x.id], href: href(x.id) };

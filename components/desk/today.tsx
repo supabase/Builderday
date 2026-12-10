@@ -64,7 +64,7 @@ export function Today({ s, c, now: now0, act, ask, go }: { s: DeskState; c: Desk
   };
   const add5 = () => ask({
     title: 'Add 5 minutes to building in ' + c.name + '?',
-    text: 'Building then ends at ' + clockText((c.buildEnd ?? now) + 5 * 60000, c.offset) + ', and ' + words.vote.toLowerCase() + ' moves with it. Minutes cannot be taken back off.',
+    text: 'Building then ends at ' + clockText((c.buildEnd ?? now) + 5 * 60000, c.offset) + ', and ' + words.vote.toLowerCase() + ' moves with it. Minutes cannot be taken back off. Hosts can add 15 minutes in all.',
     yes: 'Add 5 minutes', run: () => run('add5', 'clock.add', { city: c.id, what: 'build', mins: 5 }, () => 'Five minutes added. Building ends at ' + clockText((c.buildEnd ?? now) + 5 * 60000, c.offset) + '.'),
   });
   const remote = at('/desk/' + c.id + '/remote');

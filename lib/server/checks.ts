@@ -16,7 +16,9 @@ import { clockText } from '@/lib/event/desk';
 import { at } from '@/lib/routes';
 
 type Row = Record<string, unknown>;
-const MIN = 60000, SKEW = 2 * MIN, FIRST = 15 * MIN, BIG = 80_000;
+/* EARLY: a commit or a fork up to 15 minutes before the start is fine (owner, 2026-12-10: setting up while the host
+   talks); it also covers a machine's clock running a little off */
+const MIN = 60000, EARLY = 15 * MIN, FIRST = 15 * MIN, BIG = 80_000;
 const ms = (v: unknown) => (v ? new Date(v as string).getTime() : NaN);
 const day = (t: number) => new Date(t).toISOString().slice(0, 10);
 
@@ -28,6 +30,8 @@ const TOOL = /\[bot\]|\bbot\b|cursor|\bv0\b|lovable|bolt|replit|jules|github-act
 /* code a person wrote, by its file; lockfiles, builds, pictures and fonts never count */
 const SOURCE = /\.(tsx?|jsx?|mjs|cjs|vue|svelte|astro|py|rb|go|rs|java|kt|swift|dart|php|cs|sql|css|scss|html)$/i;
 const NOT_SOURCE = /(^|\/)(node_modules|dist|build|out|\.next|\.nuxt|\.svelte-kit|vendor|public|static|assets|coverage)\/|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?)$|\.min\.(js|css)$/i;
+/* a page's own source, where a script link or a client file names Supabase */
+const PAGE_SRC = /\.(html?|jsx?|tsx?|mjs|vue|svelte|astro|py)$/i;
 const MANIFEST = /(^|\/)(package\.json|requirements\.txt|pyproject\.toml|go\.mod|Cargo\.toml|pubspec\.yaml|Gemfile|composer\.json|Package\.swift|deno\.json)$/;
 /* platforms whose bare address says nothing (the Wayback Machine has them from years ago) */
 const PLATFORM = /^(vercel\.app|netlify\.app|github\.io|pages\.dev|onrender\.com|railway\.app|fly\.dev|replit\.app|lovable\.app|bolt\.new|web\.app|firebaseapp\.com|herokuapp\.com|surge\.sh)$/i;
@@ -117,7 +121,7 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
         /* where it came from */
         if (g.fork && g.parent) {
           const pc = ms(g.parent.created_at);
-          if (pc < start) add('fork-old', 'A fork of ' + g.parent.full_name + ', made on ' + day(pc) + '.', g.parent.html_url);
+          if (pc < start - EARLY) add('fork-old', 'A fork of ' + g.parent.full_name + ', made on ' + day(pc) + '.', g.parent.html_url);
           else add('fork', 'A fork of ' + g.parent.full_name + ' (made today).', g.parent.html_url);
         }
         const tp = g.template_repository;
@@ -138,14 +142,14 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
         list.forEach((x) => {
           const t = ms(x.commit.author?.date), who = x.author?.login || x.commit.author?.name || x.commit.author?.email || 'someone';
           if (!Number.isFinite(t)) return;
-          if (t < start - SKEW) {
+          if (t < start - EARLY) {
             if (g.fork) return;   /* a fork's older commits are its parent's: the fork reason covers them */
             if (isMine(x)) { ownOld++; firstOld = Math.min(firstOld, t); }
             else if (!byTool(x)) { foreignOld++; foreignBy.add(who); firstOld = Math.min(firstOld, t); }
           } else if (!isMine(x) && !byTool(x)) others.add(who);
         });
         const commitsAt = 'https://github.com/' + rn.owner + '/' + rn.name + '/commits';
-        if (ownOld) add('old-commits', ownOld + (ownOld === 1 ? ' commit is' : ' commits are') + ' dated before the start (the first ' + day(firstOld) + ').', commitsAt);
+        if (ownOld) add('old-commits', ownOld + (ownOld === 1 ? ' commit is' : ' commits are') + ' dated more than 15 minutes before the start (the first ' + day(firstOld) + ').', commitsAt);
         else if (foreignOld) add('other-history', 'The history starts with ' + foreignOld + ' older commit' + (foreignOld === 1 ? '' : 's') + ' by ' + [...foreignBy].slice(0, 3).join(', ') + ', from ' + day(firstOld) + '.', commitsAt);
         if (others.size) add('others', 'Commits by someone else: ' + [...others].slice(0, 4).join(', ') + '.', commitsAt);
 
@@ -188,10 +192,15 @@ export async function checkEntry(id: string, o: { force?: boolean; sweep?: boole
         const L = (e.products as string[] | null)?.length ? null : await gh<{ tree?: { path: string; type: string }[] }>(base + '/git/trees/HEAD?recursive=1');
         const paths = (L?.json?.tree || []).map((f) => f.path).filter((p) => !/(^|\/)node_modules\//.test(p));
         if (L?.json) {
-          repoUses = paths.some((p) => /(^|\/)supabase\/(config\.toml|migrations\/|functions\/)/.test(p));
+          /* its folder, or a file named after it (supabase-config.js, supabaseClient.ts) */
+          repoUses = paths.some((p) => /(^|\/)supabase\/(config\.toml|migrations\/|functions\/)/.test(p) || /supabase/i.test(p.split('/').pop() || ''));
           if (!repoUses) {
-            const files = paths.filter((p) => MANIFEST.test(p)).sort((a, b) => a.split('/').length - b.split('/').length).slice(0, 4);
-            for (const f of files) { const t = await ghRaw(rn.owner, rn.name, g.default_branch || 'main', f); if (t && /supabase/i.test(t)) { repoUses = true; break; } }
+            const depth = (a: string, b: string) => a.split('/').length - b.split('/').length;
+            const files = paths.filter((p) => MANIFEST.test(p)).sort(depth).slice(0, 4);
+            /* a page that loads Supabase from a script link has no package (owner, 2026-12-10: plain HTML and JS projects
+               were flagged): a few of its own pages and scripts near the top are read too */
+            const pages = paths.filter((p) => PAGE_SRC.test(p) && !/\.min\./.test(p) && !/(^|\/)(dist|build|out|\.next|vendor|coverage)\//.test(p) && p.split('/').length <= 3).sort(depth).slice(0, 6);
+            for (const f of [...files, ...pages]) { const t = await ghRaw(rn.owner, rn.name, g.default_branch || 'main', f); if (t && /supabase/i.test(t)) { repoUses = true; break; } }
           }
         }
       } else add('unchecked', 'GitHub’s push log could not be read at ' + hhmm(now) + '.');

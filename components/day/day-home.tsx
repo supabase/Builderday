@@ -175,7 +175,9 @@ export function DayHome({ saved, parts, q, page, live }: {
   const look: Look = { mark: P.mark, cardBars: P.cardBars, cardPalette: P.cardPalette, cards: P.cards, segSecs: P.segSecs, bugCorner: P.bugCorner, flap };
   /* subscribed, so the header's city follows the sign-in once /api/me answers */
   useFormsState();
-  const mine = useMe()?.pass?.city ?? null;
+  const me = useMe(), mine = me?.pass?.city ?? null;
+  /* where the visitor can submit: their own city, until they have a project */
+  const submitIn = me?.pass && !me.entry ? me.pass.city : null;
   let cur = -1; ms.forEach((m, i) => { if (Math.abs(cfg.t - m[2]) < 0.6) cur = i; });
   const out = (k: string) => k === 't' ? hhmm(cfg.t) + ' UTC' + (cfg.t > S.winEnd ? ' (+7 d)' : '') : k === 'speed' ? cfg.speed + '×' : String((cfg as Record<string, unknown>)[k]);
   const bounds = { t: [Math.min(S.winStart, Math.floor(cfg.t)), Math.max(S.winEnd + 7 * 1440, Math.ceil(cfg.t)), 1] as [number, number, number], speed: [1, 120, 1] as [number, number, number], gSpeed: [1, 30, 1] as [number, number, number], gTurn: [400, 4000, 100] as [number, number, number], gDwell: [1, 12, 0.5] as [number, number, number], gWake: [0, 8, 1] as [number, number, number], gSize: [0.5, 1.6, 0.05] as [number, number, number], gBleed: [0, 0.45, 0.01] as [number, number, number], hold: DIRECTOR_BOUNDS.hold, recent: DIRECTOR_BOUNDS.recent, dwell: DIRECTOR_BOUNDS.dwell, quiet: DIRECTOR_BOUNDS.quiet, tRows: TOWER_BOUNDS.rows, tFeed: TOWER_BOUNDS.feed, lRows: [2, 5, 1] as [number, number, number] };
@@ -195,7 +197,7 @@ export function DayHome({ saved, parts, q, page, live }: {
             mode: cfg.mix, list: cfg.list, focus: focusCity(W).id, spin: { mode: cfg.gMode, speed: cfg.gSpeed, dwell: cfg.gDwell, turn: cfg.gTurn, wake: cfg.gWake, size: cfg.gSize, bleed: cfg.gBleed },
             hero: <HomeHero W={W} clock={clock} first={cfg.t} href={href} segSecs={!!P.segSecs} mine={mine} />,
             shown: cfg.hero !== 'news' ? shown : null,
-            air: cfg.hero !== 'news' ? <OnAir W={W} clock={clock} first={cfg.t} href={href} wheel={WHEEL} director={{ hold: cfg.hold, recent: cfg.recent, dwell: cfg.dwell, quiet: cfg.quiet }} mine={mine} onShown={setShown} hold={!!openP} onEvent={bare ? undefined : (n) => setOnAirE((p) => (p && p.kind === n.kind && p.i === n.i && p.at === n.at && p.text === n.text ? p : n))} pin={bare ? null : pin}
+            air: cfg.hero !== 'news' ? <OnAir W={W} clock={clock} first={cfg.t} href={href} wheel={WHEEL} director={{ hold: cfg.hold, recent: cfg.recent, dwell: cfg.dwell, quiet: cfg.quiet }} mine={mine} submitIn={submitIn} onShown={setShown} hold={!!openP} onEvent={bare ? undefined : (n) => setOnAirE((p) => (p && p.kind === n.kind && p.i === n.i && p.at === n.at && p.text === n.text ? p : n))} pin={bare ? null : pin}
               tower={tower ? { mode: cfg.hero as 'tower' | 'ledger' | 'float', lRows: cfg.lRows, column: towerOn || cfg.hero === 'ledger', worlds, ago10, cfg: { rows: cfg.tRows, feed: cfg.tFeed, chart: cfg.tChart, clip: cfg.tClip }, link: (city, o) => routes.project(city, slugOf(o.p)) + carry(bm), open: (city, o) => setOpenP({ city, id: o.p.id }) } : null} /> : null,
             table: <div className="bd dl dl-mix" style={partsVars(P) as CSSProperties} data-face={P.face}><Board W={W} day={day} look={look} href={href} tick={P.tick} pic={!!cfg.leaderPic} /></div>,
           } : null}
