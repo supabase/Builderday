@@ -17,7 +17,7 @@ import { cityAt, cityWord, homeAt, wireItems, CODE, type Day } from '@/component
 import type { HomeWorld } from '@/lib/home';
 import { useForms } from '@/components/forms/forms-provider';
 import type { VoteSide } from '@/components/air/city';
-import { sayVote, store, useScouted, useScouting, useVotes } from '@/components/forms/store';
+import { sayVote, store, useMe, useScouted, useScouting, useVotes } from '@/components/forms/store';
 import { YouLine } from '@/components/forms/you-line';
 import { liveCityWorld, liveHome, marksOf, useSnapshots } from '@/lib/source';
 import type { CitySnap, DaySnap } from '@/lib/event/snapshot';
@@ -153,9 +153,12 @@ export function DayCity({ saved, parts, q, page, live }: {
   const forms = useForms(), voteKey = cfg.city + ':' + day.seed, voted = useVotes(voteKey);
   /* a scout's own votes in this city (several may go on one project), and their budget; none for anyone else */
   const scouted = useScouted(voteKey), scouting = useScouting(cfg.city);
+  /* a scout here, where scouts use the same Vote key (Builder Day): the database counts their vote at the scout weight,
+     so their press shows that much at once instead of 1 */
+  const me = useMe(), scoutHere = !!me?.scoutsIn?.some((c) => c === cfg.city || c === '*');
   const [more, setMore] = useState(false);
-  /* a press: [+1 or -1, the count the snapshot had when you pressed]. It stays until a snapshot's count has moved past
-     that (a snapshot read that started before the vote was written carries a newer stamp and the old count, and the
+  /* a press: [+w or -w (w is 1, or the scout weight for a scout), the count the snapshot had when you pressed]. It
+     stays until a snapshot's count has moved past that (a snapshot read that started before the vote was written carries a newer stamp and the old count, and the
      browser's clock is not the server's), or until your vote is no longer what the press said (a refused vote) */
   const [presses, setPresses] = useState<Record<string, [number, number]>>({});
   const adj = useMemo(() => {
@@ -190,10 +193,11 @@ export function DayCity({ saved, parts, q, page, live }: {
   const side: VoteSide = { left, budget, scout: scouting ? { on: scoutOn, left: Math.max(0, scouting.budget - scouting.used), budget: scouting.budget, weight: W.scoutWeight, from: hhmm(W.scoutAt + W.off), per: scouted, step: jstep } : null };
   const vote = (id: number) => {
     if (!W.voting) return;
+    const w = scoutHere && W.scoutOpen ? W.scoutWeight : 1;
     const mine = store.votes(voteKey);
-    if (mine[id]) { const n = { ...mine }; delete n[id]; setPresses((o) => ({ ...o, [id]: [-1, countNow(id)] })); store.setVotes(voteKey, n); step(P.sound === 'steps'); return; }
+    if (mine[id]) { const n = { ...mine }; delete n[id]; setPresses((o) => ({ ...o, [id]: [-w, countNow(id)] })); store.setVotes(voteKey, n); step(P.sound === 'steps'); return; }
     if (budget != null && votesLeft(W, mine, budget) === 0) { sayVote(noVotesLeft(budget, W.city.name)); return; }
-    (forms ? forms.ensureVoter() : Promise.resolve(true)).then((ok) => { if (ok) { setPresses((o) => ({ ...o, [id]: [1, countNow(id)] })); store.setVotes(voteKey, { ...store.votes(voteKey), [id]: 1 }); step(P.sound === 'steps'); } });
+    (forms ? forms.ensureVoter() : Promise.resolve(true)).then((ok) => { if (ok) { setPresses((o) => ({ ...o, [id]: [w, countNow(id)] })); store.setVotes(voteKey, { ...store.votes(voteKey), [id]: 1 }); step(P.sound === 'steps'); } });
   };
   /* reactions: the same sign-in as a vote; counts hidden with the vote counts */
   const ensure = useCallback(() => (forms ? forms.ensureVoter() : Promise.resolve(true)), [forms]);

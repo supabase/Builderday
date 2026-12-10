@@ -187,7 +187,7 @@ export function liveCityWorld(base: CityWorld, snap: CitySnap, H: HomeWorld, now
   const count = (no: number) => { let n = 0, j = 0; for (const [, ms, d, scout] of stepsOf(snap.steps, no)) { if (minOf(ms) > nowMin) break; n += d; if (scout) j += d; } return { n, j }; };
   const rows: Row[] = l.ranked.filter((e) => !past || minOf(e.created) <= nowMin).map((e) => {
     const r = l.byNo.get(e.no)!, id = String(e.no), c = past ? count(e.no) : { n: e.votes, j: e.scout };
-    /* a press of yours the snapshot does not show yet (adj: +1 or -1 until the next snapshot) */
+    /* a press of yours the snapshot does not show yet (adj: + or - one vote, a scout's at the scout weight, until the next snapshot) */
     const yours = voting && voted[id] ? 1 : 0, pending = voting && !past && !hidden && adj ? adj[id] || 0 : 0, jm = voting && scouted ? scouted[id] || 0 : 0;
     const v = Math.max(0, (votesOn ? c.n : 0) + pending), late = hidden;
     return { r, p: r.p, k: r.k, a: r.a, arrive: arriveAt(r, x), v, mine: yours + jm, own: !!voted[id] || !!scouted?.[id], rank: 0, j: c.j, votes: hidden ? null : v, scouts: hidden ? null : c.j, late, tie: null as Row['tie'] };
