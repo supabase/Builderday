@@ -139,7 +139,11 @@ export function AirCity(c: Ctx) {
   const builder = mine || !me?.pass;
   const ownRow = entered ? W.ranked.find((r) => isYours(W, r, me)) ?? null : null;
   const seeOwn = ownRow ? () => c.show(ownRow) : c.submit;
-  const action: Act = W.state === 'next' ? (mine ? { words: 'Your place in ' + W.city.name, short: 'You · ' + code, href: '#ready' } : { words: 'Register on Luma', short: 'Register', href: lumaHref(W.city.id) })
+  /* once the doors are open (held: the host has not started the clock) people are in the room, so Register on Luma is no
+     use: they get Get ready, which says check in, sign in, then build and submit */
+  const action: Act = W.state === 'next' ? (mine ? { words: 'Your place in ' + W.city.name, short: 'You · ' + code, href: '#ready' }
+      : W.x.held ? { words: 'Get ready to build', short: 'Get ready', href: '#ready' }
+      : { words: 'Register on Luma', short: 'Register', href: lumaHref(W.city.id) })
     : W.state === 'build' && builder && c.submit ? { words: entered ? 'See your project' : 'Submit your project', short: entered ? 'Yours' : 'Submit', press: entered ? seeOwn : c.submit, lead: !entered }
     : W.voting ? (gate.can ? { words: 'Vote in ' + W.city.name, short: 'Vote ' + code, href: '#ranking' } : { words: 'See the entries', short: 'Entries', href: '#ranking' })
     : HAS_FINAL ? { words: 'See the final', short: 'Final', href: c.homeHref + '#final' } : { words: 'See the result', short: 'Result', href: '#ranking' };
