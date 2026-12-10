@@ -4,7 +4,7 @@ import { CITIES, EVENT, HAS_FINAL, PICK_WHEN } from '@/lib/day-data';
 import { CODE } from '@/lib/places';
 import { PRIZES, PRIZE_SHEET, credits } from '@/lib/prizes';
 import { sayIt } from '@/lib/hackday-server';
-import { NEEDS, ONE, RULES, TO_SUBMIT, TO_VOTE, TOP3_DECIDE, TOP3_PRESENT, editorOf, placesShown } from '@/lib/stage/deck';
+import { NEEDS, ONE, RULES, TO_SUBMIT, TO_VOTE, TOP3_DECIDE, TOP3_PRESENT, editorOf, placesOut } from '@/lib/stage/deck';
 import { placeTime } from '@/lib/stage/rows';
 import { hasVote } from '@/lib/stage/event';
 import type { Other, Ranked } from '@/lib/stage/world';
@@ -297,7 +297,7 @@ function Showcase(p: P) {
    order is not said: the hosts decide). Step 2: the hosts decide (a calm hold). Steps 3 to 5: third, second, first,
    each a reveal package: the place, the picture settling, the name; first in green with the prize. */
 function Top3(p: P) {
-  const { cfg } = useWall(), top = p.world.ranking.slice(0, EVENT.finalists), shown = placesShown(p.step);
+  const { cfg } = useWall(), top = p.world.ranking.slice(0, EVENT.finalists);
   const talk = talkLeft(p.talkEnds, p.now);
   if (!top.length) return <OneLine top="The top 3" line="No entries in this city yet." />;
   if (p.step < TOP3_PRESENT) return <OneLine top={p.world.phase === 'done' ? 'Voting has closed' : 'Voting closes soon'} line="The top 3." />;
@@ -316,8 +316,8 @@ function Top3(p: P) {
     </div>
   );
   /* the reveal: the newest place large, the ones before it as a row under it */
-  const place = 4 - shown, r = top[place - 1];
-  const before = [2, 3].filter((x) => x > place).map((x) => ({ x, r: top[x - 1] })).filter((o) => o.r);
+  const out = placesOut(p.step), place = out[out.length - 1], r = top[place - 1];
+  const before = out.slice(0, -1).sort((a, b) => a - b).map((x) => ({ x, r: top[x - 1] })).filter((o) => o.r);
   return (
     <div className="v2-sc v2-reveal" data-first={place === 1 ? '' : undefined} data-dir={cfg.dir}>
       {r ? <Reveal key={place} place={place} r={r} /> : null}

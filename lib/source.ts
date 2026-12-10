@@ -112,7 +112,8 @@ function liveCity(snap0: CitySnap, nowMin: number): LiveCity {
      when it has the steps to do it (a city's own); the day's, without them, is shown as it came until the next read */
   const snap = snap0.steps.length ? publicSnap(snap0, EPOCH + nowMin * 60000) : snap0;
   const c = snap.city, i = CITIES.findIndex((y) => y.id === c.id), x = schedOf(c, nowMin);
-  const ents = snap.entries.slice().sort((a, b) => a.created - b.created || a.no - b.no);
+  /* the hosts' places once the stage has revealed them all; till then the vote order, as before they were set */
+  const ents = (snap.placesShut ? snap.entries.map((e) => ({ ...e, fin: null })) : snap.entries).slice().sort((a, b) => a.created - b.created || a.no - b.no);
   const N = ents.length, span = Math.max(1e-6, x.buildEnd - x.start);
   const real = snap.steps.length > 0 || ents.every((e) => e.votes === 0);
   const all: Entry[] = ents.map((e, k) => {
