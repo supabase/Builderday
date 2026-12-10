@@ -1,5 +1,6 @@
 'use client';
 import { lumaHref } from '@/lib/luma';
+import { withScheme } from '@/lib/forms';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { WheelCfg } from '@/components/wheel/config';
 import { useSecond, type DayClock } from '@/components/board/clock';
@@ -550,8 +551,8 @@ export function PassBody({ o, W, vote, hidden, reacts, more, look = 'poster' }: 
       {look === 'ticket' ? <Clip o={o} /> : null}
       {gone ? null : <PassVote o={o} W={W} vote={vote} hidden={hidden} big={look === 'ticket'} />}
       <div className="oa-pass-links">
-        {o.p.demo ? <a className="oa-link" href={o.p.demo} target="_blank" rel="noopener">Open the demo<span aria-hidden="true"> ↗</span><span className="sr-only"> (opens in a new tab)</span></a> : null}
-        {o.p.repo ? <a className="oa-link" href={o.p.repo} target="_blank" rel="noopener">See the code<span aria-hidden="true"> ↗</span><span className="sr-only"> (opens in a new tab)</span></a> : null}
+        {o.p.demo ? <a className="oa-link" href={withScheme(o.p.demo)} target="_blank" rel="noopener">Open the demo<span aria-hidden="true"> ↗</span><span className="sr-only"> (opens in a new tab)</span></a> : null}
+        {o.p.repo ? <a className="oa-link" href={withScheme(o.p.repo)} target="_blank" rel="noopener">See the code<span aria-hidden="true"> ↗</span><span className="sr-only"> (opens in a new tab)</span></a> : null}
         <button type="button" className="oa-link" aria-live="polite" onClick={copy}>{copied == null ? 'Copy link' : copied ? 'Link copied' : 'Copy failed'}</button>
         {more ? <a className="oa-link" href={at(more.href)}>{more.words}</a> : null}
       </div>
