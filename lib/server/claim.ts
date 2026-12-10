@@ -15,7 +15,9 @@ import { nameOfCity } from './room';
 import { RESEND_S } from '@/lib/forms';
 
 const LIVE_MIN = 15, TRIES = 5, HOUR = 3600_000;
-const LIMIT = { ip: 6, email: 3, person: 6 };
+/* ip: a whole room shares the venue's one address, so it allows a room (owner, 2026-12-10: Peshawar's room hit 6 an
+   hour); the inbox and the account keep their tight limits */
+const LIMIT = { ip: 60, email: 3, person: 6 };
 const hash = (id: string, code: string) => createHmac('sha256', need('HACKDAY_KEY_SECRET')).update('claim:' + id + ':' + code).digest('base64url');
 
 /* the person under an address and their desk roles (none if nobody has that address) */
