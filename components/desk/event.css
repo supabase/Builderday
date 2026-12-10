@@ -134,12 +134,12 @@
   .de-tv .dk-podium .dk-t { min-width: 52px; }
   .de-tv-acts { flex-wrap: wrap; justify-content: flex-end; }
   .de-tv-pick { display: inline-flex; gap: var(--s-2); }
-  .de-win { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); margin: var(--s-3) 0 var(--s-4); }
-  .de-win-now { margin: 0; }
-  .de-win-f { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-3) var(--s-4); }
-  .de-win-f .dk-f { width: 9.5rem; margin: 0; }
-  .de-win-q { display: flex; gap: var(--s-4); min-height: var(--fm-field, 44px); align-items: center; }
-  .de-win .dk-hint { margin: 0; }
+  .de-vt { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); margin: var(--s-3) 0 var(--s-4); }
+  .de-vt-now { margin: 0; }
+  .de-vt-f { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-3) var(--s-4); }
+  .de-vt-f .dk-f { width: 9.5rem; margin: 0; }
+  .de-vt-q { display: flex; gap: var(--s-4); min-height: var(--fm-field, 44px); align-items: center; }
+  .de-vt .dk-hint { margin: 0; }
   .de-tv .dk-podium .dk-t:disabled:not([aria-pressed='true']), .de-tv .dk-podium .dk-t[aria-disabled='true'] { color: var(--c-ink-3); box-shadow: inset 0 0 0 1px var(--c-line); cursor: not-allowed; }
   .de-none { margin: var(--s-7) 0 0; padding: var(--s-3) var(--s-4); border-radius: var(--dk-r); box-shadow: inset 0 0 0 1px var(--c-line); font-size: var(--t-sm); color: var(--c-ink-2); text-wrap: pretty; }
   .de-none b { color: var(--c-ink); font-weight: var(--w-medium); }
