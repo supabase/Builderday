@@ -142,6 +142,17 @@ async function blocked(host: string): Promise<'harm' | 'adult' | null> {
   const [harm, family] = await Promise.all([ask('security.cloudflare-dns.com'), ask('family.cloudflare-dns.com')]);
   return harm ? 'harm' : family ? 'adult' : null;
 }
+/* whether a name exists at all, asked of a public resolver: a typo in the address (my-app.vercel.ap) reached the server's
+   own lookup as a timeout or another error, not ENOTFOUND, so it went through as "did not open just now" (2026-12-10).
+   Only a clear "no such name" (NXDOMAIN) counts; a resolver that does not answer says nothing. */
+async function noSuchName(host: string): Promise<boolean> {
+  if (isIP(host)) return false;
+  try {
+    const r = await fetch('https://cloudflare-dns.com/dns-query?type=A&name=' + encodeURIComponent(host), { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(3000) });
+    if (!r.ok) return false;
+    return ((await r.json()) as { Status?: number }).Status === 3;
+  } catch { return false; }
+}
 export async function checkLink(url: string): Promise<LinkVerdict> {
   let u: URL; try { u = new URL(url); } catch { return { ok: false, error: 'Check the link to your app. Use a full address, like https://my-app.vercel.app.' }; }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return { ok: false, error: 'The link to your app has to be a web address, starting with https://.' };
@@ -157,7 +168,7 @@ export async function checkLink(url: string): Promise<LinkVerdict> {
   } catch (e) {
     const code = (e as { code?: string; cause?: { code?: string } }).code || (e as { cause?: { code?: string } }).cause?.code || '';
     if (code === 'PRIVATE') return { ok: false, error: 'That address is not on the public internet. Use the link people can open.' };
-    const gone = /ENOTFOUND/.test(code);
+    const gone = /ENOTFOUND/.test(code) || (await noSuchName(host));
     return { ok: false, soft: !gone, error: gone ? 'That address does not exist. Check the spelling.' : 'The link to your app did not open within 5 seconds. Check it loads, then try again.' };
   }
   let end = host; try { end = new URL(final).hostname; } catch { /* kept */ }
