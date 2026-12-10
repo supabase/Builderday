@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { serverNow } from '@/lib/server-clock';
 import type { FinalWindow } from '@/lib/server/final-vote';
 
@@ -14,3 +14,9 @@ export function useWindow(w: FinalWindow | null): { open: boolean; left: number;
 }
 export const countdown = (ms: number) => { const t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, x = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(x).padStart(2, '0'); };
 
+
+/* a clock time in the reader's own zone; empty in the server's HTML (its zone is not the reader's), filled in the browser */
+const none = () => () => {};
+export function useLocalTime(ms: number | null): string {
+  return useSyncExternalStore(none, () => (ms == null ? '' : new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })), () => '');
+}

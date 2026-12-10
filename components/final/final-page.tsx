@@ -21,7 +21,7 @@ import { at, routes } from '@/lib/routes';
 import { EVENT } from '@/lib/day-data';
 import type { Project } from '@/lib/data';
 import type { FinalBoard, FinalRow } from '@/lib/server/final-vote';
-import { countdown, useWindow } from './window';
+import { countdown, useLocalTime, useWindow } from './window';
 import { m } from 'motion/react';
 import { Moves, rootTimes } from '@/components/shared/moves';
 import '@/components/day/rank-view.css';
@@ -43,7 +43,7 @@ async function call(init?: RequestInit): Promise<{ board?: FinalBoard; error?: s
 export function FinalPage({ initial }: { initial: FinalBoard }) {
   const [board, setBoard] = useState(initial);
   const [order, setOrder] = useState<'ranked' | 'city' | 'mine'>('ranked'), [q, setQ] = useState('');
-  const [said, setSaid] = useState(''), [busy, setBusy] = useState<string | null>(null);
+  const [said, setSaid] = useState(''), [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const pending = useRef(0), forms = useForms();
 
   /* read again while in view; a read that lands during a press is dropped (the press's own answer wins) */
@@ -56,7 +56,7 @@ export function FinalPage({ initial }: { initial: FinalBoard }) {
     return () => { on = false; window.clearInterval(t); document.removeEventListener('visibilitychange', vis); };
   }, []);
 
-  const left = Math.max(0, board.budget - board.used), win = useWindow(board.window);
+  const left = Math.max(0, board.budget - board.used), win = useWindow(board.window), opensAt = useLocalTime(board.window.opensAt);
   const vote = useCallback(async (r: FinalRow) => {
     const k = keyOf(r), on = !r.mine;
     if (!win.open) { setSaid(win.state === 'not' ? 'The vote has not opened yet.' : 'The vote has closed.'); return; }
@@ -69,17 +69,28 @@ export function FinalPage({ initial }: { initial: FinalBoard }) {
       if (!fresh.board) { setSaid(fresh.error || 'Try again.'); return; }
       setBoard(fresh.board);
       const again = fresh.board.rows.find((x) => keyOf(x) === k);
-      if (fresh.board.me !== 'ok' || !again || again.mine || again.own || fresh.board.used >= fresh.board.budget) { if (fresh.board.why) setSaid(fresh.board.why); return; }
+      /* each way the press can stop here says why */
+      if (fresh.board.me !== 'ok') { setSaid(fresh.board.why || 'You can’t vote here.'); return; }
+      if (!again) { setSaid(r.name + ' is no longer in the list.'); return; }
+      if (again.own) { setSaid('You can’t vote for your own project.'); return; }
+      if (again.mine) { setSaid('You already voted for ' + r.name + '.'); return; }
+      if (fresh.board.used >= fresh.board.budget) { setSaid('You have used all ' + fresh.board.budget + ' of your votes. Take one back to vote for ' + r.name + '.'); return; }
     } else if (board.me === 'no') { setSaid(board.why || 'You can’t vote here.'); return; }
+    if (r.own) { setSaid('You can’t vote for your own project.'); return; }
+    if (busy.has(k)) return;
     if (on && left === 0) { setSaid('You have used all ' + board.budget + ' of your votes. Take one back to vote for ' + r.name + '.'); return; }
-    setSaid(''); setBusy(k); pending.current++;
-    const was = board;
-    setBoard((b) => ({ ...b, used: b.used + (on ? 1 : -1), rows: b.rows.map((x) => keyOf(x) === k ? { ...x, mine: on, team: x.team + (on ? 1 : -1) } : x) }));
+    /* drawn at once; a refusal puts back this row only, so presses on other rows in flight keep theirs */
+    const flip = (b: FinalBoard, sign: 1 | -1): FinalBoard => ({ ...b, used: b.used + (on ? sign : -sign), rows: b.rows.map((x) => keyOf(x) === k ? { ...x, mine: sign > 0 ? on : !on, team: x.team + (on ? sign : -sign) } : x) });
+    setSaid(''); setBusy((s) => new Set(s).add(k)); pending.current++;
+    setBoard((b) => flip(b, 1));
     const res = await call({ method: 'POST', body: JSON.stringify({ city: r.city, entry: r.no, on }) });
-    pending.current--; setBusy(null);
-    if (res.board) setBoard(res.board);
-    else { setBoard(was); setSaid(res.error || 'Your vote was not saved. Try again.'); }
-  }, [board, left, forms, win.open, win.state]);
+    pending.current--; setBusy((s) => { const n = new Set(s); n.delete(k); return n; });
+    if (res.board) { if (!pending.current) setBoard(res.board); }
+    else { setBoard((b) => flip(b, -1)); setSaid(res.error || 'Your vote was not saved. Try again.'); }
+  }, [board, left, forms, win.open, win.state, busy]);
+  /* a line about an earlier press clears once the vote opens or closes */
+  const [seenState, setSeenState] = useState(win.state);
+  if (seenState !== win.state) { setSeenState(win.state); setSaid(''); }
 
   /* places shared on a tie (1st, 2nd, 2nd, 4th), by the team's votes; nobody placed before a vote */
   const placed = useMemo(() => {
@@ -109,14 +120,14 @@ export function FinalPage({ initial }: { initial: FinalBoard }) {
         <div className="oa-rank-main">
           <h2 id="tf-h" className="pf-h">The finalists</h2>
           <p className="pf-lede">The top 3 of every place. Anyone signed in can vote for up to {board.budget}, one vote a project; the votes help {EVENT.pickers} pick the global 1st, 2nd and 3rd.{waiting ? ' A place’s top 3 show here once its voting closes: ' + board.closed + ' of ' + board.places + ' places so far.' : ''}</p>
-          <p className="tf-win" data-state={win.state}>{win.open ? <><span className="tf-dot" aria-hidden="true" />The vote is open · <span className="oa-tab">{countdown(win.left)}</span> left</> : win.state === 'not' ? 'The vote opens soon. This page opens it by itself.' : 'The vote has closed.'}</p>
+          <p className="tf-win" data-state={win.state}>{win.open ? <><span className="tf-dot" aria-hidden="true" />The vote is open · <span className="oa-tab">{countdown(win.left)}</span> left</> : win.state === 'not' ? (opensAt ? <>The vote opens at <span className="oa-tab">{opensAt}</span>, your time. This page opens it by itself.</> : 'The vote opens soon. This page opens it by itself.') : 'The vote has closed.'}</p>
           <div className="oa-tools">
             <div className="oa-ctrl">
               <SegmentedControl className="oa-seg" aria-label="Order" value={order} onValueChange={(v) => { if (v) setOrder(v as typeof order); }}>
                 <SegmentedControlIndicator className="oa-seg-i" />
                 <SegmentedControlItem value="ranked">Ranked</SegmentedControlItem>
                 <SegmentedControlItem value="city">By place</SegmentedControlItem>
-                <SegmentedControlItem value="mine" aria-label={`Your votes, ${board.used} of ${board.budget} used`}>Your<span className="oa-yv-l"> votes</span><span className="oa-yv-s">s</span> <span className="oa-tab inline-block text-left" style={{ minWidth: '3ch' }}>{board.used}/{board.budget}</span></SegmentedControlItem>
+                <SegmentedControlItem value="mine" aria-label={`Your votes, ${board.used} of ${board.budget} used`}>Your<span className="oa-yv-l"> votes</span><span className="oa-yv-s">s</span> <span className="oa-tab tf-of">{board.used}/{board.budget}</span></SegmentedControlItem>
               </SegmentedControl>
               <InputGroup className="oa-search">
                 <Input type="search" placeholder="Search finalists" aria-label="Search finalists" value={q} onValueChange={(v) => setQ(v)} />
@@ -130,7 +141,7 @@ export function FinalPage({ initial }: { initial: FinalBoard }) {
             : !rows.length ? <p className="oa-empty">{order === 'mine' && !q.trim() ? (board.me === 'ok' ? 'You have not voted yet.' : 'Sign in to vote.') : <>No finalists match “{q.trim()}”.</>}</p> : (
             <ol className="oa-rank" aria-label="Finalists, ranked by the team's votes" style={{ ['--oa-step' as string]: '0ms' } as CSSProperties}>
               {rows.map((r) => {
-                const k = keyOf(r), p = project(r), place = placed.at.get(k) || 0, full = (!r.mine && left === 0 && board.me === 'ok') || !win.open;
+                const k = keyOf(r), p = project(r), place = placed.at.get(k) || 0, full = (!r.mine && left === 0 && board.me === 'ok') || !win.open, wait = busy.has(k);
                 const count = <Count v={r.team} />;
                 const label = (r.mine ? 'Take back your vote for ' : 'Vote for ') + r.name;
                 return (
@@ -150,8 +161,8 @@ export function FinalPage({ initial }: { initial: FinalBoard }) {
                       ? <button type="button" className="oa-vb" disabled title="Your own project: you cannot vote for it" aria-label={'Vote for ' + r.name + ', your own project'}>{count}<span className="oa-vb-k" aria-hidden="true">Vote</span></button>
                       : <button type="button" className="oa-vote" disabled title="Your own project: you cannot vote for it" aria-label={'Vote for ' + r.name + ', your own project'}>Vote</button>)
                     : FAMILY.voteBox === 'joined'
-                      ? <Toggle className="oa-vb" pressed={r.mine} disabled={busy === k || full} title={!win.open ? 'The vote is not open' : full ? 'Take back one of your votes first' : undefined} onPressedChange={() => vote(r)} aria-label={label}>{count}<span className="oa-vb-k oa-kw" aria-hidden="true"><span data-on={r.mine ? undefined : ''}>Vote</span><span data-on={r.mine ? '' : undefined}>Voted</span></span></Toggle>
-                      : <Toggle className="oa-vote" pressed={r.mine} disabled={busy === k || full} title={!win.open ? 'The vote is not open' : full ? 'Take back one of your votes first' : undefined} onPressedChange={() => vote(r)} aria-label={label}>{r.mine ? 'Voted' : 'Vote'}</Toggle>}
+                      ? <Toggle className="oa-vb" pressed={r.mine} disabled={wait} aria-disabled={full || undefined} data-off={full ? '' : undefined} onPressedChange={() => vote(r)} aria-label={label}>{count}<span className="oa-vb-k oa-kw" aria-hidden="true"><span data-on={r.mine ? undefined : ''}>Vote</span><span data-on={r.mine ? '' : undefined}>Voted</span></span></Toggle>
+                      : <Toggle className="oa-vote" pressed={r.mine} disabled={wait} aria-disabled={full || undefined} data-off={full ? '' : undefined} onPressedChange={() => vote(r)} aria-label={label}>{r.mine ? 'Voted' : 'Vote'}</Toggle>}
                   </m.li>
                 );
               })}

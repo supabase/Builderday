@@ -737,8 +737,9 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
     }
     /* the vote's window on /final: open for a.open minutes, a.more minutes on, or a.close */
     case 'finalvote.window': {
-      const r = await setFinalWindow(event!, d.person.id, { open: a.open as number | undefined, more: a.more as number | undefined, close: a.close === true });
-      if (r.ok) await log(d, a.close ? 'close the final vote' : a.more != null ? 'add time to the final vote' : 'open the final vote', null, null, { open: a.open, more: a.more }, event);
+      const set = a.ends != null ? { opens: a.opens == null || a.opens === '' ? null : Number(a.opens), ends: Number(a.ends) } : undefined;
+      const r = await setFinalWindow(event!, d.person.id, { set, more: a.more as number | undefined, close: a.close === true, cancel: a.cancel === true });
+      if (r.ok) await log(d, a.close ? 'close the final vote' : a.cancel ? 'cancel the final vote' : a.more != null ? 'add time to the final vote' : 'set the final vote times', null, null, { opens: a.opens, ends: a.ends, more: a.more }, event);
       return r.ok ? { ok: true } : r;
     }
     case 'pick.clear': {

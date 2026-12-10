@@ -33,25 +33,38 @@ export async function finalWindow(event: string = EVENT.id): Promise<FinalWindow
   return { state: now < a ? 'not' : now < b ? 'open' : 'closed', opensAt: a, endsAt: b, now };
 }
 
-/* the desk's keys: open for some minutes from now, more minutes on an open vote, or close it now */
-export async function setFinalWindow(event: string, by: string, how: { open?: number; more?: number; close?: boolean }): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
-  const db = admin(), w = await finalWindow(event), now = Date.now();
-  const mins = (n: unknown) => Math.max(1, Math.min(24 * 60, Math.round(Number(n) || 0)));
+/* the desk's keys. set: a start (null: now) and an end, ms; on an open vote only its end moves. more: minutes on an open
+   vote. close: end an open vote now. cancel: drop a vote that has not opened yet. Opening again after a close keeps the
+   votes given so far. */
+export async function setFinalWindow(event: string, by: string, how: { set?: { opens: number | null; ends: number }; more?: number; close?: boolean; cancel?: boolean }): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+  const db = admin(), w = await finalWindow(event), now = Date.now(), stamp = { set_by: by, at: new Date(now).toISOString() };
+  const iso = (t: number) => new Date(t).toISOString();
   if (how.close) {
     if (w.state !== 'open') return { ok: false, error: 'The vote is not open.', status: 409 };
-    await db.from('final_vote_window').update({ ends_at: new Date(now).toISOString(), set_by: by, at: new Date(now).toISOString() }).eq('event', event);
+    await db.from('final_vote_window').update({ ends_at: iso(now), ...stamp }).eq('event', event);
+    return { ok: true };
+  }
+  if (how.cancel) {
+    if (w.state !== 'not' || w.opensAt == null) return { ok: false, error: 'Only a vote that has not opened yet can be cancelled.', status: 409 };
+    await db.from('final_vote_window').delete().eq('event', event);
     return { ok: true };
   }
   if (how.more != null) {
     if (w.state !== 'open') return { ok: false, error: 'Open the vote first.', status: 409 };
-    await db.from('final_vote_window').update({ ends_at: new Date(w.endsAt! + mins(how.more) * 60000).toISOString(), set_by: by, at: new Date(now).toISOString() }).eq('event', event);
+    const m = Math.max(1, Math.min(24 * 60, Math.round(Number(how.more) || 0)));
+    await db.from('final_vote_window').update({ ends_at: iso(w.endsAt! + m * 60000), ...stamp }).eq('event', event);
     return { ok: true };
   }
-  if (how.open != null) {
-    if (w.state === 'open') return { ok: false, error: 'The vote is already open.', status: 409 };
-    /* opening again after a close keeps the votes given so far */
-    const { error } = await db.from('final_vote_window').upsert({ event, opens_at: new Date(now).toISOString(), ends_at: new Date(now + mins(how.open) * 60000).toISOString(), set_by: by, at: new Date(now).toISOString() }, { onConflict: 'event' });
-    return error ? { ok: false, error: 'The vote did not open. Try again.', status: 500 } : { ok: true };
+  if (how.set) {
+    const ends = Number(how.set.ends), wanted = how.set.opens == null ? null : Number(how.set.opens);
+    if (!Number.isFinite(ends) || (wanted != null && !Number.isFinite(wanted))) return { ok: false, error: 'Check the times.', status: 400 };
+    /* an open vote keeps its start; otherwise the start is now or later (a minute's grace for a slow press) */
+    const opens = w.state === 'open' ? w.opensAt! : wanted == null ? now : wanted;
+    if (w.state !== 'open' && opens < now - 60000) return { ok: false, error: 'The start is in the past. Leave it empty to open now.', status: 400 };
+    if (ends <= Math.max(opens, now) + 30000) return { ok: false, error: 'The end has to be after the start, and still to come.', status: 400 };
+    if (ends - opens > 24 * 3600000) return { ok: false, error: 'A vote runs 24 hours at most.', status: 400 };
+    const { error } = await db.from('final_vote_window').upsert({ event, opens_at: iso(opens), ends_at: iso(ends), ...stamp }, { onConflict: 'event' });
+    return error ? { ok: false, error: 'That was not saved. Try again.', status: 500 } : { ok: true };
   }
   return { ok: false, error: 'Say what to do.', status: 400 };
 }
