@@ -21,7 +21,7 @@ import { at, routes } from '@/lib/routes';
 import { EVENT } from '@/lib/day-data';
 import type { Project } from '@/lib/data';
 import type { FinalBoard, FinalRow } from '@/lib/server/final-vote';
-import { countdown, useWindow } from './window';
+import { countdown, useLocalTime, useWindow } from './window';
 import { m } from 'motion/react';
 import { Moves, rootTimes } from '@/components/shared/moves';
 import '@/components/day/rank-view.css';
@@ -56,7 +56,7 @@ export function FinalPage({ initial }: { initial: FinalBoard }) {
     return () => { on = false; window.clearInterval(t); document.removeEventListener('visibilitychange', vis); };
   }, []);
 
-  const left = Math.max(0, board.budget - board.used), win = useWindow(board.window);
+  const left = Math.max(0, board.budget - board.used), win = useWindow(board.window), opensAt = useLocalTime(board.window.opensAt);
   const vote = useCallback(async (r: FinalRow) => {
     const k = keyOf(r), on = !r.mine;
     if (!win.open) { setSaid(win.state === 'not' ? 'The vote has not opened yet.' : 'The vote has closed.'); return; }
@@ -109,7 +109,7 @@ export function FinalPage({ initial }: { initial: FinalBoard }) {
         <div className="oa-rank-main">
           <h2 id="tf-h" className="pf-h">The finalists</h2>
           <p className="pf-lede">The top 3 of every place. Anyone signed in can vote for up to {board.budget}, one vote a project; the votes help {EVENT.pickers} pick the global 1st, 2nd and 3rd.{waiting ? ' A place’s top 3 show here once its voting closes: ' + board.closed + ' of ' + board.places + ' places so far.' : ''}</p>
-          <p className="tf-win" data-state={win.state}>{win.open ? <><span className="tf-dot" aria-hidden="true" />The vote is open · <span className="oa-tab">{countdown(win.left)}</span> left</> : win.state === 'not' ? 'The vote opens soon. This page opens it by itself.' : 'The vote has closed.'}</p>
+          <p className="tf-win" data-state={win.state}>{win.open ? <><span className="tf-dot" aria-hidden="true" />The vote is open · <span className="oa-tab">{countdown(win.left)}</span> left</> : win.state === 'not' ? (opensAt ? <>The vote opens at <span className="oa-tab">{opensAt}</span>, your time. This page opens it by itself.</> : 'The vote opens soon. This page opens it by itself.') : 'The vote has closed.'}</p>
           <div className="oa-tools">
             <div className="oa-ctrl">
               <SegmentedControl className="oa-seg" aria-label="Order" value={order} onValueChange={(v) => { if (v) setOrder(v as typeof order); }}>
