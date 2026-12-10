@@ -46,7 +46,6 @@ import { clampTower, TOWER_BOUNDS, TOWER_DEF } from '@/components/air/tower';
 import { sampleFirst } from './day-city';
 import { routes } from '@/lib/routes';
 import { VoteToasts } from '@/components/air/vote-toast';
-import { FinalCall } from '@/components/final/final-call';
 import { noVotesLeft, slugOf, votesLeft } from '@/lib/city';
 import { sayVote, store, useFormsState, useVotes, useMe } from '@/components/forms/store';
 import { useForms } from '@/components/forms/forms-provider';
@@ -192,7 +191,6 @@ export function DayHome({ saved, parts, q, page, live }: {
   return (
     <>
       <VoteToasts />
-      {live ? <FinalCall /> : null}
       {cfg.dir === 'flat' || cfg.dir === 'mix' ? (
         <>
         <AirHome W={W} day={day} clock={clock} first={cfg.t} bm={bm} href={href} wheel={WHEEL} air={AIR} live={!!cfg.live} forceHidden={cfg.hidden === 'on' ? true : cfg.hidden === 'off' ? false : null} wire={wireItems(W, 12)}
