@@ -13,7 +13,7 @@ const T = 5000;
 
 export const lumaOn = () => !!process.env.LUMA_API_KEY;
 
-export type LumaGuest = { id?: string; api_id?: string; user_email?: string; email?: string; user_name?: string | null; name?: string | null; approval_status?: string; registered_at?: string | null };
+export type LumaGuest = { id?: string; api_id?: string; user_email?: string; email?: string; user_name?: string | null; name?: string | null; approval_status?: string; registered_at?: string | null; checked_in_at?: string | null; event_tickets?: { checked_in_at?: string | null }[] | null };
 
 async function get(path: string, q: Record<string, string>): Promise<Response> {
   return fetch(base() + path + '?' + new URLSearchParams(q).toString(), {
@@ -23,7 +23,15 @@ async function get(path: string, q: Record<string, string>): Promise<Response> {
 }
 export const emailOf = (g: LumaGuest) => String(g.user_email || g.email || '').trim().toLowerCase();
 export const nameOf = (g: LumaGuest) => { const n = String(g.user_name || g.name || '').trim(); return n ? n.slice(0, 60) : null; };
-const guestOf = (g: LumaGuest): Guest => ({ email: emailOf(g), name: nameOf(g), id: g.id || g.api_id || null, registeredAt: g.registered_at || null });
+/* Luma keeps the check-in on each ticket (read 2026-12-10: event_tickets[].checked_in_at); the first one scanned, or the
+   guest's own field if an answer has it; undefined when the answer says nothing about tickets */
+export const checkedInOf = (g: LumaGuest): string | null | undefined => {
+  if (g.checked_in_at) return g.checked_in_at;
+  if (!Array.isArray(g.event_tickets)) return g.checked_in_at === null ? null : undefined;
+  const t = g.event_tickets.map((k) => k?.checked_in_at).filter((v): v is string => !!v).sort();
+  return t[0] || null;
+};
+const guestOf = (g: LumaGuest): Guest => ({ email: emailOf(g), name: nameOf(g), id: g.id || g.api_id || null, registeredAt: g.registered_at || null, checkedInAt: checkedInOf(g) ?? null });
 const fail = (r: Response) => new Error(r.status === 401 || r.status === 403 ? 'Luma refused the key.' : r.status === 404 ? 'Luma does not know that event.' : r.status === 429 ? 'Luma asks us to wait a minute.' : 'Luma answered ' + r.status + '.');
 
 /* every approved guest of the event, as the import's guests; throws with plain words when Luma does not answer */
@@ -47,7 +55,7 @@ export async function approvedGuests(eventId: string): Promise<Guest[]> {
 
 /* one email on the event: 'approved' with the name Luma has, 'other' (waitlist, pending, declined), 'none', or
    'unknown' when Luma could not be asked. The door treats anything but 'approved' as not listed, never as a block. */
-export async function guestStatus(eventId: string, email: string): Promise<{ status: 'approved' | 'other' | 'none' | 'unknown'; name: string | null; raw?: string; id?: string | null; registeredAt?: string | null }> {
+export async function guestStatus(eventId: string, email: string): Promise<{ status: 'approved' | 'other' | 'none' | 'unknown'; name: string | null; raw?: string; id?: string | null; registeredAt?: string | null; checkedInAt?: string | null }> {
   const id = email.trim().toLowerCase();
   try {
     let r = await get('/events/guests/get', { event_id: eventId, id });
@@ -56,7 +64,7 @@ export async function guestStatus(eventId: string, email: string): Promise<{ sta
     if (!r.ok) return { status: 'unknown', name: null };
     const j = await r.json() as LumaGuest & { guest?: LumaGuest };
     const g = j.guest || j;
-    return { status: g.approval_status === 'approved' ? 'approved' : 'other', name: nameOf(g), raw: g.approval_status, id: g.id || g.api_id || null, registeredAt: g.registered_at || null };
+    return { status: g.approval_status === 'approved' ? 'approved' : 'other', name: nameOf(g), raw: g.approval_status, id: g.id || g.api_id || null, registeredAt: g.registered_at || null, checkedInAt: checkedInOf(g) ?? null };
   } catch {
     return { status: 'unknown', name: null };
   }
