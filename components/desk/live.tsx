@@ -37,10 +37,6 @@ function merge(old: DeskState | null, s: DeskState): DeskState {
     out.finalists = old.finalists;
     out.overview = s.overview.map((p) => { const o = old.overview.find((x) => x.id === p.id); return o && p.entries == null ? { ...p, entries: o.entries, votes: o.votes, leader: o.leader } : p; });
   }
-  if (!has.has('votes')) {
-    const flags = new Map(old.entries.map((e) => [e.no, e.flags]));
-    out.entries = s.entries.map((e) => { const f = flags.get(e.no); return f ? { ...e, flags: Array.from(new Set([...e.flags, ...f])) } : e; });
-  }
   return out;
 }
 
