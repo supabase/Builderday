@@ -67,6 +67,7 @@ export const RULES_PAGE: Section[] = [
         'Nobody sees the ranking until minute 60. Votes are counted from the start, but the leaderboard stays hidden until then.',
         'The leaderboard is ranked by points, not by the number of votes.',
         'The 3 projects with the most points go to the pitch round. If two projects have the same number of points, the host decides.',
+        'Fair voting. Share your project as much as you want, but don\'t pressure people to vote. Asking for votes seat by seat, trading votes, or asking someone to show who they voted for is not allowed. Hosts can remove projects that break this rule.',
       ] },
     ],
   },
