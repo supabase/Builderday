@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import { serverNow } from './server-clock';
 
 /* Reads again just after each upcoming moment (ms): at 0.3 s and 1.5 s past it. The server decides what is hidden at the
    moment it answers, so the reveal's counts and the close's order come with the first read after; the second covers a
@@ -8,7 +9,7 @@ export function useAfterMarks(on: boolean, marks: readonly number[], read: RefOb
   const set = useRef(new Map<number, number[]>());
   useEffect(() => {
     if (!on) return;
-    const now = Date.now();
+    const now = serverNow();
     for (const m of marks) {
       if (m < now - 1000 || m - now > 6 * 3600_000 || set.current.has(m)) continue;
       set.current.set(m, [300, 1500].map((d) => window.setTimeout(() => read.current(), Math.max(0, m - now) + d)));

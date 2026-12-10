@@ -5,6 +5,7 @@ import { clampCfg, world, type Carry, type HomeCfg, type HomeWorld } from '@/lib
 import type { ClockInit } from '@/lib/clock';
 import { useFormsState, type FormsState } from '@/components/forms/store';
 import { applyGround } from '@/components/ground/apply-ground';
+import { serverNow } from '@/lib/server-clock';
 
 /* The home's live state: the minute on screen and the motion that follows a change. The server draws the first
    frame at clock.at; the browser starts from the same minute (so hydration matches) and then follows the clock,
@@ -34,7 +35,7 @@ export function DayProvider({ cfg: cfgIn, clock, carry, live = true, children }:
 
   useEffect(() => {
     if (!live) return;
-    const real = () => (Date.now() - EPOCH) / 60000;
+    const real = () => (serverNow() - EPOCH) / 60000;
     const offset = clock.preview ? clock.at - real() : 0;
     const clockNow = () => (clock.still ? clock.at : real() + offset);
     /* what changed since the last frame, going forward in time: a city's slot swaps, a winner's line draws, the pick */

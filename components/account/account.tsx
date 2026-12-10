@@ -15,6 +15,7 @@ import type { ArtSubject } from '@/components/forms/art-config';
 import './account.css';
 import { at, away } from '@/lib/routes';
 import { Swap } from '@/components/forms/swap';
+import { serverNow } from '@/lib/server-clock';
 
 /* The account: a cell in the header of every page, and the sheet it opens.
    - The cell. Signed out it says "Sign in". Signed in with a place it shows the place's city code; with no place,
@@ -39,7 +40,7 @@ function localStart(p: NonNullable<Me['pass']>): string {
 }
 /* where the person's city is on its clock: before (the planned start), building (closes at), or closed */
 function cityNow(p: NonNullable<Me['pass']>): { state: 'before' | 'build' | 'closed'; at: string } {
-  const s = Date.parse(p.buildStart || ''), e = Date.parse(p.buildEnd || ''), now = Date.now();
+  const s = Date.parse(p.buildStart || ''), e = Date.parse(p.buildEnd || ''), now = serverNow();
   const hm = (t: number) => { const d = new Date(t + (p.offset || 0) * 60000); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
   if (isNaN(s) || s > now) return { state: 'before', at: localStart(p) };
   if (!isNaN(e) && e <= now) return { state: 'closed', at: hm(e) };

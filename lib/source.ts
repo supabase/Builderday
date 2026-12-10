@@ -16,6 +16,7 @@
    number (votes are keyed by it on the server too). Pure, except useSnapshots at the end. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAfterMarks } from './after-marks';
+import { serverNow } from './server-clock';
 import { CITIES, EPOCH, EVENT, RUN, arriveAt, hiddenAt, showMin, scoutMin, publicMin, type CitySched, type CityState, type Entry, type ScoutVote, type Sched, type SeedCity, type SeedDay, type Top } from './day-data';
 import type { Project } from './data';
 import type { CityWorld, Row, Votes } from './city';
@@ -186,7 +187,7 @@ export function liveCityWorld(base: CityWorld, snap: CitySnap, H: HomeWorld, now
   const count = (no: number) => { let n = 0, j = 0; for (const [, ms, d, scout] of stepsOf(snap.steps, no)) { if (minOf(ms) > nowMin) break; n += d; if (scout) j += d; } return { n, j }; };
   const rows: Row[] = l.ranked.filter((e) => !past || minOf(e.created) <= nowMin).map((e) => {
     const r = l.byNo.get(e.no)!, id = String(e.no), c = past ? count(e.no) : { n: e.votes, j: e.scout };
-    /* a press of yours the snapshot does not show yet (adj: +1 or -1 until the next snapshot) */
+    /* a press of yours the snapshot does not show yet (adj: + or - one vote, a scout's at the scout weight, until the next snapshot) */
     const yours = voting && voted[id] ? 1 : 0, pending = voting && !past && !hidden && adj ? adj[id] || 0 : 0, jm = voting && scouted ? scouted[id] || 0 : 0;
     const v = Math.max(0, (votesOn ? c.n : 0) + pending), late = hidden;
     return { r, p: r.p, k: r.k, a: r.a, arrive: arriveAt(r, x), v, mine: yours + jm, own: !!voted[id] || !!scouted?.[id], rank: 0, j: c.j, votes: hidden ? null : v, scouts: hidden ? null : c.j, late, tie: null as Row['tie'] };
@@ -251,7 +252,7 @@ export function useSnapshots(on: boolean, city: string | null, primed = false, i
     /* the next read: sooner while a Start is awaited (see waits) */
     let t = 0;
     const loop = () => {
-      const ms = Date.now(), cur = sRef.current;
+      const ms = serverNow(), cur = sRef.current;
       const every = city ? (waits(cur.city?.city, ms) ? 1000 : EVERY) : cur.day?.cities.some((c) => waits(c.city, ms)) ? Math.min(2000, EVERY) : EVERY;
       t = window.setTimeout(() => { void read(); loop(); }, every);
     };
