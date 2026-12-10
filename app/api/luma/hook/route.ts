@@ -11,6 +11,7 @@ import { applyGuest, cityByLumaEvent, lumaCheckIns } from '@/lib/server/registra
 import { checkedInOf, emailOf, guestStatus, nameOf, verifyHook, type LumaGuest } from '@/lib/server/luma';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 const plain = (status: number, text = '') => new Response(text, { status, headers: { 'cache-control': 'no-store' } });
 
 export async function POST(req: Request) {
@@ -40,7 +41,15 @@ export async function POST(req: Request) {
      guest once, after answering, since Luma wants its answer inside five seconds */
   if (city && msg.type === 'guest.updated' && inAt === undefined && emailOf(g)) {
     const c = city, email = emailOf(g);
-    after(async () => { try { const s = await guestStatus(eventId, email); if (s.checkedInAt) await lumaCheckIns(c, [{ email, checkedInAt: s.checkedInAt }], 'hook'); } catch (e) { console.error('Luma check-in look-up failed:', e instanceof Error ? e.message : e); } });
+    after(async () => {
+      try {
+        /* Luma asking us to wait (or not answering) gets one more try 20 s on; the five-minute catch-up
+           (/api/luma/checkins) takes anything still missed */
+        let s = await guestStatus(eventId, email);
+        if (s.status === 'unknown') { await new Promise((r) => setTimeout(r, 20_000)); s = await guestStatus(eventId, email); }
+        if (s.checkedInAt) await lumaCheckIns(c, [{ email, checkedInAt: s.checkedInAt }], 'hook');
+      } catch (e) { console.error('Luma check-in look-up failed:', e instanceof Error ? e.message : e); }
+    });
   }
   await db.from('log').insert({ what: 'luma hook', city: city?.id || null, target: hookId, data: { type: msg.type, event: eventId.slice(0, 80), status: g.approval_status || null, known: !!city } });
   return plain(200);

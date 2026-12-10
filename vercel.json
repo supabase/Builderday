@@ -38,6 +38,10 @@
     {
       "path": "/builderday/api/capture/keep",
       "schedule": "*/10 * * * *"
+    },
+    {
+      "path": "/builderday/api/luma/checkins",
+      "schedule": "*/5 * * * *"
     }
   ]
 }
