@@ -13,7 +13,7 @@ import { lookup as dnsLookup } from 'node:dns';
 import { Agent, fetch as ufetch } from 'undici';
 import { isIP } from 'node:net';
 import { type RepoFacts } from '@/lib/submit';
-import { githubOK, urlOK, withScheme, PIC_TYPES, MAX_PIC } from '@/lib/forms';
+import { githubOK, urlOK, withScheme, notAnApp, PIC_TYPES, MAX_PIC } from '@/lib/forms';
 import { CHECKS } from '@/lib/hackday-server';
 import { atCity } from '@/lib/forms';
 import { admin } from './supabase';
@@ -229,7 +229,8 @@ export async function submitEntry(who: Person | { auth: string }, input: SubmitI
   if ((needRepo || repo) && !githubOK(repo)) return { ok: false, error: CHECKS.find((x) => x.id === 'repo')!.say!({ repo: repo || 'the repository' }), field: 'repo' };
   if (rules?.demoRequired && !demo) return { ok: false, error: 'Add the link where your project runs, so people can try it.', field: 'demo' };
   if (!repo && !demo) return { ok: false, error: 'Add a link to your demo or your repository.', field: 'demo' };
-  if (demo && /^(https?:\/\/)?(localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\])(:\d+)?(\/|$)/i.test(demo.trim())) return { ok: false, error: 'A localhost link only works on your computer. Deploy it and paste the public link.', field: 'demo' };
+  const notApp = demo ? notAnApp(demo) : '';
+  if (notApp) return { ok: false, error: notApp, field: 'demo' };
   if (demo && !urlOK(demo)) return { ok: false, error: 'Check the demo link. It needs to be a full web address.', field: 'demo' };
   if (video && !urlOK(video)) return { ok: false, error: 'Check the video link. It needs to be a full web address.', field: 'video' };
 

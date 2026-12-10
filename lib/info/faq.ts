@@ -30,11 +30,11 @@ export const FAQ: Group[] = [
   },
   {
     id: 'submitting', title: 'Submitting', items: [
+      { q: 'What do I submit?', a: ['A working app, deployed. Two links: the public URL where your app runs (like my-app.vercel.app), and its public GitHub repo.', 'Not a video, slides or a design file. The platform records the video for you.'] },
       { q: 'Where do I submit?', a: ['On the Builder Day platform, at [supabase.com/builderday](/). You sign in with your Supabase account.'] },
       { q: 'Can I submit from my AI agent?', when: 'mcp', a: ['Yes. You can install the Builder Day MCP from the [Get ready](/#ready) section on the site, and then submit from Claude, Codex or whichever agent you use. It is optional, and you can set it up days before.'] },
       { q: 'Do I have to check in to take part?', a: ['To submit a project, yes. Checking in at the door is what allows you to submit. You can vote without checking in.'] },
       { q: 'What if my Supabase email is different from the one I registered with?', a: ['You connect them once. Your account page has a link for this: enter the email you used on Luma, we send you a six digit code, and you enter it. That email is then saved as your second email. You still sign in with Supabase every time, but now the platform knows who you are.', 'This only works with an email that is registered for one of the cities. If it is not, the page tells you right away instead of sending a code. Your host can also add you by hand on the day.'] },
-      { q: 'What do I submit?', a: ['Three things: the public URL of your project, your GitHub repo, and your Supabase account connected, with the Supabase project you used.'] },
       { q: 'Can I submit a localhost URL?', a: ['No, your project has to be online. If you have never done this, ask your AI tool to deploy it to Vercel or Netlify, and ask a co-host for help.'] },
       { q: 'Can my repo be private?', a: ['No, it has to be public. We cannot check a private repo, so we cannot accept one.'] },
       { q: 'Do I need a demo video or slides?', a: ['No. The platform records a video of your site automatically.'] },

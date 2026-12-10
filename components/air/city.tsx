@@ -73,7 +73,7 @@ const deal = (id: number, seed: number) => { let x = (id * 2654435761 + seed * 4
 /* h:mm:ss, a step a second, in a fixed width */
 const hms = (min: number) => { const t = Math.max(0, Math.floor(min * 60)); return String(Math.floor(t / 3600)).padStart(2, '0') + ':' + String(Math.floor(t / 60) % 60).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
 
-type Act = { words: string; short: string; href?: string; press?: () => void };
+type Act = { words: string; short: string; href?: string; press?: () => void; lead?: boolean };
 type Ctx = {
   W: CityWorld; W10: CityWorld; H: HomeWorld; day: Day; clock: DayClock; first: number; bm: number;
   vote: (id: number) => void; show: (r: Row) => void; open: Row | null; close: () => void;
@@ -134,10 +134,13 @@ export function AirCity(c: Ctx) {
   /* the one thing to do now (rule 1: always something the visitor can do; a time or a rule is a Notice, never a Key).
      Before the vote gate a visitor not on the list watches the entries; the header's action cell follows the same table. */
   const entered = mine && !!me?.entry;
+  /* Submit is the page's one key while the city builds (top right, and first in the hero), for everyone who may be a
+     builder here: signed out, or signed in with no place elsewhere. A builder listed in another city gets Vote. */
+  const builder = mine || !me?.pass;
   const ownRow = entered ? W.ranked.find((r) => isYours(W, r, me)) ?? null : null;
   const seeOwn = ownRow ? () => c.show(ownRow) : c.submit;
   const action: Act = W.state === 'next' ? (mine ? { words: 'Your place in ' + W.city.name, short: 'You · ' + code, href: '#ready' } : { words: 'Register on Luma', short: 'Register', href: lumaHref(W.city.id) })
-    : W.state === 'build' && mine && c.submit ? { words: entered ? 'See your project' : 'Submit your project', short: entered ? 'Yours' : 'Submit', press: entered ? seeOwn : c.submit }
+    : W.state === 'build' && builder && c.submit ? { words: entered ? 'See your project' : 'Submit your project', short: entered ? 'Yours' : 'Submit', press: entered ? seeOwn : c.submit, lead: !entered }
     : W.voting ? (gate.can ? { words: 'Vote in ' + W.city.name, short: 'Vote ' + code, href: '#ranking' } : { words: 'See the entries', short: 'Entries', href: '#ranking' })
     : HAS_FINAL ? { words: 'See the final', short: 'Final', href: c.homeHref + '#final' } : { words: 'See the result', short: 'Result', href: '#ranking' };
 

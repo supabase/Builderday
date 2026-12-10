@@ -22,7 +22,8 @@ const acctShort = (a: Acct) => (a.state === 'place' ? 'You’re in ' + a.code : 
 
 export type Part = { id: string; label: string };
 /* the day pages: the cell's one action in place of Register (Vote in Rosario, Submit to London, The final) */
-export type HeaderAction = { words: string; short: string; href?: string; press?: () => void };
+/* lead: the page's one thing to do right now (Submit while a city builds), drawn filled so it is found at a glance */
+export type HeaderAction = { words: string; short: string; href?: string; press?: () => void; lead?: boolean };
 export function FoldHeader({ on, paper, parts, lit, reg, lens, jump, flap, plainTop, topLink = true, globe, dot, mirror, acct, mark = 'name', action, aside, ticker, home }: {
   /* the home's address: given on every page but the home, where the mark goes there instead of to the top */
   home?: string;
@@ -92,8 +93,8 @@ export function FoldHeader({ on, paper, parts, lit, reg, lens, jump, flap, plain
             </button>
           ) : action ? (
             action.press
-              ? <button type="button" className="pf-cell pf-reg" data-action="" style={{ ['--i' as string]: parts.length }} aria-haspopup="dialog" onClick={action.press}>{lensEl}<span className="sr-only">{action.words}</span><span aria-hidden="true" className="pf-reg-w">{action.words}</span><span aria-hidden="true" className="pf-reg-s">{action.short}</span></button>
-              : <a className="pf-cell pf-reg" data-action="" href={action.href ? at(action.href) : undefined} {...away(action.href)} style={{ ['--i' as string]: parts.length }}>{lensEl}<span className="sr-only">{action.words}{newTab(action.href)}</span><span aria-hidden="true" className="pf-reg-w">{action.words}</span><span aria-hidden="true" className="pf-reg-s">{action.short}</span></a>
+              ? <button type="button" className="pf-cell pf-reg" data-action="" data-lead={action.lead ? '' : undefined} style={{ ['--i' as string]: parts.length }} aria-haspopup="dialog" onClick={action.press}>{lensEl}<span className="sr-only">{action.words}</span><span aria-hidden="true" className="pf-reg-w">{action.words}</span><span aria-hidden="true" className="pf-reg-s">{action.short}</span></button>
+              : <a className="pf-cell pf-reg" data-action="" data-lead={action.lead ? '' : undefined} href={action.href ? at(action.href) : undefined} {...away(action.href)} style={{ ['--i' as string]: parts.length }}>{lensEl}<span className="sr-only">{action.words}{newTab(action.href)}</span><span aria-hidden="true" className="pf-reg-w">{action.words}</span><span aria-hidden="true" className="pf-reg-s">{action.short}</span></a>
           ) : (
             <a className="pf-cell pf-reg" href={at(reg.href)} {...away(reg.href)} style={{ ['--i' as string]: parts.length }}>
               {lensEl}
