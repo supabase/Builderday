@@ -23,8 +23,7 @@ async function post(path: string, body: Record<string, string>): Promise<{ ok: b
   } catch { return { ok: false, error: 'No connection. Try again in a moment.' }; }
 }
 
-/* word, title, text: another page's own wall (app/final); a run's team sign-in by default */
-export function TeamWall({ word = 'Team', title = 'Supabase team only', text }: { word?: string; title?: string; text?: string } = {}) {
+export function TeamWall() {
   /* null until the page knows where it is (after hydration) */
   const m = useSyncExternalStore(never, supa.mode, () => null);
   const [acct, setAcct] = useState<supa.Account | null | undefined>(undefined);
@@ -117,7 +116,7 @@ export function TeamWall({ word = 'Team', title = 'Supabase team only', text }: 
 
   /* the same ticket as the sign-in pages (/in): the mark, the card, the foot */
   return (
-    <InCard word={word} title={title} text={text ?? 'This run-through of ' + EVENT.short + ' is for Supabase staff. Sign in with your Supabase account on your ' + TEAM + ' email to go in.'}>
+    <InCard word="Team" title="Supabase team only" text={'This run-through of ' + EVENT.short + ' is for Supabase staff. Sign in with your Supabase account on your ' + TEAM + ' email to go in.'}>
       {body}
       {/* the paragraph above already says a non-team login cannot go in: the error line does not say it again */}
       <ErrBox id="team-err" msg={acct && !isStaff(acct.email) && err === STAFF_ONLY ? '' : err} live />

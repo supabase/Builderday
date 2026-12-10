@@ -12,9 +12,46 @@ import { EVENT } from '@/lib/day-data';
 import { FINAL_VOTES } from '@/lib/event/desk';
 import { isStaff } from '@/lib/signin';
 
-/* who runs the final: opens, moves and closes the vote, enters 1st to 3rd and publishes (Tomás, 2026-12-11) */
-const PICKERS = (process.env.FINAL_PICKERS || 'dion.zeneli@supabase.io,jonny@supabase.io,tomas.pozo@supabase.io').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
-export const isPicker = (email: string | null | undefined) => !!email && PICKERS.includes(email.trim().toLowerCase());
+/* who runs the final: sees the desk's Final tab, enters 1st to 3rd and publishes (Tomás, 2026-12-11). The people named
+   here always do; they add others on the tab (final_pickers), who may add and remove more. Read once a few seconds a
+   server; a change on this server is seen at once. */
+const BASE = (process.env.FINAL_PICKERS || 'dion.zeneli@supabase.io,jonny@supabase.io,tomas.pozo@supabase.io').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+const norm = (e: string) => e.trim().toLowerCase();
+const kept = new Map<string, { at: number; list: string[] }>();
+async function added(event: string): Promise<string[]> {
+  const k = kept.get(event);
+  if (k && Date.now() - k.at < 15000) return k.list;
+  const { data } = await admin().from('final_pickers').select('email').eq('event', event).order('at');
+  const list = ((data || []) as Row[]).map((r) => r.email as string);
+  kept.set(event, { at: Date.now(), list });
+  return list;
+}
+export type Picker = { email: string; base: boolean };
+export async function finalPickers(event: string = EVENT.id): Promise<Picker[]> {
+  const more = await added(event);
+  return BASE.map((email) => ({ email, base: true })).concat(more.filter((e) => !BASE.includes(e)).map((email) => ({ email, base: false })));
+}
+export async function isPicker(email: string | null | undefined, event: string = EVENT.id): Promise<boolean> {
+  if (!email) return false;
+  const e = norm(email);
+  return BASE.includes(e) || (await added(event)).includes(e);
+}
+export async function addPicker(event: string, email: string, by: string): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+  const e = norm(email);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return { ok: false, error: 'Check the email. It needs an @ and a domain.', status: 400 };
+  if (!isStaff(e)) return { ok: false, error: 'Only a Supabase email can run the final.', status: 400 };
+  if (await isPicker(e, event)) return { ok: false, error: e + ' already runs the final.', status: 409 };
+  const { error } = await admin().from('final_pickers').insert({ event, email: e, added_by: by });
+  kept.delete(event);
+  return error && error.code !== '23505' ? { ok: false, error: 'That was not saved. Try again.', status: 500 } : { ok: true };
+}
+export async function removePicker(event: string, email: string): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+  const e = norm(email);
+  if (BASE.includes(e)) return { ok: false, error: e + ' always runs the final.', status: 409 };
+  await admin().from('final_pickers').delete().eq('event', event).eq('email', e);
+  kept.delete(event);
+  return { ok: true };
+}
 
 type Row = Record<string, unknown>;
 export type FinalRow = {

@@ -477,6 +477,7 @@ export function Final({ s, now, act, ask }: { s: DeskState; now: number; act: De
           {without.length ? <p className="de-none"><b>No finalists yet:</b> {without.map((c) => c.name).join(', ')}.</p> : null}
         </>
       )}
+      {s.can.pick ? <Pickers s={s} act={act} ask={ask} /> : null}
     </>
   );
 }
@@ -554,6 +555,40 @@ function TeamVote({ s, now, act }: { s: DeskState; now: number; act: DeskAct }) 
           })}
         </ol>
       ) : <p className="de-none">No place has closed its voting yet.</p>}
+    </Sec>
+  );
+}
+/* who runs the final: the people named in the code (always) and the ones they added, who see this tab, enter the
+   winners and publish them, and may add and remove others. Supabase emails only. */
+function Pickers({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a: Ask) => void }) {
+  const { busy, said, run } = usePress(act);
+  const ev = evOf(s), [email, setEmail] = useState('');
+  const list = s.finalPickers || [];
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    const v = email.trim().toLowerCase(); if (!v) return;
+    void run('pk-add', 'picker.add', { event: ev.id, email: v }, () => { setEmail(''); return v + ' now runs the final.'; });
+  };
+  return (
+    <Sec title="Who runs the final" id="dk-fin-pk" aside={list.length + (list.length === 1 ? ' person' : ' people')}>
+      <p className="dk-note">They see this tab, enter the winners and publish them, and can add others. Supabase emails only.</p>
+      <ul className="dk-list de-pk">
+        {list.map((p) => (
+          <li key={p.email} className="dk-row">
+            <div className="dk-who"><b>{p.email}</b>{p.base ? <span className="dk-dim">Always</span> : null}<Status said={said} k={'pk:' + p.email} /></div>
+            {p.base || p.email === s.me.email.toLowerCase() ? null : (
+              <div className="dk-acts"><button type="button" className="dk-t" disabled={busy === 'pk:' + p.email}
+                onClick={() => ask({ title: 'Remove ' + p.email + '?', text: 'They no longer see this tab or pick the winners.', yes: 'Remove', danger: true, run: () => run('pk:' + p.email, 'picker.remove', { event: ev.id, email: p.email }, () => p.email + ' no longer runs the final.') })}>Remove</button></div>
+            )}
+          </li>
+        ))}
+      </ul>
+      <form className="de-pk-add" noValidate onSubmit={add}>
+        <div className="dk-f"><label className="dk-l" htmlFor="de-pk-e">Add someone</label>
+          <input id="de-pk-e" className="fm-i" type="email" inputMode="email" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="name@supabase.io" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+        <button type="submit" className="fm-b" disabled={busy === 'pk-add' || !email.trim()}>Add</button>
+      </form>
+      <Status said={said} k="pk-add" />
     </Sec>
   );
 }

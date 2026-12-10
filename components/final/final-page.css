@@ -13,3 +13,4 @@
 .tf .oa-vb[data-off] .oa-n { color: var(--pf-muted); }
 .oa-pv[data-off] { color: var(--pf-muted); cursor: default; }
 .tf-pass-said { margin: 8px 0 0; }
+.tf-lock { margin-top: 28px; }

@@ -23,7 +23,7 @@ import { dayGate, forgetGate } from './gate';
 import { replaceEditorKey } from './repo-key';
 import { applyGuest, lumaCheckIns, type CityLite } from './registrations';
 import type { DeskState, DeskGuest, DeskEntry, DeskCity, DeskPerson, DeskOutbox, DeskLog, DeskScene, DeskEvent } from '@/lib/event/desk';
-import { finalVote, finalWindow, isPicker } from './final-vote';
+import { addPicker, finalPickers, finalVote, finalWindow, isPicker, removePicker } from './final-vote';
 import { isStaff } from '@/lib/signin';
 import { events, eventById, forgetEvents, placeEvents as placeMap } from './events';
 import { makeEvent, makePlace, removePlace, offsetIn, zoneOK } from './places';
@@ -149,6 +149,8 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
     isAdmin && ev?.f.finalOn && slices.indexOf('standings') >= 0 ? db.from('final_votes').select('person, entries!inner(no, city), people!final_votes_person_fkey(name, email)').eq('event', evId!).order('at') : none,
   ]);
 
+  /* the people running the final see its tab; their list comes with it */
+  const canPick = !!evId && evId === EVENT.id && await isPicker(d.person.email, evId);
   const allCities = (cityRes.data || []) as Row[];
   const names = new Map(allCities.map((c) => [c.id as string, c.name as string]));
   /* the list of events, for a super admin (or anyone with more than one) */
@@ -168,7 +170,7 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
   const n = (r: Row | undefined, k: string) => Number(r?.[k] || 0);
   const state: DeskState = {
     me: { email: d.person.email, name: d.person.name, super: d.super, roles: d.roles.map((r) => ({ role: r.role, event: r.event, city: r.city, budget: r.budget })) },
-    events: list, event: evId, city: cur, cities: mine, can: { host, scout, super: d.super, admin: isAdmin, pick: isPicker(d.person.email),
+    events: list, event: evId, city: cur, cities: mine, can: { host, scout, super: d.super, admin: isAdmin, pick: canPick,
       /* Builder Day's hosts and admins may open the test run (lib/test-run.ts); not from a run-through's own desk */
       test: !RUN && (d.super || d.roles.some((r) => (r.role === 'admin' || r.role === 'host') && r.event === EVENT.id)) },
     overview: [], finalists: [], scouting: null, supers: ((supers.data || []) as Row[]).map((r) => personOf(r, new Map())),
@@ -217,6 +219,7 @@ export async function deskState(d: Desk, want: { event?: string | null; city?: s
       state.teamUsed = tv.filter((v) => v.person === d.person.id).length;
     }
     if (fwRes) state.finalWindow = fwRes;
+    if (canPick && slices.indexOf('standings') >= 0) state.finalPickers = await finalPickers(evId!);
   }
   if (!cur) return state;
 
@@ -297,7 +300,7 @@ const NEEDS: Record<string, Need> = {
   'scene.add': 'host', 'scene.update': 'host', 'scene.move': 'host', 'scene.remove': 'host',
   'scout.vote': 'scout-or-host', 'scout.score': 'scout-or-host',
   'import.all': 'admin', 'clock.end': 'super', 'city.update': 'admin', 'role.add': 'admin', 'role.remove': 'admin', 'role.again': 'admin', 'scout.add': 'host', 'scout.remove': 'host', 'host.add': 'host', 'host.remove': 'host', 'switch': 'admin',
-  'pick.set': 'admin', 'pick.clear': 'admin', 'team.vote': 'admin', 'picks.show': 'admin', 'outbox.retry': 'admin', 'event.update': 'admin', 'place.add': 'admin', 'place.remove': 'admin', 'luma.events': 'admin',
+  'pick.set': 'admin', 'pick.clear': 'admin', 'team.vote': 'admin', 'picker.add': 'admin', 'picker.remove': 'admin', 'picks.show': 'admin', 'outbox.retry': 'admin', 'event.update': 'admin', 'place.add': 'admin', 'place.remove': 'admin', 'luma.events': 'admin',
   'gate.set': 'super', 'event.create': 'super', 'event.archive': 'super',
 };
 
@@ -340,7 +343,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
   if (!allowed(d, needNow, event, city)) return { ok: false, error: needNow === 'super' ? 'Only a super admin can do that.' : needNow === 'admin' ? 'Only an admin of this event can do that.' : 'Only a host for this place can do that.', status: 403 };
   const evRec = event ? await eventById(event) : null;
   /* the final is run by its named pickers only (final-vote.ts FINAL_PICKERS); its vote is the Supabase team's */
-  if (['pick.set', 'pick.clear', 'picks.show'].includes(a.action) && !isPicker(d.person.email)) return { ok: false, error: 'Only the people running the final can do that.', status: 403 };
+  if (['pick.set', 'pick.clear', 'picks.show', 'team.vote', 'picker.add', 'picker.remove'].includes(a.action) && !(await isPicker(d.person.email, event || EVENT.id))) return { ok: false, error: 'Only the people running the final can do that.', status: 403 };
   if (a.action === 'team.vote' && !isStaff(d.person.email)) return { ok: false, error: 'The vote on the finalists is for Supabase accounts.', status: 403 };
 
   switch (a.action) {
@@ -737,6 +740,13 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
        of a place whose voting has closed. Taking a vote back is always allowed. Nothing about it reaches the site */
     case 'team.vote': {
       const r = await finalVote({ id: d.person.id, may: true }, city!, Number(a.no), a.on !== false, event!);
+      return r.ok ? { ok: true } : r;
+    }
+    /* the people running the final add and remove others (the ones named in the code stay) */
+    case 'picker.add':
+    case 'picker.remove': {
+      const r = a.action === 'picker.add' ? await addPicker(event!, String(a.email || ''), d.person.id) : await removePicker(event!, String(a.email || ''));
+      if (r.ok) await log(d, a.action === 'picker.add' ? 'add someone running the final' : 'remove someone running the final', null, null, { email: String(a.email || '').trim().toLowerCase() }, event);
       return r.ok ? { ok: true } : r;
     }
     case 'pick.clear': {

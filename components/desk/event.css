@@ -134,6 +134,9 @@
   .de-tv .dk-podium .dk-t { min-width: 52px; }
   .de-tv-acts { flex-wrap: wrap; justify-content: flex-end; }
   .de-tv-pick { display: inline-flex; gap: var(--s-2); }
+  .de-pk .dk-who { display: flex; align-items: baseline; gap: var(--s-3); flex-wrap: wrap; }
+  .de-pk-add { display: flex; align-items: flex-end; gap: var(--s-3); margin-top: var(--s-4); }
+  .de-pk-add .dk-f { flex: 0 1 22rem; margin: 0; }
   .de-vt { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); margin: var(--s-3) 0 var(--s-4); }
   .de-vt-now { margin: 0; }
   .de-vt-f { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-3) var(--s-4); }
