@@ -522,7 +522,7 @@ function TeamVote({ s, now, act, ask }: { s: DeskState; now: number; act: DeskAc
   const winText = !w || w.state === 'not' ? (w?.opensAt ? 'Scheduled' : 'Not open yet') : open ? 'Open · ' + countdown(left_ms) + ' left' : 'Closed';
   return (
     <Sec title="Votes on the finalists" id="dk-fin-tv" aside={<span className="de-tnum" aria-live="off">{winText}</span>}>
-      <p className="dk-note">Anyone signed in gives up to {FINAL_VOTES} votes to the finalists, one a project, on <a href={at0('/final')} target="_blank" rel="noopener noreferrer">the finalists’ page<span className="sr-only"> (opens in a new tab)</span></a>, while it is open. The ranking helps decide the global 1st, 2nd and 3rd; you can enter any finalist as 1st, 2nd or 3rd whatever the votes, and nothing shows on the site until you publish below.{waiting > 0 ? ' Finalists show here once their place’s voting closes (' + waiting + (waiting === 1 ? ' place' : ' places') + ' to go).' : ''}</p>
+      <p className="dk-note">People vote on <a href={at0('/final')} target="_blank" rel="noopener noreferrer">the finalists’ page<span className="sr-only"> (opens in a new tab)</span></a> while it’s open, {FINAL_VOTES} votes each. Enter any finalist as 1st, 2nd or 3rd; the site shows them only once you publish.{waiting > 0 ? ' ' + waiting + (waiting === 1 ? ' place is' : ' places are') + ' still voting.' : ''}</p>
       <VoteTimes key={(w?.state || 'none') + ':' + (w?.endsAt || 0)} w={w} t={t} open={open} ready={list.length > 0} busy={busy === 'win'} ask={ask}
         send={(p, done) => run('win', 'finalvote.window', { event: ev.id, ...p }, () => done)} />
       <Status said={said} k="win" />
@@ -596,8 +596,8 @@ function VoteTimes({ w, t, open, ready, busy, ask, send }: {
       run: () => { setEdit(false); send({ opens, ends }, open ? 'It now closes at ' + hm(ends) + '.' : opens ? 'Scheduled for ' + hm(opens) + ' to ' + hm(ends) + '.' : 'The vote is open until ' + hm(ends) + '.'); } });
   };
   if (scheduled && !edit) return (
-    <div className="de-win">
-      <p className="de-win-now">Opens at <b className="de-tnum">{hm(w!.opensAt!)}</b>, closes at <b className="de-tnum">{hm(w!.endsAt!)}</b> <span className="dk-dim">({zone} time)</span></p>
+    <div className="de-vt">
+      <p className="de-vt-now">Opens at <b className="de-tnum">{hm(w!.opensAt!)}</b>, closes at <b className="de-tnum">{hm(w!.endsAt!)}</b> <span className="dk-dim">({zone} time)</span></p>
       <div className="dk-acts-row">
         <button type="button" className="fm-b" disabled={busy} onClick={() => { setFrom(hm(w!.opensAt!)); setTo(hm(w!.endsAt!)); setEdit(true); }}>Change</button>
         <button type="button" className="fm-b" disabled={busy} onClick={() => ask({ title: 'Cancel the scheduled vote?', text: 'Nothing opens at ' + hm(w!.opensAt!) + '. You can set new times after.', yes: 'Cancel it', danger: true, run: () => send({ cancel: true }, 'The scheduled vote is cancelled.') })}>Cancel it</button>
@@ -605,20 +605,20 @@ function VoteTimes({ w, t, open, ready, busy, ask, send }: {
     </div>
   );
   return (
-    <form className="de-win" noValidate onSubmit={submit}>
-      {open ? <p className="de-win-now">Closes at <b className="de-tnum">{w?.endsAt ? hm(w.endsAt) : ''}</b> <span className="dk-dim">({zone} time)</span></p> : null}
-      <div className="de-win-f">
+    <form className="de-vt" noValidate onSubmit={submit}>
+      {open ? <p className="de-vt-now">Closes at <b className="de-tnum">{w?.endsAt ? hm(w.endsAt) : ''}</b></p> : null}
+      <div className="de-vt-f">
         {!open ? (
-          <div className="dk-f"><label className="dk-l" htmlFor="de-win-a">Opens</label>
-            <input id="de-win-a" className="fm-i" type="time" value={from} onChange={(e) => { setFrom(e.target.value); setErr(''); }} aria-describedby="de-win-h" /></div>
+          <div className="dk-f"><label className="dk-l" htmlFor="de-vt-a">Opens</label>
+            <input id="de-vt-a" className="fm-i" type="time" value={from} onChange={(e) => { setFrom(e.target.value); setErr(''); }} aria-describedby="de-vt-h" /></div>
         ) : null}
-        <div className="dk-f"><label className="dk-l" htmlFor="de-win-b">{open ? 'New close' : 'Closes'}</label>
-          <input id="de-win-b" className="fm-i" type="time" required value={to} onChange={(e) => { setTo(e.target.value); setErr(''); }} aria-describedby="de-win-h" aria-invalid={err ? true : undefined} /></div>
-        <div className="de-win-q" role="group" aria-label="Quick close times">
+        <div className="dk-f"><label className="dk-l" htmlFor="de-vt-b">{open ? 'New close' : 'Closes'}</label>
+          <input id="de-vt-b" className="fm-i" type="time" required value={to} onChange={(e) => { setTo(e.target.value); setErr(''); }} aria-describedby="de-vt-h" aria-invalid={err ? true : undefined} /></div>
+        <div className="de-vt-q" role="group" aria-label="Quick close times">
           {[30, 60].map((m) => <button key={m} type="button" className="dk-t" onClick={() => { const b = !open && from ? when(from, t - 86400000) : open && w?.endsAt ? w.endsAt : t; setTo(hm(Math.ceil((b + m * 60000) / 300000) * 300000)); setErr(''); }}>{(open ? '+' : 'Then ') + (m === 60 ? '1 hour' : m + ' min')}</button>)}
         </div>
       </div>
-      <p className="dk-hint" id="de-win-h">{open ? 'Your time, ' + zone + '.' : 'Your time, ' + zone + '. Leave Opens empty to open now.'}{!ready && !open ? ' Finalists show once a place’s voting closes.' : ''}</p>
+      <p className="dk-hint" id="de-vt-h">{open ? 'Your time, ' + zone + '.' : 'Your time, ' + zone + '. Leave Opens empty to open now.'}{!ready && !open ? ' Finalists show once a place’s voting closes.' : ''}</p>
       {err ? <p className="dk-status is-error" role="alert">{err}</p> : null}
       <div className="dk-acts-row">
         <button type="submit" className="fm-b is-go" disabled={busy || (!ready && !open)}>{open ? 'Save' : from ? 'Schedule' : w && w.state === 'closed' ? 'Open again' : 'Open now'}</button>
