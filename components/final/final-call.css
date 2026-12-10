@@ -1,12 +1,13 @@
-/* the home page's call to the final vote (final-call.tsx): a ticket at the foot of the screen; the vote toasts rise
-   above it while it shows. Enter: rises 8 px and fades in on the panel token and the enter curve; exit: sinks 8 px and fades on the shorter
-   exit token; visibility waits for the exit so it can be seen leaving. data-still: there at load, no entrance. */
+/* the home page's call to the final vote (final-call.tsx), in the kit's parts: a strip of cells (the state, the time
+   left), the primary key, a quiet ×; one height (the kit's cell height), shared borders, the page's own ground.
+   Enter: rises 8 px and fades in on the panel token and the enter curve; exit: sinks and fades on the shorter exit
+   token; visibility waits for the exit so it can be seen leaving. data-still: there at load, no entrance. */
 .fc {
+  --fc-h: var(--k-cell-h, 56px);
   position: fixed; z-index: 60; left: 50%; bottom: max(16px, env(safe-area-inset-bottom));
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 14px;
-  width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 0 0 0 16px;
-  border: 1px solid var(--pf-rule, #6b6c6b); background: var(--bd-ground, #0c0d0d); color: var(--pf-ink, #f4f4f2);
-  box-shadow: 0 12px 40px rgb(0 0 0 / 0.45);
+  display: flex; align-items: stretch;
+  max-width: calc(100vw - 32px); box-sizing: border-box;
+  background: var(--bd-ground, #0c0d0d); box-shadow: 0 16px 48px rgb(0 0 0 / 0.55);
   translate: -50% 8px; opacity: 0; visibility: hidden;
   transition: translate var(--dur-panel-exit, 200ms) var(--ease-exit, ease-out), opacity var(--dur-panel-exit, 200ms) var(--ease-exit, ease-out), visibility 0s linear var(--dur-panel-exit, 200ms);
 }
@@ -15,25 +16,53 @@
   transition: translate var(--dur-panel, 280ms) var(--ease-out, ease-out), opacity var(--dur-panel, 280ms) var(--ease-out, ease-out), visibility 0s;
 }
 .fc[data-still] { transition: none; }
-.fc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green, #3ecf8e); }
-.fc-words { display: flex; align-items: baseline; gap: 12px; min-width: 0; font: 500 13px/1.3 var(--font-geist-mono, ui-monospace, monospace); white-space: nowrap; }
-.fc-words b { font-weight: 500; }
-.fc-left { color: var(--pf-muted, #b4b4af); font-variant-numeric: tabular-nums; }
-.fc-go { display: flex; align-items: center; min-height: 48px; padding: 0 18px; background: var(--green, #3ecf8e); color: #0c0d0d; font: 500 14px/1 var(--font-geist-sans, system-ui, sans-serif); text-decoration: none; white-space: nowrap; transition: background-color var(--dur-hover, 150ms) var(--ease-out, ease-out); }
-@media (prefers-reduced-motion: no-preference) { .fc-go, .fc-x { transition: background-color var(--dur-hover, 150ms) var(--ease-out, ease-out), scale var(--dur-press, 100ms) var(--ease-out, ease-out); } .fc-go:active, .fc-x:active { scale: var(--press, 0.97); } }
-.fc-go:focus-visible, .fc-x:focus-visible { outline: 2px solid var(--pf-ink, #f4f4f2); outline-offset: 2px; }
-@media (hover: hover) and (pointer: fine) { .fc-go:hover { background: color-mix(in oklch, var(--green, #3ecf8e) 86%, white); } .fc-x:hover { color: var(--pf-ink, #f4f4f2); } }
-.fc-x { display: grid; place-items: center; width: 44px; height: 48px; border: 0; border-left: 1px solid var(--pf-hair, #2b2c2c); background: none; color: var(--pf-muted, #b4b4af); font-size: 20px; cursor: pointer; }
-@media (max-width: 560px) {
-  .fc { width: calc(100vw - 24px); grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; row-gap: 0; padding-left: 14px; }
-  .fc-words { flex-direction: column; gap: 2px; padding: 10px 0; }
-  .fc-go { grid-column: 1 / -1; grid-row: 2; justify-content: center; margin: 0 0 0 -14px; }
-  .fc-x { grid-column: 3; grid-row: 1; }
+
+/* the cells: the kit's strip, one row, its own height */
+.fc .fc-cells { grid-template-columns: max-content max-content; --k-cell-h: var(--fc-h); }
+.fc .fc-cells dt { white-space: nowrap; }
+.fc .fc-cells dd { min-width: 5ch; }
+.fc .fc-cells > div { padding: 0 16px; }
+.fc .fc-cells dd { font-size: 15px; }
+.fc .fc-cells .k-chip { height: auto; padding: 0; border: 0; background: none; }
+.fc .fc-cells .k-chip[data-open] { color: var(--k-green); }
+
+/* the key: the kit's primary, as tall as the cells, its left edge on the cells' last line */
+.fc .fc-go { height: var(--fc-h); margin-left: -1px; padding: 0 22px; font-size: 15px; }
+.fc .fc-go::after { content: '→'; margin-left: 2px; transition: translate var(--dur-hover, 140ms) var(--ease-out, ease-out); }
+@media (hover: hover) and (pointer: fine) { .fc .fc-go:hover::after { translate: 3px 0; } }
+
+/* put away: a cell of its own, quiet until pointed at */
+.fc-x {
+  display: grid; place-items: center; width: var(--fc-h); height: var(--fc-h); margin-left: -1px; box-sizing: border-box;
+  border: 1px solid var(--k-rule, #6b6c6b); background: none; color: var(--k-muted, #b4b4af); font: 400 20px/1 var(--k-sans); cursor: pointer;
+  transition: color var(--dur-hover, 140ms) var(--ease-out, ease-out), background-color var(--dur-hover, 140ms) var(--ease-out, ease-out), scale var(--dur-press, 90ms) var(--ease-out, ease-out);
 }
-@media (prefers-reduced-motion: reduce) { .fc, .fc[data-on] { transition: none; translate: -50% 0; } }
-/* room under the page's last line while the dock is up, so it never covers the footer */
-body:has(.fc[data-on]) { padding-bottom: 88px; }
-@media (max-width: 560px) { body:has(.fc[data-on]) { padding-bottom: 128px; } }
-/* the vote toasts stand above the dock while it shows, instead of on it */
-body:has(.fc[data-on]) .vt { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px); }
-@media (max-width: 560px) { body:has(.fc[data-on]) .vt { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 112px); } }
+@media (hover: hover) and (pointer: fine) { .fc-x:hover { color: var(--k-ink, #f4f4f2); background: var(--k-wash); } }
+.fc-x:active { scale: var(--press, 0.97); }
+.fc-x:focus-visible, .fc .fc-go:focus-visible { outline: 2px solid var(--k-ink, #f4f4f2); outline-offset: 2px; }
+
+/* a middle width (a tablet, a narrow window): the hero's ticket can sit at the foot of the first screen, so the bar
+   stands top right under the header instead, beside the wheel's names, and comes down into place */
+@media (min-width: 561px) and (max-width: 1099px) {
+  .fc { top: calc(var(--pf-hdr, 64px) + 12px); bottom: auto; left: auto; right: var(--pf-gutter, 24px); translate: 0 -8px; }
+  .fc[data-on] { translate: 0 0; }
+}
+/* a phone: the cells and × on one row, the key the full width under them */
+@media (max-width: 560px) {
+  .fc { width: calc(100vw - 24px); flex-wrap: wrap; }
+  .fc .fc-cells { flex: 1; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .fc .fc-go { order: 3; flex: 1 0 100%; margin: -1px 0 0; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { .fc, .fc[data-on] { transition: none; translate: -50% 0; }
+  @media (min-width: 561px) and (max-width: 1099px) { .fc, .fc[data-on] { translate: 0 0; } } .fc .fc-go::after { transition: none; } }
+
+/* room under the page's last line while the dock is up, so it never covers the footer; the vote toasts stand above it
+   (not at a middle width, where the bar is at the top) */
+@media (min-width: 1100px) {
+  body:has(.fc[data-on]) { padding-bottom: 96px; }
+  body:has(.fc[data-on]) .vt { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 72px); }
+}
+@media (max-width: 560px) {
+  body:has(.fc[data-on]) { padding-bottom: 136px; }
+  body:has(.fc[data-on]) .vt { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 120px); }
+}
