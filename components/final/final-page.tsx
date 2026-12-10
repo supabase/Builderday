@@ -14,7 +14,7 @@ import { AirShell } from '@/components/air/shell';
 import { useForms } from '@/components/forms/forms-provider';
 import { Bar, Count } from '@/components/air/parts';
 import { Fav, Thumb } from '@/components/air/city';
-import { FAMILY } from '@/components/kit/kit';
+import { Cells, Chip, FAMILY } from '@/components/kit/kit';
 import { productNames } from '@/lib/reactions';
 import { ord } from '@/lib/format';
 import { at, routes } from '@/lib/routes';
@@ -119,8 +119,14 @@ export function FinalPage({ initial }: { initial: FinalBoard }) {
       <section id="finalists" className="pf-part oa-part tf" aria-labelledby="tf-h">
         <div className="oa-rank-main">
           <h2 id="tf-h" className="pf-h">The finalists</h2>
-          <p className="pf-lede">The top 3 of every place. Anyone signed in can vote for up to {board.budget}, one vote a project; the votes help {EVENT.pickers} pick the global 1st, 2nd and 3rd.{waiting ? ' A place’s top 3 show here once its voting closes: ' + board.closed + ' of ' + board.places + ' places so far.' : ''}</p>
-          <p className="tf-win" data-state={win.state}>{win.open ? <><span className="tf-dot" aria-hidden="true" />The vote is open · <span className="oa-tab">{countdown(win.left)}</span> left</> : win.state === 'not' ? (opensAt ? <>The vote opens at <span className="oa-tab">{opensAt}</span>, your time. This page opens it by itself.</> : 'The vote opens soon. This page opens it by itself.') : 'The vote has closed.'}</p>
+          <p className="pf-lede">The top 3 of every place. Anyone signed in can vote for up to {board.budget}, one vote a project; the votes help {EVENT.pickers} pick the global 1st, 2nd and 3rd.{waiting ? ' A place’s top 3 join once its voting closes.' : ''}</p>
+          <Cells className="tf-cells" label="The final vote" cells={[
+            { k: 'Final vote', v: <Chip s={win.open ? 'open' : win.state === 'not' ? 'soon' : 'done'} word={win.open ? 'Open' : win.state === 'not' ? 'Not open yet' : 'Closed'} /> },
+            win.open ? { k: 'Closes in', v: countdown(win.left), live: true }
+              : win.state === 'not' ? { k: 'Opens at', v: opensAt ? opensAt + ' your time' : 'Not set yet' } : { k: 'Votes', v: 'Counted' },
+            { k: 'Votes left', v: board.me === 'ok' ? (win.open ? String(left) : '–') : 'Sign in to vote' },
+            { k: 'Finalists', v: board.rows.length + (waiting ? ' so far' : '') },
+          ]} />
           <div className="oa-tools">
             <div className="oa-ctrl">
               <SegmentedControl className="oa-seg" aria-label="Order" value={order} onValueChange={(v) => { if (v) setOrder(v as typeof order); }}>
@@ -134,7 +140,6 @@ export function FinalPage({ initial }: { initial: FinalBoard }) {
                 <InputClear className="oa-search-x" aria-label="Clear search"><span aria-hidden="true">{'×'}</span></InputClear>
               </InputGroup>
             </div>
-            <p className="oa-vleft" aria-live="polite">{!win.open ? '' : board.me === 'ok' ? (left === 1 ? '1 vote left' : left + ' votes left') : board.me === 'no' ? board.why : 'Sign in to vote.'}</p>
           </div>
           <p className="oa-empty tf-said" role="status">{said}</p>
           {!board.rows.length ? <p className="oa-empty">No place has closed its voting yet. Its top 3 show up here when it does.</p>

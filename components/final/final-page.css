@@ -1,9 +1,11 @@
 /* /final: the city ranking's printout (air.css) with its first part clear of the header */
 .tf { padding-top: calc(var(--pf-hdr) + clamp(24px, 6svh, 64px)); }
 .tf-said:empty { display: none; }
-.tf-win { margin: 20px 0 0; display: flex; align-items: center; gap: 10px; font: 500 14px/1.4 var(--oa-mono); color: var(--pf-muted); }
-.tf-win[data-state='open'] { color: var(--pf-ink); }
-.tf-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--oa-green); }
+/* the vote's state as the kit's cells, as on a city's first screen; green only on the open chip */
+.tf .tf-cells { margin-top: 28px; }
+.tf .tf-cells .k-chip { height: auto; padding: 0; border: 0; background: none; }
+.tf .tf-cells .k-chip[data-open] { color: var(--k-green); }
+.tf .tf-cells + .oa-tools { margin-top: 24px; }
 .tf-of { display: inline-block; min-width: 3ch; text-align: left; }
 /* a Vote key that cannot vote right now (no votes left, or the vote is not open): still focusable and pressable, so the
    press can say why in the line above the list; drawn like a disabled key */

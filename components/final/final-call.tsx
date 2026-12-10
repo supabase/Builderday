@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { at } from '@/lib/routes';
 import type { FinalWindow } from '@/lib/server/final-vote';
 import { countdown, useWindow } from './window';
+import { Cells, Chip, Key } from '@/components/kit/kit';
 import './final-call.css';
 
 const EVERY = 20000, KEY = 'hackday-final-call';
@@ -44,11 +45,15 @@ export function FinalCall() {
   const shown = win.open && away !== w?.endsAt;
   const put = () => { setStill(false); setAway(w?.endsAt ?? null); try { sessionStorage.setItem(KEY, String(w?.endsAt ?? '')); } catch { /* private mode */ } };
 
+  /* the site's own parts: a strip of cells (the state as the cities' open chip, the time left), the primary key, a quiet
+     way to put it away. Green only on the live mark, as everywhere on the site */
   return (
     <aside className="fc" data-on={shown ? '' : undefined} data-still={still && win.open ? '' : undefined} aria-label="The vote on the finalists" aria-hidden={shown ? undefined : true} inert={!shown}>
-      <span className="fc-dot" aria-hidden="true" />
-      <span className="fc-words"><b>The final vote is open</b><span className="fc-left"><span className="oa-tab">{countdown(win.left)}</span> left</span></span>
-      <a className="fc-go" href={at('/final')}>Vote on the finalists<span aria-hidden="true"> →</span></a>
+      <Cells className="fc-cells" cells={[
+        { k: 'Final vote', v: <Chip s="open" word="Open" /> },
+        { k: 'Closes in', v: countdown(win.left), live: true },
+      ]} />
+      <Key href="/final" className="fc-go">Vote on the finalists</Key>
       <button type="button" className="fc-x" onClick={put} aria-label="Hide until the next vote"><span aria-hidden="true">×</span></button>
     </aside>
   );
