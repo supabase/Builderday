@@ -411,6 +411,8 @@ export function Final({ s, now, act, ask }: { s: DeskState; now: number; act: De
   const cityName = (id: string) => s.cities.find((x) => x.id === id)?.name || id;
   const at = (place: number) => s.picks.find((p) => p.place === place);
   const shown = s.picksShown != null;
+  /* the winners go on the site together: Publish waits for all three places */
+  const all3 = [1, 2, 3].every((n) => !!at(n));
   const loading = s.has.indexOf('standings') < 0 && !s.finalists.length;
   return (
     <>
@@ -431,8 +433,8 @@ export function Final({ s, now, act, ask }: { s: DeskState; now: number; act: De
         {s.can.pick ? <div className="dk-acts-row de-pub">
           {shown
             ? <button type="button" className="fm-b" disabled={busy === 'pub'} onClick={() => ask({ title: 'Take the winners off the site?', text: 'The site goes back to saying the winners are being picked.', yes: 'Take them off', danger: true, run: () => run('pub', 'picks.show', { event: ev.id, on: false }, () => 'The winners are off the site.') })}>Take off the site</button>
-            : <button type="button" className="fm-b is-go" disabled={busy === 'pub' || !s.picks.length} aria-describedby={!s.picks.length ? 'de-pub-why' : undefined} onClick={() => ask({ title: 'Publish the winners?', text: s.picks.slice().sort((a, b) => a.place - b.place).map((p) => PLACE_WORD[p.place - 1] + ': ' + p.name).join(', ') + '. They show on the site for everyone from this moment.', yes: 'Publish', run: () => run('pub', 'picks.show', { event: ev.id, on: true }, () => 'The winners are on the site.') })}>Publish on the site</button>}
-          {!shown && !s.picks.length ? <p className="dk-hint" id="de-pub-why">Enter at least one winner first.</p> : null}
+            : <button type="button" className="fm-b is-go" disabled={busy === 'pub' || !all3} aria-describedby={!all3 ? 'de-pub-why' : undefined} onClick={() => ask({ title: 'Publish the winners?', text: s.picks.slice().sort((a, b) => a.place - b.place).map((p) => PLACE_WORD[p.place - 1] + ': ' + p.name).join(', ') + '. They show on the site for everyone from this moment.', yes: 'Publish', run: () => run('pub', 'picks.show', { event: ev.id, on: true }, () => 'The winners are on the site.') })}>Publish on the site</button>}
+          {!shown && !all3 ? <p className="dk-hint" id="de-pub-why">Enter 1st, 2nd and 3rd first{s.picks.length ? ' (' + (3 - [1, 2, 3].filter((n) => at(n)).length) + ' to go)' : ''}.</p> : null}
         </div> : <p className="dk-hint">Jonny, Tomás and Dion enter and publish the winners.</p>}
         <Status said={said} k="pub" />
       </Sec>
