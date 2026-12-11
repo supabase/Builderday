@@ -9,7 +9,7 @@ import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
 import { NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup, NumberInputIncrement } from '@ui-sdk/react/number-input';
 import { clockText, FINAL_VOTES, type DeskAct, type DeskState } from '@/lib/event/desk';
-import { formatLine, formatProblem, rankUnit, type Format } from '@/lib/event/format';
+import { formatLine, formatProblem, type Format } from '@/lib/event/format';
 import { EVENT } from '@/lib/day-data';
 import { productNames } from '@/lib/reactions';
 import { at as at0 } from '@/lib/routes';
@@ -408,18 +408,12 @@ const PLACE_WORD = ['1st', '2nd', '3rd'];
 export function Final({ s, now, act, ask }: { s: DeskState; now: number; act: DeskAct; ask: (a: Ask) => void }) {
   const ev = evOf(s);
   const { busy, said, run } = usePress(act);
-  const unit = rankUnit(ev.f);
   const cityName = (id: string) => s.cities.find((x) => x.id === id)?.name || id;
   const at = (place: number) => s.picks.find((p) => p.place === place);
-  const placeOf = (city: string, no: number) => s.picks.find((p) => p.city === city && p.no === no)?.place;
   const shown = s.picksShown != null;
   const loading = s.has.indexOf('standings') < 0 && !s.finalists.length;
-  const cities = byStart(s);
-  const withList = cities.filter((c) => s.finalists.some((x) => x.city === c.id));
-  const without = cities.filter((c) => !s.finalists.some((x) => x.city === c.id));
   return (
     <>
-      {!loading ? <TeamVote s={s} now={now} act={act} /> : null}
       <Sec title="Global winners" id="dk-fin-w" aside={shown ? 'On the site' : s.picks.length ? 'Not on the site yet' : 'Not entered'}>
         <p className="dk-note">{s.can.pick ? 'Enter the global 1st, 2nd and 3rd from the ' + ev.f.finalists * s.cities.length + ' finalists; the site shows them, and the vote closes, once you publish.' : 'Jonny, Tomás and Dion pick the global 1st, 2nd and 3rd; the site shows them once they publish.'}</p>
         <ol className="dk-list de-wins">
@@ -442,41 +436,7 @@ export function Final({ s, now, act, ask }: { s: DeskState; now: number; act: De
         </div> : <p className="dk-hint">Jonny, Tomás and Dion enter and publish the winners.</p>}
         <Status said={said} k="pub" />
       </Sec>
-      {loading ? <p className="dk-note" aria-busy="true">Reading the finalists…</p> : (
-        <>
-          {withList.map((c) => {
-            const list = s.finalists.filter((x) => x.city === c.id), closed = c.voteEnd != null && now >= c.voteEnd;
-            const why = 'dk-fin-why-' + c.id;
-            return (
-              <Sec key={c.id} title={c.name} id={'dk-fin-' + c.id} aside={<span id={why}>{closed ? 'Voting closed' : c.voteEnd ? 'Picks open when voting closes, ' + clockText(c.voteEnd, c.offset) + ' ' + zoneCity(c.zone) + ' time' : 'Not started'}</span>}>
-                <ol className="dk-list">
-                  {list.map((e) => {
-                    const k = 'p:' + c.id + ':' + e.no, has = placeOf(c.id, e.no);
-                    return (
-                      <li key={e.no} className="dk-row de-fin" onPointerEnter={(ev) => { if (ev.pointerType !== 'touch') clipPlay(ev.currentTarget, true); }} onPointerLeave={(ev) => clipPlay(ev.currentTarget, false)}>
-                        <FinPic e={e} />
-                        <div className="dk-who"><b>{e.name}</b><span>{['First', 'Second', 'Third'][e.place - 1] || e.place + 'th'} in {c.name} · {e.by || 'No name'} · <span className="de-tnum">{e.value}</span> {e.value === 1 ? unit.replace(/s$/, '') : unit}</span>
-                          <FinLinks e={e} />
-                          {has ? <div className="dk-marks"><span className="is-on">Global {PLACE_WORD[has - 1]}{shown ? '' : ' · not published'}</span></div> : null}
-                          <Status said={said} k={k} /></div>
-                        {s.can.pick ? <div className={'dk-acts dk-podium de-podium' + (closed ? '' : ' is-wait')} role="group" aria-label={'Enter ' + e.name + ' as'} aria-describedby={closed ? undefined : why}>
-                          {[1, 2, 3].map((n) => {
-                            const taken = at(n);
-                            return <button key={n} type="button" className="dk-t" aria-pressed={has === n} disabled={busy === k || !closed || has === n}
-                              onClick={() => ask({ title: 'Enter ' + e.name + ' as global ' + PLACE_WORD[n - 1] + '?', text: (taken ? 'It replaces ' + taken.name + '. ' : '') + (has ? 'It moves from ' + PLACE_WORD[has - 1] + '. ' : '') + (shown ? 'The site shows it at once.' : 'The site shows it once you publish.'), yes: 'Enter as ' + PLACE_WORD[n - 1],
-                                run: () => run(k, 'pick.set', { city: c.id, no: e.no, place: n }, () => e.name + ' is global ' + PLACE_WORD[n - 1] + '.') })}>{PLACE_WORD[n - 1]}</button>;
-                          })}
-                        </div> : null}
-                      </li>
-                    );
-                  })}
-                </ol>
-              </Sec>
-            );
-          })}
-          {without.length ? <p className="de-none"><b>No finalists yet:</b> {without.map((c) => c.name).join(', ')}.</p> : null}
-        </>
-      )}
+      {loading ? <p className="dk-note" aria-busy="true">Reading the finalists…</p> : <TeamVote s={s} now={now} act={act} />}
       {s.can.pick ? <Pickers s={s} act={act} ask={ask} /> : null}
     </>
   );
