@@ -762,7 +762,7 @@ export async function deskAct(d: Desk, a: Act, req: Request): Promise<ActResult>
       const on = a.on !== false;
       if (on) {
         const { count } = await db.from('pick').select('place', { count: 'exact', head: true }).eq('event', event!);
-        if (!count) return { ok: false, error: 'Enter the winners first.' };
+        if ((count || 0) < 3) return { ok: false, error: 'Enter 1st, 2nd and 3rd first.' };
       }
       await db.from('events').update({ picks_shown_at: on ? new Date().toISOString() : null }).eq('id', event!);
       forget(); forgetEvents(); await log(d, on ? 'publish the global winners' : 'take the global winners off the site', null, null, {}, event);
