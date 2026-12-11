@@ -1,0 +1,18 @@
+/* /final: the city ranking's printout (air.css) with its first part clear of the header */
+.tf { padding-top: calc(var(--pf-hdr) + clamp(24px, 6svh, 64px)); }
+.tf-said:empty { display: none; }
+/* the vote's state as the kit's cells, as on a city's first screen; green only on the open chip */
+.tf .tf-cells { margin-top: 28px; }
+.tf .tf-cells .k-chip { height: auto; padding: 0; border: 0; background: none; }
+.tf .tf-cells dd { min-width: 8ch; }
+.tf .tf-cells + .oa-tools { margin-top: 24px; }
+.tf-of { display: inline-block; min-width: 3ch; text-align: left; }
+/* a Vote key that cannot vote right now (no votes left, or the vote is not open): still focusable and pressable, so the
+   press can say why in the line above the list; drawn like a disabled key */
+.tf .oa-vb[data-off], .tf .oa-vote[data-off] { color: var(--pf-muted); cursor: default; }
+.tf .oa-vb[data-off] .oa-n { color: var(--pf-muted); }
+.oa-pv[data-off] { color: var(--pf-muted); cursor: default; }
+.tf-pass-said { margin: 8px 0 0; }
+.tf-lock { margin-top: 28px; }
+/* a phone: the kit's cells stand two by two; an odd last one takes the whole row instead of leaving a gap */
+@media (max-width: 640px) { .tf .tf-cells > div:last-child:nth-child(odd) { grid-column: 1 / -1; } }

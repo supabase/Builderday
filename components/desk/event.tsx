@@ -8,10 +8,14 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
 import { NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup, NumberInputIncrement } from '@ui-sdk/react/number-input';
-import { clockText, type DeskAct, type DeskState } from '@/lib/event/desk';
-import { formatLine, formatProblem, rankUnit, type Format } from '@/lib/event/format';
+import { clockText, FINAL_VOTES, type DeskAct, type DeskState } from '@/lib/event/desk';
+import { formatLine, formatProblem, type Format } from '@/lib/event/format';
 import { EVENT } from '@/lib/day-data';
 import { productNames } from '@/lib/reactions';
+import { at as at0 } from '@/lib/routes';
+import { m } from 'motion/react';
+import { rootTimes } from '@/components/shared/moves';
+import { ord } from '@/lib/format';
 import { Sec, Status, usePress, useUnsaved, IconGo, More, type Ask } from './parts';
 import { dayText } from './events';
 import './event.css';
@@ -404,19 +408,16 @@ const PLACE_WORD = ['1st', '2nd', '3rd'];
 export function Final({ s, now, act, ask }: { s: DeskState; now: number; act: DeskAct; ask: (a: Ask) => void }) {
   const ev = evOf(s);
   const { busy, said, run } = usePress(act);
-  const unit = rankUnit(ev.f);
   const cityName = (id: string) => s.cities.find((x) => x.id === id)?.name || id;
   const at = (place: number) => s.picks.find((p) => p.place === place);
-  const placeOf = (city: string, no: number) => s.picks.find((p) => p.city === city && p.no === no)?.place;
   const shown = s.picksShown != null;
+  /* the winners go on the site together: Publish waits for all three places */
+  const all3 = [1, 2, 3].every((n) => !!at(n));
   const loading = s.has.indexOf('standings') < 0 && !s.finalists.length;
-  const cities = byStart(s);
-  const withList = cities.filter((c) => s.finalists.some((x) => x.city === c.id));
-  const without = cities.filter((c) => !s.finalists.some((x) => x.city === c.id));
   return (
     <>
       <Sec title="Global winners" id="dk-fin-w" aside={shown ? 'On the site' : s.picks.length ? 'Not on the site yet' : 'Not entered'}>
-        <p className="dk-note">{cap(ev.f.pickers || 'the pickers')} choose the global 1st, 2nd and 3rd from the {ev.f.finalists * s.cities.length} finalists. Enter them below as they are decided; the site shows them only once you publish.</p>
+        <p className="dk-note">{s.can.pick ? 'Enter the global 1st, 2nd and 3rd from the ' + ev.f.finalists * s.cities.length + ' finalists; the site shows them, and the vote closes, once you publish.' : 'Jonny, Tomás and Dion pick the global 1st, 2nd and 3rd; the site shows them once they publish.'}</p>
         <ol className="dk-list de-wins">
           {[1, 2, 3].map((n) => {
             const p = at(n);
@@ -424,55 +425,133 @@ export function Final({ s, now, act, ask }: { s: DeskState; now: number; act: De
               <li key={n} className="dk-row">
                 <div className="dk-who de-win"><span className="de-place">{PLACE_WORD[n - 1]}</span><span><b>{p ? p.name : <span className="dk-dim">Not entered yet</span>}</b>{p ? <span className="de-sub">From {cityName(p.city)}</span> : null}</span>
                   <Status said={said} k={'clr' + n} /></div>
-                {p ? <div className="dk-acts"><More label={'More for ' + PLACE_WORD[n - 1]} items={[{ label: 'Clear ' + PLACE_WORD[n - 1], danger: true, off: busy === 'clr' + n, run: () => ask({ title: 'Clear ' + PLACE_WORD[n - 1] + '?', text: p.name + ' is no longer ' + PLACE_WORD[n - 1] + (shown ? ', on the desk and on the site.' : '.'), yes: 'Clear', danger: true, run: () => run('clr' + n, 'pick.clear', { event: ev.id, place: n }, () => PLACE_WORD[n - 1] + ' is cleared.') }) }]} /></div> : null}
+                {p && s.can.pick ? <div className="dk-acts"><More label={'More for ' + PLACE_WORD[n - 1]} items={[{ label: 'Clear ' + PLACE_WORD[n - 1], danger: true, off: busy === 'clr' + n, run: () => ask({ title: 'Clear ' + PLACE_WORD[n - 1] + '?', text: p.name + ' is no longer ' + PLACE_WORD[n - 1] + (shown ? ', on the desk and on the site.' : '.'), yes: 'Clear', danger: true, run: () => run('clr' + n, 'pick.clear', { event: ev.id, place: n }, () => PLACE_WORD[n - 1] + ' is cleared.') }) }]} /></div> : null}
               </li>
             );
           })}
         </ol>
-        <div className="dk-acts-row de-pub">
+        {s.can.pick ? <div className="dk-acts-row de-pub">
           {shown
             ? <button type="button" className="fm-b" disabled={busy === 'pub'} onClick={() => ask({ title: 'Take the winners off the site?', text: 'The site goes back to saying the winners are being picked.', yes: 'Take them off', danger: true, run: () => run('pub', 'picks.show', { event: ev.id, on: false }, () => 'The winners are off the site.') })}>Take off the site</button>
-            : <button type="button" className="fm-b is-go" disabled={busy === 'pub' || !s.picks.length} aria-describedby={!s.picks.length ? 'de-pub-why' : undefined} onClick={() => ask({ title: 'Publish the winners?', text: s.picks.slice().sort((a, b) => a.place - b.place).map((p) => PLACE_WORD[p.place - 1] + ': ' + p.name).join(', ') + '. They show on the site for everyone from this moment.', yes: 'Publish', run: () => run('pub', 'picks.show', { event: ev.id, on: true }, () => 'The winners are on the site.') })}>Publish on the site</button>}
-          {!shown && !s.picks.length ? <p className="dk-hint" id="de-pub-why">Enter at least one winner first.</p> : null}
-        </div>
+            : <button type="button" className="fm-b is-go" disabled={busy === 'pub' || !all3} aria-describedby={!all3 ? 'de-pub-why' : undefined} onClick={() => ask({ title: 'Publish the winners?', text: s.picks.slice().sort((a, b) => a.place - b.place).map((p) => PLACE_WORD[p.place - 1] + ': ' + p.name).join(', ') + '. They show on the site for everyone from this moment.', yes: 'Publish', run: () => run('pub', 'picks.show', { event: ev.id, on: true }, () => 'The winners are on the site.') })}>Publish on the site</button>}
+          {!shown && !all3 ? <p className="dk-hint" id="de-pub-why">Enter 1st, 2nd and 3rd first{s.picks.length ? ' (' + (3 - [1, 2, 3].filter((n) => at(n)).length) + ' to go)' : ''}.</p> : null}
+        </div> : <p className="dk-hint">Jonny, Tomás and Dion enter and publish the winners.</p>}
         <Status said={said} k="pub" />
       </Sec>
-      {loading ? <p className="dk-note" aria-busy="true">Reading the finalists…</p> : (
-        <>
-          {withList.map((c) => {
-            const list = s.finalists.filter((x) => x.city === c.id), closed = c.voteEnd != null && now >= c.voteEnd;
-            const why = 'dk-fin-why-' + c.id;
+      {loading ? <p className="dk-note" aria-busy="true">Reading the finalists…</p> : <TeamVote s={s} now={now} act={act} />}
+      {s.can.pick ? <Pickers s={s} act={act} ask={ask} /> : null}
+    </>
+  );
+}
+/* The vote on the finalists (2026-12-10): anyone who may vote on the city pages votes for up to FINAL_VOTES finalists on
+   /final, one vote a project, once their place's voting has closed; here the admins see that ranking with who gave the
+   votes, and may vote too. It guides the global 1st to 3rd below, which stay entered by hand. */
+function TeamVote({ s, now, act }: { s: DeskState; now: number; act: DeskAct }) {
+  const { busy, said, run } = usePress(act);
+  const ev = evOf(s), shown = s.picksShown != null;
+  const closed = new Set(s.cities.filter((c) => c.voteEnd != null && now >= c.voteEnd).map((c) => c.id));
+  const cityName = (id: string) => s.cities.find((x) => x.id === id)?.name || id;
+  /* a press on 1st, 2nd or 3rd shows at once (the row rises to the top in its place) and the server catches up; a press
+     on the place it already holds clears it. Nothing reaches the site before Publish, so no question first */
+  const [mine, setMine] = useState<Readonly<Record<string, number>>>({});
+  const picks = useMemo(() => {
+    let out = s.picks;
+    Object.entries(mine).forEach(([key, place]) => {
+      const [city, no] = key.split(':');
+      out = out.filter((p) => !(p.city === city && p.no === Number(no)) && p.place !== place);
+      if (place) out = out.concat([{ place, no: Number(no), city, name: '', at: 0 }]);
+    });
+    return out;
+  }, [s.picks, mine]);
+  const placeOf = (city: string, no: number) => picks.find((p) => p.city === city && p.no === no)?.place;
+  const byVotes = s.finalists.filter((e) => closed.has(e.city))
+    .sort((a, b) => (b.team || 0) - (a.team || 0) || a.place - b.place || b.value - a.value || a.name.localeCompare(b.name));
+  /* a shared place for a tie: 1, 2, 2, 4, by votes */
+  const voteRank = new Map(byVotes.map((e) => [e.city + ':' + e.no, byVotes.findIndex((x) => (x.team || 0) === (e.team || 0)) + 1]));
+  const list = byVotes.slice().sort((a, b) => (placeOf(a.city, a.no) || 9) - (placeOf(b.city, b.no) || 9));
+  const used = s.teamUsed || 0, left = Math.max(0, FINAL_VOTES - used), waiting = s.cities.length - closed.size;
+  const pick = (e: { city: string; no: number; name: string }, p: number, has: number | undefined) => {
+    const k = e.city + ':' + e.no, clear = has === p;
+    setMine((m) => ({ ...m, [k]: clear ? 0 : p }));
+    void run('tp:' + k, clear ? 'pick.clear' : 'pick.set', clear ? { event: ev.id, place: p } : { city: e.city, no: e.no, place: p },
+      () => clear ? e.name + ' is no longer global ' + PLACE_WORD[p - 1] + '.' : e.name + ' is global ' + PLACE_WORD[p - 1] + (shown ? ', on the site now.' : '. Publish to show it on the site.'))
+      .then(() => setMine((m) => { const n = { ...m }; delete n[k]; return n; }));
+  };
+  /* the vote is open until the winners are published; only the people running the final pick and publish */
+  const open = !shown, pickOk = !!s.can.pick;
+  const winText = open ? 'Open until you publish' : 'Closed: the winners are published';
+  return (
+    <Sec title="Votes on the finalists" id="dk-fin-tv" aside={<span className="de-tnum" aria-live="off">{winText}</span>}>
+      <p className="dk-note">The Supabase team votes on <a href={at0('/final')} target="_blank" rel="noopener noreferrer">the finalists’ page<span className="sr-only"> (opens in a new tab)</span></a>, {FINAL_VOTES} votes each, until the winners are published.{pickOk ? ' Enter any finalist as 1st, 2nd or 3rd; the site shows them once you publish.' : ' Jonny, Tomás and Dion pick the winners.'}{waiting > 0 ? ' ' + waiting + (waiting === 1 ? ' place is' : ' places are') + ' still voting.' : ''}</p>
+      {list.length ? (
+        <ol className="dk-list de-tv">
+          {list.map((e) => {
+            const k = 'tv:' + e.city + ':' + e.no, n = e.team || 0, full = !e.mine && left === 0, has = placeOf(e.city, e.no), pk = 'tp:' + e.city + ':' + e.no, r = voteRank.get(e.city + ':' + e.no) || 0;
             return (
-              <Sec key={c.id} title={c.name} id={'dk-fin-' + c.id} aside={<span id={why}>{closed ? 'Voting closed' : c.voteEnd ? 'Picks open when voting closes, ' + clockText(c.voteEnd, c.offset) + ' ' + zoneCity(c.zone) + ' time' : 'Not started'}</span>}>
-                <ol className="dk-list">
-                  {list.map((e) => {
-                    const k = 'p:' + c.id + ':' + e.no, has = placeOf(c.id, e.no);
-                    return (
-                      <li key={e.no} className="dk-row de-fin" onPointerEnter={(ev) => { if (ev.pointerType !== 'touch') clipPlay(ev.currentTarget, true); }} onPointerLeave={(ev) => clipPlay(ev.currentTarget, false)}>
-                        <FinPic e={e} />
-                        <div className="dk-who"><b>{e.name}</b><span>{['First', 'Second', 'Third'][e.place - 1] || e.place + 'th'} in {c.name} · {e.by || 'No name'} · <span className="de-tnum">{e.value}</span> {e.value === 1 ? unit.replace(/s$/, '') : unit}</span>
-                          <FinLinks e={e} />
-                          {has ? <div className="dk-marks"><span className="is-on">Global {PLACE_WORD[has - 1]}</span></div> : null}
-                          <Status said={said} k={k} /></div>
-                        <div className={'dk-acts dk-podium de-podium' + (closed ? '' : ' is-wait')} role="group" aria-label={'Enter ' + e.name + ' as'} aria-describedby={closed ? undefined : why}>
-                          {[1, 2, 3].map((n) => {
-                            const taken = at(n);
-                            return <button key={n} type="button" className="dk-t" aria-pressed={has === n} disabled={busy === k || !closed || has === n}
-                              onClick={() => ask({ title: 'Enter ' + e.name + ' as global ' + PLACE_WORD[n - 1] + '?', text: (taken ? 'It replaces ' + taken.name + '. ' : '') + (has ? 'It moves from ' + PLACE_WORD[has - 1] + '. ' : '') + (shown ? 'The site shows it at once.' : 'The site shows it once you publish.'), yes: 'Enter as ' + PLACE_WORD[n - 1],
-                                run: () => run(k, 'pick.set', { city: c.id, no: e.no, place: n }, () => e.name + ' is global ' + PLACE_WORD[n - 1] + '.') })}>{PLACE_WORD[n - 1]}</button>;
-                          })}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </Sec>
+              <m.li key={e.city + e.no} layout="position" transition={rootTimes().move} className="dk-row de-fin de-tv-row" onPointerEnter={(ev) => { if (ev.pointerType !== 'touch') clipPlay(ev.currentTarget, true); }} onPointerLeave={(ev) => clipPlay(ev.currentTarget, false)}>
+                <FinPic e={e} />
+                <div className="dk-who">
+                  <span className="de-tv-head"><span className="de-place" aria-label={n ? ord(r) + ' by votes' : 'No votes yet'}>{n ? ord(r) : '–'}</span><b>{e.name}</b></span>
+                  <span>{['First', 'Second', 'Third'][e.place - 1] || e.place + 'th'} in {cityName(e.city)} · {e.by || 'No name'}</span>
+                  <span className="de-tv-n"><span className="de-tnum">{n}</span> {n === 1 ? 'vote' : 'votes'}{n ? <span className="dk-dim"> · {(e.voters || []).slice(0, 6).join(', ')}{n > 6 ? ' and ' + (n - 6) + ' more' : ''}</span> : null}</span>
+                  <FinLinks e={e} />
+                  {has ? <div className="dk-marks"><span className="is-on">Global {PLACE_WORD[has - 1]}{shown ? '' : ' · not published'}</span></div> : null}
+                  <Status said={said} k={k} /><Status said={said} k={pk} />
+                </div>
+                <div className="dk-acts dk-podium de-tv-acts">
+                  <button type="button" className="dk-t" aria-pressed={!!e.mine} disabled={busy === k} aria-disabled={full || !open || undefined}
+                    aria-label={(e.mine ? 'Take back your vote for ' : 'Vote for ') + e.name}
+                    onClick={() => run(k, 'team.vote', { city: e.city, no: e.no, on: !e.mine }, () => e.mine ? 'Vote taken back.' : 'Voted for ' + e.name + '.')}>
+                    {e.mine ? 'Voted' : 'Vote'}
+                  </button>
+                  {pickOk ? <span className="de-tv-pick" role="group" aria-label={'Enter ' + e.name + ' as'}>
+                    {[1, 2, 3].map((p) => (
+                      <button key={p} type="button" className="dk-t" aria-pressed={has === p} disabled={busy === pk}
+                        aria-label={(has === p ? 'Clear ' : 'Enter as ') + 'global ' + PLACE_WORD[p - 1] + ': ' + e.name}
+                        onClick={() => pick(e, p, has)}>{PLACE_WORD[p - 1]}</button>
+                    ))}
+                  </span> : null}
+                </div>
+              </m.li>
             );
           })}
-          {without.length ? <p className="de-none"><b>No finalists yet:</b> {without.map((c) => c.name).join(', ')}.</p> : null}
-        </>
-      )}
-    </>
+        </ol>
+      ) : <p className="de-none">No place has closed its voting yet.</p>}
+    </Sec>
+  );
+}
+/* who runs the final: the people named in the code (always) and the ones they added, who see this tab, enter the
+   winners and publish them, and may add and remove others. Supabase emails only. */
+function Pickers({ s, act, ask }: { s: DeskState; act: DeskAct; ask: (a: Ask) => void }) {
+  const { busy, said, run } = usePress(act);
+  const ev = evOf(s), [email, setEmail] = useState('');
+  const list = s.finalPickers || [];
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    const v = email.trim().toLowerCase(); if (!v) return;
+    void run('pk-add', 'picker.add', { event: ev.id, email: v }, () => { setEmail(''); return v + ' now runs the final.'; });
+  };
+  return (
+    <Sec title="Who runs the final" id="dk-fin-pk" aside={list.length + (list.length === 1 ? ' person' : ' people')}>
+      <p className="dk-note">They see this tab, enter the winners and publish them, and can add others. Supabase emails only.</p>
+      <ul className="dk-list de-pk">
+        {list.map((p) => (
+          <li key={p.email} className="dk-row">
+            <div className="dk-who"><b>{p.email}</b>{p.base ? <span className="dk-dim">Always</span> : null}<Status said={said} k={'pk:' + p.email} /></div>
+            {p.base || p.email === s.me.email.toLowerCase() ? null : (
+              <div className="dk-acts"><button type="button" className="dk-t" disabled={busy === 'pk:' + p.email}
+                onClick={() => ask({ title: 'Remove ' + p.email + '?', text: 'They no longer see this tab or pick the winners.', yes: 'Remove', danger: true, run: () => run('pk:' + p.email, 'picker.remove', { event: ev.id, email: p.email }, () => p.email + ' no longer runs the final.') })}>Remove</button></div>
+            )}
+          </li>
+        ))}
+      </ul>
+      <form className="de-pk-add" noValidate onSubmit={add}>
+        <div className="dk-f"><label className="dk-l" htmlFor="de-pk-e">Add someone</label>
+          <input id="de-pk-e" className="fm-i" type="email" inputMode="email" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="name@supabase.io" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+        <button type="submit" className="fm-b" disabled={busy === 'pk-add' || !email.trim()}>Add</button>
+      </form>
+      <Status said={said} k="pk-add" />
+    </Sec>
   );
 }
 /* a finalist's page: its picture, and its scroll clip playing while a mouse is over the row (never under reduced motion;
@@ -504,4 +583,3 @@ function FinLinks({ e }: { e: Fin }) {
     </span>
   );
 }
-const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
